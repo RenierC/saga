@@ -1,0 +1,137 @@
+/**
+ * Domain types — pure TypeScript types representing Saga's domain concepts.
+ * No Zod, no serialization — just what the business logic cares about.
+ *
+ * These types are used by services and repositories.
+ * API layer types (Zod schemas, request/response shapes) live in api/.
+ */
+
+export type { Category, Status, ExternalSource } from './enums'
+import type { Category, Status } from './enums'
+
+// ─── Base item ────────────────────────────────────────────────────────────────
+
+export interface Item {
+  id: string
+  category: Category
+  title: string
+  normalizedTitle: string
+  status: Status
+  notes: string
+  rating: number | null
+  rewatchCount: number | null
+  revisit: number | null
+  tags: string
+  coverImage: string | null
+  year: number | null   // release year — shown in cards/grid
+  createdAt: string
+  updatedAt: string
+}
+
+/** Item with its category-specific details loaded */
+export interface ItemWithDetails<T = unknown> {
+  item: Item
+  details: T | null
+}
+
+// ─── Category detail types ──────────────────────────────────────────────────
+
+export interface MovieDetails {
+  runtime?: number
+  director?: string
+  year?: number
+  plot?: string
+  genres?: string[]
+  imdbRating?: number
+}
+
+export interface BookDetails {
+  author?: string
+  isbn?: string
+  totalPages?: number
+  currentPage?: number
+  publisher?: string
+  publishedYear?: number
+  description?: string
+}
+
+export interface SeriesDetails {
+  totalSeasons?: number
+  totalEpisodes?: number
+  network?: string
+  showStatus?: string
+  officialSite?: string
+  tvmazeRating?: number
+  description?: string
+}
+
+export interface AnimeDetails {
+  studio?: string
+  animeType?: string
+  totalEpisodes?: number
+  sourceMaterial?: string
+  airingStatus?: string
+  description?: string
+}
+
+export interface GameDetails {
+  description?: string | null
+  platform?: string
+  playtime?: number
+}
+
+// ─── Progress types ────────────────────────────────────────────────────────────
+
+export interface SeriesProgress {
+  id: string
+  itemId: string
+  currentSeason: number
+  currentEpisode: number
+  updatedAt: string
+}
+
+export interface BookProgress {
+  id: string
+  itemId: string
+  currentPage: number
+  currentChapter: number
+  updatedAt: string
+}
+
+export interface AnimeProgress {
+  id: string
+  itemId: string
+  currentEpisode: number
+  updatedAt: string
+}
+
+// ─── Resolver types ──────────────────────────────────────────────────────────
+
+/** Open shape — provider-specific fields attached as needed */
+export interface ResolverDetails {
+  [key: string]: unknown
+}
+
+/** Result from a provider search */
+export interface ResolverResult {
+  source: string
+  externalId: string
+  canonicalUrl: string | null
+  title: string
+  author?: string | null
+  year: number | null
+  coverImage: string | null
+  subtitle: string | null
+  details: ResolverDetails | null
+  category?: string
+}
+
+// ─── External ID ────────────────────────────────────────────────────────────
+
+export interface ExternalId {
+  id: string
+  itemId: string
+  source: string
+  externalId: string
+  canonicalUrl: string | null
+}

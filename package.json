@@ -1,0 +1,48 @@
+{
+  "name": "saga-public",
+  "version": "0.1.0",
+  "license": "MIT",
+  "type": "module",
+  "private": true,
+  "workspaces": [
+    "src/api",
+    "src/shared",
+    "src/web"
+  ],
+  "scripts": {
+    "postinstall": "bun run --cwd src/api build:types",
+    "dev": "bun scripts/dev.ts",
+    "dev:api": "env -i PATH=\"$PATH\" HOME=\"$HOME\" TMPDIR=\"${TMPDIR:-/tmp}\" TERM=\"${TERM:-xterm}\" SAGA_DB_PATH=\"${SAGA_DB_PATH:-$PWD/test-results/saga-local.sqlite}\" SAGA_API_PORT=\"${SAGA_API_PORT:-34390}\" SAGA_WEB_ORIGINS=\"${SAGA_WEB_ORIGINS:-http://localhost:34391,http://127.0.0.1:34391}\" bun src/api/index.ts",
+    "dev:web": "cd src/web && env -i PATH=\"$PATH\" HOME=\"$HOME\" TMPDIR=\"${TMPDIR:-/tmp}\" TERM=\"${TERM:-xterm}\" SAGA_API_PORT=\"${SAGA_API_PORT:-34390}\" SAGA_WEB_PORT=\"${SAGA_WEB_PORT:-34391}\" bunx --bun vite --host 127.0.0.1 --config ../../vite.config.ts",
+    "build": "cd src/web && bunx --bun vite build --config ../../vite.config.ts",
+    "typecheck": "tsc -p tsconfig.json && bun run --cwd src/shared typecheck && bun run --cwd src/api typecheck && bun run --cwd src/web typecheck",
+    "test:shared": "bun run --cwd src/shared test",
+    "test:api": "bun run --cwd src/api test",
+    "test:runtime": "bun test src/runtime",
+    "test:web": "bun run --cwd src/web test",
+    "test": "bun run test:shared && bun run test:api && bun run test:runtime && bun run test:web",
+    "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "@saga/shared": "workspace:*",
+    "drizzle-orm": "^0.45.4",
+    "nanoid": "^6.0.2"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.64.1",
+    "@tailwindcss/vite": "^4.3.3",
+    "@types/bun": "^1.4.4",
+    "@types/node": "^26.6.5",
+    "@vitejs/plugin-react": "^6.1.2",
+    "bun-types": "^1.4.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router-dom": "^7.18.4",
+    "tailwindcss": "^4.3.3",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.5"
+  },
+  "overrides": {
+    "@tailwindcss/typography>postcss-selector-parser": "6.1.5"
+  }
+}

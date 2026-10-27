@@ -1,0 +1,108 @@
+/* Tokyo Night theme — overrides saga semantic tokens with Tokyo Night palette.
+   Only contains CSS custom property declarations — no selectors, no rules.
+   Load this file AFTER command.css so it overrides the defaults.
+   =========================================================================== */
+
+[data-theme="tokyo-night"] {
+
+  /* ── Background & foreground ─────────────────────────────── */
+  --background:       #1a1b26;  /* tokyo-night-bg (deep blue-black) */
+  --foreground:       #c0caf5;  /* tokyo-night-fg (off-white) */
+
+  /* ── Cards & surfaces ──────────────────────────────────── */
+  --card:             #16161e;  /* one shade darker than bg */
+  --secondary:        #1f2335;  /* subtle elevation */
+  --muted:            #1f2335;  /* panel bg */
+  --accent:           #292e42;  /* hover bg */
+
+  /* ── Borders & inputs ─────────────────────────────────── */
+  --border:           rgba(192, 202, 245, 0.07);  /* foreground at low alpha */
+  --input:            rgba(192, 202, 245, 0.08);
+
+  /* ── Status colors (bg + fg + border) ──────────────────── */
+  --status-completed-bg:     #9ece6a;  /* green */
+  --status-completed-fg:     #1a1b26;
+  --status-completed-border: #7fb85a;
+  --status-dropped-bg:      #f7768e;  /* red */
+  --status-dropped-fg:      #1a1b26;
+  --status-dropped-border:   #d46379;
+  --status-in-progress-bg:  #bb9af7;  /* purple */
+  --status-in-progress-fg:   #1a1b26;
+  --status-in-progress-border: #9b7cd5;
+  --status-watchlist-bg:    #e0af68;  /* yellow */
+  --status-watchlist-fg:    #1a1b26;
+  --status-watchlist-border: #c4985a;
+  --status-paused-bg:       #7dcfff;  /* cyan */
+  --status-paused-fg:       #1a1b26;
+  --status-paused-border:    #64b5d4;
+
+  /* ── Dialog accents ──────────────────────────────────────── */
+  --dialog-accent:    #7aa2f7;  /* Tokyo Night blue */
+  --dialog-background: #1a1b26;
+  --field-label-color:      #7aa2f7;  /* blue */
+
+  /* ── Text palette ───────────────────────────────────────── */
+  --text-muted:   #565f89;
+  --text-bright:  #c0caf5;
+  --text-section: #414868;
+  --text-hint:    #363a52;
+
+  /* ── Misc tokens ────────────────────────────────────────── */
+  --star-color:       #e0af68;  /* Tokyo Night yellow */
+  --status-connected: #9ece6a;  /* green (completed) */
+
+  /* ── Sidebar ───────────────────────────────────────────── */
+  --sidebar:                #1a1b26;  /* match bg */
+  --sidebar-accent:          #292e42;  /* one shade lighter */
+  --sidebar-foreground:     #c0caf5;  /* fg */
+  --sidebar-primary:        #7aa2f7;  /* Tokyo Night blue */
+  --sidebar-primary-foreground: #1a1b26;
+  --sidebar-accent-foreground: #c0caf5;
+  --sidebar-border: rgba(192, 202, 245, 0.06);
+  --sidebar-ring: #7aa2f7;
+
+  /* ── Primary (brand accent — Tokyo Night blue) ── */
+  --primary: #7aa2f7;
+  --primary-foreground: #1a1b26;
+  --popover: var(--background);
+  --popover-foreground: var(--foreground);
+  --card-foreground: var(--foreground);
+  --muted-foreground: #565f89;
+  --secondary-foreground: #c0caf5;
+  --accent-foreground: #c0caf5;
+
+  /* ── Locked category chip ── */
+  --cmd-locked-bg: color-mix(in oklch, var(--primary) 32%, var(--background));
+  --cmd-locked-border: var(--primary);
+
+  /* ── Interactive ── */
+  --ring: var(--primary);
+  --destructive: #f7768e;
+  --destructive-foreground: #1a1b26;
+
+  /* ── Selection highlight (inverted style: light bg, dark fg) ── */
+  --selected-bg: oklch(0.80 0.020 260);       /* light blue-white, visible on #1a1b26 */
+  --selected-outline: oklch(0.65 0.030 260);   /* slightly deeper outline */
+  --selected-foreground: oklch(0.12 0.02 260); /* near-black for text contrast */
+  --selected-bg-muted: #292e42;                 /* matches sidebar accent */
+
+  /* ── Radius ── */
+  --radius: 0.375rem;
+
+  /* ── Charts — chart-1 is primary, chart-4/5 are semantic ── */
+  --chart-1: var(--primary);
+  --chart-2: var(--secondary-foreground);
+  --chart-3: var(--foreground);
+  --chart-4: #9ece6a;  /* green */
+  --chart-5: #f7768e;  /* pink */
+
+  /* ── Heatmap levels — GitHub green scale, theme-independent ── */
+  --heatmap-level-0: #161b22;
+  --heatmap-level-1: #0e4429;
+  --heatmap-level-2: #006d32;
+  --heatmap-level-3: #26a641;
+  --heatmap-level-4: #39d353;
+
+  /* ── Typography ── */
+  --font-smoothing: antialiased;
+}

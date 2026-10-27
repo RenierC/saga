@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="command"><!-- data-theme kept as SSR fallback; ThemeContext overrides on mount -->
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Saga</title>
+    <style>html,body{margin:0;padding:0;overflow:hidden;height:100%} html{height:100%} body{height:100%;overflow-y:auto}</style>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  </head>
+    <body style="margin:0;padding:0;background:var(--background);min-height:100%;overflow-x:hidden;overflow-y:auto">
+    <div id="root" style="min-height:100%;display:flex;flex-direction:column"></div>
+    <script type="module" src="/src/index.tsx"></script>
+  </body>
+</html>

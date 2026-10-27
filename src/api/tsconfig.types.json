@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "declaration": true,
+    "emitDeclarationOnly": true,
+    "noEmit": false,
+    "outDir": "./dist",
+    "rootDir": ".."
+  },
+  "include": ["./app.ts", "./routes/itemRpc.ts", "./routes/itemSubresourceRpc.ts", "./routes/progressRpc.ts", "./routes/detailsRpc.ts", "./routes/providerRpc.ts"],
+  "exclude": ["./**/*.test.ts", "./rpc.contract.types.ts"]
+}

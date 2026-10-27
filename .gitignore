@@ -1,0 +1,21 @@
+node_modules/
+dist/
+test-results/
+/logs/
+/coverage/
+/docs/
+AGENTS.md
+.env
+.env.*
+!.env.example
+.saga-data/
+
+# Local SQLite storage is runtime data, not public source.
+/data/
+/src/api/data/
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*

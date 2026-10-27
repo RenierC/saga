@@ -1,0 +1,75 @@
+/* Kanagawa theme — overrides saga semantic tokens with Kanagawa palette values.
+   Only contains CSS custom property declarations — no selectors, no rules.
+   Load this file AFTER command.css so it overrides the defaults.
+   =========================================================================== */
+
+html[data-theme="command"],
+[data-theme="command"] {
+
+  /* ── Background & foreground ─────────────────────────────── */
+  --background:       #1F1F28;  /* sumiInk3 */
+  --foreground:       #DCD7BA;  /* fujiWhite */
+
+  /* ── Cards & surfaces ──────────────────────────────────── */
+  --card:             #2A2A37;  /* sumiInk4 */
+  --secondary:        #2A2A37;  /* sumiInk4 */
+  --muted:            var(--secondary);  /* aliases to --secondary per AGENTS.md */
+  --accent:           #363646;  /* sumiInk5 — prototype active surface */
+
+  /* ── Borders & inputs ─────────────────────────────────── */
+  --border:           rgba(220, 215, 186, 0.08);  /* quiet editorial divider */
+  --input:            #363646;  /* sumiInk5 */
+
+  /* ── Status colors (bg + fg + border) ──────────────────── */
+  --status-completed-bg:     #98BB6C;  /* springGreen */
+  --status-completed-fg:     #1a1b26;  /* sumiInk0 — dark text on springGreen */
+  --status-completed-border: #7a9a52;
+  --status-dropped-bg:      #E82424;  /* samuraiRed */
+  --status-dropped-fg:      #ffffff;
+  --status-dropped-border:   #c81e1e;
+  --status-in-progress-bg:  #957FB8;  /* oniViolet */
+  --status-in-progress-fg:   #1a1b26;
+  --status-in-progress-border: #7a6098;
+  --status-watchlist-bg:    #FF9E3B;  /* roninYellow */
+  --status-watchlist-fg:    #1a1b26;
+  --status-watchlist-border: #e08a2a;
+  --status-paused-bg:       #E6C384;  /* carpYellow */
+  --status-paused-fg:       #1a1b26;
+  --status-paused-border:    #c9ae72;
+
+  /* ── Dialog accents ──────────────────────────────────────── */
+  --dialog-accent: #C3C88A;  /* lotusPink — readable on --dialog-background #16171B */
+  --dialog-background: #1F1F28;  /* sumiInk3 — override the command.css default */
+  --field-label-color: #C0CAF5;  /* fujiWhite */
+
+  /* ── Selected highlight ────────────────────────────────── */
+  --selected-bg: oklch(0.84 0.015 250);  /* soft blue-white highlight — Kanagawa override */
+
+  /* ── Text palette ───────────────────────────────────────── */
+  --text-muted:   #565f89;  /* oniViolet muted */
+  --text-bright:  #C0CAF5;  /* fujiWhite */
+  --text-section: #7A7A9A;  /* mid-tone */
+  --text-hint:    #4A4A6A;  /* darker muted */
+
+  /* ── Misc tokens ────────────────────────────────────────── */
+  --star-color:  #E6C384;  /* carpYellow — prototype-compatible rating accent */
+  --status-connected: #449D61;  /* Dragon tail green */
+
+  /* ── Sidebar ───────────────────────────────────────────── */
+  --sidebar:          #16161D;  /* shared darker shell surface */
+  --sidebar-accent:    #363646;  /* sumiInk5 — inactive bg */
+  --sidebar-foreground: #DCD7BA; /* fujiWhite */
+
+  /* ── Primary (brand accent — crystalBlue) ── */
+  --primary: #7E9CD8;
+  --primary-foreground: #1F1F28;
+  --sidebar-primary: var(--primary);
+
+  /* ── Heatmap levels — Kanagawa green scale ── */
+  /* Darkest levels use sumiInk palette; peak uses springGreen */
+  --heatmap-level-0: #1F232B;  /* sumiInk1 */
+  --heatmap-level-1: #2D4F67;  /* waveBlue2 — same blue base as primary */
+  --heatmap-level-2: #4C7A5C;  /* Dragon tail green */
+  --heatmap-level-3: #98BB6C;  /* springGreen */
+  --heatmap-level-4: #CAD29A;  /* lighter springGreen */
+}
