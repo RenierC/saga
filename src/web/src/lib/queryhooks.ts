@@ -32,7 +32,7 @@ export const queryKeys = {
     ['items', category, status] as const,
   item: (id: string) => ['item', id] as const,
   tags: ['tags'] as const,
-  search: (q: string, category?: Category) => ['search', q, category] as const,
+  search: (q: string, category?: Category, categories?: Category[]) => ['search', q, category, categories?.slice().sort()] as const,
   activityLog: (opts: { itemId?: string; category?: string; eventType?: string; from?: string; to?: string; limit?: number } = {}) =>
     ['activity-log', opts.itemId, opts.category, opts.eventType, opts.from, opts.to, opts.limit] as const,
 }
@@ -91,12 +91,12 @@ export function useTags() {
   })
 }
 
-export function useSearch(q: string, category?: Category) {
+export function useSearch(q: string, category?: Category, categories?: Category[]) {
   const api = useSagaApi()
   return useQuery({
-    queryKey: queryKeys.search(q, category),
+    queryKey: queryKeys.search(q, category, categories),
     queryFn: async () => {
-      const data: SearchResponse = await api.searchItems({ q, ...(category ? { category } : {}) })
+      const data: SearchResponse = await api.searchItems({ q, ...(category ? { category } : {}), ...(categories?.length ? { categories: categories.join(',') } : {}) })
       return data.items
     },
     enabled: q.trim().length > 0,

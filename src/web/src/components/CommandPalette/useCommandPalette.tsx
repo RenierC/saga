@@ -7,9 +7,9 @@
  * remaining subscribers).
  */
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 
-export type CmdMode = 'default' | 'add' | 'jump'
+export type CmdMode = 'default' | 'add'
 
 export interface CmdOpenOptions {
   mode?: CmdMode
@@ -20,6 +20,7 @@ interface CmdContextValue {
   isOpen: boolean
   initialMode: CmdMode
   initialQuery: string
+  initialRevision: number
   openCmdK: (opts?: CmdOpenOptions) => void
   closeCmdK: () => void
 }
@@ -30,23 +31,15 @@ export function CommandPaletteProvider({ children }: { children: React.ReactNode
   const [isOpen, setIsOpen] = useState(false)
   const [initialMode, setInitialMode] = useState<CmdMode>('default')
   const [initialQuery, setInitialQuery] = useState('')
-  // Refs let the open/close functions see the current values without
-  // re-creating themselves on every state change.
-  const isOpenRef = useRef(false)
-  isOpenRef.current = isOpen
+  const [initialRevision, setInitialRevision] = useState(0)
 
   const openCmdK = useCallback((opts?: CmdOpenOptions) => {
     setInitialMode(opts?.mode ?? 'default')
-    // Add mode seeds with "+ " so the user sees the chip and knows
-    // they are in add mode without having to remember the prefix.
-    // Jump mode seeds with "> " for the same reason. Default leaves
-    // the input empty for verb discovery.
+    // Add mode keeps its visible shell selection; Search starts with its query field.
     let seed = opts?.query ?? ''
-    if (!opts?.query) {
-      if (opts?.mode === 'add') seed = '+'
-      else if (opts?.mode === 'jump') seed = '>'
-    }
+    if (!opts?.query && opts?.mode === 'add') seed = '+'
     setInitialQuery(seed)
+    setInitialRevision(revision => revision + 1)
     setIsOpen(true)
   }, [])
 
@@ -57,8 +50,8 @@ export function CommandPaletteProvider({ children }: { children: React.ReactNode
   }, [])
 
   const value = useMemo<CmdContextValue>(
-    () => ({ isOpen, initialMode, initialQuery, openCmdK, closeCmdK }),
-    [isOpen, initialMode, initialQuery, openCmdK, closeCmdK],
+    () => ({ isOpen, initialMode, initialQuery, initialRevision, openCmdK, closeCmdK }),
+    [isOpen, initialMode, initialQuery, initialRevision, openCmdK, closeCmdK],
   )
 
   return <CmdPaletteContext.Provider value={value}>{children}</CmdPaletteContext.Provider>
@@ -74,10 +67,10 @@ export function useCommandPalette(): CmdContextValue {
 
 /**
  * useCommandPaletteShortcuts — wires ⌘K (open) and ⌘N (open in add mode)
- * to the palette, plus esc when open. Mount once near the root.
+ * to the palette. Escape is handled inside the dialog so Manual can return to provider search first.
  */
 export function useCommandPaletteShortcuts() {
-  const { isOpen, openCmdK, closeCmdK } = useCommandPalette()
+  const { isOpen, openCmdK } = useCommandPalette()
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
@@ -85,17 +78,17 @@ export function useCommandPaletteShortcuts() {
       const inField =
         target?.tagName === 'INPUT' ||
         target?.tagName === 'TEXTAREA' ||
+        target?.tagName === 'SELECT' ||
         target?.isContentEditable
 
-      if (isOpen) {
-        if (e.key === 'Escape') {
-          e.preventDefault()
-          closeCmdK()
-        }
-        return
-      }
+      if (isOpen || e.defaultPrevented) return
 
       if (inField) return
+      // Slash and plus are unmodified global entry shortcuts only; never
+      // intercept browser zoom, OS shortcuts, or AltGr input.
+      if (e.ctrlKey || e.metaKey || e.altKey) {
+        if (!((e.metaKey || e.ctrlKey) && !e.altKey && ['k', 'n'].includes(e.key.toLowerCase()))) return
+      }
 
       // ⌘K / Ctrl+K — open
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
@@ -109,7 +102,13 @@ export function useCommandPaletteShortcuts() {
         openCmdK({ mode: 'default' })
         return
       }
-      // ⌘N / Ctrl+N — open in add mode
+      // + opens Add; ignore editable fields and shifted = (which is not +).
+      if (e.key === '+' && !inField) {
+        e.preventDefault()
+        openCmdK({ mode: 'add' })
+        return
+      }
+      // ⌘N / Ctrl+N — open in add mode (compatibility)
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'n') {
         e.preventDefault()
         openCmdK({ mode: 'add' })
@@ -118,7 +117,7 @@ export function useCommandPaletteShortcuts() {
     }
     window.addEventListener('keydown', handler)
     return () => window.removeEventListener('keydown', handler)
-  }, [isOpen, openCmdK, closeCmdK])
+  }, [isOpen, openCmdK])
 }
 
 /**

@@ -186,6 +186,10 @@ export const ExternalIdInputSchema = z.object({
 export const SearchQuerySchema = z.object({
   q: z.string().optional().default(''),
   category: CategoryEnum.optional(),
+  categories: z.string().optional().transform(value => {
+    const normalized = value?.split(',').map(category => category.trim()).filter(Boolean)
+    return normalized?.length ? [...new Set(normalized)] : undefined
+  }).pipe(z.array(CategoryEnum).optional()),
 })
 
 // ─── Resolve query schema ──────────────────────────────────────────────────────

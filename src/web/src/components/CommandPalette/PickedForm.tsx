@@ -7,6 +7,7 @@ import type { CreateItemRequest } from '@/lib/sagaApi'
 import { LocalCoverInput } from '@/components/LocalCoverInput'
 import type { PickedItem, CategoryKey } from './primitives'
 import { detailPath } from '@/lib/utils'
+import { CategoryChips } from './CategoryChips'
 
 interface PickedFormProps {
   picked: PickedItem | null
@@ -16,22 +17,34 @@ interface PickedFormProps {
   onSubmit: (itemId: string, category: CategoryKey) => void
   onCancel: () => void
   onCategoryChange?: (category: CategoryKey) => void
+  idPrefix?: string
 }
 const newToken = () => crypto.randomUUID()
-type Operation = { signature: string; location: string; payload: CreateItemRequest & { submissionToken: string } }
+type Operation = { location: string; payload: CreateItemRequest & { submissionToken: string } }
 
-export function PickedForm({ picked, manual = false, initialManualTitle = '', initialManualCategory = 'movies', onSubmit, onCancel, onCategoryChange }: PickedFormProps) {
+export function PickedForm({ picked, manual = false, initialManualTitle = '', initialManualCategory = 'movies', onSubmit, onCancel, onCategoryChange, idPrefix = manual ? 'manual' : 'picked' }: PickedFormProps) {
+  const titleId = `${idPrefix}-title`; const yearId = `${idPrefix}-year`
   const navigate = useNavigate(); const location = useLocation(); const createItem = useCreateItem()
-  const [category, setCategory] = useState<CategoryKey>((picked?.category ?? initialManualCategory) as CategoryKey)
+  const manualCategory = (picked?.category ?? initialManualCategory) as CategoryKey
+  const [category, setCategory] = useState<CategoryKey>(manualCategory)
   const [title, setTitle] = useState(picked?.title || initialManualTitle)
+  const manualTitleEditedRef = useRef(false)
+  const operationRef = useRef<Operation | null>(null)
+  useEffect(() => {
+    if (manual && !picked && !operationRef.current) setCategory(initialManualCategory)
+  }, [manual, picked, initialManualCategory])
+  useEffect(() => {
+    if (manual && !picked && !manualTitleEditedRef.current && !operationRef.current) setTitle(initialManualTitle)
+  }, [manual, picked, initialManualTitle])
   const [year, setYear] = useState(picked?.year?.toString() ?? '')
   const [status, setStatus] = useState<CreateItemRequest['status']>('watchlist')
+  const [notes, setNotes] = useState('')
   const [cover, setCover] = useState<string | null>(picked?.coverImage || null)
   const [localCover, setLocalCover] = useState<CreateItemRequest['localCover']>(undefined)
   const [coverProcessing, setCoverProcessing] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const operationRef = useRef<Operation | null>(null); const inFlightRef = useRef(false); const retiredRef = useRef(false)
+  const inFlightRef = useRef(false); const retiredRef = useRef(false)
   const locationKey = `${location.pathname}${location.search}`; const initialLocationRef = useRef(locationKey); const currentLocationRef = useRef(locationKey)
   currentLocationRef.current = locationKey
   useEffect(() => { if (locationKey !== initialLocationRef.current) retiredRef.current = true }, [locationKey])
@@ -47,10 +60,9 @@ export function PickedForm({ picked, manual = false, initialManualTitle = '', in
     const parsedYear = year.trim() ? Number(year) : undefined
     if (parsedYear !== undefined && (!Number.isInteger(parsedYear) || parsedYear < 1800 || parsedYear > 2100)) { setError('Enter a year between 1800 and 2100'); return }
     setError(null)
-    const signature = JSON.stringify({ category, title: cleanTitle, year: parsedYear, status, cover, localCover, picked })
-    if (operationRef.current?.signature !== signature) {
+    if (!operationRef.current) {
       const payload: CreateItemRequest & { submissionToken: string } = {
-        category: category as CreateItemRequest['category'], title: cleanTitle, status, notes: '',
+        category: category as CreateItemRequest['category'], title: cleanTitle, status, notes,
         ...(localCover !== undefined ? { localCover } : { coverImage: manual ? cover : cover?.trim() || null }),
         ...(parsedYear != null ? { year: parsedYear } : {}),
         ...(picked?.source && picked.externalId ? { providerIdentity: {
@@ -59,7 +71,7 @@ export function PickedForm({ picked, manual = false, initialManualTitle = '', in
         } } : {}),
         submissionToken: newToken(),
       }
-      operationRef.current = { signature, location: locationKey, payload }
+      operationRef.current = { location: locationKey, payload }
     }
     inFlightRef.current = true; setSubmitting(true)
     try {
@@ -74,14 +86,24 @@ export function PickedForm({ picked, manual = false, initialManualTitle = '', in
     } finally { inFlightRef.current = false; if (!retiredRef.current) setSubmitting(false) }
   }
 
-  return <form className="add-form" onSubmit={submit}>
+  return <form className={`add-form${manual ? ' add-form-manual' : ''}`} onSubmit={submit} onKeyDown={event => {
+    if (manual && event.target instanceof HTMLTextAreaElement && event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
+      event.preventDefault(); event.stopPropagation(); void submit()
+    }
+  }}>
     {picked && <div className="add-form-picked"><div className="picked-info"><div className="add-form-picked-label">Selected · {catLabel}</div><div className="add-form-picked-title">{picked.title}</div>{picked.source && <div className="add-form-picked-sub">{picked.source}</div>}</div></div>}
-    {manual && <fieldset className="manual-category-picker" disabled={submitting || locked}><legend>Category</legend><div className="manual-category-grid">
-      {PRIMARY_CATEGORIES.map(item => <button key={item.key} type="button" className={category === item.key ? 'selected' : ''} aria-pressed={category === item.key} onClick={() => { if (!operationRef.current) { const nextCategory = item.key as CategoryKey; setCategory(nextCategory); onCategoryChange?.(nextCategory) } }}><span>{item.emoji}</span>{item.label}</button>)}
-    </div></fieldset>}
-    <div className="add-field"><label htmlFor="picked-title">Title <span aria-hidden="true">*</span></label><input id="picked-title" value={title} onChange={event => { if (!operationRef.current) setTitle(event.target.value) }} autoFocus required disabled={submitting || locked} /></div>
-    {manual && <div className="manual-metadata-row"><div className="add-field"><label htmlFor="manual-year">Year <span>(optional)</span></label><input id="manual-year" type="number" min="1800" max="2100" value={year} onChange={event => { if (!operationRef.current) setYear(event.target.value) }} disabled={submitting || locked} /></div><div className="add-field"><label htmlFor="manual-status">Status</label><select id="manual-status" value={status} onChange={event => { if (!operationRef.current) setStatus(event.target.value as CreateItemRequest['status']) }} disabled={submitting || locked}><option value="watchlist">Watchlist</option><option value="in_progress">In progress</option><option value="completed">Completed</option><option value="paused">Paused</option><option value="dropped">Dropped</option></select></div></div>}
-    {(manual || picked) && <LocalCoverInput value={cover} disabled={submitting || locked} onProcessing={setCoverProcessing} onChange={(remoteUrl, bytes) => { if (!operationRef.current) { setCover(remoteUrl); setLocalCover(bytes) } }} />}
+    {manual && <CategoryChips mode="manual" value={[category]} disabled={locked || submitting} onChange={categories => {
+      const nextCategory = categories[0]
+      if (nextCategory && !operationRef.current) { setCategory(nextCategory); onCategoryChange?.(nextCategory) }
+    }} />}
+    <div className={manual ? 'manual-form-layout' : 'manual-form-fields'}>
+      <div className="manual-form-fields">
+        <div className="add-field"><label htmlFor={titleId}>Title <span aria-hidden="true">*</span></label><input id={titleId} value={title} onChange={event => { if (!operationRef.current) { manualTitleEditedRef.current = true; setTitle(event.target.value) } }} autoFocus required disabled={submitting || locked} /></div>
+        {manual && <div className="manual-metadata-row"><div className="add-field"><label htmlFor={yearId}>Year <span>(optional)</span></label><input className="manual-year-input" id={yearId} type="number" min="1800" max="2100" value={year} onChange={event => { if (!operationRef.current) setYear(event.target.value) }} disabled={submitting || locked} /></div><div className="add-field"><label htmlFor="manual-status">Status</label><select id="manual-status" value={status} onChange={event => { if (!operationRef.current) setStatus(event.target.value as CreateItemRequest['status']) }} disabled={submitting || locked}><option value="watchlist">Watchlist</option><option value="in_progress">In progress</option><option value="completed">Completed</option><option value="paused">Paused</option><option value="dropped">Dropped</option></select></div></div>}
+        {manual && <div className="manual-notes-field"><label htmlFor={`${idPrefix}-notes`}>Notes <span>(optional)</span></label><textarea id={`${idPrefix}-notes`} value={notes} onChange={event => { if (!operationRef.current) setNotes(event.target.value) }} placeholder="Anything you'd like to remember…" disabled={submitting || locked} /></div>}
+      </div>
+      {(manual || picked) && <LocalCoverInput value={cover} disabled={submitting || locked} presentation={manual ? 'prominent' : 'compact'} onProcessing={setCoverProcessing} onChange={(remoteUrl, bytes) => { if (!operationRef.current) { setCover(remoteUrl); setLocalCover(bytes) } }} />}
+    </div>
     {error && <p className="add-form-error" role="alert">{error}</p>}
     <div className="add-footer"><button type="submit" className="add-submit" disabled={submitting || retiredRef.current || coverProcessing || !title.trim()}>{submitting ? 'Adding…' : error && operationRef.current ? 'Retry' : `Add ${picked ? `to ${catLabel}` : 'to library'}`}</button><button type="button" className="add-cancel" onClick={onCancel} disabled={submitting}>Cancel</button></div>
   </form>

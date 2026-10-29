@@ -214,6 +214,7 @@ export function DataSection() {
 const SHORTCUTS: { keys: string[]; label: string; hint?: string }[] = [
   { keys: ['⌘/Ctrl', 'K'], label: 'Open command palette', hint: 'Search mode' },
   { keys: ['⌘/Ctrl', 'N'], label: 'Open command palette', hint: 'Add mode' },
+  { keys: ['+'], label: 'Open command palette', hint: 'Add mode (outside text fields)' },
   { keys: ['/'], label: 'Open command palette', hint: 'Outside text fields' },
   { keys: ['Esc'], label: 'Close palette or dialog' },
   { keys: ['↑', '↓'], label: 'Move through palette results' },

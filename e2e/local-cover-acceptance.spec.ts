@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { mkdir } from 'node:fs/promises'
+import { mkdir, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 
 const evidenceDir = path.resolve(process.env.SAGA_E2E_CAPTURE_DIR ?? 'test-results/local-cover-acceptance')
@@ -11,16 +11,18 @@ test('manual Add browse/drop, create, reload, replace, and remove local cover', 
       const dialog = document.querySelector<HTMLElement>('.cmd-dialog-box')!
       const scrollCandidate = [dialog, ...dialog.querySelectorAll<HTMLElement>('*')].find(element => ['auto', 'scroll'].includes(getComputedStyle(element).overflowY) && element.scrollHeight > element.clientHeight) ?? dialog.firstElementChild as HTMLElement
       const submit = dialog.querySelector<HTMLElement>('.add-submit')!
-      const close = dialog.querySelector<HTMLElement>('[aria-label="Close Add dialog"]')!
+      const close = dialog.querySelector<HTMLElement>('.manual-back')!
+      const footer = dialog.querySelector<HTMLElement>('.cmd-dialog-footer')!
       const rect = (element: Element) => { const { x, y, width, height, bottom } = element.getBoundingClientRect(); return { x, y, width, height, bottom } }
       return {
         viewport: { width: innerWidth, height: innerHeight },
         dialog: { rect: rect(dialog), maxHeight: getComputedStyle(dialog).maxHeight, overflowY: getComputedStyle(dialog).overflowY },
         scroller: { className: scrollCandidate.className, rect: rect(scrollCandidate), minHeight: getComputedStyle(scrollCandidate).minHeight, overflowY: getComputedStyle(scrollCandidate).overflowY, clientHeight: scrollCandidate.clientHeight, scrollHeight: scrollCandidate.scrollHeight, scrollTop: scrollCandidate.scrollTop },
-        submit: rect(submit), close: rect(close),
+        submit: rect(submit), close: rect(close), footer: rect(footer),
       }
     })
     console.log(`${name} layout ${JSON.stringify(layout)}`)
+    await writeFile(path.join(evidenceDir, `${name}.json`), `${JSON.stringify({ name, ...layout }, null, 2)}\n`)
     return layout
   }
   await mkdir(evidenceDir, { recursive: true })
@@ -47,48 +49,59 @@ test('manual Add browse/drop, create, reload, replace, and remove local cover', 
   await page.goto('/movies')
   const providerRequests: string[] = []
   page.on('request', outgoing => { if (outgoing.url().includes('/resolve')) providerRequests.push(outgoing.url()) })
-  await page.keyboard.press('Control+k')
+  await page.keyboard.press('Control+n')
   const dialog = page.locator('.cmd-dialog-box')
-  const search = page.getByPlaceholder('Type to search, add, or jump…')
-  await search.fill('+')
-  await expect(page.getByRole('tab', { name: 'Manual entry' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Add manually' })).toHaveCount(0)
-  await expect(page.locator('.add-search-categories button')).toHaveCount(5)
+  const search = page.getByPlaceholder('Search providers by title…')
+  await expect(page.getByRole('radiogroup', { name: 'Choose one category' }).getByRole('radio')).toHaveCount(5)
+  await expect(page.getByRole('button', { name: 'Add manually' })).toBeVisible()
   await expect(page.locator('.cmd-input')).toHaveCount(1)
-  const categoryIconMetrics = await page.locator('.add-search-categories button > span').evaluateAll(elements => elements.map(element => ({ text: element.textContent, fontSize: getComputedStyle(element).fontSize, rect: (() => { const box = element.getBoundingClientRect(); return { width: box.width, height: box.height } })() })))
-  const navIconMetrics = await page.locator('.cmd-sidebar-utility-nav .cat-icon, .cmd-sidebar-link .cat-icon').evaluateAll(elements => elements.filter(element => element.getBoundingClientRect().width > 0).map(element => {
-    const container = element.getBoundingClientRect()
-    const icon = element.querySelector('svg')
-    const iconRect = icon?.getBoundingClientRect()
-    return { label: element.parentElement?.textContent?.trim(), container: { width: container.width, height: container.height }, icon: iconRect ? { width: iconRect.width, height: iconRect.height, styleWidth: getComputedStyle(icon!).width, styleHeight: getComputedStyle(icon!).height } : null }
-  }))
-  expect(categoryIconMetrics).toHaveLength(5)
-  console.log(`owner-feedback category icons ${JSON.stringify(categoryIconMetrics)}`)
-  console.log(`owner-feedback sidebar icon metrics ${JSON.stringify(navIconMetrics)}`)
   await page.screenshot({ path: path.join(evidenceDir, 'add-search-desktop-1440x1000.png') })
   await page.setViewportSize({ width: 1280, height: 577 })
-  await page.getByRole('tab', { name: 'Manual entry' }).click()
-  await expect(dialog.getByPlaceholder('Type to search, add, or jump…')).toHaveCount(0)
-  const category = dialog.locator('.manual-category-picker')
-  await expect(category.getByRole('button')).toHaveCount(5)
-  await category.getByRole('button', { name: /Movies/ }).click()
-  await dialog.locator('#picked-title').fill(title)
-  await page.setViewportSize({ width: 1440, height: 1000 })
+  await page.getByRole('button', { name: 'Add manually' }).click()
+  await expect(dialog.getByPlaceholder('Search providers by title…')).toHaveCount(0)
+  const category = dialog.getByRole('radiogroup', { name: 'Category' })
+  await expect(category.getByRole('radio')).toHaveCount(5)
+  await category.getByRole('radio', { name: 'Movies' }).click()
+  await dialog.getByRole('textbox', { name: 'Title', exact: true }).fill(title)
+  const assertManualLayout = async (name: string, minTitleWidth: number) => {
+    const metrics = await dialog.evaluate(root => {
+      const rect = (selector: string) => { const element = root.querySelector<HTMLElement>(selector); if (!element) return null; const { x, y, width, height, right, bottom } = element.getBoundingClientRect(); return { x, y, width, height, right, bottom } }
+      const categories = rect('.category-chips-manual')!
+      const fields = rect('.manual-form-layout > .manual-form-fields')!
+      const cover = rect('.manual-form-layout > .local-cover-field')!
+      const titleField = rect('.manual-form-fields .add-field input')!
+      return { viewport: { width: innerWidth, height: innerHeight, documentWidth: document.documentElement.scrollWidth }, categories, fields, cover, titleField }
+    })
+    expect(metrics.titleField.width, `${name}: readable title input`).toBeGreaterThanOrEqual(minTitleWidth)
+    expect(metrics.categories.bottom, `${name}: categories above form`).toBeLessThanOrEqual(metrics.fields.y + 1)
+    expect(metrics.viewport.documentWidth, `${name}: no horizontal overflow`).toBe(metrics.viewport.width)
+    if (metrics.viewport.width > 600) {
+      expect(metrics.fields.right, `${name}: field column ends before cover`).toBeLessThanOrEqual(metrics.cover.x)
+      expect(metrics.cover.width).toBeGreaterThanOrEqual(150)
+    }
+    console.log(`${name} geometry ${JSON.stringify(metrics)}`)
+    return metrics
+  }
+  await assertManualLayout('manual-desktop-1440x1000', 200)
   await page.screenshot({ path: path.join(evidenceDir, 'add-manual-desktop-1440x1000.png') })
+  await page.setViewportSize({ width: 700, height: 800 })
+  await expect(dialog.getByRole('textbox', { name: 'Title', exact: true })).toBeVisible()
+  await assertManualLayout('manual-intermediate-700x800', 140)
+  await page.screenshot({ path: path.join(evidenceDir, 'manual-intermediate-700x800.png') })
   await page.setViewportSize({ width: 1280, height: 577 })
   await page.evaluate(async () => Promise.all(document.getAnimations().map(animation => animation.finished.catch(() => undefined))))
-  await page.mouse.move(950, 400)
-  await page.mouse.wheel(0, 300)
-  const shortLayout = await captureLayout('manual-1280x577-after-wheel')
+  await dialog.locator('.add-submit').scrollIntoViewIfNeeded()
+  const shortLayout = await captureLayout('manual-1280x577')
   await page.screenshot({ path: path.join(evidenceDir, 'manual-add-desktop-1280x577.png') })
   expect(shortLayout.dialog.rect.bottom).toBeLessThanOrEqual(577)
   expect(shortLayout.submit.y).toBeGreaterThanOrEqual(0)
   expect(shortLayout.submit.bottom).toBeLessThanOrEqual(577)
   expect(shortLayout.close.y).toBeGreaterThanOrEqual(0)
   expect(shortLayout.close.bottom).toBeLessThanOrEqual(577)
+  expect(shortLayout.footer.y - shortLayout.submit.bottom).toBeGreaterThanOrEqual(16)
   await expect(dialog.getByRole('button', { name: 'Add to library' })).toBeInViewport()
-  await expect(dialog.getByRole('button', { name: 'Close Add dialog' })).toBeVisible()
-  const browse = dialog.getByRole('button', { name: 'Browse image' })
+  await expect(dialog.getByRole('button', { name: /Quick add/ })).toBeVisible()
+  const browse = dialog.getByRole('button', { name: 'Choose an image' })
   const chooser = page.waitForEvent('filechooser')
   await browse.click()
   const fileChooser = await chooser
@@ -104,16 +117,16 @@ test('manual Add browse/drop, create, reload, replace, and remove local cover', 
       return { text: node.textContent?.trim(), rect: rect(node), style: { fontSize: style.fontSize, color: style.color, backgroundColor: style.backgroundColor, borderWidth: style.borderWidth, borderStyle: style.borderStyle, borderColor: style.borderColor, textDecorationLine: style.textDecorationLine } }
     }) }
   })
-  const browseControl = coverControls.items.find(item => item.text === 'Browse image')!
+  const replaceControl = coverControls.items.find(item => item.text === 'Replace image')!
   const removeControl = coverControls.items.find(item => item.text === 'Remove cover')!
-  const browseRect = browseControl.rect
+  const replaceRect = replaceControl.rect
   const removeRect = removeControl.rect
   expect(coverControls.flexDirection).toBe('column')
-  expect(browseControl.style.borderWidth).toBe('1px')
-  expect(browseControl.style.borderStyle).toBe('solid')
+  expect(replaceControl.rect.width).toBeGreaterThan(0)
+  expect(removeControl.rect.width).toBeGreaterThan(0)
   expect(removeControl.style.textDecorationLine).toContain('underline')
-  expect(removeRect.y).toBeGreaterThan(browseRect.bottom)
-  console.log(`owner-feedback selected-cover controls ${JSON.stringify(coverControls)}`)
+  expect(removeRect.y).toBeGreaterThan(replaceRect.bottom)
+  console.log(`selected-cover controls ${JSON.stringify(coverControls)}`)
   await page.screenshot({ path: path.join(evidenceDir, 'manual-cover-selected-stacked-controls-1280x577.png') })
   await dialog.getByRole('button', { name: 'Add to library' }).click()
   await expect(page).toHaveURL(/\/movies\/[A-Za-z0-9_-]+$/)
@@ -136,6 +149,8 @@ test('manual Add browse/drop, create, reload, replace, and remove local cover', 
 
   await page.getByRole('button', { name: 'Change cover' }).first().click()
   const pendingPicker = page.getByRole('dialog', { name: 'Change cover' })
+  await expect(pendingPicker.getByRole('button', { name: 'Browse image' })).toBeVisible()
+  await page.screenshot({ path: path.join(evidenceDir, 'art-picker-default-compact-controls-desktop.png') })
   await page.evaluate(() => { (window as unknown as Window & { __coverDecodeGate: { enabled: boolean } }).__coverDecodeGate.enabled = true })
   const pendingChooser = page.waitForEvent('filechooser')
   await pendingPicker.getByRole('button', { name: 'Browse image' }).click()
@@ -186,17 +201,26 @@ test('manual Add browse/drop, create, reload, replace, and remove local cover', 
 
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/movies')
-  await page.keyboard.press('Control+k')
-  await page.getByPlaceholder('Type to search, add, or jump…').fill('+')
-  await page.getByRole('tab', { name: 'Manual entry' }).click()
+  await page.keyboard.press('Control+n')
+  await page.getByRole('button', { name: 'Add manually' }).click()
   const phoneDialog = page.locator('.cmd-dialog-box')
-  await expect(phoneDialog.getByPlaceholder('Type to search, add, or jump…')).toHaveCount(0)
-  await expect(phoneDialog.getByRole('button', { name: 'Close Add dialog' })).toBeVisible()
+  await expect(phoneDialog.getByPlaceholder('Search providers by title…')).toHaveCount(0)
+  await expect(phoneDialog.getByRole('button', { name: /Quick add/ })).toBeVisible()
+  const manualChips = phoneDialog.locator('.category-chips-manual button')
+  const chipGeometry = await manualChips.evaluateAll(elements => elements.map(element => {
+    const rect = element.getBoundingClientRect()
+    return { label: element.textContent?.trim(), y: rect.y, height: rect.height }
+  }))
+  expect(chipGeometry).toHaveLength(5)
+  expect(chipGeometry.every(chip => chip.height >= 44)).toBe(true)
+  expect([...new Set(chipGeometry.map(chip => Math.round(chip.y)))].map(y => chipGeometry.filter(chip => Math.round(chip.y) === y).length)).toEqual([3, 2])
   await page.screenshot({ path: path.join(evidenceDir, 'manual-add-phone-390x844.png') })
+  await writeFile(path.join(evidenceDir, 'manual-add-phone-390x844.json'), `${JSON.stringify({ viewport: { width: 390, height: 844 }, screenshot: path.join(evidenceDir, 'manual-add-phone-390x844.png'), categoryChips: chipGeometry, rowCounts: [3, 2] }, null, 2)}\n`)
   await phoneDialog.getByRole('button', { name: 'Add to library' }).scrollIntoViewIfNeeded()
   await expect(phoneDialog.getByRole('button', { name: 'Add to library' })).toBeInViewport()
-  await expect(phoneDialog.getByRole('button', { name: 'Close Add dialog' })).toBeVisible()
-  await phoneDialog.getByRole('button', { name: 'Close Add dialog' }).click()
+  await expect(phoneDialog.getByRole('button', { name: /Quick add/ })).toBeVisible()
+  await phoneDialog.getByRole('button', { name: 'Quick add' }).click()
+  await expect(phoneDialog.getByPlaceholder('Search providers by title…')).toBeVisible()
 
   expect(providerRequests).toEqual([])
   expect((await request.get(`/api/libraries/demo/items/${itemId}`)).status()).toBe(404)

@@ -79,18 +79,20 @@ export class SearchService {
   /**
    * Search items by title.
    */
-  async search(query: string, category?: Category): Promise<SearchResult[]> {
+  async search(query: string, category?: Category, categories?: Category[]): Promise<SearchResult[]> {
     if (!query.trim()) return []
 
     const searchTerm = query.trim()
     const tokens = this.tokenize(searchTerm)
     const seen = new Map<string, RawSearchResult>()
+    // When both wire forms are supplied, the multi-category scope is authoritative.
+    const categoryScope = categories?.length ? categories : category ? [category] : undefined
 
     // ── FTS5 pass — always runs when there are tokens ───────────────────────
     if (tokens.length) {
       const ftsQuery = this.buildFtsQuery(tokens)
       try {
-        const ftsRows = await searchRepository.ftsSearch(ftsQuery)
+        const ftsRows = await searchRepository.ftsSearch(ftsQuery, categoryScope)
         for (const row of ftsRows) seen.set(row.id, row)
       } catch (e) {
         console.warn('[search] FTS error:', e instanceof Error ? e.message : e)
@@ -103,7 +105,7 @@ export class SearchService {
 
     if (strippedQuery) {
       try {
-        const likeRows: LikeSearchRow[] = await searchRepository.likeSearch(strippedQuery)
+        const likeRows: LikeSearchRow[] = await searchRepository.likeSearch(strippedQuery, categoryScope)
         for (const row of likeRows) {
           if (seen.has(row.id)) continue
           // LIKE results: position-based scoring offset to always rank below FTS
@@ -127,14 +129,10 @@ export class SearchService {
     }
 
     // Merge, sort, strip internal score, limit 20
-    let results = Array.from(seen.values())
+    return Array.from(seen.values())
       .sort((a, b) => a._score - b._score)
       .slice(0, 20)
       .map(({ _score: _s, ...rest }) => rest)
-
-    if (category) results = results.filter(r => r.category === category)
-
-    return results
   }
 }
 

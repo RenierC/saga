@@ -105,16 +105,16 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.12);
+  background: color-mix(in oklch, var(--foreground) 34%, var(--background));
   border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.22);
+  background: color-mix(in oklch, var(--foreground) 48%, var(--background));
 }
 
 /* Custom scrollbar — Firefox */
 * {
   scrollbar-width: thin;
-  scrollbar-color: rgba(255, 255, 255, 0.12) transparent;
+  scrollbar-color: color-mix(in oklch, var(--foreground) 34%, var(--background)) transparent;
 }

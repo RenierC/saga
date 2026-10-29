@@ -108,11 +108,11 @@ export const searchRoute = new Hono()
   .get('/search', zValidator('query', SearchQuerySchema, (result, c) => {
     if (!result.success) return c.json(validationError(z.flattenError(result.error)), 400)
   }), async (c) => {
-    const { q, category } = c.req.valid('query')
+    const { q, category, categories } = c.req.valid('query')
     // Handler trims the query string — absent/blank q already defaults to ''
     if (!q?.trim()) return c.json({ items: [] }, 200)
 
-    const items = await searchService.search(q.trim(), category)
+    const items = await searchService.search(q.trim(), category, categories)
     return c.json({ items }, 200)
   })
 

@@ -1,23 +1,23 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { render, screen } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
-import { PrefixChip } from './primitives-ui'
+import { ResultRow } from './primitives-ui'
 
-describe('PrefixChip', () => {
-  it('labels the add prefix without exposing the raw plus glyph', () => {
-    render(<PrefixChip prefix="+" onClear={vi.fn()} />)
+const hit = {
+  id: 'series-1', category: 'series' as const, title: 'The Good Place', year: 2016,
+  coverImage: 'https://images.test/good-place.jpg', subtitle: 'Comedy',
+}
 
-    expect(screen.getByText('Add')).toBeInTheDocument()
-    expect(screen.queryByText('+')).not.toBeInTheDocument()
+describe('library search result presentation', () => {
+  it('shows structured category, year, status and rating once without Search membership badge', () => {
+    render(<ResultRow ri={0} hit={{ ...hit, status: 'watchlist' }} selected={false} libraryMatch={{ status: 'watchlist', rating: 8 }} onClick={() => {}} onMouseEnter={() => {}} />)
+    expect(screen.getByText('Series · 2016 · Comedy · Watchlist · ★ 8/10')).toBeInTheDocument()
+    expect(screen.queryByText('✓ Added')).not.toBeInTheDocument()
+    expect(screen.getByRole('presentation')).toHaveAttribute('src', hit.coverImage)
   })
-
-  it('preserves jump prefix state and clear keyboard behavior', async () => {
-    const user = userEvent.setup()
-    const onClear = vi.fn()
-    render(<PrefixChip prefix=">" onClear={onClear} />)
-
-    expect(screen.getByText('>')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Clear prefix' }))
-    expect(onClear).toHaveBeenCalledOnce()
+  it('keeps the Added membership context for provider duplicates', () => {
+    render(<ResultRow hit={hit} selected={false} showAdded libraryMatch={{ rating: 8, status: 'in_progress' }} onClick={() => {}} onMouseEnter={() => {}} />)
+    const meta = screen.getByText((_content, element) => element?.classList.contains('result-sub') === true)
+    expect(meta).toHaveTextContent('Series · 2016 · Comedy · In progress · ★ 8/10')
+    expect(screen.getByText('✓ Added')).toBeInTheDocument()
   })
 })

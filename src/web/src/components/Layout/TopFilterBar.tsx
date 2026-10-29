@@ -8,6 +8,7 @@ import { STATUS_OPTIONS, SORT_OPTIONS } from '@/lib/categories'
 import { Link } from 'react-router-dom'
 import { LibraryModeIndicator } from '@/components/LibraryControls'
 import { useLibrarySession } from '@/lib/LibrarySession'
+import { Kbd, ShortcutTooltip, platformModifier } from '@/components/ui/shortcut-tooltip'
 
 interface TopFilterBarProps {
   activeCategory: string
@@ -24,6 +25,7 @@ export function TopFilterBar({ activeCategory, itemCount, hidden, onMenuToggle, 
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false)
   const { openCmdK } = useCommandPalette()
   const { library } = useLibrarySession()
+  const modifier = platformModifier()
 
   const statusParam = searchParams.get('status') || ''
   const sortParam = (searchParams.get('sort') as 'createdAt' | 'rating' | 'title') || 'createdAt'
@@ -106,20 +108,16 @@ export function TopFilterBar({ activeCategory, itemCount, hidden, onMenuToggle, 
               <option key={opt.value} value={opt.value}>{opt.label}</option>
             ))}
           </select>
-          <button
-            className="cmd-topfilter-icon-btn"
-            title="Search (⌘K)"
-            onClick={() => openCmdK({ mode: 'default' })}
-          >
-            <Search size={14} />
-          </button>
-          <button
-            className="cmd-topfilter-icon-btn"
-            title="Add item (⌘K then +)"
-            onClick={() => openCmdK({ mode: 'add' })}
-          >
-            <Plus size={14} />
-          </button>
+          <ShortcutTooltip label="Search your library" shortcut={<><Kbd>{modifier}</Kbd><Kbd>K</Kbd><span>or</span><Kbd>/</Kbd></>}>
+            <button type="button" className="cmd-topfilter-icon-btn" aria-label="Search your library" onClick={() => openCmdK({ mode: 'default' })}>
+              <Search size={14} aria-hidden="true" />
+            </button>
+          </ShortcutTooltip>
+          <ShortcutTooltip label="Quick add" shortcut={<><Kbd>{modifier}</Kbd><Kbd>N</Kbd><span>or</span><Kbd>+</Kbd></>}>
+            <button type="button" className="cmd-topfilter-icon-btn" aria-label="Quick add" onClick={() => openCmdK({ mode: 'add' })}>
+              <Plus size={14} aria-hidden="true" />
+            </button>
+          </ShortcutTooltip>
         </div>
         </>}
       </div>

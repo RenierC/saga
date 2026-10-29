@@ -5,12 +5,12 @@ import { CommandPaletteProvider, useCommandPalette } from './useCommandPalette'
 import { CommandPalette } from './CommandPalette'
 
 const mocks = vi.hoisted(() => ({
-  mutateAsync: vi.fn(), resolveExternal: vi.fn(), navigate: vi.fn(), selected: vi.fn(), layout: vi.fn(),
+  mutateAsync: vi.fn(), resolveExternal: vi.fn(), navigate: vi.fn(), selected: vi.fn(), layout: vi.fn(), search: vi.fn(), allItems: [] as any[],
 }))
 vi.mock('@/lib/queryhooks', () => ({
   useCreateItem: () => ({ mutateAsync: mocks.mutateAsync }),
-  useAllItems: () => ({ data: [] }),
-  useSearch: () => ({ data: [] }),
+  useAllItems: () => ({ data: mocks.allItems }),
+  useSearch: (...args: unknown[]) => { mocks.search(...args); return { data: [] } },
 }))
 vi.mock('@/lib/libraryRuntime', () => ({ useSagaApi: () => ({ resolveExternal: mocks.resolveExternal }) }))
 vi.mock('@/lib/HubContext', () => ({ useHub: () => ({ setSelectedItemId: mocks.selected, setDetailLayout: mocks.layout }) }))
@@ -28,7 +28,7 @@ vi.mock('@/components/ui/command', () => ({ CommandDialog: ({ children, open }: 
 
 function Controls() {
   const { openCmdK, closeCmdK } = useCommandPalette()
-  return <><button onClick={() => openCmdK({ mode: 'add' })}>Open add</button><button onClick={closeCmdK}>Close palette</button></>
+  return <><button onClick={() => openCmdK({ mode: 'add' })}>Open add</button><button onClick={() => openCmdK()}>Open search</button><button onClick={closeCmdK}>Close palette</button></>
 }
 function renderPalette() {
   return render(<MemoryRouter><CommandPaletteProvider><Controls /><CommandPalette /></CommandPaletteProvider></MemoryRouter>)
@@ -41,56 +41,189 @@ function deferred<T>() {
 }
 const response = (results: any[] = [], outcomes: any[] = []) => ({ results, outcomes })
 const hit = { source: 'omdb', externalId: 'tt123', category: 'movies', title: 'Dune', year: 2021, coverImage: 'https://img/dune.jpg', canonicalUrl: 'https://example/dune' }
+const titleInput = () => screen.getByPlaceholderText(/Search/)
+const categoryRadio = (label: RegExp) => screen.getByRole('radio', { name: label })
 
 beforeEach(() => {
+  Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { configurable: true, value: vi.fn() })
+  localStorage.clear()
   mocks.mutateAsync.mockReset().mockResolvedValue({ item: { id: 'created-id' } })
   mocks.resolveExternal.mockReset().mockResolvedValue(response([hit]))
-  mocks.navigate.mockReset(); mocks.selected.mockReset(); mocks.layout.mockReset()
+  mocks.navigate.mockReset(); mocks.selected.mockReset(); mocks.layout.mockReset(); mocks.search.mockReset(); mocks.allItems = []
 })
 
-describe('CommandPalette lifecycle', () => {
-  it('keeps one provider search input and removes it entirely in Manual entry', () => {
+describe('CommandPalette Search and Add flows', () => {
+  it('collapses only idle Quick Add while keeping Manual, errors, and valid-empty feedback visible', async () => {
     renderPalette(); fireEvent.click(screen.getByText('Open add'))
-    expect(screen.getAllByPlaceholderText(/Type to search/)).toHaveLength(1)
-    expect(screen.getAllByRole('tab', { name: 'Manual entry' })).toHaveLength(1)
-    expect(screen.queryByText('Add manually', { selector: '.add-flow-heading' })).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('tab', { name: 'Manual entry' }))
-    expect(screen.queryByPlaceholderText(/Type to search/)).not.toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: 'Manual entry' })).toHaveAttribute('aria-selected', 'true')
-    expect(screen.getByRole('tab', { name: 'Search providers' })).toBeInTheDocument()
+    const body = document.getElementById('palette-panel-add')!
+    const footer = document.querySelector('.cmd-dialog-footer')!
+    expect(body).not.toBeVisible()
+    expect(screen.getByRole('button', { name: /Add manually/ })).toBeVisible()
+    expect(footer).toHaveTextContent('Esc close palette')
+
+    mocks.resolveExternal.mockResolvedValueOnce(response([], [{ category: 'movies', status: 'success' }]))
+    fireEvent.change(titleInput(), { target: { value: 'missing title' } })
+    await waitFor(() => expect(screen.getByText(/No matches found/)).toBeInTheDocument())
+    expect(body).toBeVisible()
+    expect(screen.getByRole('button', { name: /Add manually/ })).toBeVisible()
+    expect(footer).toHaveTextContent('Esc close palette')
   })
 
-  it('carries resolver title into manual entry and preserves a locked category', async () => {
+  it('switches Search/Add from the visible shell and preserves each query', () => {
+    renderPalette(); fireEvent.click(screen.getByText('Open search'))
+    fireEvent.change(titleInput(), { target: { value: 'library query' } })
+    fireEvent.click(screen.getByRole('tab', { name: 'Add' }))
+    fireEvent.change(titleInput(), { target: { value: 'provider query' } })
+    fireEvent.click(screen.getByRole('tab', { name: 'Search' }))
+    expect(titleInput()).toHaveValue('library query')
+    fireEvent.click(screen.getByRole('tab', { name: 'Add' }))
+    expect(titleInput()).toHaveValue('provider query')
+  })
+
+  it('shows library category filters under Search and keeps query while multi-selecting and resetting', () => {
+    renderPalette(); fireEvent.click(screen.getByText('Open search'))
+    expect(screen.getByRole('group', { name: 'Filter library categories' })).toBeInTheDocument()
+    fireEvent.change(titleInput(), { target: { value: 'Dune' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Movies' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Books' }))
+    expect(titleInput()).toHaveValue('Dune')
+    expect(mocks.search).toHaveBeenLastCalledWith('Dune', undefined, ['movies', 'books'])
+    fireEvent.click(screen.getByRole('button', { name: 'All' }))
+    expect(titleInput()).toHaveValue('Dune')
+    expect(mocks.search).toHaveBeenLastCalledWith('Dune', undefined, undefined)
+  })
+
+  it('uses default Movies, then searches the newly selected Add category after two characters', async () => {
     renderPalette(); fireEvent.click(screen.getByText('Open add'))
-    const input = screen.getByPlaceholderText(/Type to search/)
-    fireEvent.change(input, { target: { value: 'm' } })
-    fireEvent.click(screen.getByRole('button', { name: /Movies/ }))
-    fireEvent.change(input, { target: { value: ' dune' } })
+    fireEvent.change(titleInput(), { target: { value: 'dune' } })
+    await waitFor(() => expect(mocks.resolveExternal).toHaveBeenCalledWith({ q: 'dune', category: 'movies' }, expect.any(AbortSignal)))
+
+    mocks.resolveExternal.mockClear()
+    fireEvent.click(screen.getByRole('button', { name: /Add manually/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Quick add/ }))
+    fireEvent.click(screen.getByText('Open add'))
+    fireEvent.click(categoryRadio(/Books/))
+    fireEvent.change(titleInput(), { target: { value: 'b' } })
+    await act(async () => new Promise(resolve => setTimeout(resolve, 250)))
+    expect(mocks.resolveExternal).not.toHaveBeenCalled()
+    fireEvent.change(titleInput(), { target: { value: 'book' } })
+    await waitFor(() => expect(mocks.resolveExternal).toHaveBeenCalledWith({ q: 'book', category: 'books' }, expect.any(AbortSignal)))
+  })
+
+  it('keeps Search and Add queries independent and never searches providers from Manual', async () => {
+    renderPalette(); fireEvent.click(screen.getByText('Open search'))
+    fireEvent.change(titleInput(), { target: { value: 'library title' } })
+    fireEvent.click(screen.getByText('Open add'))
+    fireEvent.change(titleInput(), { target: { value: 'manual title' } })
+    fireEvent.click(screen.getByRole('button', { name: /Add manually/ }))
+    expect(screen.getByTestId('picked-form')).toHaveAttribute('data-title', 'manual title')
+    await act(async () => new Promise(resolve => setTimeout(resolve, 250)))
+    expect(mocks.resolveExternal).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: /Quick add/ }))
+    expect(titleInput()).toHaveValue('manual title')
+    fireEvent.click(screen.getByRole('tab', { name: 'Search' }))
+    expect(titleInput()).toHaveValue('library title')
+  })
+
+  it('does not route Enter from native mode controls to a loaded selected result', async () => {
+    renderPalette(); fireEvent.click(screen.getByText('Open add'))
+    fireEvent.click(categoryRadio(/Movies/)); fireEvent.change(titleInput(), { target: { value: 'dune' } })
     await waitFor(() => expect(screen.getByText('Dune')).toBeInTheDocument())
-    fireEvent.click(screen.getByRole('tab', { name: 'Manual entry' }))
-    const form = screen.getByTestId('picked-form')
-    expect(form).toHaveAttribute('data-manual', 'true')
-    expect(form).toHaveAttribute('data-title', 'dune')
-    expect(form).toHaveAttribute('data-category', 'movies')
+    const addMode = screen.getByRole('tab', { name: 'Add' })
+    addMode.focus()
+    fireEvent.keyDown(addMode, { key: 'Enter' })
+    expect(mocks.mutateAsync).not.toHaveBeenCalled()
+    expect(screen.getByText('Dune')).toBeInTheDocument()
+    expect(screen.getByRole('tablist', { name: 'Palette mode' })).toBeInTheDocument()
   })
 
-  it('preserves manual title and selected category when switching tabs', async () => {
+  it('retains title-input arrow and Enter shortcuts for the selected provider result', async () => {
     renderPalette(); fireEvent.click(screen.getByText('Open add'))
-    fireEvent.change(screen.getByPlaceholderText(/Type to search/), { target: { value: ' dune' } })
-    fireEvent.click(screen.getByRole('tab', { name: 'Manual entry' }))
-    expect(screen.getByTestId('picked-form')).toHaveAttribute('data-title', 'dune')
-    fireEvent.click(screen.getByRole('button', { name: 'Set form category' }))
-    fireEvent.click(screen.getByRole('tab', { name: 'Search providers' }))
-    expect(screen.getByPlaceholderText(/Type to search/)).toHaveValue('dune')
-    expect(screen.getByRole('button', { name: /Books/ })).toHaveAttribute('aria-pressed', 'true')
-    fireEvent.click(screen.getByRole('tab', { name: 'Manual entry' }))
-    expect(screen.getByTestId('picked-form')).toHaveAttribute('data-title', 'dune')
-    expect(screen.getByTestId('picked-form')).toHaveAttribute('data-category', 'books')
+    fireEvent.click(categoryRadio(/Movies/)); fireEvent.change(titleInput(), { target: { value: 'dune' } })
+    await waitFor(() => expect(screen.getByText('Dune')).toBeInTheDocument())
+    const input = titleInput()
+    input.focus()
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    await waitFor(() => expect(mocks.mutateAsync).toHaveBeenCalledOnce())
+    expect(mocks.mutateAsync.mock.calls[0][0]).toMatchObject({ title: 'Dune', category: 'movies' })
+  })
+
+  it('moves the single-choice Add category with keyboard arrow keys', () => {
+    renderPalette(); fireEvent.click(screen.getByText('Open add'))
+    const movies = categoryRadio(/Movies/)
+    movies.focus()
+    fireEvent.keyDown(movies, { key: 'ArrowRight' })
+    expect(categoryRadio(/Books/)).toHaveAttribute('aria-checked', 'true')
+    expect(categoryRadio(/Movies/)).toHaveAttribute('aria-checked', 'false')
+    expect(document.activeElement).toBe(categoryRadio(/Books/))
+  })
+
+  it('keeps roving tab focus after scheduled work settles and associates Add in both subviews', async () => {
+    renderPalette(); fireEvent.click(screen.getByText('Open add'))
+    const provider = screen.getByRole('tab', { name: 'Add' })
+    const searchTab = screen.getByRole('tab', { name: 'Search' })
+    expect(provider).toHaveAttribute('aria-controls', 'palette-panel-add')
+    expect(document.getElementById('palette-panel-add')).toHaveAttribute('hidden')
+    await act(async () => new Promise<void>(resolve => requestAnimationFrame(() => resolve())))
+    provider.focus(); fireEvent.keyDown(provider, { key: 'Home' })
+    await act(async () => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
+    expect(searchTab).toHaveFocus()
+    expect(searchTab).toHaveAttribute('aria-selected', 'true')
+    expect(provider).toHaveAttribute('aria-selected', 'false')
+    fireEvent.keyDown(searchTab, { key: 'End' })
+    await act(async () => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
+    expect(provider).toHaveFocus()
+    expect(provider).toHaveAttribute('aria-selected', 'true')
+    expect(searchTab).toHaveAttribute('aria-selected', 'false')
+    fireEvent.keyDown(provider, { key: 'ArrowLeft' })
+    await act(async () => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
+    expect(searchTab).toHaveFocus()
+    expect(searchTab).toHaveAttribute('tabindex', '0')
+    expect(provider).toHaveAttribute('tabindex', '-1')
+    fireEvent.keyDown(searchTab, { key: 'ArrowRight' })
+    await act(async () => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
+    expect(provider).toHaveFocus()
+    expect(provider).toHaveAttribute('tabindex', '0')
+    expect(searchTab).toHaveAttribute('tabindex', '-1')
+    fireEvent.click(screen.getByRole('button', { name: /Add manually/ }))
+    expect(provider).toHaveAttribute('aria-controls', 'palette-panel-add')
+    expect(screen.getByRole('tabpanel', { name: 'Add' })).toHaveAttribute('id', 'palette-panel-add')
+    expect(screen.getByRole('tabpanel', { name: 'Add' })).toBeVisible()
+    expect(mocks.mutateAsync).not.toHaveBeenCalled()
+  })
+
+  it('announces the keyboard-selected result without changing native result buttons', async () => {
+    renderPalette(); fireEvent.click(screen.getByText('Open add'))
+    fireEvent.click(categoryRadio(/Movies/)); fireEvent.change(titleInput(), { target: { value: 'dune' } })
+    await waitFor(() => expect(screen.getByRole('button', { name: /Dune/ })).toBeInTheDocument())
+    const result = screen.getByRole('button', { name: /Dune/ })
+    expect(result).not.toHaveAttribute('role', 'option')
+    fireEvent.keyDown(titleInput(), { key: 'ArrowDown' })
+    expect(await screen.findByRole('status', { name: 'Selected result' })).toHaveTextContent('Dune')
+    expect(result).toHaveAccessibleName(/Dune/)
+  })
+
+  it('manual draft category changes remain selected and Escape exits Manual before closing', () => {
+    renderPalette(); fireEvent.click(screen.getByText('Open add'))
+    fireEvent.click(screen.getByRole('button', { name: /Add manually/ }))
+    expect(screen.getByTestId('picked-form')).toHaveAttribute('data-category', 'movies')
+    fireEvent.click(screen.getByText('Set form category'))
+    fireEvent.keyDown(screen.getByTestId('picked-form'), { key: 'Escape' })
+    expect(screen.getByRole('tab', { name: 'Add' })).toHaveAttribute('aria-selected', 'true')
+  })
+
+  it('switching to Search leaves the palette open and preserves Add category preference', () => {
+    renderPalette(); fireEvent.click(screen.getByText('Open add'))
+    fireEvent.click(categoryRadio(/Series/))
+    fireEvent.click(screen.getByRole('tab', { name: 'Search' }))
+    expect(screen.getByRole('group', { name: 'Filter library categories' })).toBeInTheDocument()
+    expect(screen.getByText('Close palette')).toBeInTheDocument()
   })
 
   it('submits the selected provider identity exactly once with empty notes', async () => {
     renderPalette(); fireEvent.click(screen.getByText('Open add'))
-    fireEvent.change(screen.getByPlaceholderText(/Type to search/), { target: { value: ' dune' } })
+    fireEvent.click(categoryRadio(/Movies/)); fireEvent.change(titleInput(), { target: { value: 'dune' } })
     await waitFor(() => expect(screen.getByText('Dune')).toBeInTheDocument())
     fireEvent.click(screen.getByText('Dune'))
     await waitFor(() => expect(mocks.mutateAsync).toHaveBeenCalledOnce())
@@ -101,23 +234,33 @@ describe('CommandPalette lifecycle', () => {
     expect(mocks.selected).toHaveBeenCalledWith('created-id')
   })
 
-  it('blocks duplicate activation while create is pending', async () => {
+  it('opens an Add result already in the library instead of creating a duplicate', async () => {
+    mocks.allItems = [{ id: 'already-added', category: 'movies', title: 'Dune', rating: null, status: 'watchlist' }]
+    renderPalette(); fireEvent.click(screen.getByText('Open add')); fireEvent.click(categoryRadio(/Movies/))
+    fireEvent.change(titleInput(), { target: { value: 'dune' } })
+    await waitFor(() => expect(screen.getByText('Dune')).toBeInTheDocument())
+    expect(screen.getByText('✓ Added')).toBeInTheDocument()
+    fireEvent.click(screen.getByText('Dune'))
+    expect(mocks.mutateAsync).not.toHaveBeenCalled()
+    expect(mocks.selected).toHaveBeenCalledWith('already-added')
+  })
+
+  it('blocks duplicate activation while create is pending and ignores completion after close', async () => {
     const pending = deferred<any>(); mocks.mutateAsync.mockReturnValue(pending.promise)
-    renderPalette(); fireEvent.click(screen.getByText('Open add'))
-    fireEvent.change(screen.getByPlaceholderText(/Type to search/), { target: { value: ' dune' } })
+    renderPalette(); fireEvent.click(screen.getByText('Open add')); fireEvent.click(categoryRadio(/Movies/))
+    fireEvent.change(titleInput(), { target: { value: 'dune' } })
     await waitFor(() => expect(screen.getByText('Dune')).toBeInTheDocument())
     fireEvent.click(screen.getByText('Dune')); fireEvent.click(screen.getByText('Dune'))
     expect(mocks.mutateAsync).toHaveBeenCalledOnce()
     fireEvent.click(screen.getByText('Close palette'))
     await act(async () => pending.resolve({ item: { id: 'created-id' } }))
-    expect(mocks.selected).not.toHaveBeenCalled()
-    expect(mocks.navigate).not.toHaveBeenCalled()
+    expect(mocks.selected).not.toHaveBeenCalled(); expect(mocks.navigate).not.toHaveBeenCalled()
   })
 
-  it('retries an uncertain quick-add with the exact captured payload and token', async () => {
+  it('retries uncertain quick-add with the exact captured payload and token', async () => {
     mocks.mutateAsync.mockRejectedValueOnce(new Error('response lost')).mockResolvedValueOnce({ item: { id: 'created-id' } })
-    renderPalette(); fireEvent.click(screen.getByText('Open add'))
-    fireEvent.change(screen.getByPlaceholderText(/Type to search/), { target: { value: ' dune' } })
+    renderPalette(); fireEvent.click(screen.getByText('Open add')); fireEvent.click(categoryRadio(/Movies/))
+    fireEvent.change(titleInput(), { target: { value: 'dune' } })
     await waitFor(() => expect(screen.getByText('Dune')).toBeInTheDocument())
     fireEvent.click(screen.getByText('Dune'))
     await waitFor(() => expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument())
@@ -127,57 +270,48 @@ describe('CommandPalette lifecycle', () => {
     expect(mocks.mutateAsync.mock.calls[1][0].submissionToken).toBeTruthy()
   })
 
-  it('clears a quick-add operation on a fresh deliberate open', async () => {
-    mocks.mutateAsync.mockRejectedValueOnce(new Error('uncertain')).mockResolvedValueOnce({ item: { id: 'created-id' } })
-    renderPalette(); fireEvent.click(screen.getByText('Open add'))
-    fireEvent.change(screen.getByPlaceholderText(/Type to search/), { target: { value: ' dune' } })
-    await waitFor(() => expect(screen.getByText('Dune')).toBeInTheDocument())
-    fireEvent.click(screen.getByText('Dune'))
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument())
-    fireEvent.click(screen.getByText('Close palette')); fireEvent.click(screen.getByText('Open add'))
-    fireEvent.change(screen.getByPlaceholderText(/Type to search/), { target: { value: ' dune' } })
-    await waitFor(() => expect(screen.getByText('Dune')).toBeInTheDocument())
-    fireEvent.click(screen.getByText('Dune'))
-    await waitFor(() => expect(mocks.mutateAsync).toHaveBeenCalledTimes(2))
-    expect(mocks.mutateAsync.mock.calls[1][0].submissionToken).not.toBe(mocks.mutateAsync.mock.calls[0][0].submissionToken)
-  })
-
-  it('shows resolver partial and empty/unavailable outcomes without hiding manual fallback', async () => {
-    mocks.resolveExternal.mockResolvedValueOnce(response([], [{ category: 'anime', status: 'success' }, { category: 'movies', status: 'unavailable', message: 'offline' }]))
-    renderPalette(); fireEvent.click(screen.getByText('Open add'))
-    fireEvent.change(screen.getByPlaceholderText(/Type to search/), { target: { value: ' dune' } })
+  it('retains transient resolver errors and valid empty-result feedback with Manual available', async () => {
+    mocks.resolveExternal.mockResolvedValueOnce(response([], [{ category: 'movies', status: 'unavailable', message: 'offline' }]))
+    renderPalette(); fireEvent.click(screen.getByText('Open add')); fireEvent.click(categoryRadio(/Movies/))
+    fireEvent.change(titleInput(), { target: { value: 'dune' } })
     await waitFor(() => expect(screen.getByText(/providers are unavailable/i)).toBeInTheDocument())
-    expect(screen.queryByRole('button', { name: 'Add manually' })).not.toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: 'Manual entry' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Add manually/ })).toBeInTheDocument()
   })
 
-  it('distinguishes a successful empty search from unavailable providers', async () => {
-    mocks.resolveExternal.mockResolvedValueOnce(response([], [{ category: 'movies', status: 'success' }]))
-    renderPalette(); fireEvent.click(screen.getByText('Open add'))
-    fireEvent.change(screen.getByPlaceholderText(/Type to search/), { target: { value: ' dune' } })
-    await waitFor(() => expect(screen.getByText(/No matches found/i)).toBeInTheDocument())
-    expect(screen.queryByRole('button', { name: 'Add manually' })).not.toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: 'Manual entry' })).toBeInTheDocument()
-    expect(screen.queryByText(/unavailable/i)).not.toBeInTheDocument()
-  })
-
-  it('ignores a deferred resolver rejection after closing the palette', async () => {
-    const stale = deferred<any>(); mocks.resolveExternal.mockReturnValueOnce(stale.promise)
-    renderPalette(); fireEvent.click(screen.getByText('Open add'))
-    fireEvent.change(screen.getByPlaceholderText(/Type to search/), { target: { value: ' dune' } })
+  it('aborts the old category request when the selected Add category changes', async () => {
+    const stale = deferred<any>()
+    mocks.resolveExternal.mockReturnValueOnce(stale.promise).mockResolvedValueOnce(response([{ ...hit, title: 'Books result' }]))
+    renderPalette(); fireEvent.click(screen.getByText('Open add')); fireEvent.click(categoryRadio(/Movies/))
+    fireEvent.change(titleInput(), { target: { value: 'dune' } })
     await waitFor(() => expect(mocks.resolveExternal).toHaveBeenCalledOnce())
-    fireEvent.click(screen.getByText('Close palette'))
-    await act(async () => stale.reject(new Error('late provider failure')))
-    fireEvent.click(screen.getByText('Open add'))
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-    expect(screen.queryByText(/late provider failure/)).not.toBeInTheDocument()
+    const movieSignal = mocks.resolveExternal.mock.calls[0][1] as AbortSignal
+    fireEvent.click(categoryRadio(/Books/))
+    await waitFor(() => expect(mocks.resolveExternal).toHaveBeenCalledTimes(2))
+    expect(movieSignal.aborted).toBe(true)
+    expect(await screen.findByText('Books result')).toBeInTheDocument()
+    await act(async () => stale.resolve(response([{ ...hit, title: 'Stale movie result' }])) )
+    expect(screen.queryByText('Stale movie result')).not.toBeInTheDocument()
+    expect(screen.getByText('Books result')).toBeInTheDocument()
   })
 
-  it('ignores a stale deferred resolver response after changing to a short query', async () => {
+  it('aborts pending provider work and discards late results when entering Manual', async () => {
+    const pending = deferred<any>()
+    mocks.resolveExternal.mockReturnValueOnce(pending.promise)
+    renderPalette(); fireEvent.click(screen.getByText('Open add')); fireEvent.click(categoryRadio(/Books/))
+    fireEvent.change(titleInput(), { target: { value: 'atlas' } })
+    await waitFor(() => expect(mocks.resolveExternal).toHaveBeenCalledOnce())
+    const signal = mocks.resolveExternal.mock.calls[0][1] as AbortSignal
+    fireEvent.click(screen.getByRole('button', { name: /Add manually/ }))
+    expect(signal.aborted).toBe(true)
+    await act(async () => pending.resolve(response([{ ...hit, title: 'Late provider result' }])))
+    expect(screen.queryByText('Late provider result')).not.toBeInTheDocument()
+    expect(screen.getByRole('tabpanel', { name: 'Add' })).toBeVisible()
+  })
+
+  it('ignores stale resolver responses after query changes', async () => {
     const stale = deferred<any>(); mocks.resolveExternal.mockReturnValueOnce(stale.promise)
-    renderPalette(); fireEvent.click(screen.getByText('Open add'))
-    const input = screen.getByPlaceholderText(/Type to search/)
-    fireEvent.change(input, { target: { value: ' dune' } })
+    renderPalette(); fireEvent.click(screen.getByText('Open add')); fireEvent.click(categoryRadio(/Movies/))
+    const input = titleInput(); fireEvent.change(input, { target: { value: 'dune' } })
     await waitFor(() => expect(mocks.resolveExternal).toHaveBeenCalledOnce())
     fireEvent.change(input, { target: { value: 'd' } })
     await act(async () => stale.resolve(response([hit], [{ category: 'movies', status: 'success' }])))

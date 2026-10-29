@@ -11,6 +11,38 @@ const bytes = { mimeType: 'image/webp' as const, dataBase64: 'd2VicA==' }
 beforeEach(() => { mock.normalize.mockReset().mockResolvedValue(bytes) })
 
 describe('LocalCoverInput', () => {
+  it('renders a prominent full-aspect-ratio upload surface without changing the compact default', () => {
+    const { container, rerender } = render(<LocalCoverInput value={null} onChange={vi.fn()} presentation="prominent" />)
+    expect(screen.getByRole('button', { name: /Choose an image/ })).toBeInTheDocument()
+    expect(container.querySelector('.local-cover-picker-prominent')).toBeInTheDocument()
+    expect(screen.getByLabelText('Cover image URL')).toBeInTheDocument()
+    rerender(<LocalCoverInput value={null} onChange={vi.fn()} />)
+    expect(screen.getByRole('button', { name: 'Browse image' })).toBeInTheDocument()
+    expect(container.querySelector('.local-cover-picker-prominent')).not.toBeInTheDocument()
+  })
+
+  it('uses the same image normalization path for prominent chooser uploads', async () => {
+    const onChange = vi.fn()
+    render(<LocalCoverInput value={null} onChange={onChange} presentation="prominent" />)
+    fireEvent.change(document.querySelector('input[type=file]')!, { target: { files: [new File(['image'], 'cover.png', { type: 'image/png' })] } })
+    await waitFor(() => expect(onChange).toHaveBeenCalledWith(null, bytes))
+    expect(mock.normalize).toHaveBeenCalledOnce()
+    expect(screen.getByAltText('Cover preview')).toHaveAttribute('src', 'data:image/webp;base64,d2VicA==')
+  })
+
+  it('shows image replacement and removal controls for the prominent preview', () => {
+    const onChange = vi.fn()
+    render(<LocalCoverInput value="https://remote.test/cover.jpg" onChange={onChange} presentation="prominent" />)
+    expect(screen.getByAltText('Cover preview')).toHaveAttribute('src', 'https://remote.test/cover.jpg')
+    expect(screen.getByRole('button', { name: 'Replace image' })).toBeInTheDocument()
+    const input = document.querySelector('input[type=file]') as HTMLInputElement
+    const click = vi.spyOn(input, 'click')
+    fireEvent.click(screen.getByRole('button', { name: 'Replace cover image' }))
+    expect(click).toHaveBeenCalledOnce()
+    fireEvent.click(screen.getByRole('button', { name: 'Remove cover' }))
+    expect(onChange).toHaveBeenCalledWith(null, undefined)
+  })
+
   it('keeps the browse action, format help, and remove action as distinct stacked controls', () => {
     const { container } = render(<LocalCoverInput value="https://remote.test/cover.jpg" onChange={vi.fn()} />)
     const actions = container.querySelector('.local-cover-actions')!

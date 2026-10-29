@@ -22,7 +22,7 @@ const external = hc<AddExternalIdRoute>(base).items[':id']['external-ids'].$post
 const externalIds = hc<GetExternalIdsRoute>(base).items[':id']['external-ids'].$get({ param: { id: 'item-1' } })
 const covers = hc<GetCoverAlternatesRoute>(base).items[':id']['cover-alternates'].$get({ param: { id: 'item-1' } })
 const enrich = hc<EnrichItemRoute>(base).items[':id'].enrich.$post({ param: { id: 'item-1' } })
-const search = hc<SearchRoute>(base).search.$get({ query: { q: 'Demo', category: 'anime' } })
+const search = hc<SearchRoute>(base).search.$get({ query: { q: 'Demo', category: 'anime', categories: 'anime,books' } })
 const resolve = hc<ResolveRoute>(base).resolve.$get({ query: { q: 'Demo', category: 'anime' } })
 const details = [
   hc<MovieDetailsRoute>(base).items[':id']['movie-details'].$post({ param: { id: 'item-1' }, json: {} }),

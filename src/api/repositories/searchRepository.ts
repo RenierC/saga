@@ -44,7 +44,7 @@ export class SearchRepository {
    * Run the FTS5 pass and return parsed rows.
    * Returns an empty array if tokens are empty or FTS throws.
    */
-  async ftsSearch(ftsQuery: string): Promise<FtsSearchRow[]> {
+  async ftsSearch(ftsQuery: string, categories?: string[]): Promise<FtsSearchRow[]> {
     if (!ftsQuery.trim()) return []
 
     const stmt = sqlite.prepare(`
@@ -60,11 +60,13 @@ export class SearchRepository {
       FROM items_fts
       JOIN items ON items.id = items_fts.id
       WHERE items_fts MATCH ? AND items.category IN ('movies', 'books', 'series', 'anime', 'games')
+        AND (? IS NULL OR items.category IN (SELECT value FROM json_each(?)))
       ORDER BY rank
       LIMIT 40
     `)
 
-    const raw = stmt.all(ftsQuery)
+    const categoryJson = categories?.length ? JSON.stringify(categories) : null
+    const raw = stmt.all(ftsQuery, categoryJson, categoryJson)
     const parsed = z.array(FtsSearchRowSchema).safeParse(raw)
     if (!parsed.success) {
       console.warn('[search] FTS row parse error:', parsed.error.message)
@@ -77,7 +79,7 @@ export class SearchRepository {
    * Run the LIKE pass and return parsed rows.
    * Uses INSTR for positional scoring.
    */
-  async likeSearch(strippedQuery: string): Promise<LikeSearchRow[]> {
+  async likeSearch(strippedQuery: string, categories?: string[]): Promise<LikeSearchRow[]> {
     if (!strippedQuery) return []
 
     const pattern = `%${strippedQuery}%`
@@ -87,13 +89,15 @@ export class SearchRepository {
              INSTR(LOWER(title), ?) AS _pos
       FROM items
       WHERE category IN ('movies', 'books', 'series', 'anime', 'games')
+        AND (? IS NULL OR category IN (SELECT value FROM json_each(?)))
         AND (REPLACE(LOWER(normalized_title), '-', '') LIKE ?
          OR LOWER(REPLACE(REPLACE(REPLACE(title, '-', ''), '_', ''), '.', '')) LIKE ?)
       ORDER BY _pos ASC
       LIMIT 40
     `)
 
-    const raw = stmt.all(strippedQuery, pattern, pattern)
+    const categoryJson = categories?.length ? JSON.stringify(categories) : null
+    const raw = stmt.all(strippedQuery, categoryJson, categoryJson, pattern, pattern)
     const parsed = z.array(LikeSearchRowSchema).safeParse(raw)
     if (!parsed.success) {
       console.warn('[search] LIKE row parse error:', parsed.error.message)

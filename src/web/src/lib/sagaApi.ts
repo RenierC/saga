@@ -355,7 +355,7 @@ async function steamLookup(appId: string) {
 
 // ─── Wave 6: search and resolve transports ───────────────────────────────────
 
-  async function searchItems(query: { q: string; category?: Category }): Promise<SearchResponse> {
+  async function searchItems(query: { q: string; category?: Category; categories?: string }): Promise<SearchResponse> {
     const response = await searchClient.search.$get({ query })
     if (response.status === 400) {
       const body = await response.json()
