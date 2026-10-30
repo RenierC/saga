@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useCallback, useEffect } from 'react'
+import { createContext, useContext, useState, useCallback } from 'react'
 
 interface HubContextValue {
   itemCount: number | null
@@ -48,22 +48,8 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
   const [selectedItemId, setSelectedItemIdState] = useState<string | null>(null)
   const [detailLayout, setDetailLayout] = useState<'split' | 'focus'>('split')
   const [splitRatio, setSplitRatioState] = useState(loadSplitRatio)
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
-    if (typeof window !== 'undefined' && window.matchMedia) {
-      return !window.matchMedia('(min-width: 768px)').matches
-    }
-    return false
-  })
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [viewMode, setViewModeState] = useState<'grid' | 'list'>('grid')
-
-  // Auto-expand sidebar when resizing to desktop
-  useEffect(() => {
-    if (!window.matchMedia) return
-    const mq = window.matchMedia('(min-width: 768px)')
-    const handler = (e: MediaQueryListEvent) => setSidebarCollapsed(!e.matches)
-    mq.addEventListener('change', handler)
-    return () => mq.removeEventListener('change', handler)
-  }, [])
 
   const setItemCount = useCallback((count: number | null) => {
     setItemCountState(count)

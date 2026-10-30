@@ -1,101 +1,68 @@
-import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { BarChart2, PanelLeftClose, Settings, X } from 'lucide-react'
+import { BarChart2, BookOpen, Clapperboard, Film, Gamepad2, PanelLeftClose, PanelLeftOpen, Settings, Sparkles, X } from 'lucide-react'
 import { PRIMARY_CATEGORIES } from '@/lib/categories'
 import { useAllItems } from '@/lib/queryhooks'
-import { LibraryModeIndicator } from '@/components/LibraryControls'
-import { useLibrarySession } from '@/lib/LibrarySession'
+
+const icons = { anime: Sparkles, movies: Film, books: BookOpen, series: Clapperboard, games: Gamepad2 }
 
 interface SidebarContentProps {
   variant: 'desktop' | 'mobile'
-  setSidebarCollapsed: (v: boolean) => void
+  collapsed?: boolean
+  onToggle: () => void
 }
 
-export function SidebarContent({ variant, setSidebarCollapsed }: SidebarContentProps) {
+export function SidebarContent({ variant, collapsed = false, onToggle }: SidebarContentProps) {
   const location = useLocation()
-  const [mobileViewport, setMobileViewport] = useState(() => window.matchMedia('(max-width: 767px)').matches)
-  useEffect(() => {
-    const media = window.matchMedia('(max-width: 767px)')
-    const update = () => setMobileViewport(media.matches)
-    media.addEventListener('change', update)
-    return () => media.removeEventListener('change', update)
-  }, [])
   const { data: items = [] } = useAllItems()
-  const { library } = useLibrarySession()
-
-  const categoryCounts = items.reduce<Record<string, number>>((counts, item) => {
-    counts[item.category] = (counts[item.category] ?? 0) + 1
-    return counts
+  const counts = items.reduce<Record<string, number>>((result, item) => {
+    result[item.category] = (result[item.category] ?? 0) + 1
+    return result
   }, {})
-
-  const closeSidebar = () => setSidebarCollapsed(true)
-  const mobileLinkProps = variant === 'mobile' ? { onClick: closeSidebar } : {}
-
+  const closeOnMobile = variant === 'mobile' ? onToggle : undefined
+  const links = [
+    ...PRIMARY_CATEGORIES.map(cat => ({
+      ...cat,
+      Icon: icons[cat.key],
+      href: `/${cat.key}`,
+      count: counts[cat.key] ?? 0,
+    })),
+  ]
+  const row = (href: string, label: string, Icon: typeof Film, active: boolean, count?: number) => (
+    <Link
+      key={href}
+      to={href}
+      onClick={closeOnMobile}
+      className={`cmd-sidebar-link ${active ? 'active' : ''}`}
+      aria-current={active ? 'page' : undefined}
+      aria-label={collapsed ? label : undefined}
+    >
+      <span className="cat-icon"><Icon size={16} aria-hidden="true" /></span>
+      <span className="sidebar-label">{label}</span>
+      {count !== undefined && <span className="sidebar-count ml-auto tabular-nums">{count}</span>}
+      {collapsed && <span className="cmd-rail-label" aria-hidden="true">{label}</span>}
+    </Link>
+  )
   return (
     <>
       <div className="cmd-sidebar-header">
-        <div className="cmd-sidebar-brand">
-          <Link to="/" className="cmd-sidebar-logo" {...mobileLinkProps}>saga</Link>
-          {((variant === 'mobile') === mobileViewport) && <LibraryModeIndicator library={library} />}
-        </div>
-        {variant === 'desktop' && (
-          <div className="cmd-sidebar-header-actions">
-            <button
-              className="cmd-sidebar-toggle"
-              title="Hide sidebar"
-              onClick={closeSidebar}
-            >
-              <PanelLeftClose size={15} />
-            </button>
-          </div>
-        )}
-        {variant === 'mobile' && (
-          <button
-            type="button"
-            className="cmd-sidebar-toggle md:hidden"
-            title="Close sidebar"
-            aria-label="Close sidebar"
-            onClick={closeSidebar}
-          >
-            <X size={15} />
-          </button>
-        )}
+        {!collapsed && <Link to="/" className="cmd-sidebar-logo" onClick={closeOnMobile}>saga</Link>}
+        <button
+          type="button"
+          className="cmd-sidebar-toggle"
+          onClick={onToggle}
+          aria-label={variant === 'mobile' ? 'Close sidebar' : collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          title={variant === 'mobile' ? 'Close sidebar' : collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+        >
+          {variant === 'mobile' ? <X size={16} /> : collapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
+        </button>
       </div>
-
-      <nav className="cmd-sidebar-nav">
-        {PRIMARY_CATEGORIES.map(cat => (
-          <Link
-            key={cat.key}
-            to={`/${cat.key}`}
-            className={`cmd-sidebar-link ${location.pathname.startsWith(`/${cat.key}`) ? 'active' : ''}`}
-            {...mobileLinkProps}
-          >
-            <span className="sidebar-label">{cat.label}</span>
-            <span className="sidebar-count ml-auto text-xs text-muted-foreground tabular-nums">
-              {categoryCounts[cat.key] ?? 0}
-            </span>
-          </Link>
-        ))}
+      <nav className="cmd-sidebar-nav" aria-label="Categories">
+        {links.map(cat => row(cat.href, cat.label, cat.Icon, location.pathname.startsWith(cat.href), cat.count))}
       </nav>
-
-      <div className="cmd-sidebar-utility-nav" aria-label="Utilities">
-        <Link
-          to="/analytics"
-          className={`cmd-sidebar-link cmd-sidebar-utility-link ${location.pathname === '/analytics' ? 'active' : ''}`}
-          {...mobileLinkProps}
-        >
-          <span className="cat-icon"><BarChart2 size={16} /></span>
-          <span className="sidebar-label">Analytics</span>
-        </Link>
-        <Link
-          to="/settings"
-          className={`cmd-sidebar-link cmd-sidebar-utility-link ${location.pathname.startsWith('/settings') ? 'active' : ''}`}
-          {...mobileLinkProps}
-        >
-          <span className="cat-icon"><Settings size={16} /></span>
-          <span className="sidebar-label">Settings</span>
-        </Link>
-      </div>
+      <nav className="cmd-sidebar-utility-nav" aria-label="Utilities">
+        {row('/analytics', 'Analytics', BarChart2, location.pathname === '/analytics')}
+        {row('/settings', 'Settings', Settings, location.pathname.startsWith('/settings'))}
+      </nav>
     </>
   )
 }

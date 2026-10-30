@@ -186,9 +186,19 @@ describe('Steam Store search adapter', () => {
     })
     const service = new ResolveService({ steamStoreService: steam, openLibraryService: { searchByTitle: async () => [] } })
     expect(await service.resolveByCategoryWithOutcome('game', 'games')).toMatchObject({ results: [{ source: 'steam', category: 'games' }], outcome: { status: 'success' } })
-    const mixed = new ResolveService({ steamStoreService: { searchByTitle: async () => { throw Error('outage') } }, openLibraryService: { searchByTitle: async () => [] }, cinemetaService: { searchByTitle: async () => [] } })
+    // The mixed-category path fans out to all five providers; none may fall
+    // through to a live singleton in this deterministic fixture.
+    const mixed = new ResolveService({
+      steamStoreService: { searchByTitle: async () => { throw Error('outage') } },
+      openLibraryService: { searchByTitle: async () => [] },
+      cinemetaService: { searchByTitle: async () => [] },
+      kitsuService: { searchByTitle: async () => [] },
+      tvMazeService: { searchByTitle: async () => [] },
+    })
     const result = await mixed.resolveAllWithOutcomes('name')
     expect(result.outcomes.find(o => o.category === 'games')).toMatchObject({ status: 'unavailable' })
     expect(result.outcomes.find(o => o.category === 'books')).toMatchObject({ status: 'success' })
+    expect(result.outcomes.find(o => o.category === 'anime')).toMatchObject({ status: 'success' })
+    expect(result.outcomes.find(o => o.category === 'series')).toMatchObject({ status: 'success' })
   })
 })

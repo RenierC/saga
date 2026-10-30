@@ -14,14 +14,21 @@ const checks: Array<Record<string, unknown>> = []
 
 async function waitForLayoutSettled(page: Page) {
   await page.evaluate(async () => {
-    await Promise.all(document.getAnimations().map(animation => animation.finished.catch(() => undefined)))
+    const animations = document.getAnimations().filter(animation => {
+      const effect = animation.effect
+      const target = effect instanceof KeyframeEffect ? effect.target : null
+      return target instanceof Element
+        && Boolean(target.closest('.cmd-shell-sidebar, [data-slot="dialog-content"], [data-slot="dialog-overlay"]'))
+        && Number.isFinite(effect?.getComputedTiming().endTime)
+    })
+    await Promise.all(animations.map(animation => animation.finished.catch(() => undefined)))
   })
 }
 
 async function setSidebarState(page: Page, open: boolean) {
   await waitForLayoutSettled(page)
   const closeButton = page.getByRole('button', { name: 'Close sidebar' })
-  const currentlyOpen = await closeButton.evaluate(button => button.getBoundingClientRect().x >= 0).catch(() => false)
+  const currentlyOpen = await closeButton.isVisible()
   if (open && !currentlyOpen) await page.getByRole('button', { name: 'Open sidebar' }).click()
   if (!open && currentlyOpen) await closeButton.click()
   await waitForLayoutSettled(page)
@@ -36,7 +43,7 @@ async function verifyIdentity(page: Page, viewport: { width: number; height: num
       const style = getComputedStyle(element)
       return style.display !== 'none' && style.visibility === 'visible' && Number(style.opacity) > 0
     }
-    const sidebars = [...document.querySelectorAll('aside')]
+    const sidebars = [...document.querySelectorAll('.cmd-shell-sidebar, [role="dialog"][data-slot="dialog-content"]')]
       .map(element => {
         const rect = element.getBoundingClientRect()
         return { x: rect.x, width: rect.width, transform: getComputedStyle(element).transform }
@@ -72,18 +79,34 @@ async function verifyIdentity(page: Page, viewport: { width: number; height: num
     const overlaps = identityBoxes.flatMap(identity => headerControls.filter(control => intersects(identity, control)).map(control => ({ identity, control })))
     return { viewport: { width: innerWidth, height: innerHeight }, sidebars, markers, brands, headerControls, overlaps, documentScrollWidth: document.documentElement.scrollWidth }
   })
-  expect(geometry.sidebars, `${viewport.width}px ${state}: one visible sidebar`).toHaveLength(1)
+  const drawerOpen = state.includes('drawer open')
+  const collapsed = state.includes('collapsed')
   if (viewport.width >= 768) {
-    expect(geometry.sidebars[0].width, `${viewport.width}px ${state}: settled desktop sidebar width`).toBe(state.includes('collapsed') ? 48 : 220)
+    expect(geometry.sidebars, `${viewport.width}px ${state}: one desktop sidebar`).toHaveLength(1)
+    expect(geometry.sidebars[0].width, `${viewport.width}px ${state}: settled desktop sidebar width`).toBe(collapsed ? 68 : 220)
+    await expect(page.locator('.cmd-shell-sidebar .cmd-sidebar-toggle:visible')).toHaveCount(1)
+    if (collapsed) {
+      for (const name of ['Movies', 'Analytics', 'Settings']) {
+        const link = page.locator('.cmd-shell-sidebar').getByRole('link', { name, exact: true })
+        await expect(link).toBeVisible()
+        const box = await link.boundingBox()
+        expect(box && box.x >= 0 && box.x + box.width <= 68 && box.width > 0).toBe(true)
+      }
+    }
   } else {
-    expect(geometry.sidebars[0].width, `${viewport.width}px ${state}: mobile drawer width`).toBe(200)
-    expect(geometry.sidebars[0].x, `${viewport.width}px ${state}: settled mobile drawer position`).toBe(state.includes('drawer open') ? 0 : -200)
+    await expect(page.getByRole('dialog', { name: 'Navigation', includeHidden: true })).toHaveCount(drawerOpen ? 1 : 0)
+    expect(geometry.sidebars, `${viewport.width}px ${state}: mobile navigation presence`).toHaveLength(drawerOpen ? 1 : 0)
+    if (drawerOpen) {
+      expect(geometry.sidebars[0].width, `${viewport.width}px ${state}: mobile drawer width`).toBe(220)
+      expect(geometry.sidebars[0].x, `${viewport.width}px ${state}: settled mobile drawer position`).toBe(0)
+    }
   }
   expect(geometry.markers, `${viewport.width}px ${state}: exactly one intersecting Demo badge`).toHaveLength(1)
-  expect(geometry.markers[0].hitTarget, `${viewport.width}px ${state}: Demo badge is hit-testable`).toBe(true)
-  expect(geometry.brands, `${viewport.width}px ${state}: exactly one intersecting Saga brand`).toHaveLength(1)
-  expect(geometry.brands[0].hitTarget, `${viewport.width}px ${state}: Saga brand is hit-testable`).toBe(true)
-  if (!state.includes('drawer open')) expect(geometry.overlaps, `${viewport.width}px ${state}: identity does not overlap header controls`).toEqual([])
+  expect(geometry.markers[0].hitTarget, `${viewport.width}px ${state}: Demo strip hit testing respects modal`).toBe(!drawerOpen)
+  const brandVisible = drawerOpen || (viewport.width >= 768 && !collapsed)
+  expect(geometry.brands, `${viewport.width}px ${state}: Saga brand follows navigation state`).toHaveLength(brandVisible ? 1 : 0)
+  if (brandVisible) expect(geometry.brands[0].hitTarget, `${viewport.width}px ${state}: Saga brand is hit-testable`).toBe(true)
+  if (!drawerOpen) expect(geometry.overlaps, `${viewport.width}px ${state}: identity does not overlap header controls`).toEqual([])
   expect(geometry.documentScrollWidth, `${viewport.width}px ${state}: no horizontal overflow`).toBe(viewport.width)
   const record = { viewport, state, url: page.url(), ...geometry }
   checks.push(record)
@@ -97,7 +120,7 @@ async function capture(page: Page, name: string, viewport: { width: number; heig
   return { ...identity, screenshot }
 }
 
-test('Saga and Demo identity stays visible with closed or collapsed sidebars', async ({ page }) => {
+test('Demo identity and navigation geometry follow the shell across routes and viewports', async ({ page }) => {
   const errors: string[] = []
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()) })
   page.on('pageerror', error => errors.push(error.message))
@@ -121,8 +144,8 @@ test('Saga and Demo identity stays visible with closed or collapsed sidebars', a
       await setSidebarState(page, false)
     } else {
       captures.push(await capture(page, 'gallery-1440-sidebar-expanded', viewport, 'gallery, sidebar expanded'))
-      await page.getByRole('button', { name: 'Hide sidebar' }).click()
-      await expect(page.getByRole('button', { name: 'Open sidebar' })).toBeVisible()
+      await page.getByRole('button', { name: 'Collapse sidebar' }).click()
+      await expect(page.getByRole('button', { name: 'Expand sidebar' })).toBeVisible()
       await waitForLayoutSettled(page)
       captures.push(await capture(page, 'gallery-1440-sidebar-collapsed', viewport, 'gallery, sidebar collapsed'))
     }
@@ -137,9 +160,9 @@ test('Saga and Demo identity stays visible with closed or collapsed sidebars', a
       captures.push(await capture(page, `settings-${viewport.width}-drawer-open`, viewport, 'Settings, drawer open'))
       await setSidebarState(page, false)
     } else {
-      const hideSidebar = page.getByRole('button', { name: 'Hide sidebar' })
-      if (await hideSidebar.isVisible().catch(() => false)) await hideSidebar.click()
-      await expect(page.getByRole('button', { name: 'Open sidebar' })).toBeVisible()
+      const collapseSidebar = page.getByRole('button', { name: 'Collapse sidebar' })
+      if (await collapseSidebar.isVisible()) await collapseSidebar.click()
+      await expect(page.getByRole('button', { name: 'Expand sidebar' })).toBeVisible()
       await waitForLayoutSettled(page)
       captures.push(await capture(page, 'settings-1440-sidebar-collapsed', viewport, 'Settings, sidebar collapsed'))
     }
@@ -151,9 +174,9 @@ test('Saga and Demo identity stays visible with closed or collapsed sidebars', a
       await setSidebarState(page, false)
       captures.push(await capture(page, `analytics-${viewport.width}-drawer-closed`, viewport, 'Analytics, drawer closed'))
     } else {
-      const hideSidebar = page.getByRole('button', { name: 'Hide sidebar' })
-      if (await hideSidebar.isVisible().catch(() => false)) await hideSidebar.click()
-      await expect(page.getByRole('button', { name: 'Open sidebar' })).toBeVisible()
+      const collapseSidebar = page.getByRole('button', { name: 'Collapse sidebar' })
+      if (await collapseSidebar.isVisible()) await collapseSidebar.click()
+      await expect(page.getByRole('button', { name: 'Expand sidebar' })).toBeVisible()
       await waitForLayoutSettled(page)
       captures.push(await capture(page, 'analytics-1440-sidebar-collapsed', viewport, 'Analytics, sidebar collapsed'))
     }

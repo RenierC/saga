@@ -1,211 +1,150 @@
-'use client'
-import { useState, useEffect } from 'react'
+import { useRef } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { SlidersHorizontal, Plus, Search, Menu } from 'lucide-react'
+import { SlidersHorizontal, Plus, Search, Menu, X } from 'lucide-react'
 import { useCommandPalette } from '@/components/CommandPalette/useCommandPalette'
-import { getCategoryMeta } from '@/lib/categories'
-import { STATUS_OPTIONS, SORT_OPTIONS } from '@/lib/categories'
-import { Link } from 'react-router-dom'
-import { LibraryModeIndicator } from '@/components/LibraryControls'
-import { useLibrarySession } from '@/lib/LibrarySession'
+import { getCategoryMeta, STATUS_OPTIONS, SORT_OPTIONS } from '@/lib/categories'
+import { Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { Kbd, ShortcutTooltip, platformModifier } from '@/components/ui/shortcut-tooltip'
 
 interface TopFilterBarProps {
   activeCategory: string
   itemCount: number | null
-  /** When true, the filter bar is hidden (detail route — full-bleed view) */
   hidden?: boolean
   onMenuToggle: () => void
-  sidebarCollapsed: boolean
+  menuRef: React.RefObject<HTMLButtonElement | null>
+  filtersOpen: boolean
+  setFiltersOpen: (open: boolean) => void
 }
 
-export function TopFilterBar({ activeCategory, itemCount, hidden, onMenuToggle, sidebarCollapsed }: TopFilterBarProps) {
+export function TopFilterBar({
+  activeCategory, itemCount, hidden, onMenuToggle, menuRef, filtersOpen, setFiltersOpen,
+}: TopFilterBarProps) {
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
-  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false)
   const { openCmdK } = useCommandPalette()
-  const { library } = useLibrarySession()
   const modifier = platformModifier()
-
-  const statusParam = searchParams.get('status') || ''
-  const sortParam = (searchParams.get('sort') as 'createdAt' | 'rating' | 'title') || 'createdAt'
-
-  const categoryMeta = getCategoryMeta(activeCategory)
-  const categoryLabel = categoryMeta?.label || activeCategory
-  const showDesktopBrandOnly = Boolean(hidden && sidebarCollapsed)
-
-  const compactBrand = (
-    <div className="cmd-compact-brand" aria-label="Saga library identity">
-      <Link to="/" className="cmd-sidebar-logo">saga</Link>
-      <LibraryModeIndicator library={library} />
-    </div>
+  const filterRef = useRef<HTMLButtonElement>(null)
+  const status = searchParams.get('status') || ''
+  const sort = searchParams.get('sort') || 'createdAt'
+  const filtersActive = status !== '' || sort !== 'createdAt'
+  const label = getCategoryMeta(activeCategory)?.label || activeCategory
+  const update = (key: string, value: string, defaultValue = '') => {
+    const params = new URLSearchParams(searchParams)
+    if (value === defaultValue) params.delete(key)
+    else params.set(key, value)
+    navigate(`/${activeCategory}?${params.toString()}`, { replace: true })
+  }
+  const count = itemCount === null ? '—' : `${itemCount} ${itemCount === 1 ? 'item' : 'items'}`
+  const statuses = STATUS_OPTIONS.map(opt => (
+    <button
+      type="button"
+      key={opt.value}
+      aria-pressed={status === opt.value}
+      onClick={() => update('status', opt.value)}
+      className={`cmd-topfilter-pill${status === opt.value ? ' active' : ''}`}
+    >
+      {opt.label}
+    </button>
+  ))
+  const sortControl = (
+    <select aria-label="Sort by" className="cmd-topfilter-sort" value={sort} onChange={e => update('sort', e.target.value, 'createdAt')}>
+      {SORT_OPTIONS.map(opt => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
+    </select>
   )
-
-  // Close mobile sheet on route change
-  useEffect(() => {
-    setMobileFiltersOpen(false)
-  }, [activeCategory])
-
-  // Close sheet on outside click
-  useEffect(() => {
-    if (!mobileFiltersOpen) return
-    const handler = (e: MouseEvent) => {
-      const sheet = document.getElementById('mobile-filter-sheet')
-      const trigger = document.getElementById('mobile-filter-trigger')
-      if (sheet && !sheet.contains(e.target as Node) && !trigger?.contains(e.target as Node)) {
-        setMobileFiltersOpen(false)
-      }
-    }
-    document.addEventListener('mousedown', handler)
-    return () => document.removeEventListener('mousedown', handler)
-  }, [mobileFiltersOpen])
-
-  const setStatus = (status: string) => {
-    const params = new URLSearchParams(searchParams)
-    if (status) params.set('status', status)
-    else params.delete('status')
-    navigate(`/${activeCategory}?${params.toString()}`, { replace: true })
-  }
-
-  const setSort = (sort: string) => {
-    const params = new URLSearchParams(searchParams)
-    if (sort !== 'createdAt') params.set('sort', sort)
-    else params.delete('sort')
-    navigate(`/${activeCategory}?${params.toString()}`, { replace: true })
-  }
-
   return (
     <>
-      {/* ── Desktop top filter bar ───────────────────────────────────── */}
-      <div className={showDesktopBrandOnly ? 'cmd-topfilter hidden md:flex' : hidden ? 'hidden' : 'cmd-topfilter hidden md:flex'}>
-        {showDesktopBrandOnly ? compactBrand : <>
-        {sidebarCollapsed && compactBrand}
-        <div className="cmd-topfilter-category-group">
-          <span className="cmd-topfilter-section-label shrink-0">{categoryLabel}</span>
-          <div className="flex items-center gap-[3px]">
-            {STATUS_OPTIONS.map(opt => (
-              <button
-                key={opt.value}
-                onClick={() => setStatus(opt.value)}
-                className={`cmd-topfilter-pill${statusParam === opt.value ? ' active' : ''}`}
-              >
-                {opt.shortLabel}
-              </button>
-            ))}
+      {!hidden && (
+        <div className="cmd-shell-toolbar hidden md:flex">
+          <div className="cmd-shell-title">
+            <h1>{label}</h1>
+            <span className="cmd-topfilter-count">{count}</span>
           </div>
-        </div>
-
-        <div className="ml-auto flex items-center gap-2 shrink-0">
-          <span className="cmd-topfilter-count tabular-nums">
-            {itemCount !== null ? `${itemCount} items` : '—'}
-          </span>
-          <select
-            className="cmd-topfilter-sort"
-            value={sortParam}
-            onChange={e => setSort(e.target.value)}
-          >
-            {SORT_OPTIONS.map(opt => (
-              <option key={opt.value} value={opt.value}>{opt.label}</option>
-            ))}
-          </select>
-          <ShortcutTooltip label="Search your library" shortcut={<><Kbd>/</Kbd><span>or</span><Kbd>{modifier}</Kbd><span>+</span><Kbd>K</Kbd></>}>
-            <button type="button" className="cmd-topfilter-icon-btn" aria-label="Search your library" onClick={event => openCmdK({ mode: 'default', returnFocusTo: event.currentTarget })}>
-              <Search size={14} aria-hidden="true" />
-            </button>
-          </ShortcutTooltip>
-          <ShortcutTooltip label="Quick add" shortcut={<Kbd>+</Kbd>}>
-            <button type="button" className="cmd-topfilter-icon-btn" aria-label="Quick add" onClick={event => openCmdK({ mode: 'add', returnFocusTo: event.currentTarget })}>
-              <Plus size={14} aria-hidden="true" />
-            </button>
-          </ShortcutTooltip>
-        </div>
-        </>}
-      </div>
-
-      {/* ── Mobile filter bar ─────────────────────────────────────────── */}
-      <div className="cmd-topfilter-mobile md:hidden flex items-center gap-2 px-3 py-2 border-b border-border/50">
-        <button
-          type="button"
-          className="cmd-topfilter-mobile-menu"
-          title="Open sidebar"
-          aria-label="Open sidebar"
-          onClick={onMenuToggle}
-        >
-          <Menu size={15} aria-hidden="true" />
-        </button>
-        {sidebarCollapsed && compactBrand}
-        {!hidden && <div className="ml-auto flex items-center gap-2">
-          <button
-            id="mobile-filter-trigger"
-            className="cmd-topfilter-mobile-trigger"
-            onClick={() => setMobileFiltersOpen(v => !v)}
-          >
-            <SlidersHorizontal size={11} />
-            <span>Filter</span>
-            {statusParam && <span className="cmd-topfilter-mobile-active-dot" />}
-          </button>
-          <span className="cmd-topfilter-count tabular-nums text-xs text-muted-foreground">
-            {itemCount !== null ? itemCount : '—'}
-          </span>
-        </div>}
-      </div>
-
-      {/* ── Mobile filter sheet (portal-style overlay) ────────────────── */}
-      {mobileFiltersOpen && (
-        <>
-          <div
-            className="fixed inset-0 z-40 bg-black/50 md:hidden"
-            onClick={() => setMobileFiltersOpen(false)}
-          />
-          <div
-            id="mobile-filter-sheet"
-            className="cmd-topfilter-sheet"
-          >
-            <div className="cmd-topfilter-sheet-header">
-              <span className="text-sm font-semibold">{categoryLabel} Filters</span>
+          <div className="cmd-shell-actions">
+            <ShortcutTooltip label="Search your library" shortcut={<><Kbd>/</Kbd><span>or</span><Kbd>{modifier}</Kbd><span>+</span><Kbd>K</Kbd></>}>
               <button
-                className="text-muted-foreground hover:text-foreground transition-colors"
-                onClick={() => setMobileFiltersOpen(false)}
+                type="button"
+                className="cmd-shell-action cmd-topfilter-icon-btn"
+                aria-label="Search your library"
+                onClick={e => openCmdK({ mode: 'default', returnFocusTo: e.currentTarget })}
               >
-                ✕
+                <Search size={15} aria-hidden="true" /> Search
               </button>
-            </div>
-
-            <div className="p-4 space-y-4">
-              {/* Status */}
-              <div>
-                <p className="cmd-topfilter-label mb-2">Status</p>
-                <div className="flex flex-wrap gap-2">
-                  {STATUS_OPTIONS.map(opt => (
-                    <button
-                      key={opt.value}
-                      onClick={() => setStatus(opt.value)}
-                      className={`cmd-topfilter-pill${statusParam === opt.value ? ' active' : ''}`}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Sort */}
-              <div>
-                <p className="cmd-topfilter-label mb-2">Sort by</p>
-                <select
-                  className="cmd-topfilter-sort w-full"
-                  value={sortParam}
-                  onChange={e => setSort(e.target.value)}
-                >
-                  {SORT_OPTIONS.map(opt => (
-                    <option key={opt.value} value={opt.value}>{opt.label}</option>
-                  ))}
-                </select>
-              </div>
-
+            </ShortcutTooltip>
+            <ShortcutTooltip label="Quick add" shortcut={<Kbd>+</Kbd>}>
+              <button
+                type="button"
+                className="cmd-shell-action cmd-shell-add"
+                aria-label="Quick add"
+                onClick={e => openCmdK({ mode: 'add', returnFocusTo: e.currentTarget })}
+              >
+                <Plus size={15} aria-hidden="true" /> Add title
+              </button>
+            </ShortcutTooltip>
+          </div>
+          <div className="cmd-topfilter cmd-shell-filters">
+            <div className="flex flex-wrap gap-1">{statuses}</div>
+            <div className="ml-auto flex items-center gap-2">
+              <span className="cmd-topfilter-count">Sort</span>
+              {sortControl}
             </div>
           </div>
-        </>
+        </div>
       )}
+      <div className="cmd-topfilter-mobile md:hidden">
+        <div className="cmd-shell-mobile-title">
+          <button ref={menuRef} type="button" className="cmd-topfilter-mobile-menu" aria-label="Open sidebar" onClick={onMenuToggle}>
+            <Menu size={16} />
+          </button>
+          {!hidden && <><h1>{label}</h1><span className="cmd-topfilter-count">{count}</span></>}
+          {!hidden && (
+            <Dialog open={filtersOpen} onOpenChange={setFiltersOpen}>
+              <DialogTrigger asChild>
+                <button ref={filterRef} type="button" className="cmd-topfilter-mobile-trigger" aria-label="Filter & sort" aria-describedby="mobile-filter-state">
+                  <SlidersHorizontal size={16} aria-hidden="true" />
+                  {filtersActive && <span className="cmd-topfilter-mobile-active-dot" aria-hidden="true" />}
+                </button>
+              </DialogTrigger>
+              <span id="mobile-filter-state" className="sr-only">{filtersActive ? 'Filters or sort active' : 'Default filters and sort'}</span>
+            <DialogContent
+              variant="shellFilter"
+              showCloseButton={false}
+              aria-describedby={undefined}
+              onCloseAutoFocus={e => {
+                e.preventDefault()
+                filterRef.current?.focus()
+              }}
+            >
+              <div className="cmd-topfilter-sheet-header">
+                <DialogTitle>{label} filters</DialogTitle>
+                <DialogClose asChild>
+                  <button type="button" className="cmd-shell-sheet-close" aria-label="Close">
+                    <X size={16} aria-hidden="true" />
+                  </button>
+                </DialogClose>
+              </div>
+              <div className="p-5 space-y-4">
+                <div>
+                  <p className="cmd-topfilter-label mb-2">Status</p>
+                  <div className="cmd-shell-sheet-status">{statuses}</div>
+                </div>
+                <div>
+                  <label className="cmd-topfilter-label mb-2 block" htmlFor="mobile-sort">Sort by</label>
+                  <select
+                    id="mobile-sort"
+                    className="cmd-topfilter-sort w-full"
+                    value={sort}
+                    onChange={e => update('sort', e.target.value, 'createdAt')}
+                  >
+                    {SORT_OPTIONS.map(opt => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
+                  </select>
+                </div>
+                <p className="cmd-topfilter-count">Showing {count}</p>
+              </div>
+            </DialogContent>
+            </Dialog>
+          )}
+        </div>
+      </div>
     </>
   )
 }

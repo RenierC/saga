@@ -1200,7 +1200,7 @@ test('presentation controls expose accurate tooltips and manual/query layout mea
     if (width >= 768) await page.keyboard.press('+')
     else {
       await page.getByRole('button', { name: 'Actions' }).click()
-      await page.getByRole('button', { name: 'Add item' }).click()
+      await page.getByRole('button', { name: 'Add title', exact: true }).click()
     }
     const dialog = page.getByRole('dialog', { name: 'Command Palette' })
     await expect(dialog).toBeVisible()

@@ -83,7 +83,7 @@ test('demo catalog, local art, editable tracking, personal isolation, and reset 
   for (const category of categoryRoutes) {
     await page.setViewportSize({ width: 1440, height: 1000 })
     await page.goto(`/${category}`)
-    await expect(page.getByText('2 items', { exact: true })).toBeVisible()
+    await expect(page.locator('.cmd-shell-toolbar').getByText('2 items', { exact: true })).toBeVisible()
     await page.evaluate(async () => Promise.all([...document.images].map(image => image.decode().catch(() => undefined))))
     const { loaded, origin } = await page.evaluate(() => ({ origin: location.origin, loaded: [...document.images].map(image => ({ src: image.currentSrc, complete: image.complete, naturalWidth: image.naturalWidth, origin: new URL(image.currentSrc).origin })) }))
     expect(loaded).toHaveLength(2)

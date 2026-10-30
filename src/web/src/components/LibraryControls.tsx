@@ -44,7 +44,7 @@ export function LibraryModeIndicator({ library, className = '' }: { library: 'de
   return <span className={`rounded-md border border-primary/30 bg-primary/10 px-2 py-0.5 text-[10px] font-medium leading-4 text-primary ${className}`} aria-label="Demo library">Demo</span>
 }
 
-export function LibraryControl() {
+export function LibraryControl({ compactShell = false }: { compactShell?: boolean } = {}) {
   const { library, switchLibrary } = useLibrarySession()
   const isMutating = useIsMutating() > 0
   const [blocked, setBlocked] = useState(false)
@@ -52,8 +52,8 @@ export function LibraryControl() {
   const target = library === 'demo' ? 'personal' : 'demo'
   const label = library === 'demo' ? 'Open my library' : 'Try demo'
   return <>
-    <Button type="button" variant="outline" size="sm" onClick={() => setBlocked(!switchLibrary(target))} disabled={isMutating}>
-      {isMutating ? 'Saving…' : label}
+    <Button type="button" variant="outline" size="sm" className={compactShell ? 'cmd-demo-switch' : undefined} aria-label={compactShell && !isMutating ? label : undefined} onClick={() => setBlocked(!switchLibrary(target))} disabled={isMutating}>
+      {isMutating ? 'Saving…' : compactShell && library === 'demo' ? <><span className="cmd-demo-switch-full">{label}</span><span className="cmd-demo-switch-compact" aria-hidden="true">My library →</span></> : label}
     </Button>
     {blocked && <span role="status" className="text-xs text-muted-foreground">Saving…</span>}
   </>

@@ -13,6 +13,8 @@ const dialogContentVariants = cva(
       variant: {
         default: "top-1/2 left-1/2 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-6 rounded-4xl bg-popover p-6 text-popover-foreground sm:max-w-md data-open:zoom-in-95 data-closed:zoom-out-95",
         drawer: "inset-y-0 right-0 left-auto flex h-dvh w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-none border-l border-border bg-sidebar p-0 data-open:slide-in-from-right data-closed:slide-out-to-right",
+        shellNav: "inset-y-0 left-0 flex h-dvh w-[220px] flex-col border-r border-border bg-sidebar text-foreground p-0 data-open:slide-in-from-left data-closed:slide-out-to-left motion-reduce:duration-0 duration-200",
+        shellFilter: "inset-x-0 bottom-0 max-h-[80dvh] overflow-y-auto rounded-t-2xl border border-border bg-background text-foreground p-0 data-open:slide-in-from-bottom data-closed:slide-out-to-bottom motion-reduce:duration-0 duration-200",
       },
     },
     defaultVariants: {
