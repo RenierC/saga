@@ -28,8 +28,8 @@ test('Kitsu anime tracer selects the later exact identity and tracks locally usi
   expect(guardProbe.status()).toBe(502)
   expect(await guardProbe.json()).toMatchObject({ error: 'TVMaze search failed' })
   await page.goto('/anime')
-  await page.keyboard.press('Control+n')
-  const search = page.getByPlaceholder('Search providers by title…')
+  await page.keyboard.press('+')
+  const search = page.locator('.cmd-input')
   await page.getByRole('radiogroup', { name: 'Choose one category' }).getByRole('radio', { name: 'Anime' }).click()
   await search.fill('Kitsu Anime Tracer')
 

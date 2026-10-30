@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { ChevronDown } from 'lucide-react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { PRIMARY_CATEGORIES, getCategoryLabel } from '@/lib/categories'
@@ -8,6 +9,7 @@ import { LocalCoverInput } from '@/components/LocalCoverInput'
 import type { PickedItem, CategoryKey } from './primitives'
 import { detailPath } from '@/lib/utils'
 import { CategoryChips } from './CategoryChips'
+import { Select } from 'radix-ui'
 
 interface PickedFormProps {
   picked: PickedItem | null
@@ -16,13 +18,14 @@ interface PickedFormProps {
   initialManualCategory?: CategoryKey
   onSubmit: (itemId: string, category: CategoryKey) => void
   onCancel: () => void
+  onEscape?: () => void
   onCategoryChange?: (category: CategoryKey) => void
   idPrefix?: string
 }
 const newToken = () => crypto.randomUUID()
 type Operation = { location: string; payload: CreateItemRequest & { submissionToken: string } }
 
-export function PickedForm({ picked, manual = false, initialManualTitle = '', initialManualCategory = 'movies', onSubmit, onCancel, onCategoryChange, idPrefix = manual ? 'manual' : 'picked' }: PickedFormProps) {
+export function PickedForm({ picked, manual = false, initialManualTitle = '', initialManualCategory = 'movies', onSubmit, onCancel, onEscape, onCategoryChange, idPrefix = manual ? 'manual' : 'picked' }: PickedFormProps) {
   const titleId = `${idPrefix}-title`; const yearId = `${idPrefix}-year`
   const navigate = useNavigate(); const location = useLocation(); const createItem = useCreateItem()
   const manualCategory = (picked?.category ?? initialManualCategory) as CategoryKey
@@ -99,7 +102,10 @@ export function PickedForm({ picked, manual = false, initialManualTitle = '', in
     <div className={manual ? 'manual-form-layout' : 'manual-form-fields'}>
       <div className="manual-form-fields">
         <div className="add-field"><label htmlFor={titleId}>Title <span aria-hidden="true">*</span></label><input id={titleId} value={title} onChange={event => { if (!operationRef.current) { manualTitleEditedRef.current = true; setTitle(event.target.value) } }} autoFocus required disabled={submitting || locked} /></div>
-        {manual && <div className="manual-metadata-row"><div className="add-field"><label htmlFor={yearId}>Year <span>(optional)</span></label><input className="manual-year-input" id={yearId} type="number" min="1800" max="2100" value={year} onChange={event => { if (!operationRef.current) setYear(event.target.value) }} disabled={submitting || locked} /></div><div className="add-field"><label htmlFor="manual-status">Status</label><select id="manual-status" value={status} onChange={event => { if (!operationRef.current) setStatus(event.target.value as CreateItemRequest['status']) }} disabled={submitting || locked}><option value="watchlist">Watchlist</option><option value="in_progress">In progress</option><option value="completed">Completed</option><option value="paused">Paused</option><option value="dropped">Dropped</option></select></div></div>}
+        {manual && <div className="manual-metadata-row"><div className="add-field"><label htmlFor={yearId}>Year <span>(optional)</span></label><input className="manual-year-input" id={yearId} type="number" min="1800" max="2100" value={year} onChange={event => { if (!operationRef.current) setYear(event.target.value) }} disabled={submitting || locked} /></div><div className="add-field"><label id="manual-status-label">Status</label><Select.Root value={status} onValueChange={value => { if (!operationRef.current) setStatus(value as CreateItemRequest['status']) }} disabled={submitting || locked}>
+          <Select.Trigger id="manual-status" className="manual-status-trigger" aria-labelledby="manual-status-label"><Select.Value /><Select.Icon aria-hidden="true"><ChevronDown size={14} /></Select.Icon></Select.Trigger>
+          <Select.Portal><Select.Content className="manual-status-content" position="popper" sideOffset={4} onKeyDown={event => event.stopPropagation()} onEscapeKeyDown={event => { if (!onEscape) return; event.preventDefault(); onEscape() }}><Select.Viewport>{[['watchlist', 'Watchlist'], ['in_progress', 'In progress'], ['completed', 'Completed'], ['paused', 'Paused'], ['dropped', 'Dropped']].map(([value, label]) => <Select.Item className="manual-status-item" value={value} key={value}><Select.ItemText>{label}</Select.ItemText></Select.Item>)}</Select.Viewport></Select.Content></Select.Portal>
+        </Select.Root></div></div>}
         {manual && <div className="manual-notes-field"><label htmlFor={`${idPrefix}-notes`}>Notes <span>(optional)</span></label><textarea id={`${idPrefix}-notes`} value={notes} onChange={event => { if (!operationRef.current) setNotes(event.target.value) }} placeholder="Anything you'd like to remember…" disabled={submitting || locked} /></div>}
       </div>
       {(manual || picked) && <LocalCoverInput value={cover} disabled={submitting || locked} presentation={manual ? 'prominent' : 'compact'} onProcessing={setCoverProcessing} onChange={(remoteUrl, bytes) => { if (!operationRef.current) { setCover(remoteUrl); setLocalCover(bytes) } }} />}

@@ -2101,6 +2101,7 @@ html[data-theme="command"] {
   .add-form-manual { gap: 0.4rem; margin-bottom: 1rem; }
   .add-form-manual .manual-form-fields { gap: 0.45rem; }
   .add-form-manual > .add-footer { margin-top: 0; padding-top: 0.3rem; }
+  .add-form-manual .add-submit { scroll-margin-bottom: 17px; }
   .add-form-manual .local-cover-picker-prominent { min-height: 11.5rem; }
 }
 .local-cover-label span { font-weight: 400; }
@@ -2566,14 +2567,16 @@ html[data-theme="command"] {
   .library-search-categories button,
   .add-search-categories button,
   .category-chips button { min-height: 44px; padding-inline: 0.52rem; font-size: 0.72rem; }
+  .category-chips-search button,
+  .category-chips-provider button { min-height: 1.75rem; padding-block: 0.3rem; font-size: 0.7rem; }
   .category-chips-manual { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .category-chips-manual button { min-width: 0; min-height: 44px; justify-content: center; padding-inline: 0.35rem; }
   .cmd-dialog-footer { align-items: flex-start; gap: 0.45rem; flex-wrap: wrap; }
 }
 
 /* Quiet V3 app-native palette layout */
-.cmd-dialog-overlay { align-items: center; padding: 1rem; }
-.cmd-dialog-box { width: min(660px, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); background: var(--card); border-color: var(--border); border-radius: 0.9rem; }
+.cmd-dialog-overlay { align-items: flex-start; padding: 0 1rem 1rem; }
+.cmd-dialog-box { top: 10dvh !important; translate: -50% 0 !important; width: min(660px, calc(100vw - 2rem)); max-height: calc(90dvh - 1rem); background: var(--card); border-color: var(--border); border-radius: 0.9rem; }
 .cmd-dialog-box > div { display: flex; flex-direction: column; overflow: hidden; }
 .palette-mode-switch { order: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 0; padding: 0; border-bottom: 1px solid var(--border); background: var(--card); flex: 0 0 auto; }
 .palette-mode-switch button { min-height: 3.25rem; border: 0; border-radius: 0; border-right: 1px solid var(--border); position: relative; font-weight: 600; }
@@ -2592,13 +2595,37 @@ html[data-theme="command"] {
 .add-manually:focus-visible, .manual-back:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
 .library-search-categories, .add-search-categories { padding: .3rem .9rem .65rem; border: 0; background: transparent; flex: 0 0 auto; }
 .library-search-categories button, .add-search-categories button { min-height: 1.8rem; padding: .25rem .55rem; background: color-mix(in oklch, var(--foreground) 10%, var(--secondary)); border-radius: .45rem; font-size: .72rem; }
-.cmd-body { max-height: none; flex: 1 1 auto; min-height: 4rem; overflow-y: auto; border-top: 1px solid var(--border); padding: .35rem .45rem .85rem; scroll-padding-block: .5rem; }
+.cmd-body { max-height: min(55dvh, calc(90dvh - 12rem), calc(4 * (var(--palette-cover-height) + .9rem + 2px) + 1.2rem + 1px)); flex: 0 1 auto; min-height: 2rem; overflow-y: auto; overflow-x: hidden; scrollbar-width: auto; scrollbar-color: color-mix(in oklch, var(--foreground) 34%, var(--background)) transparent; border-top: 1px solid var(--border); padding: .35rem .45rem .85rem; scroll-padding-block: .5rem; }
+.cmd-body::-webkit-scrollbar, .manual-form-panel::-webkit-scrollbar { width: 14px; }
+.cmd-body::-webkit-scrollbar-thumb, .manual-form-panel::-webkit-scrollbar-thumb { background: color-mix(in oklch, var(--foreground) 34%, var(--background)); border-radius: 7px; }
+.cmd-body::-webkit-scrollbar-thumb:hover, .manual-form-panel::-webkit-scrollbar-thumb:hover { background: color-mix(in oklch, var(--foreground) 48%, var(--background)); }
+.manual-form-panel { scrollbar-width: auto; scrollbar-color: color-mix(in oklch, var(--foreground) 34%, var(--background)) transparent; }
+
+/* In Chromium, a non-auto standard scrollbar-color can suppress legacy
+   ::-webkit-scrollbar sizing. Keep Firefox's themed-color fallback above;
+   where the WebKit pseudo API exists, let the scoped 14px semantic thumb win. */
+@supports selector(::-webkit-scrollbar) {
+  .cmd-body,
+  .manual-form-panel {
+    scrollbar-width: auto;
+    scrollbar-color: auto;
+    scrollbar-gutter: stable;
+  }
+}
 .cmd-dialog-box > div > .cmd-dialog-footer { flex: 0 0 auto; }
 .result-item { min-height: 4.5rem; padding: .45rem .55rem; border: 1px solid transparent; }
 .result-item.selected { background: var(--accent); border-color: var(--ring); outline: none; }
-.result-img { width: 2.2rem; height: 3rem; border-radius: .2rem; }
+.cmd-dialog-box { --palette-cover-width: 55px; --palette-cover-height: 82.5px; }
+.result-img { width: var(--palette-cover-width); height: var(--palette-cover-height); aspect-ratio: 2 / 3; object-fit: cover; border-radius: .2rem; }
 .result-title { font-weight: 600; }
 .result-sub { display: block; font-size: .68rem; }
+.result-status { font-weight: 500; }
+.result-status-watchlist { color: color-mix(in oklch, var(--status-watchlist-bg) 72%, var(--foreground)); }
+.result-status-in_progress { color: color-mix(in oklch, var(--status-in-progress-bg, var(--status-watchlist-bg)) 72%, var(--foreground)); }
+.result-status-completed { color: color-mix(in oklch, var(--status-completed-bg) 72%, var(--foreground)); }
+.result-status-paused { color: color-mix(in oklch, var(--status-paused-bg, var(--muted-foreground)) 72%, var(--foreground)); }
+.result-status-dropped { color: color-mix(in oklch, var(--status-dropped-bg, var(--muted-foreground)) 72%, var(--foreground)); }
+.result-rating { color: var(--star-color); font-weight: 600; }
 .result-added { flex: 0 0 auto; color: var(--status-completed-bg); font-size: .72rem; font-weight: 600; }
 .manual-back { display: flex; align-items: center; gap: .5rem; min-height: 3.25rem; padding: 0 1rem; text-align: left; border: 1px solid transparent; border-bottom-color: var(--border); background: transparent; color: var(--foreground); cursor: pointer; }
 .manual-back span { color: var(--muted-foreground); }
@@ -2608,7 +2635,12 @@ html[data-theme="command"] {
 .add-form:not(.add-form-manual) > .local-cover-field { grid-column: 2; grid-row: 1 / span 5; }
 .add-form > .add-footer { border-top: 1px solid var(--border); padding-top: .8rem; margin-top: .1rem; }
 .add-field label, .manual-notes-field label { color: var(--muted-foreground); font-size: .7rem; font-weight: 500; text-transform: none; letter-spacing: 0; }
-.add-field input, .manual-notes-field textarea, .manual-metadata-row select { background: var(--background); border-color: var(--input); }
+.add-field input, .manual-notes-field textarea, .manual-metadata-row select, .manual-status-trigger { background: var(--background); border-color: var(--input); }
+.manual-status-trigger { display: flex; width: 100%; min-height: 2.5rem; align-items: center; justify-content: space-between; border: 1px solid var(--input); border-radius: var(--radius); padding: .55rem .7rem; color: var(--foreground); text-align: left; }
+.manual-status-content { z-index: 250; min-width: var(--radix-select-trigger-width); max-height: var(--radix-select-content-available-height); overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius); background: var(--popover); color: var(--popover-foreground); box-shadow: 0 8px 24px rgb(0 0 0 / .28); padding: .25rem; }
+.manual-status-item { display: flex; min-height: 2.35rem; align-items: center; border-radius: calc(var(--radius) - 2px); padding: .35rem .6rem; outline: none; cursor: pointer; }
+.manual-status-item[data-highlighted] { background: var(--accent); color: var(--accent-foreground); }
+.manual-status-item[data-state="checked"] { color: var(--primary); }
 .manual-notes-field { display: flex; flex-direction: column; gap: .3rem; }
 .manual-notes-field textarea { min-height: 6rem; resize: vertical; border: 1px solid var(--input); border-radius: var(--radius); padding: .6rem .7rem; color: var(--foreground); font: inherit; }
 .local-cover-picker-prominent { min-height: 11.75rem; flex-direction: column; justify-content: center; }
@@ -2616,8 +2648,8 @@ html[data-theme="command"] {
 .local-cover-picker-prominent .local-cover-preview { width: auto; height: 11rem; }
 .cmd-dialog-box [hidden] { display: none !important; }
 @media (max-width: 600px) {
- .cmd-dialog-overlay { align-items: center; padding: .5rem; }
- .cmd-dialog-box { width: 100%; max-height: calc(100dvh - 1rem); }
+ .cmd-dialog-overlay { align-items: flex-start; padding: 0 .5rem 1rem; }
+ .cmd-dialog-box { top: 10dvh !important; width: calc(100vw - 1rem); max-height: calc(90dvh - 1rem); }
  .palette-query-row { gap: .35rem; padding-inline: .6rem; }
  .add-manually { padding-inline: .5rem; font-size: .78rem; }
  .manual-form-panel { overflow-y: auto; }

@@ -45,8 +45,8 @@ async function capture(page: Page, name: string, state: string) {
 async function openManual(page: Page, title: string) {
   await page.goto('/movies')
   if (await page.getByRole('dialog', { name: 'Command Palette' }).isVisible()) await page.keyboard.press('Escape')
-  const search = page.getByPlaceholder('Search providers by title…')
-  if (!(await search.isVisible())) await page.keyboard.press('Control+n')
+  const search = page.locator('.cmd-input')
+  if (!(await search.isVisible())) await page.keyboard.press('+')
   await search.fill(title)
   await expect(page.getByRole('button', { name: 'Add manually' })).toBeVisible()
   await page.getByRole('button', { name: 'Add manually' }).click()
@@ -102,11 +102,12 @@ test('manual quick-add creates a keyless movie, reloads persisted detail, and re
     else captures.push(await capture(page, 'manual-form-phone', 'manual form open, Add manually from typed movie title'))
     const dialog = page.getByRole('dialog', { name: 'Command Palette' })
     await expect(dialog).toContainText('add item')
-    await expect(dialog).toContainText('back to Quick add')
+    await expect(dialog).toContainText('Esc close palette')
     if (viewport.width === 390) {
       const form = page.getByRole('dialog').locator('form.add-form')
       await form.getByRole('spinbutton', { name: 'Year (optional)' }).fill('2021')
-      await form.getByRole('combobox', { name: 'Status' }).selectOption('completed')
+      await form.getByRole('combobox', { name: 'Status' }).click()
+      await page.getByRole('option', { name: 'Completed' }).click()
       const notes = 'A personal note from manual entry.'
       await form.getByRole('textbox', { name: 'Notes (optional)' }).fill(notes)
       await form.getByRole('textbox', { name: 'Title', exact: true }).press('Enter')
@@ -152,8 +153,8 @@ test('manual quick-add creates a keyless movie, reloads persisted detail, and re
   await page.setViewportSize({ width: 1440, height: 1000 })
   await page.goto('/movies')
   if (await page.getByRole('dialog', { name: 'Command Palette' }).isVisible()) await page.keyboard.press('Escape')
-  const emptyInput = page.getByPlaceholder('Search providers by title…')
-  if (!(await emptyInput.isVisible())) await page.keyboard.press('Control+n')
+  const emptyInput = page.locator('.cmd-input')
+  if (!(await emptyInput.isVisible())) await page.keyboard.press('+')
   await page.getByRole('radiogroup', { name: 'Choose one category' }).getByRole('radio', { name: 'Movies' }).click()
   const emptyTitle = `Empty fixture ${Date.now()}`
   await page.route('**/api/libraries/demo/resolve**', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ results: [], outcomes: ['movies', 'books', 'series', 'anime', 'games'].map(category => ({ category, status: 'success' })) }) }))
@@ -168,7 +169,7 @@ test('manual quick-add creates a keyless movie, reloads persisted detail, and re
   await expect(page.getByRole('button', { name: 'Add manually' })).toBeVisible()
   captures.push(await capture(page, 'successful-empty-search-manual-fallback-desktop', 'successful resolver response with empty results; manual fallback visible'))
 
-  const unavailableInput = page.getByPlaceholder('Search providers by title…')
+  const unavailableInput = page.locator('.cmd-input')
   const unavailableTitle = `Unavailable fixture ${Date.now()}`
   const unavailableRequest: string[] = []
   const unavailableConsoleErrors: string[] = []
@@ -210,8 +211,8 @@ test('quick-add preserves the selected second provider identity and retries meta
   page.on('pageerror', error => errors.push({ text: `pageerror: ${error.message}`, url: page.url() }))
   await page.setViewportSize({ width: 1440, height: 1000 })
   await page.goto('/movies')
-  await page.keyboard.press('Control+n')
-  const input = page.getByPlaceholder('Search providers by title…')
+  await page.keyboard.press('+')
+  const input = page.locator('.cmd-input')
   await page.getByRole('radiogroup', { name: 'Choose one category' }).getByRole('radio', { name: 'Books' }).click()
   const requestPromise = page.waitForResponse(response => /\/api\/libraries\/demo\/resolve/.test(response.url()) && response.status() === 200)
   await input.fill('The Acceptance Atlas')

@@ -108,13 +108,13 @@ export function TopFilterBar({ activeCategory, itemCount, hidden, onMenuToggle, 
               <option key={opt.value} value={opt.value}>{opt.label}</option>
             ))}
           </select>
-          <ShortcutTooltip label="Search your library" shortcut={<><Kbd>{modifier}</Kbd><Kbd>K</Kbd><span>or</span><Kbd>/</Kbd></>}>
-            <button type="button" className="cmd-topfilter-icon-btn" aria-label="Search your library" onClick={() => openCmdK({ mode: 'default' })}>
+          <ShortcutTooltip label="Search your library" shortcut={<><Kbd>/</Kbd><span>or</span><Kbd>{modifier}</Kbd><span>+</span><Kbd>K</Kbd></>}>
+            <button type="button" className="cmd-topfilter-icon-btn" aria-label="Search your library" onClick={event => openCmdK({ mode: 'default', returnFocusTo: event.currentTarget })}>
               <Search size={14} aria-hidden="true" />
             </button>
           </ShortcutTooltip>
-          <ShortcutTooltip label="Quick add" shortcut={<><Kbd>{modifier}</Kbd><Kbd>N</Kbd><span>or</span><Kbd>+</Kbd></>}>
-            <button type="button" className="cmd-topfilter-icon-btn" aria-label="Quick add" onClick={() => openCmdK({ mode: 'add' })}>
+          <ShortcutTooltip label="Quick add" shortcut={<Kbd>+</Kbd>}>
+            <button type="button" className="cmd-topfilter-icon-btn" aria-label="Quick add" onClick={event => openCmdK({ mode: 'add', returnFocusTo: event.currentTarget })}>
               <Plus size={14} aria-hidden="true" />
             </button>
           </ShortcutTooltip>

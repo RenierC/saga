@@ -14,6 +14,9 @@
   --secondary:        #1e1e2e;  /* base */
   --muted:            #11111b;  /* crust */
   --accent:           #585b70;  /* surface2 */
+  --accent-foreground: #cdd6f4; /* text */
+  --popover:           var(--background);
+  --popover-foreground: var(--foreground);
 
   /* ── Borders & inputs ─────────────────────────────────── */
   --border:           rgba(205, 214, 244, 0.07);  /* foreground at low alpha */

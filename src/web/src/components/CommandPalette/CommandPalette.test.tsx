@@ -100,7 +100,7 @@ describe('CommandPalette Search and Add flows', () => {
 
     mocks.resolveExternal.mockClear()
     fireEvent.click(screen.getByRole('button', { name: /Add manually/ }))
-    fireEvent.click(screen.getByRole('button', { name: /Quick add/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Back to quick add/ }))
     fireEvent.click(screen.getByText('Open add'))
     fireEvent.click(categoryRadio(/Books/))
     fireEvent.change(titleInput(), { target: { value: 'b' } })
@@ -108,6 +108,14 @@ describe('CommandPalette Search and Add flows', () => {
     expect(mocks.resolveExternal).not.toHaveBeenCalled()
     fireEvent.change(titleInput(), { target: { value: 'book' } })
     await waitFor(() => expect(mocks.resolveExternal).toHaveBeenCalledWith({ q: 'book', category: 'books' }, expect.any(AbortSignal)))
+  })
+
+  it.each([
+    ['Anime', 'anime'], ['Movies', 'movies'], ['Games', 'games'], ['Books', 'books'], ['Series', 'series'],
+  ])('uses the selected %s category in the Add placeholder', (label, category) => {
+    renderPalette(); fireEvent.click(screen.getByText('Open add'))
+    fireEvent.click(categoryRadio(new RegExp(label)))
+    expect(titleInput()).toHaveAttribute('placeholder', `Search ${category} by title…`)
   })
 
   it('keeps Search and Add queries independent and never searches providers from Manual', async () => {
@@ -119,7 +127,7 @@ describe('CommandPalette Search and Add flows', () => {
     expect(screen.getByTestId('picked-form')).toHaveAttribute('data-title', 'manual title')
     await act(async () => new Promise(resolve => setTimeout(resolve, 250)))
     expect(mocks.resolveExternal).not.toHaveBeenCalled()
-    fireEvent.click(screen.getByRole('button', { name: /Quick add/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Back to quick add/ }))
     expect(titleInput()).toHaveValue('manual title')
     fireEvent.click(screen.getByRole('tab', { name: 'Search' }))
     expect(titleInput()).toHaveValue('library title')
@@ -204,13 +212,13 @@ describe('CommandPalette Search and Add flows', () => {
     expect(result).toHaveAccessibleName(/Dune/)
   })
 
-  it('manual draft category changes remain selected and Escape exits Manual before closing', () => {
+  it('Escape closes the palette from Manual instead of only returning to Quick add', () => {
     renderPalette(); fireEvent.click(screen.getByText('Open add'))
     fireEvent.click(screen.getByRole('button', { name: /Add manually/ }))
     expect(screen.getByTestId('picked-form')).toHaveAttribute('data-category', 'movies')
     fireEvent.click(screen.getByText('Set form category'))
     fireEvent.keyDown(screen.getByTestId('picked-form'), { key: 'Escape' })
-    expect(screen.getByRole('tab', { name: 'Add' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.queryByRole('tablist', { name: 'Palette mode' })).not.toBeInTheDocument()
   })
 
   it('switching to Search leaves the palette open and preserves Add category preference', () => {

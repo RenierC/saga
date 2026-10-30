@@ -7,13 +7,14 @@
  * remaining subscribers).
  */
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 
 export type CmdMode = 'default' | 'add'
 
 export interface CmdOpenOptions {
   mode?: CmdMode
   query?: string
+  returnFocusTo?: HTMLElement
 }
 
 interface CmdContextValue {
@@ -23,6 +24,7 @@ interface CmdContextValue {
   initialRevision: number
   openCmdK: (opts?: CmdOpenOptions) => void
   closeCmdK: () => void
+  restoreFocus: () => void
 }
 
 const CmdPaletteContext = createContext<CmdContextValue | null>(null)
@@ -32,8 +34,11 @@ export function CommandPaletteProvider({ children }: { children: React.ReactNode
   const [initialMode, setInitialMode] = useState<CmdMode>('default')
   const [initialQuery, setInitialQuery] = useState('')
   const [initialRevision, setInitialRevision] = useState(0)
+  const restoreFocusRef = useRef<HTMLElement | null>(null)
 
   const openCmdK = useCallback((opts?: CmdOpenOptions) => {
+    const activeElement = opts?.returnFocusTo ?? document.activeElement
+    restoreFocusRef.current = activeElement instanceof HTMLElement && activeElement !== document.body ? activeElement : null
     setInitialMode(opts?.mode ?? 'default')
     // Add mode keeps its visible shell selection; Search starts with its query field.
     let seed = opts?.query ?? ''
@@ -48,10 +53,18 @@ export function CommandPaletteProvider({ children }: { children: React.ReactNode
     // Keep the last mode/query around so reopening with no args resumes
     // where the user was. This isn't used today but is cheap.
   }, [])
+  const restoreFocus = useCallback(() => {
+    const target = restoreFocusRef.current
+    const visible = (element: HTMLElement | null | undefined) => element?.isConnected && element.getClientRects().length > 0
+    const toolbarTrigger = [...document.querySelectorAll<HTMLElement>('.cmd-topfilter-icon-btn[aria-label="Search your library"]')].find(visible)
+    const focusTarget = visible(target) ? target : toolbarTrigger ?? document.querySelector<HTMLElement>('.cmd-fab')
+    focusTarget?.focus()
+    restoreFocusRef.current = null
+  }, [])
 
   const value = useMemo<CmdContextValue>(
-    () => ({ isOpen, initialMode, initialQuery, initialRevision, openCmdK, closeCmdK }),
-    [isOpen, initialMode, initialQuery, initialRevision, openCmdK, closeCmdK],
+    () => ({ isOpen, initialMode, initialQuery, initialRevision, openCmdK, closeCmdK, restoreFocus }),
+    [isOpen, initialMode, initialQuery, initialRevision, openCmdK, closeCmdK, restoreFocus],
   )
 
   return <CmdPaletteContext.Provider value={value}>{children}</CmdPaletteContext.Provider>
@@ -66,8 +79,7 @@ export function useCommandPalette(): CmdContextValue {
 }
 
 /**
- * useCommandPaletteShortcuts — wires ⌘K (open) and ⌘N (open in add mode)
- * to the palette. Escape is handled inside the dialog so Manual can return to provider search first.
+ * useCommandPaletteShortcuts — wires ⌘K (open), `/` (Search) and `+` (Add).
  */
 export function useCommandPaletteShortcuts() {
   const { isOpen, openCmdK } = useCommandPalette()
@@ -87,7 +99,7 @@ export function useCommandPaletteShortcuts() {
       // Slash and plus are unmodified global entry shortcuts only; never
       // intercept browser zoom, OS shortcuts, or AltGr input.
       if (e.ctrlKey || e.metaKey || e.altKey) {
-        if (!((e.metaKey || e.ctrlKey) && !e.altKey && ['k', 'n'].includes(e.key.toLowerCase()))) return
+        if (!((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === 'k')) return
       }
 
       // ⌘K / Ctrl+K — open
@@ -108,12 +120,7 @@ export function useCommandPaletteShortcuts() {
         openCmdK({ mode: 'add' })
         return
       }
-      // ⌘N / Ctrl+N — open in add mode (compatibility)
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'n') {
-        e.preventDefault()
-        openCmdK({ mode: 'add' })
-        return
-      }
+
     }
     window.addEventListener('keydown', handler)
     return () => window.removeEventListener('keydown', handler)

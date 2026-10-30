@@ -49,16 +49,16 @@ test('manual Add browse/drop, create, reload, replace, and remove local cover', 
   await page.goto('/movies')
   const providerRequests: string[] = []
   page.on('request', outgoing => { if (outgoing.url().includes('/resolve')) providerRequests.push(outgoing.url()) })
-  await page.keyboard.press('Control+n')
+  await page.keyboard.press('+')
   const dialog = page.locator('.cmd-dialog-box')
-  const search = page.getByPlaceholder('Search providers by title…')
+  const search = page.locator('.cmd-input')
   await expect(page.getByRole('radiogroup', { name: 'Choose one category' }).getByRole('radio')).toHaveCount(5)
   await expect(page.getByRole('button', { name: 'Add manually' })).toBeVisible()
   await expect(page.locator('.cmd-input')).toHaveCount(1)
   await page.screenshot({ path: path.join(evidenceDir, 'add-search-desktop-1440x1000.png') })
   await page.setViewportSize({ width: 1280, height: 577 })
   await page.getByRole('button', { name: 'Add manually' }).click()
-  await expect(dialog.getByPlaceholder('Search providers by title…')).toHaveCount(0)
+  await expect(dialog.locator('.cmd-input')).toHaveCount(0)
   const category = dialog.getByRole('radiogroup', { name: 'Category' })
   await expect(category.getByRole('radio')).toHaveCount(5)
   await category.getByRole('radio', { name: 'Movies' }).click()
@@ -91,6 +91,31 @@ test('manual Add browse/drop, create, reload, replace, and remove local cover', 
   await page.setViewportSize({ width: 1280, height: 577 })
   await page.evaluate(async () => Promise.all(document.getAnimations().map(animation => animation.finished.catch(() => undefined))))
   await dialog.locator('.add-submit').scrollIntoViewIfNeeded()
+  const settledManualScroll = await dialog.evaluate(async root => {
+    await document.fonts.ready
+    await Promise.all(document.getAnimations().map(animation => animation.finished.catch(() => undefined)))
+    const panel = root.querySelector<HTMLElement>('.manual-form-panel')!
+    const submit = root.querySelector<HTMLElement>('.add-submit')!
+    const footer = root.querySelector<HTMLElement>('.cmd-dialog-footer')!
+    const sample = () => {
+      const s = submit.getBoundingClientRect(), f = footer.getBoundingClientRect(), p = panel.getBoundingClientRect()
+      return { scrollTop: panel.scrollTop, panel: { top: p.top, bottom: p.bottom }, submit: { top: s.top, bottom: s.bottom }, footer: { top: f.top, bottom: f.bottom }, submitFooterGap: f.top - s.bottom }
+    }
+    const samples: ReturnType<typeof sample>[] = []
+    let stableFrames = 0
+    let previous = ''
+    for (let frame = 0; frame < 120 && stableFrames < 3; frame += 1) {
+      await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
+      const current = sample()
+      samples.push(current)
+      const signature = JSON.stringify(current)
+      stableFrames = signature === previous ? stableFrames + 1 : 0
+      previous = signature
+    }
+    return { samples, stableFrames, final: samples[samples.length - 1] }
+  })
+  await writeFile(path.join(evidenceDir, 'manual-1280x577-scroll-settlement.json'), `${JSON.stringify(settledManualScroll, null, 2)}\n`)
+  expect(settledManualScroll.stableFrames, 'Manual scroll and submit/footer geometry settle across three consecutive animation frames').toBeGreaterThanOrEqual(3)
   const shortLayout = await captureLayout('manual-1280x577')
   await page.screenshot({ path: path.join(evidenceDir, 'manual-add-desktop-1280x577.png') })
   expect(shortLayout.dialog.rect.bottom).toBeLessThanOrEqual(577)
@@ -100,7 +125,7 @@ test('manual Add browse/drop, create, reload, replace, and remove local cover', 
   expect(shortLayout.close.bottom).toBeLessThanOrEqual(577)
   expect(shortLayout.footer.y - shortLayout.submit.bottom).toBeGreaterThanOrEqual(16)
   await expect(dialog.getByRole('button', { name: 'Add to library' })).toBeInViewport()
-  await expect(dialog.getByRole('button', { name: /Quick add/ })).toBeVisible()
+  await expect(dialog.getByRole('button', { name: /Back to quick add/ })).toBeVisible()
   const browse = dialog.getByRole('button', { name: 'Choose an image' })
   const chooser = page.waitForEvent('filechooser')
   await browse.click()
@@ -201,11 +226,11 @@ test('manual Add browse/drop, create, reload, replace, and remove local cover', 
 
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/movies')
-  await page.keyboard.press('Control+n')
+  await page.keyboard.press('+')
   await page.getByRole('button', { name: 'Add manually' }).click()
   const phoneDialog = page.locator('.cmd-dialog-box')
-  await expect(phoneDialog.getByPlaceholder('Search providers by title…')).toHaveCount(0)
-  await expect(phoneDialog.getByRole('button', { name: /Quick add/ })).toBeVisible()
+  await expect(phoneDialog.locator('.cmd-input')).toHaveCount(0)
+  await expect(phoneDialog.getByRole('button', { name: /Back to quick add/ })).toBeVisible()
   const manualChips = phoneDialog.locator('.category-chips-manual button')
   const chipGeometry = await manualChips.evaluateAll(elements => elements.map(element => {
     const rect = element.getBoundingClientRect()
@@ -218,9 +243,9 @@ test('manual Add browse/drop, create, reload, replace, and remove local cover', 
   await writeFile(path.join(evidenceDir, 'manual-add-phone-390x844.json'), `${JSON.stringify({ viewport: { width: 390, height: 844 }, screenshot: path.join(evidenceDir, 'manual-add-phone-390x844.png'), categoryChips: chipGeometry, rowCounts: [3, 2] }, null, 2)}\n`)
   await phoneDialog.getByRole('button', { name: 'Add to library' }).scrollIntoViewIfNeeded()
   await expect(phoneDialog.getByRole('button', { name: 'Add to library' })).toBeInViewport()
-  await expect(phoneDialog.getByRole('button', { name: /Quick add/ })).toBeVisible()
-  await phoneDialog.getByRole('button', { name: 'Quick add' }).click()
-  await expect(phoneDialog.getByPlaceholder('Search providers by title…')).toBeVisible()
+  await expect(phoneDialog.getByRole('button', { name: /Back to quick add/ })).toBeVisible()
+  await phoneDialog.getByRole('button', { name: 'Back to quick add' }).click()
+  await expect(phoneDialog.locator('.cmd-input')).toBeVisible()
 
   expect(providerRequests).toEqual([])
   expect((await request.get(`/api/libraries/demo/items/${itemId}`)).status()).toBe(404)

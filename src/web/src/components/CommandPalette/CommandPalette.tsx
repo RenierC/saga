@@ -5,7 +5,7 @@
  *
  * Side effects:
  *   - portal-mounted overlay; backdrop click + Escape dismiss
- *   - ⌘K / `/` opens; ⌘N opens Add (see useCommandPalette)
+ *   - ⌘K / `/` opens Search; `+` opens Add (see useCommandPalette)
  *   - selected library items open in focus mode
  *   - resolver result selection creates with provider identity and retry token
  */
@@ -19,7 +19,7 @@ import { useCommandPalette } from './useCommandPalette'
 import { useAllItems, useSearch, useCreateItem } from '@/lib/queryhooks'
 import { useHub } from '@/lib/HubContext'
 import type { Mode, PickedItem, ResolverHit, CategoryKey } from './primitives'
-import { PRIMARY_CATEGORIES } from '@/lib/categories'
+import { getCategoryLabel, PRIMARY_CATEGORIES } from '@/lib/categories'
 import { useSagaApi } from '@/lib/libraryRuntime'
 import { buildBody, selectRecentLibraryItems } from './data'
 import { buildLibraryLookup, findLibraryMatch } from './libraryMatch'
@@ -44,7 +44,7 @@ function readRememberedAddCategory(): CategoryKey {
 }
 
 export function CommandPalette() {
-  const { isOpen, initialMode, initialQuery, initialRevision, closeCmdK } = useCommandPalette()
+  const { isOpen, initialMode, initialQuery, initialRevision, closeCmdK, restoreFocus } = useCommandPalette()
   const navigate = useNavigate()
   const api = useSagaApi()
   const location = useLocation()
@@ -374,13 +374,6 @@ export function CommandPalette() {
 
   // ─── Keyboard ───────────────────────────────────────────────────
   const handleKeyDown = useCallback((e: React.KeyboardEvent<HTMLDivElement>) => {
-    if (e.key === 'Escape' && (picked || manual)) {
-      e.preventDefault()
-      e.stopPropagation()
-      if (picked) setPicked(null)
-      else setManual(false)
-      return
-    }
     if (e.defaultPrevented) return
     if (e.key === 'Escape') {
       e.preventDefault()
@@ -425,13 +418,14 @@ export function CommandPalette() {
   const modifier = platformModifier()
 
   const quietAddIdle = mode === 'add' && !manual && !picked && addQuery.trim() === '' && !quickError && !isSearching && !resolverError && resolverOutcomes.length === 0 && pendingCategories.length > 0
-  const footerHints = mode === 'add'
-    ? <><span className="kbd-row">{manual ? <><Kbd>{modifier}</Kbd><Kbd>↵</Kbd> add item</> : pendingCategories.length !== 1 ? 'Choose one category' : rest.trim().length < 2 ? 'Enter at least 2 title characters' : isSearching ? 'Searching providers…' : resolverHits.length ? <><Kbd>↑</Kbd><Kbd>↓</Kbd> navigate · <Kbd>↵</Kbd> add</> : 'No provider matches yet'}</span><span className="kbd-row"><Kbd>Esc</Kbd> {manual ? 'back to Quick add' : 'close palette'}</span></>
-    : <><span className="kbd-row">{search.data?.length ? <><Kbd>↑</Kbd><Kbd>↓</Kbd> navigate · <Kbd>↵</Kbd> open</> : 'Search titles across your library'}</span><span className="kbd-row"><Kbd>Esc</Kbd> close palette</span></>
+  const footerHint = mode === 'add'
+    ? manual ? <><Kbd>{modifier}</Kbd><Kbd>↵</Kbd> add item</> : pendingCategories.length !== 1 ? 'Choose one category' : rest.trim().length < 2 ? 'Enter at least 2 title characters' : isSearching ? 'Searching providers…' : resolverHits.length ? <><Kbd>↑</Kbd><Kbd>↓</Kbd> navigate · <Kbd>↵</Kbd> add</> : 'No provider matches yet'
+    : search.data?.length ? <><Kbd>↑</Kbd><Kbd>↓</Kbd> navigate · <Kbd>↵</Kbd> open</> : 'Search titles across your library'
 
   return (
     <CommandDialog
       open={isOpen}
+      onCloseAutoFocus={event => { event.preventDefault(); restoreFocus() }}
       onOpenChange={(open: boolean) => {
         if (!open) closeCmdK()
       }}
@@ -447,11 +441,11 @@ export function CommandPalette() {
           <button id="palette-tab-search" type="button" role="tab" aria-controls="palette-panel-search" aria-selected={mode === 'default'} tabIndex={mode === 'default' ? 0 : -1} className={mode === 'default' ? 'selected' : ''} onClick={() => { setMode('default'); setManual(false); setPicked(null); requestAnimationFrame(() => inputRef.current?.focus()) }}>Search</button>
           <button id="palette-tab-add" type="button" role="tab" aria-controls="palette-panel-add" aria-selected={mode === 'add'} tabIndex={mode === 'add' ? 0 : -1} className={mode === 'add' ? 'selected' : ''} onClick={() => { setMode('add'); setManual(false); setPicked(null); requestAnimationFrame(() => inputRef.current?.focus()) }}>Add</button>
         </div>
-        {mode === 'add' && manual && <button type="button" className="manual-back" onClick={() => setManual(false)}><ArrowLeft size={16} aria-hidden="true" /><span>Quick add</span></button>}
+        {mode === 'add' && manual && <button type="button" className="manual-back" onClick={() => setManual(false)}><ArrowLeft size={16} aria-hidden="true" /><span>Back to quick add</span></button>}
         {!(mode === 'add' && manual) && <div className="palette-query-row">
           <InputRow
             visibleValue={visible}
-            placeholder={mode === 'add' ? 'Search providers by title…' : 'Search your library…'}
+            placeholder={mode === 'add' ? `Search ${getCategoryLabel(pendingCategories[0] ?? 'movies').toLowerCase()} by title…` : 'Search your library…'}
             onClear={() => { if (mode === 'add') setAddQuery(''); else setSearchQuery('') }}
             onInput={text => { setPicked(null); if (mode === 'add') setAddQuery(text); else setSearchQuery(text) }}
             inputRef={inputRef as React.RefObject<HTMLInputElement>}
@@ -461,7 +455,7 @@ export function CommandPalette() {
 
         {mode === 'add' && !manual && !picked && <CategoryChips mode="provider" value={pendingCategories} onChange={categories => { if (categories[0]) handleCategoryToggle(categories[0]) }} />}
 
-        {picked && <PickedForm picked={picked} onSubmit={(itemId, _category) => { setSelectedItemId(itemId); setManual(false); setPicked(null); closeCmdK(); queueMicrotask(() => setDetailLayout('focus')) }} onCancel={() => setPicked(null)} />}
+        {picked && <PickedForm picked={picked} onSubmit={(itemId, _category) => { setSelectedItemId(itemId); setManual(false); setPicked(null); closeCmdK(); queueMicrotask(() => setDetailLayout('focus')) }} onCancel={() => setPicked(null)} onEscape={closeCmdK} />}
         {!picked && <>
           {mode === 'default' && <CategoryChips mode="search" value={searchCategories} onChange={setSearchCategories} />}
           <div id={mode === 'default' ? 'palette-panel-search' : manual ? undefined : 'palette-panel-add'} className="cmd-body" role="tabpanel" aria-labelledby={mode === 'default' ? 'palette-tab-search' : 'palette-tab-add'} ref={bodyRef as React.RefObject<HTMLDivElement>} hidden={mode === 'add' && (manual || Boolean(picked) || quietAddIdle)}>
@@ -520,14 +514,10 @@ export function CommandPalette() {
           </div>
         </>}
         <div id={mode === 'add' && manual ? 'palette-panel-add' : undefined} role="tabpanel" aria-labelledby="palette-tab-add" className="manual-form-panel" hidden={mode !== 'add' || !manual || Boolean(picked)}>
-          {manualStarted && <PickedForm picked={null} manual initialManualTitle={addQuery.trim()} initialManualCategory={pendingCategories[0] ?? 'movies'} onSubmit={itemId => { setSelectedItemId(itemId); setManual(false); closeCmdK(); queueMicrotask(() => setDetailLayout('focus')) }} onCancel={() => setManual(false)} onCategoryChange={handleCategoryToggle} />}
+          {manualStarted && <PickedForm picked={null} manual initialManualTitle={addQuery.trim()} initialManualCategory={pendingCategories[0] ?? 'movies'} onSubmit={itemId => { setSelectedItemId(itemId); setManual(false); closeCmdK(); queueMicrotask(() => setDetailLayout('focus')) }} onCancel={() => setManual(false)} onEscape={closeCmdK} onCategoryChange={handleCategoryToggle} />}
         </div>
 
-        {!picked && (
-          <div className="cmd-dialog-footer">
-            {footerHints}
-          </div>
-        )}
+        <div className="cmd-dialog-footer"><span className="kbd-row">{footerHint}</span><span className="kbd-row"><Kbd>Esc</Kbd> close palette</span></div>
       </div>
     </CommandDialog>
   )

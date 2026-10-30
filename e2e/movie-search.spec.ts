@@ -10,8 +10,8 @@ test('Cinemeta tracer selects a later movie candidate and preserves exact identi
   await page.goto('/movies')
   const updatePayloads: string[] = []
   page.on('request', requestEvent => { if (requestEvent.method() === 'PATCH') updatePayloads.push(requestEvent.postData() ?? '') })
-  await page.keyboard.press('Control+n')
-  const input = page.getByPlaceholder('Search providers by title…')
+  await page.keyboard.press('+')
+  const input = page.locator('.cmd-input')
   await page.getByRole('radiogroup', { name: 'Choose one category' }).getByRole('radio', { name: 'Movies' }).click()
   await input.fill('Cinemeta Dune tracer')
   const first = page.getByRole('button', { name: /Dune.*1984/ })
@@ -168,8 +168,8 @@ test('adds and enriches a resolved book with injected provider data', async ({ p
   })
 
   await page.goto('/movies')
-  await page.keyboard.press('Control+n')
-  const input = page.getByPlaceholder('Search providers by title…')
+  await page.keyboard.press('+')
+  const input = page.locator('.cmd-input')
   await page.getByRole('radiogroup', { name: 'Choose one category' }).getByRole('radio', { name: 'Books' }).click()
   await input.fill(title)
   const selectedResult = page.locator('button.result-item').filter({ has: page.locator('.result-title').getByText(title, { exact: true }) })

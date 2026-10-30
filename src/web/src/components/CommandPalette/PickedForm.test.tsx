@@ -32,7 +32,12 @@ const deferred = <T,>() => {
   return { promise, resolve, reject }
 }
 
-beforeEach(() => { mocks.mutateAsync.mockReset(); mocks.navigate.mockReset(); vi.mocked(toast.success).mockReset(); vi.mocked(toast.error).mockReset(); mocks.mutateAsync.mockResolvedValue(success) })
+beforeEach(() => {
+  Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { configurable: true, value: vi.fn() })
+  Object.defineProperty(HTMLElement.prototype, 'hasPointerCapture', { configurable: true, value: vi.fn(() => false) })
+  Object.defineProperty(HTMLElement.prototype, 'releasePointerCapture', { configurable: true, value: vi.fn() })
+  mocks.mutateAsync.mockReset(); mocks.navigate.mockReset(); vi.mocked(toast.success).mockReset(); vi.mocked(toast.error).mockReset(); mocks.mutateAsync.mockResolvedValue(success)
+})
 
 describe('PickedForm manual entry', () => {
   it('remains submit-capable after React Strict Mode effect replay', async () => {
@@ -190,13 +195,27 @@ describe('PickedForm manual entry', () => {
     expect(onCancel).toHaveBeenCalledOnce()
   })
 
+  it('lets Radix dismiss the status menu when no Escape callback is supplied', async () => {
+    const user = userEvent.setup()
+    renderForm()
+    const status = screen.getByRole('combobox', { name: 'Status' })
+    await user.click(status)
+    expect(screen.getByRole('listbox')).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+    expect(status).toBeInTheDocument()
+  })
+
   it('submits the chosen manual category, optional year, and status without notes', async () => {
     const user = userEvent.setup()
     renderForm()
     await user.type(screen.getByLabelText(/Title/), 'Rated manual entry')
     await user.click(screen.getByRole('radio', { name: /Books/ }))
     await user.type(screen.getByLabelText(/Year/), '2024')
-    await user.selectOptions(screen.getByLabelText('Status'), 'completed')
+    const status = screen.getByRole('combobox', { name: 'Status' })
+    await user.click(status)
+    await user.keyboard('{ArrowDown}{ArrowDown}{Enter}')
+    expect(status).toHaveTextContent('Completed')
     await user.click(screen.getByRole('button', { name: /Add/ }))
     await waitFor(() => expect(mocks.mutateAsync).toHaveBeenCalledOnce())
     expect(mocks.mutateAsync.mock.calls[0][0]).toMatchObject({ category: 'books', title: 'Rated manual entry', year: 2024, status: 'completed', notes: '' })

@@ -151,8 +151,8 @@ test('demo catalog, local art, editable tracking, personal isolation, and reset 
   await expect(page).toHaveURL(/\/movies$/)
   await expect(page.getByText(/Your library is empty|No items yet|nothing here/i)).toBeVisible()
   const personalTitle = `Acceptance Personal ${Date.now()}`
-  const search = page.getByPlaceholder('Search providers by title…')
-  await page.keyboard.press('Control+n')
+  const search = page.locator('.cmd-input')
+  await page.keyboard.press('+')
   await page.getByRole('radiogroup', { name: 'Choose one category' }).getByRole('radio', { name: 'Movies' }).click()
   await search.fill(personalTitle)
   await expect(page.getByRole('button', { name: 'Add manually' })).toBeVisible()

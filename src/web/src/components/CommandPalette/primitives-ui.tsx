@@ -23,18 +23,16 @@ export function ResultRowVisual({ hit, libraryMatch, showAdded = false }: {
 }) {
   const inLibrary = Boolean(libraryMatch)
   const subtitle = hit.subtitle?.trim() && hit.subtitle.trim() !== String(hit.year ?? '').trim() ? hit.subtitle.trim() : null
-  const metadata = [
-    getCategoryLabel(hit.category),
-    hit.year,
-    subtitle,
-    inLibrary && libraryMatch?.status ? formatStatusLabel(libraryMatch.status).replace(/^\w/, letter => letter.toUpperCase()) : null,
-    inLibrary && libraryMatch?.rating != null ? `★ ${libraryMatch.rating}/10` : null,
-  ].filter(value => value != null)
+  const metadata = [getCategoryLabel(hit.category), hit.year, subtitle].filter(value => value != null)
   return <>
     <div className="result-img">{hit.coverImage ? <img src={hit.coverImage} alt="" loading="lazy" decoding="async" /> : hit.title.slice(0, 1)}</div>
     <div className="result-info">
       <p className="result-title">{hit.snippet?.replace(/<\/?mark>/g, '') ?? hit.title}</p>
-      <p className="result-sub">{metadata.join(' · ')}</p>
+      <p className="result-sub">
+        {metadata.join(' · ')}
+        {inLibrary && libraryMatch?.status && <> · <span className={`result-status result-status-${libraryMatch.status}`}>{formatStatusLabel(libraryMatch.status).replace(/^\w/, letter => letter.toUpperCase())}</span></>}
+        {inLibrary && libraryMatch?.rating != null && <> · <span className="result-rating">★ {libraryMatch.rating}/10</span></>}
+      </p>
     </div>
     {showAdded && inLibrary && <span className="result-added">✓ Added</span>}
   </>
