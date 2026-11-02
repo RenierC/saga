@@ -30,7 +30,7 @@ async function recordCapture(page: Page, name: string, viewport: { width: number
     const marker = document.querySelector('[aria-label="Demo library"]')
     const markerRect = marker?.getBoundingClientRect()
     const intersects = (a: DOMRect, b: DOMRect) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top
-    const toolbarButtons = [...document.querySelectorAll('.cmd-topfilter button')].filter(button => {
+    const toolbarButtons = [...document.querySelectorAll('.cmd-gallery-views button')].filter(button => {
       const rect = button.getBoundingClientRect()
       return rect.width > 0 && rect.height > 0 && getComputedStyle(button).visibility === 'visible'
     }).map(button => {

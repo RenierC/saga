@@ -8,6 +8,7 @@
  */
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import type { CategoryKey } from '@/lib/categories'
 
 export type CmdMode = 'default' | 'add'
 
@@ -15,6 +16,7 @@ export interface CmdOpenOptions {
   mode?: CmdMode
   query?: string
   returnFocusTo?: HTMLElement
+  addCategory?: CategoryKey
 }
 
 interface CmdContextValue {
@@ -22,6 +24,7 @@ interface CmdContextValue {
   initialMode: CmdMode
   initialQuery: string
   initialRevision: number
+  initialAddCategory?: CategoryKey
   openCmdK: (opts?: CmdOpenOptions) => void
   closeCmdK: () => void
   restoreFocus: () => void
@@ -34,12 +37,14 @@ export function CommandPaletteProvider({ children }: { children: React.ReactNode
   const [initialMode, setInitialMode] = useState<CmdMode>('default')
   const [initialQuery, setInitialQuery] = useState('')
   const [initialRevision, setInitialRevision] = useState(0)
+  const [initialAddCategory, setInitialAddCategory] = useState<CategoryKey>()
   const restoreFocusRef = useRef<HTMLElement | null>(null)
 
   const openCmdK = useCallback((opts?: CmdOpenOptions) => {
     const activeElement = opts?.returnFocusTo ?? document.activeElement
     restoreFocusRef.current = activeElement instanceof HTMLElement && activeElement !== document.body ? activeElement : null
     setInitialMode(opts?.mode ?? 'default')
+    setInitialAddCategory(opts?.addCategory)
     // Add mode keeps its visible shell selection; Search starts with its query field.
     let seed = opts?.query ?? ''
     if (!opts?.query && opts?.mode === 'add') seed = '+'
@@ -56,15 +61,15 @@ export function CommandPaletteProvider({ children }: { children: React.ReactNode
   const restoreFocus = useCallback(() => {
     const target = restoreFocusRef.current
     const visible = (element: HTMLElement | null | undefined) => element?.isConnected && element.getClientRects().length > 0
-    const toolbarTrigger = [...document.querySelectorAll<HTMLElement>('.cmd-topfilter-icon-btn[aria-label="Search your library"]')].find(visible)
+    const toolbarTrigger = [...document.querySelectorAll<HTMLElement>('.cmd-sidebar-launcher[aria-label="Search your library"]')].find(visible)
     const focusTarget = visible(target) ? target : toolbarTrigger ?? document.querySelector<HTMLElement>('.cmd-fab')
     focusTarget?.focus()
     restoreFocusRef.current = null
   }, [])
 
   const value = useMemo<CmdContextValue>(
-    () => ({ isOpen, initialMode, initialQuery, initialRevision, openCmdK, closeCmdK, restoreFocus }),
-    [isOpen, initialMode, initialQuery, initialRevision, openCmdK, closeCmdK, restoreFocus],
+    () => ({ isOpen, initialMode, initialQuery, initialRevision, initialAddCategory, openCmdK, closeCmdK, restoreFocus }),
+    [isOpen, initialMode, initialQuery, initialRevision, initialAddCategory, openCmdK, closeCmdK, restoreFocus],
   )
 
   return <CmdPaletteContext.Provider value={value}>{children}</CmdPaletteContext.Provider>

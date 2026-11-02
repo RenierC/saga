@@ -28,7 +28,7 @@ vi.mock('@/components/ui/command', () => ({ CommandDialog: ({ children, open }: 
 
 function Controls() {
   const { openCmdK, closeCmdK } = useCommandPalette()
-  return <><button onClick={() => openCmdK({ mode: 'add' })}>Open add</button><button onClick={() => openCmdK()}>Open search</button><button onClick={closeCmdK}>Close palette</button></>
+  return <><button onClick={() => openCmdK({ mode: 'add' })}>Open add</button><button onClick={() => openCmdK({ mode: 'add', addCategory: 'books' })}>Open books add</button><button onClick={() => openCmdK()}>Open search</button><button onClick={closeCmdK}>Close palette</button></>
 }
 function renderPalette() {
   return render(<MemoryRouter><CommandPaletteProvider><Controls /><CommandPalette /></CommandPaletteProvider></MemoryRouter>)
@@ -53,6 +53,16 @@ beforeEach(() => {
 })
 
 describe('CommandPalette Search and Add flows', () => {
+  it('uses a desktop category context without changing the remembered default', () => {
+    localStorage.setItem('saga.palette.addCategory', 'games')
+    renderPalette()
+    fireEvent.click(screen.getByText('Open books add'))
+    expect(categoryRadio(/Books/)).toBeChecked()
+    expect(localStorage.getItem('saga.palette.addCategory')).toBe('games')
+    fireEvent.click(screen.getByText('Close palette'))
+    fireEvent.click(screen.getByText('Open add'))
+    expect(categoryRadio(/Games/)).toBeChecked()
+  })
   it('collapses only idle Quick Add while keeping Manual, errors, and valid-empty feedback visible', async () => {
     renderPalette(); fireEvent.click(screen.getByText('Open add'))
     const body = document.getElementById('palette-panel-add')!

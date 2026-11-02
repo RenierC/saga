@@ -44,7 +44,7 @@ function readRememberedAddCategory(): CategoryKey {
 }
 
 export function CommandPalette() {
-  const { isOpen, initialMode, initialQuery, initialRevision, closeCmdK, restoreFocus } = useCommandPalette()
+  const { isOpen, initialMode, initialQuery, initialRevision, initialAddCategory, closeCmdK, restoreFocus } = useCommandPalette()
   const navigate = useNavigate()
   const api = useSagaApi()
   const location = useLocation()
@@ -112,7 +112,7 @@ export function CommandPalette() {
         setSearchQuery(initialMode === 'add' ? '' : initialQuery)
         setAddQuery(initialMode === 'add' && initialQuery.startsWith('+') ? initialQuery.slice(1).trimStart() : '')
         setResolverHits([])
-        setPendingCategories([readRememberedAddCategory()])
+        setPendingCategories([initialAddCategory ?? readRememberedAddCategory()])
         setSearchCategories([])
         setPicked(null)
       } else {
@@ -124,7 +124,7 @@ export function CommandPalette() {
       paletteWasOpenRef.current = false
       openGenerationRef.current += 1
     }
-  }, [isOpen, initialMode, initialQuery, initialRevision])
+  }, [isOpen, initialMode, initialQuery, initialRevision, initialAddCategory])
 
   const rest = mode === 'add' ? addQuery : searchQuery
   const visible = rest

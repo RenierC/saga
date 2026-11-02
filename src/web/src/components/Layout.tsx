@@ -9,6 +9,7 @@ import { Plus, Search, SquareMousePointer, X } from 'lucide-react'
 import { useHub } from '@/lib/HubContext'
 import { SidebarContent } from './Layout/SidebarContent'
 import { TopFilterBar } from './Layout/TopFilterBar'
+import { getCategoryMeta } from '@/lib/categories'
 
 const HubPage = lazy(() => import('@/pages/HubPage').then(m => ({ default: m.HubPage })))
 const ItemDetailPage = lazy(() => import('@/pages/ItemDetailPage').then(m => ({ default: m.ItemDetailPage })))
@@ -17,6 +18,8 @@ function AppShell({ overrideContent }: { overrideContent?: ReactNode }) {
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [mobileFabOpen, setMobileFabOpen] = useState(false)
+  const [narrowDesktop, setNarrowDesktop] = useState(() => window.matchMedia('(min-width: 768px) and (max-width: 1100px)').matches)
+  const [narrowOverride, setNarrowOverride] = useState<boolean | null>(null)
   const menuRef = useRef<HTMLButtonElement>(null)
   const fabRef = useRef<HTMLButtonElement>(null)
   const { sidebarCollapsed, setSidebarCollapsed, itemCount } = useHub()
@@ -27,6 +30,14 @@ function AppShell({ overrideContent }: { overrideContent?: ReactNode }) {
   const { id: routeId } = useParams<{ category: string; id: string }>()
   const isDetailRoute = Boolean(routeId)
   const isGalleryRoute = !isDetailRoute && !location.pathname.startsWith('/settings') && location.pathname !== '/analytics'
+  const effectiveCollapsed = narrowDesktop ? (narrowOverride ?? true) : sidebarCollapsed
+
+  useEffect(() => {
+    const media = window.matchMedia('(min-width: 768px) and (max-width: 1100px)')
+    const change = () => { setNarrowDesktop(media.matches); setNarrowOverride(null) }
+    media.addEventListener('change', change)
+    return () => media.removeEventListener('change', change)
+  }, [])
 
   useEffect(() => {
     setMobileFabOpen(false)
@@ -60,11 +71,15 @@ function AppShell({ overrideContent }: { overrideContent?: ReactNode }) {
 
   return (
     <div className="flex flex-row h-screen w-full overflow-hidden bg-background text-foreground">
-      <aside className={`cmd-shell-sidebar hidden md:flex ${sidebarCollapsed ? 'rail' : ''}`}>
+      <aside className={`cmd-shell-sidebar hidden md:flex ${effectiveCollapsed ? 'rail' : ''}`}>
         <SidebarContent
           variant="desktop"
-          collapsed={sidebarCollapsed}
-          onToggle={() => setSidebarCollapsed(!sidebarCollapsed)}
+          collapsed={effectiveCollapsed}
+          addCategory={getCategoryMeta(activeCat)?.key}
+          onToggle={() => {
+            if (narrowDesktop) setNarrowOverride(!effectiveCollapsed)
+            else setSidebarCollapsed(!effectiveCollapsed)
+          }}
         />
       </aside>
       <Dialog open={mobileNavOpen} onOpenChange={setMobileNavOpen}>
@@ -93,6 +108,7 @@ function AppShell({ overrideContent }: { overrideContent?: ReactNode }) {
         )}
         <TopFilterBar
           activeCategory={activeCat}
+          collapsed={effectiveCollapsed}
           itemCount={itemCount}
           hidden={!isGalleryRoute}
           onMenuToggle={() => setMobileNavOpen(true)}
