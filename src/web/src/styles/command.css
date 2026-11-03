@@ -1278,7 +1278,7 @@ html[data-theme="command"],
 
 @media (max-width: 479px) {
   .cmd-grid {
-    width: 80%;
+    width: 100%;
     margin-inline: auto;
   }
 }
@@ -1305,6 +1305,11 @@ html[data-theme="command"],
 
 /* Item card */
 .cmd-card {
+  appearance: none;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  padding: 0;
   position: relative;
   border-radius: var(--radius);
   overflow: hidden;
@@ -1312,7 +1317,9 @@ html[data-theme="command"],
   border: 1px solid var(--input);
   text-decoration: none;
   color: var(--foreground);
-  display: block;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
   transition: box-shadow 0.2s ease, transform 0.15s ease;
 }
 
@@ -1343,18 +1350,19 @@ html[data-theme="command"],
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--muted);
+  background: var(--secondary);
   color: var(--muted-foreground);
 }
 
 .cmd-card-body {
   padding: 0.625rem 0.75rem;
-  /* Reserve space for 2-line title + year so cards are uniform height */
-  min-height: 3rem;
+  box-sizing: border-box;
+  height: 4.75rem;
+  flex: 0 0 4.75rem;
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
-  gap: 0.125rem;
+  gap: 0.1rem;
   background: var(--background);
 }
 
@@ -1369,6 +1377,23 @@ html[data-theme="command"],
   overflow: hidden;
   color: var(--foreground);
 }
+
+.cmd-card-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .4rem;
+  min-width: 0;
+  min-height: 1rem;
+  color: var(--muted-foreground);
+  font-size: .7rem;
+  line-height: 1rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.cmd-card-meta span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.cmd-card-meta span:last-child { text-align: right; }
+
 
 .cmd-gallery-rating {
   display: inline-flex;

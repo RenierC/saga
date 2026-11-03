@@ -280,31 +280,46 @@ type ProgressUpdateResponse = SeriesProgressResponse | BookProgressResponse | An
 export function useProgressUpdate() {
   const api = useSagaApi()
   const qc = useQueryClient()
-  return useMutation<ProgressUpdateResponse, Error, ProgressUpdateVariables>({
+  const contextByVariables = useRef(new WeakMap<object, { api: ReturnType<typeof useSagaApi>; queryClient: ReturnType<typeof useQueryClient> }>())
+  const mutation = useMutation<ProgressUpdateResponse, Error, ProgressUpdateVariables>({
     mutationFn: (vars: ProgressUpdateVariables) => {
+      const context = contextByVariables.current.get(vars)
+      if (!context) throw new Error('Missing initiating library runtime for progress mutation')
       switch (vars.category) {
         case 'series':
-          return api.updateSeriesProgress(vars.itemId, {
+          return context.api.updateSeriesProgress(vars.itemId, {
             season: vars.season,
             episode: vars.episode,
           })
         case 'books':
-          return api.updateBookProgress(vars.itemId, {
+          return context.api.updateBookProgress(vars.itemId, {
             currentPage: vars.currentPage,
             totalPages: vars.totalPages,
             currentChapter: vars.currentChapter,
             totalChapters: vars.totalChapters,
           })
         case 'anime':
-          return api.updateAnimeProgress(vars.itemId, { episode: vars.episode })
+          return context.api.updateAnimeProgress(vars.itemId, { episode: vars.episode })
       }
     },
     onSuccess: (_data, vars) => {
-      qc.invalidateQueries({ queryKey: ['item', vars.itemId] })
-      qc.invalidateQueries({ queryKey: ['items'] })
-      qc.invalidateQueries({ queryKey: ['activity-log'] })
+      const queryClient = contextByVariables.current.get(vars)?.queryClient
+      queryClient?.invalidateQueries({ queryKey: ['item', vars.itemId] })
+      queryClient?.invalidateQueries({ queryKey: ['items'] })
+      queryClient?.invalidateQueries({ queryKey: ['activity-log'] })
     },
   })
+  const bindContext = (vars: ProgressUpdateVariables) => {
+    const variables = { ...vars }
+    contextByVariables.current.set(variables, { api, queryClient: qc })
+    return variables
+  }
+  return {
+    ...mutation,
+    mutate: (vars: ProgressUpdateVariables, options?: Parameters<typeof mutation.mutate>[1]) =>
+      mutation.mutate(bindContext(vars), options),
+    mutateAsync: (vars: ProgressUpdateVariables) => mutation.mutateAsync(bindContext(vars)),
+  }
 }
 
 // ── Activity Log ──────────────────────────────────────────────────────────────

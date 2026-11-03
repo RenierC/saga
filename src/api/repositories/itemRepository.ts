@@ -24,7 +24,7 @@ import {
 } from '../../db/schema'
 import { nanoid } from 'nanoid'
 import { eq, like, desc, and, inArray } from 'drizzle-orm'
-import type { Item, Category } from '@saga/shared/types/domain'
+import type { Item, Category, GalleryItem } from '@saga/shared/types/domain'
 import type {
   SeriesDetail,
   BookDetail,
@@ -83,6 +83,72 @@ export class ItemRepository {
       return db.select().from(items).where(eq(items.category, category)).orderBy(desc(items.updatedAt)).all() as Item[]
     }
     return db.select().from(items).where(inArray(items.category, ['movies', 'books', 'series', 'anime', 'games'])).orderBy(desc(items.updatedAt)).all() as Item[]
+  }
+
+  /** Category list plus one joined canonical-progress read; no per-item detail calls or ID-list parameter cap. */
+  async findGalleryItems(category?: Category, status?: Item['status']): Promise<GalleryItem[]> {
+    if (!category) {
+      const listed = await this.findAll()
+      return status ? listed.filter(item => item.status === status) : listed
+    }
+    const filters = status
+      ? and(eq(items.category, category), eq(items.status, status))
+      : eq(items.category, category)
+
+    if (category === 'anime') {
+      const rows = await db.select({ item: items, progress: animeProgress, totalEpisodes: animeDetails.totalEpisodes })
+        .from(items)
+        .leftJoin(animeProgress, eq(items.id, animeProgress.itemId))
+        .leftJoin(animeDetails, eq(items.id, animeDetails.itemId))
+        .where(filters)
+        .orderBy(desc(items.updatedAt))
+        .all()
+      return rows.map(({ item, progress, totalEpisodes }) => ({
+        ...item,
+        category: 'anime',
+        notes: item.notes ?? '',
+        tags: item.tags ?? '[]',
+        ...(progress ? { galleryProgress: { category: 'anime' as const, currentEpisode: progress.episode, totalEpisodes: totalEpisodes ?? null } } : {}),
+      }))
+    }
+    if (category === 'series') {
+      const rows = await db.select({ item: items, progress: seriesProgress })
+        .from(items)
+        .leftJoin(seriesProgress, eq(items.id, seriesProgress.itemId))
+        .where(filters)
+        .orderBy(desc(items.updatedAt))
+        .all()
+      return rows.map(({ item, progress }) => ({
+        ...item,
+        category: 'series',
+        notes: item.notes ?? '',
+        tags: item.tags ?? '[]',
+        ...(progress ? { galleryProgress: { category: 'series' as const, currentSeason: progress.season, currentEpisode: progress.episode } } : {}),
+      }))
+    }
+    if (category === 'books') {
+      const rows = await db.select({ item: items, progress: bookProgress })
+        .from(items)
+        .leftJoin(bookProgress, eq(items.id, bookProgress.itemId))
+        .where(filters)
+        .orderBy(desc(items.updatedAt))
+        .all()
+      return rows.map(({ item, progress }) => ({
+        ...item,
+        category: 'books',
+        notes: item.notes ?? '',
+        tags: item.tags ?? '[]',
+        ...(progress ? { galleryProgress: {
+          category: 'books' as const,
+          currentPage: progress.currentPage,
+          totalPages: progress.totalPages,
+          currentChapter: progress.currentChapter ?? null,
+          totalChapters: progress.totalChapters ?? null,
+        } } : {}),
+      }))
+    }
+    const listed = await this.findAll(category)
+    return status ? listed.filter(item => item.status === status) : listed
   }
 
   /**

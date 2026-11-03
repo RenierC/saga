@@ -28,8 +28,7 @@ export const listItemsRoute = new Hono()
     if (!result.success) return c.json(validationError(z.flattenError(result.error)), 400)
   }), async (c) => {
     const { category, status } = c.req.valid('query')
-    const allItems = await itemRepository.findAll(category)
-    const filtered = status ? allItems.filter((item) => item.status === status) : allItems
+    const filtered = await itemRepository.findGalleryItems(category, status)
     return c.json({ items: filtered }, 200)
   })
 

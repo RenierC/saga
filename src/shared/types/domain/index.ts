@@ -34,6 +34,14 @@ export interface ItemWithDetails<T = unknown> {
   details: T | null
 }
 
+/** Canonical read-only tracking values joined onto gallery list rows. */
+export type GalleryProgress =
+  | { category: 'anime'; currentEpisode: number; totalEpisodes: number | null }
+  | { category: 'series'; currentSeason: number; currentEpisode: number }
+  | { category: 'books'; currentPage: number | null; totalPages: number | null; currentChapter: number | null; totalChapters: number | null }
+
+export type GalleryItem = Item & { galleryProgress?: GalleryProgress }
+
 // ─── Category detail types ──────────────────────────────────────────────────
 
 export interface MovieDetails {

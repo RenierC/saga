@@ -9,6 +9,7 @@ import { Plus, Search, SquareMousePointer, X } from 'lucide-react'
 import { useHub } from '@/lib/HubContext'
 import { SidebarContent } from './Layout/SidebarContent'
 import { TopFilterBar } from './Layout/TopFilterBar'
+import { GalleryContinuityProvider } from '@/lib/galleryContinuity'
 import { getCategoryMeta } from '@/lib/categories'
 
 const HubPage = lazy(() => import('@/pages/HubPage').then(m => ({ default: m.HubPage })))
@@ -177,7 +178,7 @@ function AppShell({ overrideContent }: { overrideContent?: ReactNode }) {
 export function Layout({ overrideContent }: { overrideContent?: ReactNode } = {}) {
   return (
     <>
-      <AppShell overrideContent={overrideContent} />
+      <GalleryContinuityProvider><AppShell overrideContent={overrideContent} /></GalleryContinuityProvider>
       <Toaster />
     </>
   )

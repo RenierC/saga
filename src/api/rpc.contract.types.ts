@@ -1,4 +1,4 @@
-import { hc } from 'hono/client'
+import { hc, type InferResponseType } from 'hono/client'
 import type {
   AddExternalIdRoute, AnimeDetailsRoute, AnimeProgressRoute, BookDetailsRoute, BookProgressRoute,
   CreateItemRoute, DeleteItemRoute, EnrichItemRoute, GameDetailsRoute, GetCoverAlternatesRoute,
@@ -34,6 +34,11 @@ const details = [
   hc<SeriesProgressRoute>(base).items[':id']['series-progress'].$post({ param: { id: 'item-1' }, json: { season: 1, episode: 1 } }),
 ]
 export type ListContract = Awaited<typeof list>
+type GalleryListItem = InferResponseType<typeof listClient.items.$get, 200>['items'][number]
+const galleryProgressProjection: NonNullable<GalleryListItem['galleryProgress']> = {
+  category: 'anime', currentEpisode: 3, totalEpisodes: null,
+}
+void galleryProgressProjection
 export type CreateContract = Awaited<typeof create>
 export type LocalProgressContract = Awaited<typeof animeProgress>
 void [list, create, animeProgress]
