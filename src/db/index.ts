@@ -37,7 +37,7 @@ const BASE_SCHEMA_SQL = `
     status TEXT NOT NULL DEFAULT 'watchlist' CHECK(status IN ('watchlist', 'in_progress', 'completed', 'dropped', 'paused')),
     notes TEXT DEFAULT '',
     rating INTEGER DEFAULT NULL,
-    rewatch_count INTEGER DEFAULT 0,
+    consumption_count INTEGER DEFAULT 0,
     revisit INTEGER DEFAULT 0,
     tags TEXT DEFAULT '[]',
     cover_image TEXT DEFAULT NULL,
@@ -107,7 +107,7 @@ const BASE_SCHEMA_SQL = `
     id TEXT PRIMARY KEY,
     item_id TEXT NOT NULL REFERENCES items(id) ON DELETE CASCADE,
     current_page INTEGER NOT NULL DEFAULT 0,
-    total_pages INTEGER NOT NULL,
+    total_pages INTEGER DEFAULT NULL,
     current_chapter INTEGER DEFAULT NULL,
     total_chapters INTEGER DEFAULT NULL,
     started_at TEXT DEFAULT NULL,
@@ -129,6 +129,46 @@ const BASE_SCHEMA_SQL = `
     updated_at TEXT NOT NULL DEFAULT (datetime('now')),
     anilist_synced_at TEXT DEFAULT NULL
   );
+
+  CREATE TABLE IF NOT EXISTS tracking_runs (
+    id TEXT PRIMARY KEY,
+    item_id TEXT NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+    sequence INTEGER NOT NULL,
+    started_at TEXT NOT NULL,
+    active_season_key TEXT NOT NULL,
+    ended_at TEXT DEFAULT NULL,
+    UNIQUE(item_id, sequence)
+  );
+  CREATE TABLE IF NOT EXISTS tracking_state (
+    item_id TEXT PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,
+    active_run_id TEXT NOT NULL REFERENCES tracking_runs(id),
+    revision INTEGER NOT NULL DEFAULT 0,
+    legacy_season INTEGER DEFAULT NULL,
+    legacy_episode INTEGER DEFAULT NULL,
+    completion_baseline INTEGER DEFAULT NULL
+  );
+  CREATE UNIQUE INDEX IF NOT EXISTS idx_tracking_runs_item_sequence ON tracking_runs(item_id, sequence);
+  CREATE TABLE IF NOT EXISTS episode_marks (
+    run_id TEXT NOT NULL REFERENCES tracking_runs(id) ON DELETE CASCADE,
+    season_key TEXT NOT NULL,
+    episode_number INTEGER NOT NULL CHECK(episode_number > 0),
+    UNIQUE(run_id, season_key, episode_number)
+  );
+  CREATE TABLE IF NOT EXISTS tracking_actions (
+    id TEXT PRIMARY KEY,
+    item_id TEXT NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+    run_id TEXT NOT NULL REFERENCES tracking_runs(id),
+    action_id TEXT NOT NULL,
+    fingerprint TEXT NOT NULL,
+    type TEXT NOT NULL,
+    payload TEXT NOT NULL,
+    recorded_at TEXT NOT NULL,
+    occurred_at TEXT DEFAULT NULL,
+    revision INTEGER NOT NULL,
+    reverses_action_id TEXT DEFAULT NULL,
+    UNIQUE(item_id, action_id)
+  );
+  CREATE INDEX IF NOT EXISTS idx_tracking_actions_run_revision ON tracking_actions(run_id, revision);
 
   CREATE TABLE IF NOT EXISTS external_ids (
     id TEXT PRIMARY KEY,
@@ -166,7 +206,8 @@ const BASE_SCHEMA_SQL = `
     description_checked INTEGER NOT NULL DEFAULT 0,
     steam_portrait_checked INTEGER NOT NULL DEFAULT 0,
     platform TEXT DEFAULT NULL,
-    playtime INTEGER DEFAULT 0,
+    playtime REAL DEFAULT NULL,
+    played_on TEXT DEFAULT NULL,
     completion_status TEXT DEFAULT NULL,
     achievements_url TEXT DEFAULT NULL
   );
@@ -215,6 +256,181 @@ const FTS_TRIGGERS_SQL = `
   END;
 `
 
+type ItemsRebuildTable = 'items_tmp_cat_migrate' | 'items_tmp_rm_guitar'
+
+function combinedMigrationError(message: string, errors: unknown[]): Error {
+  const details = errors.map(error => error instanceof Error ? error.message : String(error)).join('; ')
+  return new Error(`${message}: ${details}`)
+}
+
+function runAtomicTableMigration(sqlite: Database, name: string, table: 'book_progress' | 'game_details', migrate: () => void): void {
+  let inTransaction = false
+  try {
+    sqlite.exec('BEGIN IMMEDIATE')
+    inTransaction = true
+    migrate()
+    const violations = sqlite.query(`PRAGMA foreign_key_check(${table})`).all()
+    if (violations.length) throw new Error(`${name} left foreign-key violations: ${JSON.stringify(violations)}`)
+    sqlite.exec('COMMIT')
+    inTransaction = false
+  } catch (error) {
+    if (inTransaction) {
+      try { sqlite.exec('ROLLBACK') } catch (rollbackError) {
+        throw combinedMigrationError(`${name} failed and rollback also failed`, [error, rollbackError])
+      }
+    }
+    throw error
+  }
+}
+
+/** Allow unknown-total book progress while retaining every legacy progress field and rowid. */
+function migrateBookProgressNullableTotal(sqlite: Database): void {
+  const columns = sqlite.query("PRAGMA table_info('book_progress')").all() as Array<{ name: string; notnull: number }>
+  const totalPages = columns.find(column => column.name === 'total_pages')
+  if (!totalPages || totalPages.notnull === 0) return
+  runAtomicTableMigration(sqlite, 'Nullable book page total migration', 'book_progress', () => {
+    sqlite.exec(`
+      CREATE TABLE book_progress_stage2 (
+        id TEXT PRIMARY KEY,
+        item_id TEXT NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+        current_page INTEGER NOT NULL DEFAULT 0,
+        total_pages INTEGER DEFAULT NULL,
+        current_chapter INTEGER DEFAULT NULL,
+        total_chapters INTEGER DEFAULT NULL,
+        started_at TEXT DEFAULT NULL,
+        finished_at TEXT DEFAULT NULL
+      )
+    `)
+    sqlite.exec(`
+      INSERT INTO book_progress_stage2 (rowid, id, item_id, current_page, total_pages, current_chapter, total_chapters, started_at, finished_at)
+      SELECT rowid, id, item_id, current_page, total_pages, current_chapter, total_chapters, started_at, finished_at
+      FROM book_progress
+    `)
+    sqlite.exec('DROP TABLE book_progress')
+    sqlite.exec('ALTER TABLE book_progress_stage2 RENAME TO book_progress')
+  })
+}
+
+/** Add personal Played on and decimal/nullable hours without changing provider platform or old values. */
+function migrateGamePersonalTracking(sqlite: Database): void {
+  const columns = sqlite.query("PRAGMA table_info('game_details')").all() as Array<{ name: string; type: string }>
+  const playtime = columns.find(column => column.name === 'playtime')
+  const hasPlayedOn = columns.some(column => column.name === 'played_on')
+  if (playtime?.type.toUpperCase() === 'REAL' && hasPlayedOn) return
+  const playedOnSelect = hasPlayedOn ? 'played_on' : 'NULL'
+  runAtomicTableMigration(sqlite, 'Game personal tracking migration', 'game_details', () => {
+    sqlite.exec(`
+      CREATE TABLE game_details_stage2 (
+        id TEXT PRIMARY KEY,
+        item_id TEXT NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+        description TEXT DEFAULT NULL,
+        description_checked INTEGER NOT NULL DEFAULT 0,
+        steam_portrait_checked INTEGER NOT NULL DEFAULT 0,
+        platform TEXT DEFAULT NULL,
+        playtime REAL DEFAULT NULL,
+        played_on TEXT DEFAULT NULL,
+        completion_status TEXT DEFAULT NULL,
+        achievements_url TEXT DEFAULT NULL
+      )
+    `)
+    sqlite.exec(`
+      INSERT INTO game_details_stage2 (rowid, id, item_id, description, description_checked, steam_portrait_checked, platform, playtime, played_on, completion_status, achievements_url)
+      SELECT rowid, id, item_id, description, description_checked, steam_portrait_checked, platform, playtime, ${playedOnSelect}, completion_status, achievements_url
+      FROM game_details
+    `)
+    sqlite.exec('DROP TABLE game_details')
+    sqlite.exec('ALTER TABLE game_details_stage2 RENAME TO game_details')
+  })
+}
+
+/** Replace items without firing ON DELETE cascades or changing external FTS rowids. */
+function rebuildItemsTable(sqlite: Database, temporaryTable: ItemsRebuildTable): void {
+  const state = sqlite.query('PRAGMA foreign_keys').get() as { foreign_keys: number }
+  const foreignKeysWereOn = state.foreign_keys === 1
+  let transactionStarted = false
+  let failure: unknown
+
+  try {
+    if (foreignKeysWereOn) {
+      sqlite.exec('PRAGMA foreign_keys = OFF')
+      const disabled = sqlite.query('PRAGMA foreign_keys').get() as { foreign_keys: number }
+      if (disabled.foreign_keys !== 0) throw new Error('Could not disable foreign keys for items table replacement')
+    }
+
+    sqlite.exec('BEGIN IMMEDIATE')
+    transactionStarted = true
+    sqlite.exec(`
+      CREATE TABLE ${temporaryTable} (
+        id TEXT PRIMARY KEY,
+        category TEXT NOT NULL CHECK(category IN ('movies', 'books', 'series', 'anime', 'food', 'games')),
+        title TEXT NOT NULL,
+        normalized_title TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'watchlist' CHECK(status IN ('watchlist', 'in_progress', 'completed', 'dropped', 'paused')),
+        notes TEXT DEFAULT '',
+        rating INTEGER DEFAULT NULL,
+        consumption_count INTEGER DEFAULT 0,
+        revisit INTEGER DEFAULT 0,
+        tags TEXT DEFAULT '[]',
+        cover_image TEXT DEFAULT NULL,
+        year INTEGER DEFAULT NULL,
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+      )
+    `)
+    sqlite.exec(`
+      INSERT INTO ${temporaryTable} (rowid, id, category, title, normalized_title, status, notes, rating, consumption_count, revisit, tags, cover_image, year, created_at, updated_at)
+      SELECT rowid, id, category, title, normalized_title, status, notes, rating, consumption_count, revisit, tags, cover_image, year, created_at, updated_at
+      FROM items
+    `)
+    sqlite.exec('DROP TABLE items')
+    sqlite.exec(`ALTER TABLE ${temporaryTable} RENAME TO items`)
+    // These objects belonged to the dropped source table. Recreate them before
+    // commit so an index or trigger failure also rolls back the replacement.
+    sqlite.exec(ITEMS_INDEXES_SQL)
+    sqlite.exec(FTS_TRIGGERS_SQL)
+    sqlite.exec('COMMIT')
+    transactionStarted = false
+  } catch (error) {
+    failure = error
+    if (transactionStarted) {
+      try {
+        sqlite.exec('ROLLBACK')
+        transactionStarted = false
+      } catch (rollbackError) {
+        failure = combinedMigrationError('Items table replacement failed and rollback also failed', [error, rollbackError])
+      }
+    }
+  }
+
+  if (transactionStarted) {
+    try { sqlite.exec('ROLLBACK') } catch (rollbackError) {
+      failure = failure === undefined
+        ? rollbackError
+        : combinedMigrationError('Items table replacement failed and rollback also failed', [failure, rollbackError])
+    }
+  }
+
+  if (foreignKeysWereOn) {
+    try {
+      sqlite.exec('PRAGMA foreign_keys = ON')
+      const restored = sqlite.query('PRAGMA foreign_keys').get() as { foreign_keys: number }
+      if (restored.foreign_keys !== 1) throw new Error('Could not restore foreign key enforcement after items table replacement')
+    } catch (restoreError) {
+      failure = failure === undefined
+        ? restoreError
+        : combinedMigrationError('Items table replacement failed and foreign key enforcement could not be restored', [failure, restoreError])
+    }
+  }
+
+  if (failure !== undefined) throw failure
+}
+
+const ITEMS_INDEXES_SQL = `
+  CREATE INDEX IF NOT EXISTS idx_items_category ON items(category);
+  CREATE INDEX IF NOT EXISTS idx_items_status ON items(status);
+  CREATE INDEX IF NOT EXISTS idx_items_title ON items(normalized_title);
+`
+
 export function initFts(database = defaultSqlite) {
   try {
     database.exec(FTS_SQL)
@@ -230,17 +446,24 @@ export function ensureDatabaseReady(database = defaultSqlite) {
   // temporary SQLite handle instead of opening the default sandbox file.
   const sqlite = database
   sqlite.exec(BASE_SCHEMA_SQL)
-  initFts(sqlite)
-  sqlite.exec(FTS_TRIGGERS_SQL)
 
-  try {
-    sqlite.exec(`ALTER TABLE items ADD COLUMN rewatch_count INTEGER DEFAULT 0`)
-    console.log('[db] Added rewatch_count column')
-  } catch (e: any) {
-    if (!e.message?.includes('duplicate column')) {
-      console.warn('[db] rewatch_count column check:', e.message?.slice(0, 80))
-    }
+  // Forward migration: preserve every legacy value verbatim, including NULL.
+  // A database with both names has an ambiguous source of truth; fail visibly.
+  const itemColumns = sqlite.query("PRAGMA table_info('items')").all() as Array<{ name: string }>
+  const hasLegacyCount = itemColumns.some(column => column.name === 'rewatch_count')
+  const hasConsumptionCount = itemColumns.some(column => column.name === 'consumption_count')
+  if (hasLegacyCount && hasConsumptionCount) {
+    throw new Error('Cannot migrate items count: both rewatch_count and consumption_count exist')
   }
+  if (!hasLegacyCount && !hasConsumptionCount) {
+    throw new Error('Cannot migrate items count: neither rewatch_count nor consumption_count exists')
+  }
+  if (hasLegacyCount) {
+    sqlite.exec('ALTER TABLE items RENAME COLUMN rewatch_count TO consumption_count')
+    console.log('[db] Renamed items.rewatch_count to consumption_count')
+  }
+
+  initFts(sqlite)
 
   try {
     sqlite.exec(`ALTER TABLE movie_details ADD COLUMN imdb_rating REAL DEFAULT NULL`)
@@ -438,76 +661,7 @@ export function ensureDatabaseReady(database = defaultSqlite) {
     }
   }
 
-  // Migrate items.category CHECK constraint to include 'games'
-  // SQLite doesn't support DROP CONSTRAINT, so we recreate the table
-  try {
-    const existing = sqlite.query("SELECT sql FROM sqlite_master WHERE name='items' AND type='table'").get() as { sql: string } | undefined
-    if (existing && !existing.sql.includes('games')) {
-      // Table was created before 'games' was added to the schema — recreate it
-      const tmpTable = 'items_tmp_cat_migrate'
-      sqlite.exec(`
-        CREATE TABLE ${tmpTable} (
-          id TEXT PRIMARY KEY,
-          category TEXT NOT NULL CHECK(category IN ('movies', 'books', 'series', 'anime', 'food', 'games')),
-          title TEXT NOT NULL,
-          normalized_title TEXT NOT NULL,
-          status TEXT NOT NULL DEFAULT 'watchlist' CHECK(status IN ('watchlist', 'in_progress', 'completed', 'dropped', 'paused')),
-          notes TEXT DEFAULT '',
-          rating INTEGER DEFAULT NULL,
-          rewatch_count INTEGER DEFAULT 0,
-          tags TEXT DEFAULT '[]',
-          cover_image TEXT DEFAULT NULL,
-          created_at TEXT NOT NULL DEFAULT (datetime('now')),
-          updated_at TEXT NOT NULL DEFAULT (datetime('now')),
-          revisit INTEGER DEFAULT 0
-        );
-        INSERT INTO ${tmpTable}(id, category, title, normalized_title, status, notes, rating, rewatch_count, tags, cover_image, created_at, updated_at, revisit)
-        SELECT id, category, title, normalized_title, status, notes, rating, rewatch_count, tags, cover_image, created_at, updated_at, revisit FROM items;
-        DROP TABLE items;
-        ALTER TABLE ${tmpTable} RENAME TO items;
-      `)
-      console.log('[db] Migrated items table to include games category')
-    }
-  } catch (e: any) {
-    if (!e.message?.includes('duplicate')) {
-      console.warn('[db] items migration:', e.message?.slice(0, 120))
-    }
-  }
-
-  // Remove 'guitar' from category CHECK constraint (dead placeholder category)
-  try {
-    const existing = sqlite.query("SELECT sql FROM sqlite_master WHERE name='items' AND type='table'").get() as { sql: string } | undefined
-    if (existing && existing.sql.includes("'guitar'")) {
-      const tmpTable = 'items_tmp_rm_guitar'
-      sqlite.exec(`
-        CREATE TABLE ${tmpTable} (
-          id TEXT PRIMARY KEY,
-          category TEXT NOT NULL CHECK(category IN ('movies', 'books', 'series', 'anime', 'food', 'games')),
-          title TEXT NOT NULL,
-          normalized_title TEXT NOT NULL,
-          status TEXT NOT NULL DEFAULT 'watchlist' CHECK(status IN ('watchlist', 'in_progress', 'completed', 'dropped', 'paused')),
-          notes TEXT DEFAULT '',
-          rating INTEGER DEFAULT NULL,
-          rewatch_count INTEGER DEFAULT 0,
-          tags TEXT DEFAULT '[]',
-          cover_image TEXT DEFAULT NULL,
-          created_at TEXT NOT NULL DEFAULT (datetime('now')),
-          updated_at TEXT NOT NULL DEFAULT (datetime('now')),
-          revisit INTEGER DEFAULT 0
-        );
-        INSERT INTO ${tmpTable}(id, category, title, normalized_title, status, notes, rating, rewatch_count, tags, cover_image, created_at, updated_at, revisit)
-        SELECT id, category, title, normalized_title, status, notes, rating, rewatch_count, tags, cover_image, created_at, updated_at, revisit FROM items;
-        DROP TABLE items;
-        ALTER TABLE ${tmpTable} RENAME TO items;
-      `)
-      console.log('[db] Removed guitar category from items CHECK constraint')
-    }
-  } catch (e: any) {
-    if (!e.message?.includes('duplicate')) {
-      console.warn('[db] guitar removal migration:', e.message?.slice(0, 120))
-    }
-  }
-  // Add year column (was in Drizzle schema but missing from live DB after table recreates)
+  // Ensure every selected item column exists before either table rebuild copies it.
   try {
     sqlite.exec("ALTER TABLE items ADD COLUMN year INTEGER DEFAULT NULL")
     console.log('[db] Added year column to items')
@@ -517,6 +671,25 @@ export function ensureDatabaseReady(database = defaultSqlite) {
     }
   }
 
+  // Migrate items.category CHECK constraint to include 'games'. A failed copy
+  // (including an incompatible legacy category) rolls back and stops startup.
+  const existingCategorySchema = sqlite.query("SELECT sql FROM sqlite_master WHERE name='items' AND type='table'").get() as { sql: string } | undefined
+  if (existingCategorySchema && !existingCategorySchema.sql.includes('games')) {
+    rebuildItemsTable(sqlite, 'items_tmp_cat_migrate')
+    console.log('[db] Migrated items table to include games category')
+  }
+
+  // Remove 'guitar' from category CHECK constraint (dead placeholder category)
+  const existingGuitarSchema = sqlite.query("SELECT sql FROM sqlite_master WHERE name='items' AND type='table'").get() as { sql: string } | undefined
+  if (existingGuitarSchema && existingGuitarSchema.sql.includes("'guitar'")) {
+    rebuildItemsTable(sqlite, 'items_tmp_rm_guitar')
+    console.log('[db] Removed guitar category from items CHECK constraint')
+  }
+
+  // Dropping items removes its indexes and FTS triggers. The replacement keeps
+  // rowids so the external-content FTS table remains aligned with items.
+  sqlite.exec(ITEMS_INDEXES_SQL)
+  sqlite.exec(FTS_TRIGGERS_SQL)
   // Add revisit column if missing (was in Drizzle schema but dropped in recreates)
   try {
     sqlite.exec("ALTER TABLE items ADD COLUMN revisit INTEGER DEFAULT 0")
@@ -526,6 +699,9 @@ export function ensureDatabaseReady(database = defaultSqlite) {
       console.warn('[db] revisit migration:', e.message?.slice(0, 120))
     }
   }
+
+  migrateBookProgressNullableTotal(sqlite)
+  migrateGamePersonalTracking(sqlite)
 }
 
 export { defaultSqlite as sqlite, DB_PATH }

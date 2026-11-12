@@ -26,8 +26,10 @@ import type { EnrichService } from './services/enrichService'
 import {
   animeProgressRoute,
   bookProgressRoute,
+  gameTrackingRoute,
   seriesProgressRoute,
 } from './routes/progressRpc'
+import { trackingRoute } from './routes/trackingRpc'
 import {
   animeDetailsRoute,
   bookDetailsRoute,
@@ -38,6 +40,9 @@ import {
 } from './routes/detailsRpc'
 import {
   tvMazeEpisodesRoute,
+  createTvMazeEpisodesRoute,
+  tvMazeSeasonsRoute,
+  createTvMazeSeasonsRoute,
   tvMazeSearchRoute,
   tvMazeSearchEpisodesRoute,
   steamLookupRoute,
@@ -55,8 +60,10 @@ export type {
 export type {
   AnimeProgressRoute,
   BookProgressRoute,
+  GameTrackingRoute,
   SeriesProgressRoute,
 } from './routes/progressRpc'
+export type { TrackingRoute } from './routes/trackingRpc'
 
 export type {
   CreateItemRoute,
@@ -76,6 +83,7 @@ export type {
 } from './routes/itemSubresourceRpc'
 export type {
   TvMazeEpisodesRoute,
+  TvMazeSeasonsRoute,
   TvMazeSearchRoute,
   TvMazeSearchEpisodesRoute,
   SteamLookupRoute,
@@ -101,13 +109,14 @@ api.route('/', enrichItemRoute)
 api.route('/', seriesProgressRoute)
 api.route('/', bookProgressRoute)
 api.route('/', animeProgressRoute)
+api.route('/', gameTrackingRoute)
+api.route('/', trackingRoute)
 api.route('/', movieDetailsRoute)
 api.route('/', bookDetailsRoute)
 api.route('/', seriesDetailsRoute)
 api.route('/', animeDetailsRoute)
 api.route('/', gameDetailsRoute)
 api.route('/', patchAnimeDetailsRoute)
-api.route('/', tvMazeEpisodesRoute)
 api.route('/', tvMazeSearchRoute)
 api.route('/', tvMazeSearchEpisodesRoute)
 api.route('/', steamLookupRoute)
@@ -117,6 +126,7 @@ api.route('/activity-log', activityLogRouter)
 export interface AppDependencies {
   resolveService?: ResolveService
   enrichService?: EnrichService
+  tvMazeEpisodesFetch?: typeof fetch
   allowedOrigins?: readonly string[]
   runtimeChildCapability?: string
 }
@@ -139,6 +149,8 @@ export function createApp(dependencies: AppDependencies = {}) {
   }).use('*', cors({ origin: (origin) => origin && allowedOrigins.has(origin) ? origin : null, credentials: false }))
   if (dependencies.resolveService) app.route('/api', createResolveRoute(dependencies.resolveService))
   if (dependencies.enrichService) app.route('/api', createEnrichItemRoute(dependencies.enrichService))
+  app.route('/api', dependencies.tvMazeEpisodesFetch ? createTvMazeEpisodesRoute(dependencies.tvMazeEpisodesFetch) : tvMazeEpisodesRoute)
+  app.route('/api', dependencies.tvMazeEpisodesFetch ? createTvMazeSeasonsRoute(dependencies.tvMazeEpisodesFetch) : tvMazeSeasonsRoute)
   return app.route('/api', api)
 }
 

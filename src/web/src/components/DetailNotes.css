@@ -1,0 +1,6 @@
+.detail-notes { min-width: 0; }
+.detail-notes textarea { display: block; box-sizing: border-box; width: 100%; min-height: 5.5rem; resize: none; overflow: hidden; padding: 0.75rem; border: 1px solid var(--border); border-radius: var(--radius); background: color-mix(in oklch, var(--secondary) 55%, var(--background)); color: var(--foreground); font: inherit; line-height: 1.5; }
+.detail-notes textarea::placeholder { color: var(--muted-foreground); font-size: 0.875rem; font-weight: 300; }
+.detail-notes textarea:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.detail-notes-status { margin-top: 0.35rem; color: var(--muted-foreground); font-size: 0.75rem; }
+.detail-notes-status button { color: var(--foreground); text-decoration: underline; }

@@ -69,15 +69,7 @@ export const bookDetailsRoute = new Hono()
       const item = await itemRepository.findById(id)
       if (!item) return c.json({ error: 'Item not found' }, 404)
 
-      await itemRepository.upsertDetails('books', id, {
-        author: body.author ?? null,
-        isbn: body.isbn ?? null,
-        totalPages: body.totalPages ?? null,
-        currentPage: body.currentPage ?? 0,
-        publisher: body.publisher ?? null,
-        publishedYear: body.publishedYear ?? null,
-        description: body.description ?? null,
-      })
+      await itemRepository.patchDetail('books', id, body)
       const details = await itemRepository.getDetail('books', id)
       return c.json({ details }, 201)
     },
@@ -133,7 +125,7 @@ export const animeDetailsRoute = new Hono()
       const item = await itemRepository.findById(id)
       if (!item) return c.json({ error: 'Item not found' }, 404)
 
-      await itemRepository.upsertDetails('anime', id, {
+      await itemRepository.patchDetail('anime', id, {
         studio: body.studio ?? null,
         animeType: body.animeType ?? null,
         totalEpisodes: body.totalEpisodes ?? null,
@@ -167,7 +159,6 @@ export const gameDetailsRoute = new Hono()
       const updates = {
         ...(body.description !== undefined ? { description: body.description } : {}),
         ...(body.platform !== undefined ? { platform: body.platform } : {}),
-        ...(body.playtime !== undefined ? { playtime: body.playtime } : {}),
         ...(body.completionStatus !== undefined ? { completionStatus: body.completionStatus } : {}),
         ...(body.achievementsUrl !== undefined ? { achievementsUrl: body.achievementsUrl } : {}),
       }

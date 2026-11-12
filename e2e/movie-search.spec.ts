@@ -1,5 +1,19 @@
 import { test, expect } from '@playwright/test'
 
+const ownedDemoFixtureIds: string[] = []
+test.afterEach(async ({ request }) => {
+  const failures: string[] = []
+  for (const id of ownedDemoFixtureIds.splice(0)) {
+    try {
+      const response = await request.delete(`/api/libraries/demo/items/${id}`)
+      if (response.status() !== 200) failures.push(`${id}: ${response.status()} ${await response.text()}`)
+    } catch (error) {
+      failures.push(`${id}: ${error instanceof Error ? error.message : String(error)}`)
+    }
+  }
+  expect(failures, 'failed to delete every movie detail contract fixture').toEqual([])
+})
+
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('saga.library', 'demo'))
 })
@@ -18,10 +32,14 @@ test('Cinemeta tracer selects a later movie candidate and preserves exact identi
   const selected = page.getByRole('button', { name: /Dune.*2021/ })
   await expect(first).toBeVisible()
   await expect(selected).toBeVisible()
+  const createdResponsePromise = page.waitForResponse(response => response.request().method() === 'POST' && new URL(response.url()).pathname === '/api/libraries/demo/items')
   await selected.click()
+  const createdBody = await (await createdResponsePromise).json() as { item: { id: string } }
+  ownedDemoFixtureIds.push(createdBody.item.id)
   await expect(page).toHaveURL(/\/movies\/[A-Za-z0-9_-]+$/)
   const id = page.url().split('/').pop()!
   await expect(page.getByRole('heading', { name: 'Dune', exact: true })).toBeVisible()
+  await page.locator('.cmd-detail-reference > summary').click()
   await expect(page.getByText('A fictional fixture plot.', { exact: true })).toBeVisible()
   await expect.poll(() => page.locator(`img[src="${posterUrl}"]`).first().evaluate(image => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
   const detail = await request.get(`/api/libraries/demo/items/${id}`)
@@ -29,22 +47,20 @@ test('Cinemeta tracer selects a later movie candidate and preserves exact identi
   expect(body.item).toMatchObject({ title: 'Dune', year: 2021, coverImage: posterUrl, notes: '' })
   expect(body.externalIds).toContainEqual(expect.objectContaining({ source: 'cinemeta', externalId: 'tt1160419', canonicalUrl: 'https://www.imdb.com/title/tt1160419/' }))
   expect(body.details).toMatchObject({ plot: 'A fictional fixture plot.', director: 'Fixture Director', runtime: 155 })
-  await page.getByRole('button', { name: 'Add notes for Dune' }).click()
-  await page.getByPlaceholder('Your thoughts...').fill('My private viewing note.')
-  await page.getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(page.getByText('My private viewing note.', { exact: true })).toBeVisible()
-  expect(updatePayloads).toEqual([JSON.stringify({ notes: 'My private viewing note.', rating: null })])
+  await page.getByRole('textbox', { name: 'Personal note' }).fill('My private viewing note.')
+  await expect.poll(async () => (await (await request.get(`/api/libraries/demo/items/${id}`)).json()).item.notes).toBe('My private viewing note.')
+  expect(updatePayloads).toEqual([JSON.stringify({ notes: 'My private viewing note.' })])
   const savedBeforeReload = await request.get(`/api/libraries/demo/items/${id}`)
-  expect(await savedBeforeReload.json()).toMatchObject({ item: { notes: 'My private viewing note.', coverImage: posterUrl } })
+  expect(await savedBeforeReload.json()).toMatchObject({ item: { notes: 'My private viewing note.', rating: null, coverImage: posterUrl } })
   await page.reload()
+  await page.locator('.cmd-detail-reference > summary').click()
   await expect(page.getByText('A fictional fixture plot.', { exact: true })).toBeVisible()
-  await expect(page.getByText('My private viewing note.', { exact: true })).toBeVisible()
+  await expect(page.getByRole('textbox', { name: 'Personal note' })).toHaveValue('My private viewing note.')
   const retry = await request.post(`/api/libraries/demo/items/${id}/enrich`)
   expect(retry.ok()).toBe(true)
   expect(await retry.json()).toMatchObject({ skipped: true, reason: 'already_enriched' })
   const afterRetry = await request.get(`/api/libraries/demo/items/${id}`)
   expect(await afterRetry.json()).toMatchObject({ item: { notes: 'My private viewing note.', coverImage: posterUrl }, details: { plot: 'A fictional fixture plot.' }, externalIds: [{ externalId: 'tt1160419' }] })
-  expect((await request.delete(`/api/libraries/demo/items/${id}`)).ok()).toBe(true)
 })
 
 test('searches a seeded movie and opens its detail page', async ({ page, request }) => {
@@ -62,6 +78,7 @@ test('searches a seeded movie and opens its detail page', async ({ page, request
   })
   expect(seedResponse.ok()).toBe(true)
   const seeded = await seedResponse.json() as { item: { id: string } }
+  ownedDemoFixtureIds.push(seeded.item.id)
 
   // Non-empty stored details prevent ItemDetailPage's auto-enrichment effect,
   // keeping this browser test completely provider-free.
@@ -101,6 +118,7 @@ test('persists detail tracking status and rating after a fresh load', async ({ p
   })
   expect(seedResponse.ok()).toBe(true)
   const seeded = await seedResponse.json() as { item: { id: string } }
+  ownedDemoFixtureIds.push(seeded.item.id)
 
   const detailsResponse = await request.post(`/api/libraries/demo/items/${seeded.item.id}/movie-details`, {
     data: { plot: 'Deterministic tracking fixture.' },
@@ -139,6 +157,7 @@ test('opens a book result from the Movies Command Palette on its category route'
   })
   expect(seedResponse.ok()).toBe(true)
   const seeded = await seedResponse.json() as { item: { id: string } }
+  ownedDemoFixtureIds.push(seeded.item.id)
 
   const detailsResponse = await request.post(`/api/libraries/demo/items/${seeded.item.id}/book-details`, {
     data: { description: 'Deterministic cross-category fixture.' },
@@ -174,7 +193,10 @@ test('adds and enriches a resolved book with injected provider data', async ({ p
   await input.fill(title)
   const selectedResult = page.locator('button.result-item').filter({ has: page.locator('.result-title').getByText(title, { exact: true }) })
   await expect(selectedResult).toBeVisible()
+  const createdResponsePromise = page.waitForResponse(response => response.request().method() === 'POST' && new URL(response.url()).pathname === '/api/libraries/demo/items')
   await selectedResult.click()
+  const createdBody = await (await createdResponsePromise).json() as { item: { id: string } }
+  ownedDemoFixtureIds.push(createdBody.item.id)
 
   await expect(page).toHaveURL(/\/books\/[A-Za-z0-9_-]+$/)
   await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible()
@@ -206,6 +228,7 @@ test('keeps movie detail links and subordinate metadata accessible', async ({ pa
   })
   expect(seedResponse.ok()).toBe(true)
   const seeded = await seedResponse.json() as { item: { id: string } }
+  ownedDemoFixtureIds.push(seeded.item.id)
 
   const detailsResponse = await request.post(`/api/libraries/demo/items/${seeded.item.id}/movie-details`, {
     data: {
@@ -224,12 +247,14 @@ test('keeps movie detail links and subordinate metadata accessible', async ({ pa
 
   await page.goto(`/movies/${seeded.item.id}`)
   await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible()
+  await expect(page.locator('.cmd-detail-reference')).not.toHaveAttribute('open', '')
+  await page.locator('.cmd-detail-reference > summary').click()
   await expect(page.getByRole('link', { name: /IMDb/ })).toHaveAttribute('href', imdbUrl)
-  await expect(page.getByText('Plot', { exact: true })).toBeVisible()
-  await expect(page.getByText('Personal note', { exact: true })).toBeVisible()
-  await expect(page.getByText('Timeline', { exact: true })).toBeVisible()
+  await expect(page.getByText('Synopsis', { exact: true })).toBeVisible()
+  await expect(page.getByRole('textbox', { name: 'Personal note' })).toHaveValue('Personal fixture note.')
+  await expect(page.getByText('History', { exact: true })).toBeVisible()
 
-  const disclosure = page.locator('details').filter({ has: page.getByText('Facts and cast', { exact: true }) })
+  const disclosure = page.locator('details.cmd-detail-subordinate').filter({ has: page.getByText('Facts & cast', { exact: true }) })
   await expect(disclosure).toBeVisible()
   await expect(disclosure).not.toHaveAttribute('open')
   await expect(disclosure.locator('summary')).toBeVisible()
@@ -242,6 +267,7 @@ test('keeps movie detail links and subordinate metadata accessible', async ({ pa
   })
   expect(secondSeedResponse.ok()).toBe(true)
   const secondSeeded = await secondSeedResponse.json() as { item: { id: string } }
+  ownedDemoFixtureIds.push(secondSeeded.item.id)
   const secondDetailsResponse = await request.post(`/api/libraries/demo/items/${secondSeeded.item.id}/movie-details`, {
     data: { plot: 'A deterministic provider-free plot.', runtime: 95 },
   })

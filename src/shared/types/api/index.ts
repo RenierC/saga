@@ -79,7 +79,7 @@ export const UpdateItemSchema = z.object({
   coverImage: CoverImageSchema.optional().nullable(),
   localCover: LocalCoverInputSchema.nullable().optional(),
   year: z.number().int().min(1800).max(2100).nullable().optional(),
-  rewatchCount: z.number().int().min(0).optional(),
+  consumptionCount: z.number().int().min(0).optional(),
   revisit: z.boolean().nullable().optional(), // tri-state: true=Yes, false=No, null=Unknown
 }).superRefine((value, context) => {
   if (value.localCover !== undefined && Object.prototype.hasOwnProperty.call(value, 'coverImage')) {
@@ -113,7 +113,6 @@ export const BookDetailsSchema = z.object({
   author: z.string().optional(),
   isbn: z.string().optional(),
   totalPages: z.number().int().positive().optional(),
-  currentPage: z.number().int().min(0).optional(),
   publisher: z.string().optional(),
   publishedYear: z.number().int().min(1000).max(2100).optional(),
   description: z.string().optional(),
@@ -141,10 +140,14 @@ export const AnimeDetailsSchema = z.object({
 export const GameDetailsSchema = z.object({
   description: z.string().max(10_000).nullable().optional(),
   platform: z.string().optional(),
-  playtime: z.number().int().min(0).optional(),
   completionStatus: z.string().optional(),
   achievementsUrl: z.string().optional(),
-})
+}).strict()
+
+export const GameTrackingInputSchema = z.object({
+  playtime: z.number().finite().min(0).nullable().optional(),
+  playedOn: z.string().trim().min(1).max(120).nullable().optional(),
+}).strict().refine(value => Object.keys(value).length > 0, 'At least one personal tracking field is required')
 
 // ─── Progress input schemas ───────────────────────────────────────────────────
 
@@ -155,14 +158,36 @@ export const SeriesProgressInputSchema = z.object({
 
 export const BookProgressInputSchema = z.object({
   currentPage: z.number().int().min(0).optional(),
-  totalPages: z.number().int().positive().optional(),
-  currentChapter: z.number().int().min(0).optional(),
-  totalChapters: z.number().int().positive().optional(),
+  totalPages: z.number().int().positive().nullable().optional(),
+  currentChapter: z.number().int().min(0).nullable().optional(),
+  totalChapters: z.number().int().positive().nullable().optional(),
 })
 
 export const AnimeProgressInputSchema = z.object({
   episode: z.number().int().min(1).optional().default(1),
 })
+
+const TrackingActionIdSchema = z.string().trim().min(1).max(160)
+const TrackingRevisionSchema = z.number().int().safe().min(0)
+const SeasonSchema = z.number().int().safe().min(1).max(1000)
+const EpisodeSchema = z.number().int().safe().min(1).max(10_000)
+const TrackingCommandFields = {
+  actionId: TrackingActionIdSchema,
+  expectedRevision: TrackingRevisionSchema,
+  occurredAt: z.string().datetime().nullable().optional(),
+}
+
+export const TrackingCommandSchema = z.discriminatedUnion('type', [
+  z.object({ ...TrackingCommandFields, type: z.literal('start_tracking') }).strict(),
+  z.object({ ...TrackingCommandFields, type: z.literal('mark_only'), season: SeasonSchema, episode: EpisodeSchema }).strict(),
+  z.object({ ...TrackingCommandFields, type: z.literal('mark_next') }).strict(),
+  z.object({ ...TrackingCommandFields, type: z.literal('mark_through'), season: SeasonSchema, episode: EpisodeSchema }).strict(),
+  z.object({ ...TrackingCommandFields, type: z.literal('unmark'), season: SeasonSchema, episode: EpisodeSchema }).strict(),
+  z.object({ ...TrackingCommandFields, type: z.literal('activate_season'), season: SeasonSchema }).strict(),
+  z.object({ ...TrackingCommandFields, type: z.literal('start_new_run') }).strict(),
+  z.object({ ...TrackingCommandFields, type: z.literal('log_completion') }).strict(),
+  z.object({ ...TrackingCommandFields, type: z.literal('undo'), targetActionId: TrackingActionIdSchema }).strict(),
+])
 
 export const ExternalIdInputSchema = z.object({
   source: ExternalSourceEnum,
@@ -344,6 +369,9 @@ export type ActivitySource = z.infer<typeof ActivitySourceEnum>
 export type ProgressPayload = {
   category: 'anime'; episode: number; total: number | null; totalKnown: boolean
 } | {
+  category: 'books'; currentPage: number; totalPages: number | null; pagesRead: number
+} | {
+  /** Legacy chapter-shaped events remain readable during the page-first UI. */
   category: 'books'; chapter: number; total: number | null; totalKnown: boolean; pagesRead: number
 } | {
   category: 'series'; season: number; episode: number; total: number | null
@@ -351,6 +379,15 @@ export type ProgressPayload = {
   category: 'games'; playtimeHours: number
 } | {
   category: 'movies'; runtimeMinutes: number | null
+}
+
+export type TrackingProgressPayload = {
+  category: 'series' | 'anime'
+  trackingAction: z.infer<typeof TrackingCommandSchema>['type']
+  actionId: string
+  payload: Record<string, unknown>
+  occurredAt: string | null
+  reversesActionId: string | null
 }
 
 export type AddedToQueuePayload = { title: string; category: import('../domain').Category }
@@ -384,6 +421,7 @@ export type ActivityPayload =
   | RemovedFromQueuePayload
   | StartedPayload
   | ProgressPayload
+  | TrackingProgressPayload
   | CompletedPayload
   | DroppedPayload
   | PausedPayload

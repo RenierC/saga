@@ -1,7 +1,7 @@
 import { Database } from 'bun:sqlite'
 
 const REQUIRED: Record<string, string[]> = {
-  items: ['id', 'category', 'title', 'normalized_title', 'status', 'notes', 'rating', 'rewatch_count', 'tags', 'cover_image', 'year', 'created_at', 'updated_at', 'revisit'],
+  items: ['id', 'category', 'title', 'normalized_title', 'status', 'notes', 'rating', 'consumption_count', 'tags', 'cover_image', 'year', 'created_at', 'updated_at', 'revisit'],
   movie_details: ['id', 'item_id', 'imdb_rating'],
   book_details: ['id', 'item_id', 'description'],
   series_details: ['id', 'item_id', 'description', 'tvmaze_rating'],

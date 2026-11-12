@@ -104,6 +104,8 @@ interface TriStateSelectProps {
   /** Disable interaction. */
   readOnly?: boolean
   className?: string
+  /** Use words for compact, scannable detail-page revisit controls. */
+  presentation?: 'symbols' | 'words'
 }
 
 export function TriStateSelect({
@@ -113,6 +115,7 @@ export function TriStateSelect({
   noun,
   readOnly = false,
   className,
+  presentation = 'symbols',
 }: TriStateSelectProps) {
   const handleClick = (next: TriState) => {
     if (readOnly) return
@@ -120,7 +123,7 @@ export function TriStateSelect({
   }
 
   return (
-    <div className={cn('inline-flex items-center gap-2', className)}>
+    <div className={cn('inline-flex items-center gap-2', presentation === 'words' && 'cmd-tristate-words', className)}>
       {label && (
         <span className="text-xs font-medium text-muted-foreground shrink-0">
           {label}
@@ -139,12 +142,12 @@ export function TriStateSelect({
               type="button"
               role="radio"
               aria-checked={isActive}
-              aria-label={opt.label}
+              aria-label={presentation === 'words' ? (opt.state === false ? 'No' : opt.state === null ? 'Undecided' : 'Yes') : opt.label}
               disabled={readOnly}
               onClick={() => handleClick(opt.state)}
               className={opt.variants({ selected: isActive })}
             >
-              <span className="tabular-nums">{opt.label}</span>
+              <span className="tabular-nums">{presentation === 'words' ? (opt.state === false ? 'No' : opt.state === null ? 'Undecided' : 'Yes') : opt.label}</span>
             </button>
           )
         })}

@@ -2,6 +2,10 @@ export function formatStatusLabel(status: string) {
   return status.replace(/_/g, ' ')
 }
 
+export function isAnimeMovieFormat(value: unknown) {
+  return typeof value === 'string' && value.trim().toLowerCase() === 'movie'
+}
+
 export function formatCountLabel(value?: number | null, singular = 'item') {
   if (value == null) return null
   return `${value} ${singular}${value === 1 ? '' : 's'}`

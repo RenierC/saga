@@ -159,7 +159,7 @@ function AppShell({ overrideContent }: { overrideContent?: ReactNode }) {
           {isDetailRoute ? (
             <div className="flex-1 min-w-0 overflow-y-auto">
               <Suspense fallback={<div className="p-4">Loading…</div>}>
-                <ItemDetailPage detailLayout="focus" />
+                <ItemDetailPage />
               </Suspense>
             </div>
           ) : (

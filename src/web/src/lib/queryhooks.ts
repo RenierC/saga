@@ -17,6 +17,11 @@ import {
   type SeriesProgressResponse,
   type SeriesDetailsRequest,
   type UpdateItemRequest,
+  type GameTrackingRequest,
+  type GameTrackingResponse,
+  type TrackingCommandRequest,
+  type TrackingResponse,
+  type TrackingMutationResponse,
 } from './sagaApi'
 import type { Category } from '@saga/shared/types'
 import { useSagaApi } from './libraryRuntime'
@@ -31,6 +36,7 @@ export const queryKeys = {
   items: (category: NonNullable<ItemListQuery['category']>, status?: ItemListQuery['status']) =>
     ['items', category, status] as const,
   item: (id: string) => ['item', id] as const,
+  tracking: (id: string) => ['tracking', id] as const,
   tags: ['tags'] as const,
   search: (q: string, category?: Category, categories?: Category[]) => ['search', q, category, categories?.slice().sort()] as const,
   activityLog: (opts: { itemId?: string; category?: string; eventType?: string; from?: string; to?: string; limit?: number } = {}) =>
@@ -77,6 +83,67 @@ export function useItem(id: string | undefined) {
     refetchInterval: 60_000,
     refetchOnWindowFocus: true,
   })
+}
+
+export function useTracking(itemId: string | undefined) {
+  const api = useSagaApi()
+  return useQuery({
+    queryKey: queryKeys.tracking(itemId ?? ''),
+    queryFn: () => itemId ? api.getTracking(itemId) : Promise.resolve(null),
+    enabled: Boolean(itemId),
+    staleTime: Infinity,
+  })
+}
+
+type DistributiveOmit<T, K extends keyof any> = T extends unknown ? Omit<T, K> : never
+export type TrackingCommandInput = DistributiveOmit<TrackingCommandRequest, 'expectedRevision'>
+
+/** Serialize deliberate clicks per mounted slice while retaining action IDs across retries. */
+export function useTrackingCommand() {
+  const api = useSagaApi()
+  const qc = useQueryClient()
+  const queue = useRef<Promise<void>>(Promise.resolve())
+  const contextByVariables = useRef(new WeakMap<object, { api: ReturnType<typeof useSagaApi>; queryClient: ReturnType<typeof useQueryClient> }>())
+  const mutation = useMutation<TrackingMutationResponse, Error, TrackingCommandInput & { itemId: string }>({
+    retry: false,
+    mutationFn: variables => {
+      const context = contextByVariables.current.get(variables)
+      if (!context) throw new Error('Missing initiating library runtime for tracking mutation')
+      const run = async () => {
+        const { itemId, ...command } = variables
+        const key = queryKeys.tracking(itemId)
+        let current = context.queryClient.getQueryData<TrackingResponse>(key)
+        if (!current) current = await context.queryClient.fetchQuery<TrackingResponse>({ queryKey: key, queryFn: () => context.api.getTracking(itemId), staleTime: 0 })
+        try {
+          const result = await context.api.executeTrackingCommand(itemId, { ...command, expectedRevision: current.revision })
+          context.queryClient.setQueryData(key, result.projection)
+          context.queryClient.invalidateQueries({ queryKey: queryKeys.item(itemId) })
+          context.queryClient.invalidateQueries({ queryKey: ['items'] })
+          context.queryClient.invalidateQueries({ queryKey: ['activity-log'] })
+          return result
+        } catch (error) {
+          try {
+            const fresh = await context.api.getTracking(itemId)
+            context.queryClient.setQueryData(key, fresh)
+          } catch { /* keep the command identity for an explicit retry */ }
+          throw error
+        }
+      }
+      const result = queue.current.then(run, run)
+      queue.current = result.then(() => undefined, () => undefined)
+      return result
+    },
+  })
+  const bind = (input: TrackingCommandInput & { itemId: string }) => {
+    const variables = { ...input }
+    contextByVariables.current.set(variables, { api, queryClient: qc })
+    return variables
+  }
+  return {
+    ...mutation,
+    mutate: (input: TrackingCommandInput & { itemId: string }, options?: Parameters<typeof mutation.mutate>[1]) => mutation.mutate(bind(input), options),
+    mutateAsync: (input: TrackingCommandInput & { itemId: string }) => mutation.mutateAsync(bind(input)),
+  }
 }
 
 export function useTags() {
@@ -200,11 +267,12 @@ export function useAddExternalId() {
 }
 
 /** Enrich one existing item using the library runtime captured at invocation. */
-export function useEnrichItem() {
+export function useEnrichItem(options?: { retry?: boolean }) {
   const api = useSagaApi()
   const qc = useQueryClient()
   const contextByVariables = useRef(new WeakMap<object, { api: ReturnType<typeof useSagaApi>; queryClient: ReturnType<typeof useQueryClient> }>())
   const mutation = useMutation({
+    ...(options?.retry === undefined ? {} : { retry: options.retry }),
     mutationFn: (input: { id: string }) => {
       const context = contextByVariables.current.get(input)
       if (!context) throw new Error('Missing initiating library runtime for enrich mutation')
@@ -319,6 +387,39 @@ export function useProgressUpdate() {
     mutate: (vars: ProgressUpdateVariables, options?: Parameters<typeof mutation.mutate>[1]) =>
       mutation.mutate(bindContext(vars), options),
     mutateAsync: (vars: ProgressUpdateVariables) => mutation.mutateAsync(bindContext(vars)),
+  }
+}
+
+export function useGameTrackingUpdate() {
+  const api = useSagaApi()
+  const qc = useQueryClient()
+  const contextByVariables = useRef(new WeakMap<object, { api: ReturnType<typeof useSagaApi>; queryClient: ReturnType<typeof useQueryClient> }>())
+  const mutation = useMutation<GameTrackingResponse, Error, { itemId: string } & GameTrackingRequest>({
+    mutationFn: vars => {
+      const context = contextByVariables.current.get(vars)
+      if (!context) throw new Error('Missing initiating library runtime for game tracking mutation')
+      const { itemId, ...input } = vars
+      return context.api.updateGameTracking(itemId, input)
+    },
+    onSuccess: (_data, vars) => {
+      const queryClient = contextByVariables.current.get(vars)?.queryClient
+      queryClient?.invalidateQueries({ queryKey: ['item', vars.itemId] })
+      queryClient?.invalidateQueries({ queryKey: ['items'] })
+      queryClient?.invalidateQueries({ queryKey: ['activity-log'] })
+    },
+  })
+  return {
+    ...mutation,
+    mutate: (vars: { itemId: string } & GameTrackingRequest, options?: Parameters<typeof mutation.mutate>[1]) => {
+      const bound = { ...vars }
+      contextByVariables.current.set(bound, { api, queryClient: qc })
+      mutation.mutate(bound, options)
+    },
+    mutateAsync: (vars: { itemId: string } & GameTrackingRequest) => {
+      const bound = { ...vars }
+      contextByVariables.current.set(bound, { api, queryClient: qc })
+      return mutation.mutateAsync(bound)
+    },
   }
 }
 

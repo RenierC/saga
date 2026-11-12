@@ -3,6 +3,20 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 
 const evidenceDir = path.resolve(process.env.SAGA_E2E_CAPTURE_DIR ?? 'test-results/visual-evidence')
+const ownedQuickAddFixtureIds: string[] = []
+
+test.afterEach(async ({ request }) => {
+  const failures: string[] = []
+  for (const id of ownedQuickAddFixtureIds.splice(0)) {
+    try {
+      const response = await request.delete(`/api/libraries/demo/items/${id}`)
+      if (response.status() !== 200) failures.push(`${id}: ${response.status()} ${await response.text()}`)
+    } catch (error) {
+      failures.push(`${id}: ${error instanceof Error ? error.message : String(error)}`)
+    }
+  }
+  expect(failures, 'failed to delete every selected-provider quick-add fixture').toEqual([])
+})
 const viewports = [{ width: 1440, height: 1000 }, { width: 390, height: 844 }]
 
 test.beforeEach(async ({ page }) => {
@@ -110,7 +124,10 @@ test('manual quick-add creates a keyless movie, reloads persisted detail, and re
       await page.getByRole('option', { name: 'Completed' }).click()
       const notes = 'A personal note from manual entry.'
       await form.getByRole('textbox', { name: 'Notes (optional)' }).fill(notes)
+      const createdResponsePromise = page.waitForResponse(response => response.request().method() === 'POST' && new URL(response.url()).pathname === '/api/libraries/demo/items')
       await form.getByRole('textbox', { name: 'Title', exact: true }).press('Enter')
+      const createdBody = await (await createdResponsePromise).json() as { item: { id: string } }
+      ownedQuickAddFixtureIds.push(createdBody.item.id)
       await expect(page).toHaveURL(/\/movies\/[A-Za-z0-9_-]+$/)
       await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible()
       const id = page.url().split('/').pop()!
@@ -225,7 +242,10 @@ test('quick-add preserves the selected second provider identity and retries meta
   await expect(resultButtons).toHaveCount(2)
   expect(await secondResult.evaluate(element => Array.from(element.parentElement!.querySelectorAll('button.result-item')).indexOf(element))).toBe(1)
   const initialEnrichResponse = page.waitForResponse(response => /\/items\/[^/]+\/enrich/.test(response.url()) && response.request().method() === 'POST')
+  const createdResponsePromise = page.waitForResponse(response => response.request().method() === 'POST' && new URL(response.url()).pathname === '/api/libraries/demo/items')
   await secondResult.click()
+  const createdBody = await (await createdResponsePromise).json() as { item: { id: string } }
+  ownedQuickAddFixtureIds.push(createdBody.item.id)
   await expect(page).toHaveURL(/\/books\/[A-Za-z0-9_-]+$/)
   const id = page.url().split('/').pop()!
   const enrichResponse = await initialEnrichResponse
@@ -246,8 +266,10 @@ test('quick-add preserves the selected second provider identity and retries meta
   const captures: Array<Record<string, unknown>> = []
   captures.push(await capture(page, 'selected-provider-metadata-unavailable-desktop', 'second Open Library result selected; create persisted and first enrichment failed'))
   await page.getByRole('button', { name: 'Retry metadata' }).click()
-  const facts = page.locator('details').filter({ has: page.getByText('Facts and cast', { exact: true }) })
-  await facts.locator('summary').click()
+  const about = page.locator('details.cmd-detail-reference')
+  await about.locator(':scope > summary').click()
+  const facts = about.locator('details.cmd-detail-subordinate')
+  await facts.getByText('Book facts', { exact: true }).click()
   await expect(facts.getByText('Author', { exact: true })).toBeVisible()
   await expect(facts.getByText('Fixture Author', { exact: true })).toBeVisible()
   const afterRetry = await request.get(`/api/libraries/demo/items/${id}`)
@@ -282,9 +304,10 @@ test('a lost response after gateway commit retries the same idempotent create', 
     const key = route.request().headers()['idempotency-key']
     keys.push(key ?? '')
     const response = await route.fetch()
-    expect(response.status()).toBe(201)
     const body = await response.json() as { item: { id: string } }
     committedId = body.item.id
+    if (!ownedQuickAddFixtureIds.includes(body.item.id)) ownedQuickAddFixtureIds.push(body.item.id)
+    expect(response.status()).toBe(201)
     if (keys.length === 1) return route.abort('failed')
     if (keys.length === 2) return route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: 'fixture dropped retry response' }) })
     return route.fulfill({ response })

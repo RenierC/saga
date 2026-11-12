@@ -2,20 +2,37 @@ import { StrictMode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render as rtlRender, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { AnimeProgressField, BookProgressField, SeriesProgressField } from './ProgressFields'
+import { AnimeProgressField, BookProgressField } from './ProgressFields'
 import { createLibraryRuntime, LibraryRuntimeProvider } from '@/lib/libraryRuntime'
 
 const { mutateAsync } = vi.hoisted(() => ({
   mutateAsync: vi.fn(),
 }))
 
-vi.mock('@/lib/queryhooks', () => ({
+vi.mock('@/lib/queryhooks', async importOriginal => ({
+  ...await importOriginal<typeof import('@/lib/queryhooks')>(),
   useProgressUpdate: () => ({ mutateAsync }),
 }))
 
 const runtime = createLibraryRuntime('demo')
 const tvMazeEpisodes = vi.spyOn(runtime.api, 'tvMazeEpisodes')
 const tvMazeSearchEpisodes = vi.spyOn(runtime.api, 'tvMazeSearchEpisodes')
+const tvMazeSeasons = vi.spyOn(runtime.api, 'tvMazeSeasons')
+const getTracking = vi.spyOn(runtime.api, 'getTracking')
+const executeTrackingCommand = vi.spyOn(runtime.api, 'executeTrackingCommand')
+
+function animeProjection(legacyEpisode: number, actionId?: string) {
+  const watched = actionId !== undefined
+  const action = watched ? { id: 'receipt-1', actionId, type: 'mark_next', revision: 1, recordedAt: '2026-01-01T00:00:00.000Z', occurredAt: null, payload: { seasonKey: 'anime:main', episode: 1, additions: [1], removals: [] }, reversesActionId: null } : null
+  return {
+    tracked: watched, category: 'anime' as const, revision: watched ? 1 : 0,
+    activeRun: watched ? { id: 'run-1', sequence: 1, startedAt: '2026-01-01', activeSeasonKey: 'anime:main' } : null,
+    runs: watched ? [{ id: 'run-1', sequence: 1, startedAt: '2026-01-01', endedAt: null, active: true }] : [], marks: watched ? [{ seasonKey: 'anime:main', episodeNumber: 1 }] : [],
+    watchedCount: watched ? 1 : 0, frontier: watched ? 1 : 0,
+    legacyPosition: { season: null, episode: legacyEpisode }, completionCount: 0,
+    explicitCompletionCount: 0, actions: action ? [action] : [],
+  }
+}
 
 function render(ui: React.ReactElement) {
   return rtlRender(ui, { wrapper: ({ children }) => (
@@ -24,166 +41,35 @@ function render(ui: React.ReactElement) {
 }
 
 beforeEach(() => {
+  runtime.queryClient.clear()
   mutateAsync.mockReset().mockResolvedValue({})
   tvMazeEpisodes.mockReset().mockResolvedValue({ episodes: [] })
   tvMazeSearchEpisodes.mockReset()
+  tvMazeSeasons.mockReset()
+  getTracking.mockReset().mockResolvedValue(animeProjection(3))
+  executeTrackingCommand.mockReset()
 })
 
 describe('BookProgressField', () => {
-  it('keeps the chapter guide behind compact disclosure and marks the current choice', async () => {
+  it('opens a direct page editor and saves only changed page progress', async () => {
     const user = userEvent.setup()
-    render(<BookProgressField itemId="book-1" details={{ currentChapter: 3, totalChapters: 12, currentPage: 42, totalPages: 300 }} />)
-
-    expect(screen.getByText('Chapter')).toBeInTheDocument()
-    expect(screen.getByText('3 / 12')).toBeInTheDocument()
-    expect(screen.queryByText(/Chapters/)).not.toBeInTheDocument()
-
-    await user.click(screen.getByRole('button', { name: /Chapter\s*3\s*\/\s*12/ }))
-
-    expect(screen.getByText(/Chapters/)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '3', pressed: true })).toHaveAttribute('aria-current', 'step')
+    render(<BookProgressField itemId="book-1" details={{ currentPage: 42, totalPages: 300, currentChapter: 3, totalChapters: 12 }} />)
+    await user.click(screen.getByRole('button', { name: /Edit current page/ }))
+    const input = screen.getByRole('textbox', { name: 'Current page' })
+    expect(input).toHaveValue('42')
+    await user.clear(input)
+    await user.type(input, '148{Enter}')
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ itemId: 'book-1', category: 'books', currentPage: 148 }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Edit current page, 148 of 300' })).toBeInTheDocument())
   })
 
-  it('persists the exact book payload and disables both known boundaries', async () => {
+  it('allows unknown totals and Escape discards an edit without a write', async () => {
     const user = userEvent.setup()
-    const { rerender } = render(<BookProgressField itemId="book-1" details={{ currentChapter: 1, totalChapters: 12 }} />)
-
-    expect(screen.getByRole('button', { name: 'Decrease chapter' })).toBeDisabled()
-    await user.click(screen.getByRole('button', { name: 'Increase chapter' }))
-    expect(mutateAsync).toHaveBeenCalledWith({
-      itemId: 'book-1', category: 'books', currentPage: 0, currentChapter: 2, totalChapters: 12,
-    })
-
-    mutateAsync.mockClear()
-    rerender(<BookProgressField itemId="book-1" details={{ currentChapter: 12, totalChapters: 12 }} />)
-    expect(screen.getByRole('button', { name: 'Increase chapter' })).toBeDisabled()
-    await user.click(screen.getByRole('button', { name: 'Increase chapter' }))
-    expect(mutateAsync).not.toHaveBeenCalled()
-  })
-})
-
-describe('SeriesProgressField', () => {
-  const providerEpisodes = {
-    episodes: [
-      { id: 1, airdate: null, season: 1, number: 1, name: 'Pilot' },
-      { id: 2, airdate: null, season: 1, number: 2, name: 'Second' },
-      { id: 3, airdate: null, season: 2, number: 1, name: 'Return' },
-      { id: 4, airdate: null, season: 2, number: 2, name: 'Finale' },
-    ],
-  }
-
-  it('uses compact disclosure, unions provider and detail seasons, and persists tab changes', async () => {
-    tvMazeEpisodes.mockResolvedValue(providerEpisodes)
-    const user = userEvent.setup()
-    render(<SeriesProgressField itemId="series-1" details={{ season: 1, episode: 1, totalSeasons: 4, totalEpisodes: 99 }} externalIds={[{ source: 'tvmaze', externalId: 'show-1' }]} />)
-
-    expect(screen.queryByText('Episodes')).not.toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: /Episode · S1/ }))
-    await waitFor(() => expect(screen.getByRole('button', { name: 'S4' })).toBeInTheDocument())
-    expect(screen.getByText('1')).toBeInTheDocument()
-    expect(screen.queryByText(/1 \/ 99/)).not.toBeInTheDocument()
-
-    await user.click(screen.getByRole('button', { name: 'S2 2eps' }))
-    expect(mutateAsync).toHaveBeenCalledWith({ itemId: 'series-1', category: 'series', season: 2, episode: 1 })
-  })
-
-  it('moves forward and backward across known season boundaries', async () => {
-    tvMazeEpisodes.mockResolvedValue(providerEpisodes)
-    const user = userEvent.setup()
-    render(<SeriesProgressField itemId="series-1" details={{ season: 1, episode: 2 }} externalIds={[{ source: 'tvmaze', externalId: 'show-1' }]} />)
-    await user.click(screen.getByRole('button', { name: /Episode · S1/ }))
-    await waitFor(() => expect(screen.getByRole('button', { name: /Increase episode/ })).toBeEnabled())
-
-    await user.click(screen.getByRole('button', { name: /Increase episode/ }))
-    expect(mutateAsync).toHaveBeenLastCalledWith({ itemId: 'series-1', category: 'series', season: 2, episode: 1 })
-    await user.click(screen.getByRole('button', { name: /Decrease episode/ }))
-    expect(mutateAsync).toHaveBeenLastCalledWith({ itemId: 'series-1', category: 'series', season: 1, episode: 2 })
-  })
-
-  it('steps through non-contiguous provider episode numbers and indexes the guide by position', async () => {
-    tvMazeEpisodes.mockResolvedValue({
-      episodes: [
-        { id: 1, airdate: null, season: 1, number: 1, name: 'Pilot' },
-        { id: 5, airdate: null, season: 1, number: 3, name: 'Special' },
-        { id: 6, airdate: null, season: 1, number: 7, name: 'Finale' },
-      ],
-    })
-    const user = userEvent.setup()
-    render(<SeriesProgressField itemId="series-1" details={{ season: 1, episode: 1 }} externalIds={[{ source: 'tvmaze', externalId: 'show-1' }]} />)
-    await user.click(screen.getByRole('button', { name: /Episode · S1/ }))
-    await waitFor(() => expect(screen.getByRole('button', { name: /Increase episode/ })).toBeEnabled())
-
-    await user.click(screen.getByRole('button', { name: /Increase episode/ }))
-    expect(mutateAsync).toHaveBeenLastCalledWith({ itemId: 'series-1', category: 'series', season: 1, episode: 3 })
-    expect(screen.getByRole('button', { name: '3', pressed: true })).toHaveAttribute('aria-current', 'step')
-
-    await user.click(screen.getByRole('button', { name: /Increase episode/ }))
-    expect(mutateAsync).toHaveBeenLastCalledWith({ itemId: 'series-1', category: 'series', season: 1, episode: 7 })
-    await user.click(screen.getByRole('button', { name: /Decrease episode/ }))
-    expect(mutateAsync).toHaveBeenLastCalledWith({ itemId: 'series-1', category: 'series', season: 1, episode: 3 })
-  })
-
-  it('uses adjacent known episodes for off-guide values and stops at the final known episode', async () => {
-    tvMazeEpisodes.mockResolvedValue({
-      episodes: [
-        { id: 1, airdate: null, season: 1, number: 1, name: 'Pilot' },
-        { id: 5, airdate: null, season: 1, number: 3, name: 'Special' },
-      ],
-    })
-    const user = userEvent.setup()
-    const { rerender } = render(<SeriesProgressField itemId="series-1" details={{ season: 1, episode: 2 }} externalIds={[{ source: 'tvmaze', externalId: 'show-1' }]} />)
-    await user.click(screen.getByRole('button', { name: /Episode · S1/ }))
-    await waitFor(() => expect(screen.getByRole('button', { name: /Decrease episode/ })).toBeEnabled())
-
-    await user.click(screen.getByRole('button', { name: /Decrease episode/ }))
-    expect(mutateAsync).toHaveBeenLastCalledWith({ itemId: 'series-1', category: 'series', season: 1, episode: 1 })
-
-    mutateAsync.mockClear()
-    rerender(<SeriesProgressField itemId="series-1" details={{ season: 1, episode: 4 }} externalIds={[{ source: 'tvmaze', externalId: 'show-1' }]} />)
-    await waitFor(() => expect(screen.getByRole('button', { name: /Increase episode/ })).toBeDisabled())
-    await user.click(screen.getByRole('button', { name: /Increase episode/ }))
-    expect(mutateAsync).not.toHaveBeenCalled()
-  })
-
-  it('marks known earlier episodes watched when progress is off the guide', async () => {
-    tvMazeEpisodes.mockResolvedValue({
-      episodes: [
-        { id: 1, airdate: null, season: 1, number: 1, name: 'Pilot' },
-        { id: 5, airdate: null, season: 1, number: 3, name: 'Special' },
-        { id: 6, airdate: null, season: 1, number: 7, name: 'Finale' },
-      ],
-    })
-    const user = userEvent.setup()
-    render(<SeriesProgressField itemId="series-1" details={{ season: 1, episode: 4 }} externalIds={[{ source: 'tvmaze', externalId: 'show-1' }]} />)
-
-    await user.click(screen.getByRole('button', { name: /Episode · S1/ }))
-    await waitFor(() => expect(screen.getByRole('button', { name: '7' })).toBeInTheDocument())
-
-    expect(screen.getByRole('button', { name: '1' })).toHaveClass('bg-primary/60')
-    expect(screen.getByRole('button', { name: '3' })).toHaveClass('bg-primary/60')
-    expect(screen.getByRole('button', { name: '7' })).toHaveClass('bg-secondary/40')
-  })
-
-  it('includes the current season and decrements from an unGuided season to the prior known boundary', async () => {
-    tvMazeEpisodes.mockResolvedValue({ episodes: providerEpisodes.episodes.slice(0, 2) })
-    const user = userEvent.setup()
-    render(<SeriesProgressField itemId="series-1" details={{ season: 2, episode: 1, totalSeasons: 2 }} externalIds={[{ source: 'tvmaze', externalId: 'show-1' }]} />)
-
-    await user.click(screen.getByRole('button', { name: /Episode · S2/ }))
-    await waitFor(() => expect(screen.getByRole('button', { name: 'S2' })).toBeInTheDocument())
-    expect(screen.getByRole('button', { name: /Decrease episode/ })).toBeEnabled()
-    await user.click(screen.getByRole('button', { name: /Decrease episode/ }))
-
-    expect(mutateAsync).toHaveBeenLastCalledWith({ itemId: 'series-1', category: 'series', season: 1, episode: 2 })
-  })
-
-  it('uses the single-season detail total to disable the final episode boundary', async () => {
-    const user = userEvent.setup()
-    render(<SeriesProgressField itemId="series-1" details={{ season: 1, episode: 3, totalSeasons: 1, totalEpisodes: 3 }} />)
-
-    expect(screen.getByText('3 / 3')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Increase episode/ })).toBeDisabled()
-    await user.click(screen.getByRole('button', { name: /Increase episode/ }))
+    render(<BookProgressField itemId="book-1" details={{ currentPage: 4, totalPages: null }} />)
+    await user.click(screen.getByRole('button', { name: /Edit current page/ }))
+    const input = screen.getByRole('textbox', { name: 'Current page' })
+    await user.clear(input); await user.type(input, '0{Escape}')
+    expect(screen.getByText('4')).toBeInTheDocument()
     expect(mutateAsync).not.toHaveBeenCalled()
   })
 })
@@ -191,26 +77,39 @@ describe('SeriesProgressField', () => {
 describe('AnimeProgressField', () => {
   it('makes no provider request for providerless anime, including StrictMode effect replay', async () => {
     render(<AnimeProgressField itemId="fictional" details={{ episode: 3, totalEpisodes: 12 }} itemTitle="A fictional title" />)
-    await waitFor(() => expect(screen.getByText('3 / 12')).toBeInTheDocument())
+    expect(await screen.findByText('Episode 0 of 12')).toBeInTheDocument()
+    expect(screen.getByText('Saved position · E3 (legacy)')).toBeInTheDocument()
+    expect(executeTrackingCommand).not.toHaveBeenCalled()
+    expect(mutateAsync).not.toHaveBeenCalled()
     expect(tvMazeSearchEpisodes).not.toHaveBeenCalled()
     expect(tvMazeEpisodes).not.toHaveBeenCalled()
+    expect(tvMazeSeasons).not.toHaveBeenCalled()
   })
 
   it('keeps local episode progress independent of legacy AniList IDs', async () => {
     const user = userEvent.setup()
-    const { rerender } = render(<AnimeProgressField itemId="anime-1" details={{ episode: 1, totalEpisodes: 3 }} externalIds={[{ source: 'anilist', externalId: '7' }]} />)
+    getTracking.mockResolvedValue(animeProjection(3))
+    executeTrackingCommand.mockImplementation(async (_id, command) => {
+      const projection = animeProjection(3, command.actionId)
+      return { projection, action: projection.actions[0]!, replayed: false }
+    })
+    render(<AnimeProgressField itemId="anime-1" details={{ episode: 3, totalEpisodes: 1 }} externalIds={[{ source: 'anilist', externalId: '7' }]} />)
 
-    expect(screen.queryByText(/Episode guide/)).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Decrease episode' })).toBeDisabled()
-    await user.click(screen.getByRole('button', { name: 'Increase episode' }))
-    expect(mutateAsync).toHaveBeenCalledWith({ itemId: 'anime-1', category: 'anime', episode: 2 })
+    expect(await screen.findByText('Episode 0 of 1')).toBeInTheDocument()
+    expect(screen.getByText('Saved position · E3 (legacy)')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Episodes' }))
+    expect(executeTrackingCommand).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Mark episode 1 watched' }))
+    await waitFor(() => expect(executeTrackingCommand).toHaveBeenCalledOnce())
+    expect(executeTrackingCommand).toHaveBeenCalledWith('anime-1', expect.objectContaining({ type: 'mark_next', expectedRevision: 0, actionId: expect.any(String) }))
+    expect(await screen.findByText('Episode 1 of 1')).toBeInTheDocument()
+    expect(screen.getByText('Saved position · E3 (legacy)')).toBeInTheDocument()
+    expect(mutateAsync).not.toHaveBeenCalled()
     expect(tvMazeEpisodes).not.toHaveBeenCalled()
     expect(tvMazeSearchEpisodes).not.toHaveBeenCalled()
-
-    mutateAsync.mockClear()
-    rerender(<AnimeProgressField itemId="anime-1" details={{ episode: 3, totalEpisodes: 3 }} externalIds={[{ source: 'anilist', externalId: '7' }]} />)
-    expect(screen.getByRole('button', { name: 'Increase episode' })).toBeDisabled()
-    await user.click(screen.getByRole('button', { name: 'Increase episode' }))
-    expect(mutateAsync).not.toHaveBeenCalled()
+    expect(tvMazeSeasons).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'Mark episode 2 watched' })).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: 'Mark episode 2 watched' }))
+    expect(executeTrackingCommand).toHaveBeenCalledOnce()
   })
 })

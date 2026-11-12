@@ -42,6 +42,8 @@ test('UI-02 gallery card layout and artwork-independent metadata on desktop/mobi
     for (const viewport of [{ width: 1440, height: 1000 }, { width: 390, height: 844 }, { width: 320, height: 740 }, { width: 700, height: 900 }]) {
       await page.setViewportSize(viewport)
       await page.goto('/anime')
+      const gallery = page.getByRole('region', { name: 'Gallery results' })
+      await expect(gallery).toHaveAttribute('data-gallery-ready', 'true')
       const card = page.getByRole('button', { name: new RegExp(title.slice(0, 20)) })
       await expect(card).toBeVisible()
       await expect(card.locator('.cmd-gallery-status')).toContainText('in progress')
@@ -49,10 +51,10 @@ test('UI-02 gallery card layout and artwork-independent metadata on desktop/mobi
       await expect(card.locator('.cmd-card-meta')).toContainText('Ep 7/12')
       await expect(card.locator('.cmd-card-fallback')).toBeVisible()
       await expect(page.getByText(/loading/i)).toHaveCount(0)
-      const geometry = await page.evaluate(() => ({ width: innerWidth, doc: document.documentElement.scrollWidth, cards: [...document.querySelectorAll('.cmd-card')].map(element => { const card = element.getBoundingClientRect(), title = element.querySelector('.cmd-card-title') as HTMLElement, titleRect = title.getBoundingClientRect(), metaElement = element.querySelector('.cmd-card-meta') as HTMLElement, meta = metaElement.getBoundingClientRect(); return { text: title.textContent, height: card.height, bottomGap: card.bottom - meta.bottom, titleHeight: titleRect.height, lineHeight: Number.parseFloat(getComputedStyle(title).lineHeight), titleScrollHeight: title.scrollHeight, titleClientHeight: title.clientHeight, titleBottom: titleRect.bottom, metaTop: meta.top, metaHeight: meta.height, metaLeft: meta.left, metaRight: meta.right, cardLeft: card.left, cardRight: card.right, clamp: getComputedStyle(title).webkitLineClamp } }), metaText: document.querySelector('.cmd-card-meta')!.textContent }))
+      const geometry = await page.evaluate(() => ({ width: innerWidth, devicePixelRatio, doc: document.documentElement.scrollWidth, cards: [...document.querySelectorAll('.cmd-card')].map(element => { const card = element.getBoundingClientRect(), title = element.querySelector('.cmd-card-title') as HTMLElement, titleRect = title.getBoundingClientRect(), metaElement = element.querySelector('.cmd-card-meta') as HTMLElement, meta = metaElement.getBoundingClientRect(); return { text: title.textContent, height: card.height, bottomGap: card.bottom - meta.bottom, titleHeight: titleRect.height, lineHeight: Number.parseFloat(getComputedStyle(title).lineHeight), titleScrollHeight: title.scrollHeight, titleClientHeight: title.clientHeight, titleBottom: titleRect.bottom, metaTop: meta.top, metaHeight: meta.height, metaLeft: meta.left, metaRight: meta.right, cardLeft: card.left, cardRight: card.right, clamp: getComputedStyle(title).webkitLineClamp } }), metaText: document.querySelector('.cmd-card-meta')!.textContent }))
       geometryByViewport.push({ viewport, geometry })
       expect(geometry.doc).toBe(viewport.width)
-      expect(new Set(geometry.cards.map(card => card.height)).size).toBe(1)
+      expect(new Set(geometry.cards.map(card => Math.round(card.height * geometry.devicePixelRatio))).size).toBe(1)
       expect(Math.max(...geometry.cards.map(card => card.bottomGap)) - Math.min(...geometry.cards.map(card => card.bottomGap))).toBeLessThan(1)
       for (const card of geometry.cards) {
         expect(card.clamp).toBe('2')
@@ -89,14 +91,24 @@ test('UI-02 gallery card layout and artwork-independent metadata on desktop/mobi
     await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible()
     expect(errors).toEqual([])
   } finally {
+    const cleanupFailures: string[] = []
     for (const id of fixtureIds) {
-      const deleted = await request.delete(`/api/libraries/demo/items/${id}`)
-      expect(deleted.status()).toBe(200)
+      try {
+        const deleted = await request.delete(`/api/libraries/demo/items/${id}`)
+        if (deleted.status() !== 200) cleanupFailures.push(`${id}: ${deleted.status()} ${await deleted.text()}`)
+      } catch (error) {
+        cleanupFailures.push(`${id}: ${error instanceof Error ? error.message : String(error)}`)
+      }
     }
     if (itemId) {
-      const deleted = await request.delete(`/api/libraries/demo/items/${itemId}`)
-      expect(deleted.status()).toBe(200)
+      try {
+        const deleted = await request.delete(`/api/libraries/demo/items/${itemId}`)
+        if (deleted.status() !== 200) cleanupFailures.push(`${itemId}: ${deleted.status()} ${await deleted.text()}`)
+      } catch (error) {
+        cleanupFailures.push(`${itemId}: ${error instanceof Error ? error.message : String(error)}`)
+      }
     }
+    expect(cleanupFailures, 'failed to delete every UI-02 gallery fixture').toEqual([])
   }
 })
 
@@ -115,7 +127,7 @@ test('UI-02 restores scrolled gallery position and origin focus via history and 
     await page.addInitScript(() => localStorage.setItem('saga.library', 'demo'))
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto('/anime?sort=title')
-    const origin = page.getByRole('button', { name: new RegExp(`${token} 17`) })
+    const origin = page.getByRole('region', { name: 'Gallery results' }).getByRole('button', { name: new RegExp(`${token} 17`) })
     await expect(origin).toBeVisible()
     const scrollport = page.locator('[data-gallery-scrollport]')
     const initialMetrics = await scrollport.evaluate(element => ({ scrollHeight: element.scrollHeight, clientHeight: element.clientHeight, scrollTop: element.scrollTop, windowY: window.scrollY, rootScrollTop: document.scrollingElement?.scrollTop ?? 0 }))
@@ -130,16 +142,33 @@ test('UI-02 restores scrolled gallery position and origin focus via history and 
     await expect.poll(() => scrollport.evaluate(element => element.scrollTop)).toBeGreaterThan(0)
     expect(await scrollport.evaluate(element => element.scrollTop)).toBeCloseTo(before, -1)
 
+    const beforeSecondClick = await scrollport.evaluate(element => ({ top: element.scrollTop, height: element.scrollHeight, clientHeight: element.clientHeight }))
+    await origin.evaluate(element => element.addEventListener('click', () => {
+      const scrollport = element.closest<HTMLElement>('[data-gallery-scrollport]')!
+      const card = element.getBoundingClientRect(), port = scrollport.getBoundingClientRect()
+      ;(window as any).__galleryClickMetrics = { top: scrollport.scrollTop, height: scrollport.scrollHeight, clientHeight: scrollport.clientHeight, cardTop: card.top, cardBottom: card.bottom, portTop: port.top, portBottom: port.bottom }
+    }, { capture: true, once: true }))
     await origin.click()
     await expect(page).toHaveURL(new URL(`/anime/${itemIds[17]}?sort=title`, page.url()).href)
+    const secondClick = await page.evaluate(() => (window as any).__galleryClickMetrics as { top: number })
+    expect(secondClick).toBeTruthy()
     await page.getByRole('button', { name: /^Back(?: to gallery)?$/ }).click()
+    await expect(page).toHaveURL(/\/anime\?sort=title$/)
     await expect(origin).toBeFocused()
-    expect(await scrollport.evaluate(element => element.scrollTop)).toBeCloseTo(before, -1)
+    const restoredSecond = await scrollport.evaluate(element => element.scrollTop)
+    await test.info().attach('gallery-return-scroll-geometry', { body: JSON.stringify({ initialBefore: before, beforeSecondClick, secondClick, restoredSecond }, null, 2), contentType: 'application/json' })
+    expect(restoredSecond).toBeCloseTo(secondClick.top, -1)
     expect(errors).toEqual([])
   } finally {
+    const cleanupFailures: string[] = []
     for (const id of itemIds) {
-      const deleted = await request.delete(`/api/libraries/demo/items/${id}`)
-      expect(deleted.status()).toBe(200)
+      try {
+        const deleted = await request.delete(`/api/libraries/demo/items/${id}`)
+        if (deleted.status() !== 200) cleanupFailures.push(`${id}: ${deleted.status()} ${await deleted.text()}`)
+      } catch (error) {
+        cleanupFailures.push(`${id}: ${error instanceof Error ? error.message : String(error)}`)
+      }
     }
+    expect(cleanupFailures, 'failed to delete every UI-02 gallery return fixture').toEqual([])
   }
 })

@@ -12,9 +12,10 @@ import {
   SeriesProgressInputSchema,
   BookProgressInputSchema,
   AnimeProgressInputSchema,
+  GameTrackingInputSchema,
   ItemIdParamSchema,
 } from '@saga/shared/types/api'
-import { itemRepository } from '../repositories/itemRepository'
+import { itemRepository, LegacyProgressConflictError } from '../repositories/itemRepository'
 import { activityLogRepository } from '../repositories/activityLogRepository'
 
 const validationError = (error: unknown) => ({ error: 'Validation failed', details: error })
@@ -36,14 +37,18 @@ export const seriesProgressRoute = new Hono()
 
       const item = await itemRepository.findItemOnly(id)
       if (!item) return c.json({ error: 'Not found' }, 404)
+      if (item.category !== 'series') return c.json({ error: 'Series progress requires a series item' }, 400)
 
       const series = await itemRepository.getSeriesDetail(id)
       const total = series?.totalEpisodes ?? null
 
-      const progress = await itemRepository.upsertProgress('series', id, {
-        season: body.season ?? 1,
-        episode: body.episode ?? 1,
-      })
+      let progress
+      try {
+        progress = await itemRepository.upsertProgress('series', id, { season: body.season ?? 1, episode: body.episode ?? 1 })
+      } catch (error) {
+        if (error instanceof LegacyProgressConflictError) return c.json({ error: error.message }, 409)
+        throw error
+      }
 
       await activityLogRepository.logProgress({
         itemId: id,
@@ -75,45 +80,37 @@ export const bookProgressRoute = new Hono()
 
       const item = await itemRepository.findItemOnly(id)
       if (!item) return c.json({ error: 'Not found' }, 404)
+      if (item.category !== 'books') return c.json({ error: 'Book progress requires a book item' }, 400)
 
       const existing = await itemRepository.getBookProgress(id)
-      const totalPages = body.totalPages ?? existing?.totalPages ?? null
-      const totalChapters = body.totalChapters ?? existing?.totalChapters ?? null
-      const currentPage = Math.max(
-        0,
-        Math.min(body.currentPage ?? existing?.currentPage ?? 0, totalPages ?? 999999),
-      )
-      const currentChapter =
-        body.currentChapter == null
-          ? existing?.currentChapter ?? null
-          : Math.max(0, Math.min(body.currentChapter, totalChapters ?? 999999))
-
-      if (existing) {
-        await itemRepository.upsertProgress('book', id, {
-          currentPage,
-          totalPages: totalPages ?? existing.totalPages,
-          currentChapter,
-          totalChapters,
-        })
-      } else {
-        if (!totalPages) return c.json({ error: 'totalPages required for new progress' }, 400)
-        await itemRepository.upsertProgress('book', id, {
-          currentPage,
-          totalPages,
-          currentChapter,
-          totalChapters,
-        })
+      const bookDetails = await itemRepository.getBookDetail(id)
+      const totalPages = body.totalPages === undefined ? existing?.totalPages ?? null : body.totalPages
+      const metadataBound = typeof bookDetails?.totalPages === 'number' && bookDetails.totalPages > 0 ? bookDetails.totalPages : null
+      const pageBound = totalPages ?? metadataBound
+      const currentPage = body.currentPage ?? existing?.currentPage ?? 0
+      if (pageBound !== null && currentPage > pageBound) {
+        return c.json({ error: `currentPage cannot exceed the known total of ${pageBound}` }, 400)
       }
+      const totalChapters = body.totalChapters === undefined ? existing?.totalChapters ?? null : body.totalChapters
+      const currentChapter = body.currentChapter === undefined ? existing?.currentChapter ?? null : body.currentChapter
+
+      await itemRepository.upsertProgress('book', id, {
+        currentPage,
+        totalPages,
+        currentChapter,
+        totalChapters,
+      })
 
       const progress = await itemRepository.getBookProgress(id)
 
       await activityLogRepository.logProgress({
         itemId: id,
         category: 'books',
-        chapter: progress?.currentChapter ?? 0,
+        currentPage: progress?.currentPage ?? 0,
+        pagesRead: progress?.currentPage ?? 0,
+        totalPages: progress?.totalPages ?? metadataBound,
         total: totalChapters ?? null,
         totalKnown: totalChapters !== null,
-        pagesRead: progress?.currentPage ?? 0,
       })
 
       return c.json({ progress }, 200)
@@ -137,25 +134,49 @@ export const animeProgressRoute = new Hono()
 
       const item = await itemRepository.findItemOnly(id)
       if (!item) return c.json({ error: 'Not found' }, 404)
+      if (item.category !== 'anime') return c.json({ error: 'Anime progress requires an anime item' }, 400)
 
       const episode = Math.max(1, Number(body.episode ?? 1))
       const now = new Date().toISOString()
-      await itemRepository.upsertProgress('anime', id, { episode, updatedAt: now })
+      try { await itemRepository.upsertProgress('anime', id, { episode, updatedAt: now }) }
+      catch (error) {
+        if (error instanceof LegacyProgressConflictError) return c.json({ error: error.message }, 409)
+        throw error
+      }
 
       const progress = await itemRepository.getAnimeProgress(id)
       const animeInfo = await itemRepository.getAnimeDetail(id)
       const totalEpisodes = animeInfo?.totalEpisodes ?? null
-
-      await activityLogRepository.logProgress({
-        itemId: id,
-        category: 'anime',
-        episode: progress?.episode ?? 1,
-        total: totalEpisodes,
-        totalKnown: totalEpisodes !== null,
-        source: 'direct',
-      })
+      const movieFormat = typeof animeInfo?.animeType === 'string' && animeInfo.animeType.trim().toLowerCase() === 'movie'
+      if (!movieFormat) await activityLogRepository.logProgress({
+          itemId: id,
+          category: 'anime',
+          episode: progress?.episode ?? 1,
+          total: totalEpisodes,
+          totalKnown: totalEpisodes !== null,
+          source: 'direct',
+        })
 
       return c.json({ progress }, 200)
+    },
+  )
+
+export const gameTrackingRoute = new Hono()
+  .patch(
+    '/items/:id/game-tracking',
+    zValidator('param', ItemIdParamSchema, (result, c) => {
+      if (!result.success) return c.json(validationError(z.flattenError(result.error)), 400)
+    }),
+    zValidator('json', GameTrackingInputSchema, (result, c) => {
+      if (!result.success) return c.json(validationError(z.flattenError(result.error)), 400)
+    }),
+    async (c) => {
+      const { id } = c.req.valid('param')
+      const item = await itemRepository.findItemOnly(id)
+      if (!item) return c.json({ error: 'Not found' }, 404)
+      if (item.category !== 'games') return c.json({ error: 'Game tracking requires a game item' }, 400)
+      const details = await itemRepository.patchGameTracking(id, c.req.valid('json'))
+      return c.json({ details }, 200)
     },
   )
 
@@ -164,3 +185,4 @@ export const animeProgressRoute = new Hono()
 export type SeriesProgressRoute = typeof seriesProgressRoute
 export type BookProgressRoute = typeof bookProgressRoute
 export type AnimeProgressRoute = typeof animeProgressRoute
+export type GameTrackingRoute = typeof gameTrackingRoute

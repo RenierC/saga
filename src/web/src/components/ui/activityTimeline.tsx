@@ -4,6 +4,7 @@
  */
 import { useActivityLog } from '@/lib/queryhooks'
 import type { ActivityEvent } from '@/lib/queryhooks'
+import { useState } from 'react'
 
 const EVENT_LABELS: Record<string, string> = {
   added_to_queue:   'Added to queue',
@@ -38,6 +39,7 @@ const EVENT_LABELS: Record<string, string> = {
 }
 
 const EVENT_COLORS: Record<string, string> = Object.fromEntries(Object.keys(EVENT_LABELS).map(event => [event, `cmd-activity-event cmd-activity-event--${event}`]))
+const PREVIEW_LIMIT = 5
 
 function formatRelativeTime(iso: string): string {
   const date = new Date(iso)
@@ -58,9 +60,25 @@ function formatPayload(eventType: string, payload: Record<string, unknown> | nul
   if (!payload) return null
   switch (eventType) {
     case 'progressed': {
+      const trackingPayload = payload.payload as Record<string, unknown> | undefined
+      const action = payload.trackingAction as string | undefined
+      if (action && trackingPayload) {
+        const episode = trackingPayload.episode
+        const seasonKey = String(trackingPayload.seasonKey ?? '')
+        const season = seasonKey.startsWith('s:') ? `S${seasonKey.slice(2)} ` : ''
+        if (action === 'start_tracking') return 'Started an empty viewing'
+        if (action === 'start_new_run') return 'Started a new viewing'
+        if (action === 'activate_season') return `Activated ${String(trackingPayload.seasonKey ?? 'season')}`
+        if (action === 'mark_only' || action === 'mark_next') return `Marked ${season}E${episode} watched`
+        if (action === 'mark_through') return `Marked through ${season}E${episode}`
+        if (action === 'unmark') return `Unmarked ${season}E${episode}`
+        if (action === 'log_completion') return `Logged completion${payload.occurredAt == null ? ' · date unknown' : ''}`
+        if (action === 'undo') return `Undid ${String(trackingPayload.targetType ?? 'tracking action').replace(/_/g, ' ')}`
+        return 'Updated episode tracking'
+      }
       const cat = payload.category as string
       if (cat === 'anime') return `Episode ${payload.episode ?? '?'}${payload.total != null ? ` / ${payload.total}` : ''}`
-      if (cat === 'books') return `Chapter ${payload.chapter ?? '?'}${payload.total != null ? ` / ${payload.total}` : ''}`
+      if (cat === 'books') return payload.currentPage != null ? `Page ${payload.currentPage}${payload.totalPages != null ? ` / ${payload.totalPages}` : ''}` : `Chapter ${payload.chapter ?? '?'}${payload.total != null ? ` / ${payload.total}` : ''}`
       if (cat === 'series') return `S${payload.season ?? 1}:E${payload.episode ?? '?'}`
       if (cat === 'games') return payload.playtimeHours != null ? `${payload.playtimeHours}h played` : 'Played'
       if (cat === 'food') return [payload.restaurantName, payload.dishName].filter(Boolean).join(' — ') || 'Meal'
@@ -102,34 +120,34 @@ function EventRow({ event }: { event: ActivityEvent }) {
   )
 }
 
-export function ActivityTimeline({ itemId }: { itemId: string }) {
-  const { data, isLoading } = useActivityLog({ itemId, limit: 50 })
+export function ActivityTimeline({ itemId, suppressAnimeProgress = false }: { itemId: string; suppressAnimeProgress?: boolean }) {
+  const { data, isLoading, isError, refetch } = useActivityLog({ itemId, limit: 50 })
+  const [expanded, setExpanded] = useState(false)
 
   if (isLoading) {
     return (
       <div className="space-y-1">
-        {Array.from({ length: 4 }).map((_, i) => (
-          <div key={i} className="h-6 animate-pulse rounded bg-secondary/40" />
-        ))}
+        <span className="text-xs text-muted-foreground">Loading activity…</span>
       </div>
     )
   }
 
-  const events = data?.events ?? []
+  if (isError) return <div role="alert" className="text-xs text-muted-foreground">Could not load activity. <button type="button" onClick={() => void refetch()}>Retry</button></div>
 
-  if (events.length === 0) {
-    return (
-      <p className="text-xs text-muted-foreground py-2">
-        No activity recorded yet.
-      </p>
-    )
-  }
+  const events = data?.events ?? []
+  const visibleEvents = suppressAnimeProgress
+    ? events.filter(event => !(event.eventType === 'progressed' && event.payload?.category === 'anime'))
+    : events
+
+  if (visibleEvents.length === 0) return null
 
   return (
-    <div className="divide-y divide-border/40">
-      {events.map(event => (
+    <div>
+      <h2 className="cmd-detail-section-label">History</h2>
+      {(expanded ? visibleEvents : visibleEvents.slice(0, PREVIEW_LIMIT)).map(event => (
         <EventRow key={event.id} event={event} />
       ))}
+      {visibleEvents.length > PREVIEW_LIMIT && <button type="button" className="cmd-detail-disclosure" aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>{expanded ? 'Show less' : events.length === 50 ? 'View up to 50 recent entries' : 'View all'}</button>}
     </div>
   )
 }

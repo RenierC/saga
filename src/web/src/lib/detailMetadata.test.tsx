@@ -3,10 +3,10 @@ import { type ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createLibraryRuntime, LibraryRuntimeProvider } from './libraryRuntime'
 import { useEnrichItem, useItem } from './queryhooks'
-import { syncDetailDraftsFromItem, useDetailMetadata } from './detailMetadata'
+import { selectMetadataIdentity, useDetailMetadata } from './detailMetadata'
 
 const providerId = { source: 'omdb', externalId: 'tt1234567' }
-const identity = (externalId: typeof providerId | null = providerId, details: Record<string, unknown> | null = null, coverImage: string | null = null) => ({ category: 'movies', itemId: 'movie-1', details, providerIdentity: externalId, coverImage })
+const identity = (externalId: typeof providerId | null = providerId, details: Record<string, unknown> | null = null, coverImage: string | null = null) => ({ category: 'movies', itemId: 'movie-1', details, externalIds: externalId ? [externalId] : [], coverImage })
 
 function harness(initial = identity(), initialResult: unknown = new Error('provider failed')) {
   const runtime = createLibraryRuntime('personal')
@@ -32,18 +32,55 @@ function harness(initial = identity(), initialResult: unknown = new Error('provi
 
 afterEach(() => vi.restoreAllMocks())
 
-describe('detail metadata lifecycle', () => {
-  it('preserves unsaved notes and rating drafts across an authoritative background refetch', () => {
-    const setNotes = vi.fn()
-    const setRating = vi.fn()
-    syncDetailDraftsFromItem({ notes: 'server note', rating: 2 }, true, setNotes, setRating)
-    expect(setNotes).not.toHaveBeenCalled()
-    expect(setRating).not.toHaveBeenCalled()
-    syncDetailDraftsFromItem({ notes: 'server note', rating: 2 }, false, setNotes, setRating)
-    expect(setNotes).toHaveBeenCalledWith('server note')
-    expect(setRating).toHaveBeenCalledWith(2)
+describe('metadata identity selection', () => {
+  it('uses the first supported nonblank identity in input order', () => {
+    const ids = [
+      { source: 'other', externalId: 'ignored' },
+      { source: 'omdb', externalId: '  ' },
+      { source: 'cinemeta', externalId: 'tt-second' },
+      { source: 'imdb', externalId: 'tt-third' },
+    ]
+    expect(selectMetadataIdentity('movies', ids)).toBe(ids[2])
+    expect(selectMetadataIdentity('books', ids)).toBeUndefined()
+    expect(selectMetadataIdentity('unknown', ids)).toBeUndefined()
   })
 
+  it.each([['anime', 'kitsu'], ['series', 'tvmaze'], ['books', 'openlibrary'], ['games', 'steam']] as const)(
+    'selects the supported %s identity', (category, source) => {
+      const id = { source, externalId: 'id' }
+      expect(selectMetadataIdentity(category, [id])).toBe(id)
+    },
+  )
+})
+
+describe('detail metadata lifecycle', () => {
+  it('inherits runtime mutation retry unless series explicitly disables it', async () => {
+    const runtime = createLibraryRuntime('personal')
+    const enrich = vi.spyOn(runtime.api, 'enrichItem')
+    enrich.mockRejectedValueOnce(new Error('temporary')).mockResolvedValueOnce({ enriched: true, details: { author: 'Recovered' } } as never)
+    const wrapper = ({ children }: { children: ReactNode }) => <LibraryRuntimeProvider runtime={runtime}>{children}</LibraryRuntimeProvider>
+    const book = renderHook(() => useEnrichItem(), { wrapper })
+    let result: unknown
+    await act(async () => { result = await book.result.current.mutateAsync({ id: 'book-retry' }) })
+    expect(result).toMatchObject({ enriched: true })
+    expect(enrich).toHaveBeenCalledTimes(2)
+    book.unmount()
+    enrich.mockReset().mockRejectedValue(new Error('temporary'))
+    const series = renderHook(() => useEnrichItem({ retry: false }), { wrapper })
+    await act(async () => { await expect(series.result.current.mutateAsync({ id: 'series-no-retry' })).rejects.toThrow('temporary') })
+    expect(enrich).toHaveBeenCalledTimes(1)
+    series.unmount()
+  })
+  it('attempts a missing TVmaze synopsis once per visit and permits retry after failure', async () => {
+    const h = harness({ ...identity({ source: 'tvmaze', externalId: '90123' }, { totalSeasons: 1, totalEpisodes: 8, network: 'Network', showStatus: 'Ended', description: null }), category: 'series', itemId: 'series-1' })
+    await waitFor(() => expect(h.result.current.unavailable).toBe(true))
+    expect(h.calls).toEqual(['series-1'])
+    h.setResult({ skipped: true, reason: 'description_unavailable' })
+    await act(async () => { await h.result.current.retry() })
+    expect(h.calls).toEqual(['series-1', 'series-1'])
+    expect(h.result.current.unavailable).toBe(false)
+    h.unmount()
+  })
   it('does not auto-enrich without provider identity', async () => {
     const h = harness(identity(null))
     await act(async () => {})

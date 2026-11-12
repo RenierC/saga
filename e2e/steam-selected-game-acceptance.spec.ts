@@ -5,6 +5,17 @@ import { Buffer } from 'node:buffer'
 import { deflateSync } from 'node:zlib'
 
 const evidenceDir = path.resolve(process.env.SAGA_E2E_CAPTURE_DIR ?? 'test-results/steam-selected-game-acceptance')
+const ownedPersonalFixtureIds: string[] = []
+test.afterEach(async ({ request }) => {
+  const failures: string[] = []
+  for (const id of ownedPersonalFixtureIds.splice(0)) {
+    try {
+      const response = await request.delete(`/api/libraries/personal/items/${id}`)
+      if (response.status() !== 200) failures.push(`${id}: ${response.status()} ${await response.text()}`)
+    } catch (error) { failures.push(`${id}: ${String(error)}`) }
+  }
+  expect(failures, 'failed to delete every Steam acceptance fixture').toEqual([])
+})
 
 function rasterPng(width: number, height: number, rgb: [number, number, number]): Buffer {
   const crc32 = (data: Buffer) => {
@@ -67,9 +78,11 @@ test('selects later Steam candidate, creates once, enriches selected identity, a
   expect(resolvedBody.results).toContainEqual(expect.objectContaining({ source: 'steam', externalId: '1145360', title: 'Hades' }))
   const candidate = page.getByText('Hades', { exact: true })
   await expect(candidate).toBeVisible()
+  const createResponse = page.waitForResponse(response => response.request().method() === 'POST' && new URL(response.url()).pathname === '/api/libraries/personal/items' && response.ok())
   await candidate.click()
-  await expect(page).toHaveURL(/\/games\/[A-Za-z0-9_-]+$/)
-  const id = page.url().split('/').pop()!
+  const id = ((await (await createResponse).json()) as { item: { id: string } }).item.id
+  ownedPersonalFixtureIds.push(id)
+  await expect(page).toHaveURL(new RegExp(`/games/${id}$`))
   await expect(page.getByRole('heading', { name: 'Hades', exact: true })).toBeVisible()
   await expect.poll(async () => {
     const item = await request.get(`/api/libraries/personal/items/${id}`)
@@ -81,10 +94,13 @@ test('selects later Steam candidate, creates once, enriches selected identity, a
   const item = await itemResponse.json() as { item: { id: string; title: string; notes: string; coverImage: string | null }; details?: { platform?: string | null; description?: string | null } }
   expect(item.item).toMatchObject({ id, title: 'Hades', notes: '' })
   expect(item.details?.description).toBe('Defy the god of the dead as you hack and slash out of the Underworld.')
-  await expect(page.getByRole('heading', { name: 'Summary', exact: true }).locator('..')).toContainText(item.details?.description ?? '')
-  await expect(page.getByText('No notes yet', { exact: true })).toBeVisible()
-  const gameCover = page.locator('img[alt="Hades"]').first()
-  await expect(gameCover).toHaveCSS('object-fit', 'contain')
+  await page.getByText('About', { exact: true }).click()
+  await expect(page.getByRole('region', { name: 'Game summary' })).toContainText(item.details?.description ?? '')
+  const notesSurface = page.getByRole('textbox', { name: 'Personal note' })
+  await expect(notesSurface).toHaveValue('')
+  await expect(notesSurface).toHaveAttribute('placeholder', 'Leave your thoughts here…')
+  const gameCover = page.getByRole('button', { name: 'View full-size cover for Hades' }).locator('img')
+  await expect(gameCover).toHaveCSS('object-fit', 'cover')
   await expect.poll(() => gameCover.evaluate(image => { const img = image as HTMLImageElement; return { complete: img.complete, width: img.naturalWidth, height: img.naturalHeight } })).toEqual({ complete: true, width: 600, height: 900 })
   const imageLayout = await gameCover.evaluate(image => {
     const img = image as HTMLImageElement
@@ -98,13 +114,14 @@ test('selects later Steam candidate, creates once, enriches selected identity, a
   expect(resolveRequests).toHaveLength(1)
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Hades', exact: true })).toBeVisible()
+  await page.getByText('About', { exact: true }).click()
   const reloadedSummary = page.getByRole('region', { name: 'Game summary' })
   await expect(reloadedSummary.getByRole('heading', { name: 'Summary' })).toBeVisible()
   await expect(reloadedSummary).toContainText('Defy the god of the dead as you hack and slash out of the Underworld.')
-  await expect(reloadedSummary).not.toContainText('No notes yet')
-  await expect(page.getByText('No notes yet', { exact: true })).toBeVisible()
+  await expect(reloadedSummary).not.toContainText('Leave your thoughts here…')
+  await expect(page.getByRole('textbox', { name: 'Personal note' })).toHaveValue('')
   expect(await request.get(`/api/libraries/personal/items/${id}`).then(r => r.status())).toBe(200)
-  const facts = page.locator('details').filter({ hasText: 'Facts and cast' })
+  const facts = page.locator('details').filter({ has: page.locator('summary').getByText('Game facts', { exact: true }) }).last()
   await facts.locator('summary').click()
   await expect(facts.getByText('windows, mac', { exact: true })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Steam' })).toHaveAttribute('href', 'https://store.steampowered.com/app/1145360')
@@ -136,9 +153,11 @@ test('Steam header fallback keeps the full landscape raster visible with contain
   const responsePromise = page.waitForResponse(response => /\/api\/libraries\/personal\/resolve/.test(response.url()) && new URL(response.url()).searchParams.get('q') === 'Portal' && response.status() === 200)
   await input.fill('Portal')
   await responsePromise
+  const createResponse = page.waitForResponse(response => response.request().method() === 'POST' && new URL(response.url()).pathname === '/api/libraries/personal/items' && response.ok())
   await page.getByText('Portal', { exact: true }).click()
-  await expect(page).toHaveURL(/\/games\/[A-Za-z0-9_-]+$/)
-  const id = page.url().split('/').pop()!
+  const id = ((await (await createResponse).json()) as { item: { id: string } }).item.id
+  ownedPersonalFixtureIds.push(id)
+  await expect(page).toHaveURL(new RegExp(`/games/${id}$`))
   await expect(page.getByRole('heading', { name: 'Portal', exact: true })).toBeVisible()
   await expect.poll(async () => {
     const response = await request.get(`/api/libraries/personal/items/${id}`)
@@ -146,7 +165,7 @@ test('Steam header fallback keeps the full landscape raster visible with contain
     const body = await response.json() as { item: { coverImage: string | null }; details?: { description?: string | null; steamPortraitChecked?: boolean } }
     return { coverImage: body.item.coverImage, description: body.details?.description, checked: body.details?.steamPortraitChecked }
   }).toEqual({ coverImage: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/620/header.jpg', description: 'Aperture Science invites you to solve puzzles with a portal device.', checked: true })
-  const headerImage = page.locator('img[alt="Portal"]').first()
+  const headerImage = page.getByRole('button', { name: 'View full-size cover for Portal' }).locator('img')
   await expect(headerImage).toHaveCSS('object-fit', 'contain')
   await expect.poll(() => headerImage.evaluate(image => { const img = image as HTMLImageElement; return { complete: img.complete, width: img.naturalWidth, height: img.naturalHeight } })).toEqual({ complete: true, width: 460, height: 215 })
   const layout = await headerImage.evaluate(image => {
@@ -155,10 +174,16 @@ test('Steam header fallback keeps the full landscape raster visible with contain
     return { naturalWidth: img.naturalWidth, naturalHeight: img.naturalHeight, fit: getComputedStyle(img).objectFit, frame: { width: rect.width, height: rect.height, ratio: Number((rect.width / rect.height).toFixed(3)) } }
   })
   expect(layout.frame.ratio).toBeCloseTo(2 / 3, 1)
+  await page.getByText('About', { exact: true }).click()
   const summary = page.getByRole('region', { name: 'Game summary' })
   await expect(summary).toContainText('Aperture Science invites you to solve puzzles with a portal device.')
-  await expect(page.getByText('No notes yet', { exact: true })).toBeVisible()
+  await expect(page.getByRole('textbox', { name: 'Personal note' })).toHaveValue('')
   await page.screenshot({ path: path.join(evidenceDir, 'steam-portal-landscape-header-fallback-1440x1000.png'), fullPage: true })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(page.getByRole('heading', { name: 'Portal', exact: true })).toBeVisible()
+  await expect(headerImage).toHaveCSS('object-fit', 'contain')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
+  await page.screenshot({ path: path.join(evidenceDir, 'steam-portal-landscape-header-fallback-390x844.png'), fullPage: true })
   expect(externalRequests.every(url => isFixtureImage(new URL(url)))).toBe(true)
   expect(errors).toEqual([])
   console.log(`owner-feedback landscape fallback metrics ${JSON.stringify(layout)}`)
@@ -183,6 +208,7 @@ test('legacy platform-only Steam item repairs summary and portrait without chang
     const response = await request.post('/api/libraries/personal/items', { data: { category: 'games', title, notes, coverImage, providerIdentity: { source: 'steam', externalId: '1145360', canonicalUrl: 'https://store.steampowered.com/app/1145360' } } })
     expect(response.status()).toBe(201)
     const body = await response.json() as { item: { id: string } }
+    ownedPersonalFixtureIds.push(body.item.id)
     return body.item.id
   }
   const legacyId = await create(`Legacy Hades ${Date.now()}`, header, 'Keep my legacy notes')
@@ -200,11 +226,14 @@ test('legacy platform-only Steam item repairs summary and portrait without chang
     const body = await response.json() as { item: { coverImage: string | null; notes: string }; details?: { description?: string | null; platform?: string | null; descriptionChecked?: boolean } }
     return { coverImage: body.item.coverImage, notes: body.item.notes, description: body.details?.description, platform: body.details?.platform, checked: body.details?.descriptionChecked }
   }).toEqual({ coverImage: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1145360/library_600x900.jpg', notes: 'Keep my legacy notes', description: 'Defy the god of the dead as you hack and slash out of the Underworld.', platform: 'windows, mac', checked: true })
+  await page.getByText('About', { exact: true }).click()
   await expect(page.getByRole('region', { name: 'Game summary' })).toContainText('Defy the god of the dead as you hack and slash out of the Underworld.')
-  await expect(page.getByText('Keep my legacy notes', { exact: true })).toBeVisible()
-  const portrait = page.locator('img[alt^="Legacy Hades"]').first()
-  await expect(portrait).toHaveCSS('object-fit', 'contain')
+  await expect(page.getByRole('textbox', { name: 'Personal note' })).toHaveValue('Keep my legacy notes')
+  const portrait = page.getByRole('button', { name: /View full-size cover for Legacy Hades/ }).locator('img')
+  await expect(portrait).toHaveCSS('object-fit', 'cover')
   await expect.poll(() => portrait.evaluate(image => { const img = image as HTMLImageElement; return { complete: img.complete, width: img.naturalWidth, height: img.naturalHeight } })).toEqual({ complete: true, width: 600, height: 900 })
+  const portraitRatio = await portrait.evaluate(image => { const r = image.getBoundingClientRect(); return r.width / r.height })
+  expect(portraitRatio).toBeCloseTo(2 / 3, 1)
   await page.screenshot({ path: path.join(evidenceDir, 'legacy-platform-only-game-repaired-1440x1000.png'), fullPage: true })
   const completeLegacyId = await create(`Complete legacy Hades ${Date.now()}`, 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1145360/header.jpg', 'Keep complete legacy notes')
   const completeDetails = await request.post(`/api/libraries/personal/items/${completeLegacyId}/game-details`, { data: { platform: 'windows, mac', description: 'Already complete legacy summary' } })

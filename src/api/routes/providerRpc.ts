@@ -16,6 +16,7 @@ import { Hono } from 'hono'
 import { zValidator } from '@hono/zod-validator'
 import { z } from 'zod'
 import { steamStoreService } from '../services/steamStoreService'
+import { TvMazeService } from '../services/tvMazeService'
 
 // ─── Query / param schemas ─────────────────────────────────────────────────────
 
@@ -51,7 +52,8 @@ const valError = (e: unknown) => ({ error: 'Validation failed', details: e })
 
 // ─── Route 2: TVMaze show episodes ───────────────────────────────────────────
 
-export const tvMazeEpisodesRoute = new Hono()
+export function createTvMazeEpisodesRoute(fetchProvider?: typeof fetch) {
+  return new Hono()
   .get(
     '/tvmaze/shows/:id/episodes',
     zValidator('param', TvMazeEpisodesParamSchema, (r, c) => {
@@ -61,7 +63,7 @@ export const tvMazeEpisodesRoute = new Hono()
       const { id } = c.req.valid('param')
       let res: Response
       try {
-        res = await fetch(`https://api.tvmaze.com/shows/${id}/episodes`)
+        res = await (fetchProvider ?? fetch)(`https://api.tvmaze.com/shows/${id}/episodes`)
       } catch {
         return c.json({ error: 'TVMaze episodes lookup failed' }, 502)
       }
@@ -88,6 +90,21 @@ export const tvMazeEpisodesRoute = new Hono()
       return c.json({ episodes }, 200)
     },
   )
+}
+
+export const tvMazeEpisodesRoute = createTvMazeEpisodesRoute()
+
+export function createTvMazeSeasonsRoute(fetchProvider?: typeof fetch) {
+  const service = new TvMazeService(fetchProvider)
+  return new Hono().get('/tvmaze/shows/:id/seasons', zValidator('param', TvMazeEpisodesParamSchema, (r, c) => {
+    if (!r.success) return c.json(valError(z.flattenError(r.error)), 400)
+  }), async c => {
+    try { return c.json({ seasons: await service.seasons(c.req.valid('param').id) }, 200) }
+    catch { return c.json({ error: 'TVMaze season lookup failed' }, 502) }
+  })
+}
+export const tvMazeSeasonsRoute = createTvMazeSeasonsRoute()
+export type TvMazeSeasonsRoute = typeof tvMazeSeasonsRoute
 
 // ─── Route 3: TVMaze show search ──────────────────────────────────────────────
 

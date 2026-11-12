@@ -19,7 +19,7 @@ export interface Item {
   status: Status
   notes: string
   rating: number | null
-  rewatchCount: number | null
+  consumptionCount: number | null
   revisit: number | null
   tags: string
   coverImage: string | null
@@ -56,8 +56,7 @@ export interface MovieDetails {
 export interface BookDetails {
   author?: string
   isbn?: string
-  totalPages?: number
-  currentPage?: number
+  totalPages?: number | null
   publisher?: string
   publishedYear?: number
   description?: string
@@ -85,7 +84,8 @@ export interface AnimeDetails {
 export interface GameDetails {
   description?: string | null
   platform?: string
-  playtime?: number
+  playtime?: number | null
+  playedOn?: string | null
 }
 
 // ─── Progress types ────────────────────────────────────────────────────────────
@@ -102,7 +102,9 @@ export interface BookProgress {
   id: string
   itemId: string
   currentPage: number
-  currentChapter: number
+  totalPages: number | null
+  currentChapter: number | null
+  totalChapters: number | null
   updatedAt: string
 }
 
@@ -111,6 +113,32 @@ export interface AnimeProgress {
   itemId: string
   currentEpisode: number
   updatedAt: string
+}
+
+export interface TrackingMark { seasonKey: string; episodeNumber: number }
+export interface TrackingActionReceipt {
+  id: string
+  actionId: string
+  type: string
+  revision: number
+  recordedAt: string
+  occurredAt: string | null
+  payload: Record<string, unknown>
+  reversesActionId: string | null
+}
+export interface EpisodicTrackingProjection {
+  tracked: boolean
+  category: 'series' | 'anime'
+  revision: number
+  activeRun: { id: string; sequence: number; startedAt: string; activeSeasonKey: string } | null
+  runs: Array<{ id: string; sequence: number; startedAt: string; endedAt: string | null; active: boolean }>
+  marks: TrackingMark[]
+  watchedCount: number
+  frontier: number
+  legacyPosition: { season: number | null; episode: number | null } | null
+  completionCount: number | null
+  explicitCompletionCount: number
+  actions: TrackingActionReceipt[]
 }
 
 // ─── Resolver types ──────────────────────────────────────────────────────────

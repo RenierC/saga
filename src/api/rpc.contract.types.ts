@@ -3,7 +3,7 @@ import type {
   AddExternalIdRoute, AnimeDetailsRoute, AnimeProgressRoute, BookDetailsRoute, BookProgressRoute,
   CreateItemRoute, DeleteItemRoute, EnrichItemRoute, GameDetailsRoute, GetCoverAlternatesRoute,
   GetExternalIdsRoute, GetItemRoute, GetTagsRoute, ListItemsRoute, MovieDetailsRoute, ResolveRoute,
-  SearchRoute, SeriesDetailsRoute, SeriesProgressRoute, UpdateItemRoute,
+  SearchRoute, SeriesDetailsRoute, SeriesProgressRoute, TvMazeSeasonsRoute, UpdateItemRoute,
 } from './app'
 
 const base = 'http://localhost:3190/api'
@@ -24,6 +24,10 @@ const covers = hc<GetCoverAlternatesRoute>(base).items[':id']['cover-alternates'
 const enrich = hc<EnrichItemRoute>(base).items[':id'].enrich.$post({ param: { id: 'item-1' } })
 const search = hc<SearchRoute>(base).search.$get({ query: { q: 'Demo', category: 'anime', categories: 'anime,books' } })
 const resolve = hc<ResolveRoute>(base).resolve.$get({ query: { q: 'Demo', category: 'anime' } })
+const seasons = hc<TvMazeSeasonsRoute>(base).tvmaze.shows[':id'].seasons.$get({ param: { id: '42' } })
+type SeasonResponse = InferResponseType<ReturnType<typeof hc<TvMazeSeasonsRoute>>['tvmaze']['shows'][':id']['seasons']['$get'], 200>
+const seasonProbe: SeasonResponse = { seasons: [{ season: 1, episodeOrder: null }] }
+void [seasons, seasonProbe]
 const details = [
   hc<MovieDetailsRoute>(base).items[':id']['movie-details'].$post({ param: { id: 'item-1' }, json: {} }),
   hc<BookDetailsRoute>(base).items[':id']['book-details'].$post({ param: { id: 'item-1' }, json: {} }),

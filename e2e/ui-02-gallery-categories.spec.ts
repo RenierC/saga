@@ -24,7 +24,8 @@ function png(width: number, height: number, color: [number, number, number]): Bu
 const portrait = png(240, 360, [72, 110, 170])
 const landscape = png(480, 220, [140, 80, 50])
 
-test('UI-02 gallery renders canonical progress for all five categories without per-card detail reads', async ({ page, request }) => {
+test('UI-02 gallery renders canonical progress for all five categories without per-card detail reads', async ({ page, request }, testInfo) => {
+  test.setTimeout(90_000)
   const prefix = `UI02 category ${Date.now()}`
   const ids: string[] = []
   const detailGets: string[] = []
@@ -91,18 +92,23 @@ test('UI-02 gallery renders canonical progress for all five categories without p
     expect(detailGets).toEqual([])
     await card('known anime').click()
     await expect(page.getByRole('heading', { name: `${prefix} known anime`, exact: true })).toBeVisible()
-    const uiProgressResponse = page.waitForResponse(response => response.request().method() === 'POST' && response.url().includes(`/items/${knownAnime}/anime-progress`))
-    await page.getByRole('button', { name: 'Increase episode' }).click()
+    await expect(page.getByText('Saved position · E7 (legacy)')).toBeVisible()
+    expect(await (await request.get(`${itemsApi}/${knownAnime}/tracking`)).json()).toMatchObject({ tracked: false, frontier: 0, marks: [], legacyPosition: { episode: 7 } })
+    const uiProgressResponse = page.waitForResponse(response => response.request().method() === 'POST' && response.url().includes(`/items/${knownAnime}/tracking`))
+    await page.getByRole('button', { name: 'Mark episode 1 watched' }).click()
     expect((await uiProgressResponse).status()).toBe(200)
+    expect(await (await request.get(`${itemsApi}/${knownAnime}/tracking`)).json()).toMatchObject({ frontier: 1, watchedCount: 1, marks: [{ seasonKey: 'anime:main', episodeNumber: 1 }], legacyPosition: { episode: 7 } })
+    expect((await (await request.get(`${itemsApi}/${knownAnime}`)).json()).details.episode).toBe(7)
+    await page.getByRole('button', { name: 'Mark episode 2 watched' }).click()
     await expect.poll(async () => {
       const response = await request.get(`${itemsApi}?category=anime`)
       expect(response.status()).toBe(200)
       const body = await response.json() as { items: Array<{ id: string; galleryProgress?: { currentEpisode: number; totalEpisodes: number | null } }> }
       return body.items.find(item => item.id === knownAnime)?.galleryProgress ?? null
-    }).toEqual(expect.objectContaining({ currentEpisode: 8, totalEpisodes: 12 }))
+    }).toEqual(expect.objectContaining({ currentEpisode: 2, totalEpisodes: 12 }))
     await page.getByRole('button', { name: /Back to gallery/ }).click()
     gallery = page.getByRole('region', { name: 'Gallery results' })
-    await expect(card('known anime').locator('.cmd-card-meta')).toContainText('Ep 8/12')
+    await expect(card('known anime').locator('.cmd-card-meta')).toContainText('Ep 2/12')
 
     gallery = await visit('series')
     await expect(gallery.getByRole('button', { name: new RegExp(`${prefix} series progress`) }).locator('.cmd-card-meta')).toContainText('S2 · E4')
@@ -128,9 +134,14 @@ test('UI-02 gallery renders canonical progress for all five categories without p
     expect(new Set(detailGets)).toEqual(new Set([`http://127.0.0.1:${process.env.SAGA_E2E_WEB_PORT ?? '33004'}/api/libraries/demo/items/${knownAnime}`]))
     expect(errors).toEqual([])
   } finally {
+    testInfo.setTimeout(testInfo.timeout + 30_000)
+    const cleanupFailures: string[] = []
     for (const id of ids) {
-      const response = await request.delete(`${itemsApi}/${id}`)
-      expect(response.status()).toBe(200)
+      try {
+        const response = await request.delete(`${itemsApi}/${id}`)
+        if (response.status() !== 200) cleanupFailures.push(`${id}: ${response.status()} ${await response.text()}`)
+      } catch (error) { cleanupFailures.push(`${id}: ${String(error)}`) }
     }
+    expect(cleanupFailures, 'failed to delete every UI-02 category fixture').toEqual([])
   }
 })

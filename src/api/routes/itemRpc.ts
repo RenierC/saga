@@ -16,7 +16,7 @@ import {
   SearchQuerySchema,
   ResolveQuerySchema,
 } from '@saga/shared/types/api'
-import { itemRepository, IdempotencyConflictError, IdempotentItemDeletedError } from '../repositories/itemRepository'
+import { itemRepository, IdempotencyConflictError, IdempotentItemDeletedError, CompletionBaselineConflictError } from '../repositories/itemRepository'
 import { decodeLocalCover, LocalCoverValidationError, MAX_MUTATION_JSON_BYTES } from '../services/localCoverService'
 import { searchService } from '../services/searchService'
 import { ResolveService, resolveService } from '../services/resolveService'
@@ -82,6 +82,7 @@ export const updateItemRoute = new Hono()
       return c.json({ item }, 200)
     } catch (error) {
       if (error instanceof LocalCoverValidationError) return c.json({ error: error.message }, 400)
+      if (error instanceof CompletionBaselineConflictError) return c.json({ error: error.message }, 409)
       throw error
     }
   })

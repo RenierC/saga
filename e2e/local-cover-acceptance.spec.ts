@@ -4,8 +4,23 @@ import path from 'node:path'
 
 const evidenceDir = path.resolve(process.env.SAGA_E2E_CAPTURE_DIR ?? 'test-results/local-cover-acceptance')
 const title = `Local Cover Acceptance ${Date.now()}`
+let ownedItemId: string | null = null
+let creationReadback: Promise<void> | null = null
+
+test.afterEach(async ({ request }) => {
+  await creationReadback
+  if (!ownedItemId) return
+  const response = await request.delete(`/api/libraries/personal/items/${ownedItemId}`)
+  expect(response.status(), await response.text()).toBe(200)
+  ownedItemId = null
+  creationReadback = null
+})
 
 test('manual Add browse/drop, create, reload, replace, and remove local cover', async ({ page, request }) => {
+  page.on('response', response => {
+    if (response.request().method() !== 'POST' || !response.url().endsWith('/api/libraries/personal/items') || response.status() !== 201) return
+    creationReadback = response.json().then(body => { if (body.item?.title === title) ownedItemId = body.item.id })
+  })
   const captureLayout = async (name: string) => {
     const layout = await page.evaluate(() => {
       const dialog = document.querySelector<HTMLElement>('.cmd-dialog-box')!
@@ -156,6 +171,7 @@ test('manual Add browse/drop, create, reload, replace, and remove local cover', 
   await dialog.getByRole('button', { name: 'Add to library' }).click()
   await expect(page).toHaveURL(/\/movies\/[A-Za-z0-9_-]+$/)
   const itemId = page.url().split('/').pop()!
+  ownedItemId = itemId
   const getItem = async () => request.get(`/api/libraries/personal/items/${itemId}`)
   let detail = await getItem()
   expect(detail.status()).toBe(200)
@@ -172,7 +188,8 @@ test('manual Add browse/drop, create, reload, replace, and remove local cover', 
   await expect.poll(() => loadedCover.evaluate(image => (image as HTMLImageElement).complete && (image as HTMLImageElement).naturalWidth > 0)).toBe(true)
   await page.screenshot({ path: path.join(evidenceDir, 'saved-local-cover-detail-desktop.png'), fullPage: true })
 
-  await page.getByRole('button', { name: 'Change cover' }).first().click()
+  await page.getByRole('button', { name: 'Edit details' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: /change artwork/i }).click()
   const pendingPicker = page.getByRole('dialog', { name: 'Change cover' })
   await expect(pendingPicker.getByRole('button', { name: 'Browse image' })).toBeVisible()
   await page.screenshot({ path: path.join(evidenceDir, 'art-picker-default-compact-controls-desktop.png') })
@@ -184,7 +201,8 @@ test('manual Add browse/drop, create, reload, replace, and remove local cover', 
   await expect.poll(() => page.evaluate(() => (window as unknown as Window & { __coverDecodeGate: { pending: Array<() => void> } }).__coverDecodeGate.pending.length)).toBe(1)
   await pendingPicker.getByRole('button', { name: 'Close' }).click()
   await expect(pendingPicker).toHaveCount(0)
-  await page.getByRole('button', { name: 'Change cover' }).first().click()
+  await page.getByRole('button', { name: 'Edit details' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: /change artwork/i }).click()
   const reopenedPicker = page.getByRole('dialog', { name: 'Change cover' })
   await expect(reopenedPicker.getByRole('button', { name: 'Save' })).toBeEnabled()
   await page.evaluate(() => {
@@ -196,7 +214,8 @@ test('manual Add browse/drop, create, reload, replace, and remove local cover', 
   await expect(reopenedPicker.getByRole('button', { name: 'Save' })).toBeEnabled()
   await reopenedPicker.getByRole('button', { name: 'Close' }).click()
 
-  await page.getByRole('button', { name: 'Change cover' }).first().click()
+  await page.getByRole('button', { name: 'Edit details' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: /change artwork/i }).click()
   const editDialog = page.getByRole('dialog', { name: 'Change cover' })
   await expect(editDialog.locator('.local-cover-picker img')).toBeVisible()
   const dropPng = await page.screenshot({ type: 'png' })
@@ -216,7 +235,8 @@ test('manual Add browse/drop, create, reload, replace, and remove local cover', 
   expect(replacementUrl).not.toBe(firstCoverUrl)
   expect((await request.get(replacementUrl)).headers()['content-type']).toContain('image/webp')
 
-  await page.getByRole('button', { name: 'Change cover' }).first().click()
+  await page.getByRole('button', { name: 'Edit details' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: /change artwork/i }).click()
   const removeDialog = page.getByRole('dialog', { name: 'Change cover' })
   await removeDialog.getByRole('button', { name: 'Remove cover' }).click()
   await removeDialog.getByRole('button', { name: 'Save' }).click()

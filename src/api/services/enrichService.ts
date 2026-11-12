@@ -14,7 +14,7 @@
 
 import { itemRepository } from '../repositories/itemRepository'
 import { openLibraryService } from './openLibraryService'
-import { tvMazeService } from './tvMazeService'
+import { tvMazeService, tvMazeSummaryText } from './tvMazeService'
 import { kitsuService } from './kitsuService'
 import { cinemetaService } from './cinemetaService'
 import type { CinemetaService } from './cinemetaService'
@@ -82,7 +82,9 @@ export class EnrichService {
     const existingDetails = await itemRepository.getDetail(item.category as Category, id) as Record<string, unknown> | undefined
     const requiredByCategory: Partial<Record<Category, string[]>> = {
       books: ['author', 'totalPages', 'publisher', 'publishedYear'], movies: ['runtime', 'director', 'plot', 'genres', 'imdbRating'],
-      series: ['totalSeasons', 'totalEpisodes', 'network', 'showStatus'], anime: ['animeMetadataChecked'],
+      // TVMaze episode rows are useful for browsing but may be partial; they
+      // never establish a declared season or episode denominator.
+      series: ['network', 'showStatus', 'description'], anime: ['animeMetadataChecked'],
       games: ['platform', 'steamDescriptionResolved'],
     }
     const required = requiredByCategory[item.category as Category] ?? []
@@ -181,23 +183,27 @@ export class EnrichService {
       const showRes = await fetchTvMaze(`https://api.tvmaze.com/shows/${tvmazeId}`)
       if (!showRes.ok) throw new Error(`TVMaze request failed (${showRes.status})`)
       if (showRes.ok) {
-        const show = await showRes.json() as { premiered?: string; image?: { original?: string; medium?: string } }
+        const show = await showRes.json() as {
+          premiered?: string
+          image?: { original?: string; medium?: string }
+          network?: { name?: string } | null
+          webChannel?: { name?: string } | null
+          status?: string
+          officialSite?: string | null
+          url?: string
+          rating?: { average?: number | null }
+          summary?: string | null
+        }
         if (show?.premiered) {
           seriesYear = Number(show.premiered.split('-')[0]) || null
         }
+        seriesDetailsData.network = show.network?.name || show.webChannel?.name || null
+        seriesDetailsData.showStatus = show.status ?? null
+        seriesDetailsData.officialSite = show.officialSite || show.url || null
+        seriesDetailsData.tvmazeRating = show.rating?.average ?? null
+        seriesDetailsData.description = tvMazeSummaryText(show.summary)
         if (!seriesDetailsData.coverImage) {
           seriesDetailsData.coverImage = show.image?.original || show.image?.medium || null
-        }
-      }
-      // Also fetch episode list to count seasons/episodes
-      const epRes = await fetchTvMaze(`https://api.tvmaze.com/shows/${tvmazeId}/episodes`)
-      if (!epRes.ok) throw new Error(`TVMaze episodes request failed (${epRes.status})`)
-      if (epRes.ok) {
-        const episodes = await epRes.json() as { season: number }[]
-        if (Array.isArray(episodes)) {
-          const seasons = new Set(episodes.map((ep: { season: number }) => ep.season))
-          seriesDetailsData.totalSeasons = seasons.size
-          seriesDetailsData.totalEpisodes = episodes.length
         }
       }
     } else {
@@ -206,16 +212,6 @@ export class EnrichService {
       const match = searchResults[0]
       if (match) {
         const showId = match.externalId
-        const epRes = await fetchTvMaze(`https://api.tvmaze.com/shows/${showId}/episodes`)
-        if (!epRes.ok) throw new Error(`TVMaze episodes request failed (${epRes.status})`)
-        if (epRes.ok) {
-          const episodes = await epRes.json() as { season: number }[]
-          if (Array.isArray(episodes)) {
-            const seasons = new Set(episodes.map((ep: { season: number }) => ep.season))
-            seriesDetailsData.totalSeasons = seasons.size
-            seriesDetailsData.totalEpisodes = episodes.length
-          }
-        }
         // Copy fields from search result details
         if (match.details) {
           const d = match.details as Record<string, unknown>
@@ -245,7 +241,7 @@ export class EnrichService {
       year: seriesYear,
       coverImage: (seriesDetailsData.coverImage as string | null) ?? null,
     })
-    return changed ? { enriched: true, category: 'series', details: seriesDetailsData } : { skipped: true, reason: 'no_metadata' }
+    return changed ? { enriched: true, category: 'series', details: seriesDetailsData } : { skipped: true, reason: 'description_unavailable' }
   }
 
   // ─── Book enrichment (Open Library) ────────────────────────────────────────────

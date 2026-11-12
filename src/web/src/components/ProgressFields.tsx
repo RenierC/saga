@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useState } from 'react'
-import { BookOpen, ChevronDown, Minus, Play, Plus } from 'lucide-react'
-import { toast } from 'sonner'
-import { cva, type VariantProps } from 'class-variance-authority'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { ChevronDown, Pencil, RotateCcw } from 'lucide-react'
+import { cva } from 'class-variance-authority'
 import { cn } from '@/lib/utils'
 import { useSagaApi } from '@/lib/libraryRuntime'
-import { useProgressUpdate } from '@/lib/queryhooks'
+import { useQueryClient } from '@tanstack/react-query'
+import { useProgressUpdate, useTracking, useTrackingCommand, useUpdateItem, queryKeys, type TrackingCommandInput } from '@/lib/queryhooks'
 
 interface ExternalId {
   source: string
@@ -21,38 +21,6 @@ interface ProgressFieldProps {
 
 // ─── cva variant declarations ────────────────────────────────────────────────
 
-const progressBarVariants = cva(
-  "h-full rounded-full transition-all duration-300",
-  {
-    variants: {
-      accent: {
-        primary: "bg-primary",
-        blue: "bg-blue-400",
-        pink: "bg-pink-400",
-      },
-    },
-    defaultVariants: {
-      accent: "primary",
-    },
-  },
-)
-
-const guideButtonVariants = cva(
-  "h-8 min-w-[2rem] rounded-md border text-center text-xs transition-colors",
-  {
-    variants: {
-      state: {
-        current: "border-emerald-400 bg-emerald-500/20 text-emerald-300 font-medium",
-        watched: "border-primary/40 bg-primary/60 text-primary-foreground",
-        unwatched: "border-border bg-secondary/40 text-muted-foreground hover:bg-secondary hover:text-foreground",
-      },
-    },
-    defaultVariants: {
-      state: "unwatched",
-    },
-  },
-)
-
 const seasonTabVariants = cva(
   "h-6 px-2 rounded text-[10px] font-normal border transition-colors",
   {
@@ -67,102 +35,6 @@ const seasonTabVariants = cva(
     },
   },
 )
-
-// ─── Shared Progress Bar ─────────────────────────────────────────────────────
-
-function ProgressBar({
-  current,
-  total,
-  accent = 'primary',
-}: {
-  current: number
-  total: number | null
-  accent?: 'primary' | 'blue' | 'pink'
-}) {
-  const pct = total ? Math.round((current / total) * 100) : 0
-  return (
-    <div>
-      <div className="h-[3px] rounded-full bg-secondary overflow-hidden">
-        <div
-          className={progressBarVariants({ accent })}
-          style={{ width: `${pct}%` }}
-        />
-      </div>
-    </div>
-  )
-}
-
-// ─── Guide Button ─────────────────────────────────────────────────────────────
-
-export type { VariantProps as GuideButtonVariantProps }
-
-export function GuideButton({
-  ep,
-  state,
-  label,
-  onClick,
-}: {
-  ep: number
-  state?: 'watched' | 'current' | 'unwatched'
-  label?: string
-  onClick: () => void
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      title={label ?? String(ep)}
-      className={guideButtonVariants({ state })}
-      aria-current={state === 'current' ? 'step' : undefined}
-      aria-pressed={state === 'current'}
-    >
-      {ep}
-    </button>
-  )
-}
-
-function ProgressStepper({
-  label,
-  current,
-  total,
-  name,
-  onDecrease,
-  onIncrease,
-  onToggle,
-  expanded,
-  guideId,
-  decreaseDisabled = false,
-  increaseDisabled = false,
-}: {
-  label: string
-  current: number
-  total: number | null
-  name?: string
-  onDecrease: () => void
-  onIncrease: () => void
-  onToggle: () => void
-  expanded: boolean
-  guideId: string
-  decreaseDisabled?: boolean
-  increaseDisabled?: boolean
-}) {
-  return (
-    <div className="cmd-progress-summary">
-      <button type="button" className="cmd-progress-step" onClick={onDecrease} disabled={decreaseDisabled} aria-label={`Decrease ${label.toLowerCase()}`} title={`Previous ${label.toLowerCase()}`}>
-        <Minus size={15} />
-      </button>
-      <button type="button" className="cmd-progress-summary-main" onClick={onToggle} aria-expanded={expanded} aria-controls={guideId}>
-        <span className="cmd-progress-summary-label">{label}</span>
-        <strong>{current}{total != null ? ` / ${total}` : ''}</strong>
-        {name && <span className="cmd-progress-summary-name">{name}</span>}
-        <ChevronDown className={cn('cmd-progress-disclosure-icon', expanded && 'rotate-180')} size={14} aria-hidden="true" />
-      </button>
-      <button type="button" className="cmd-progress-step" onClick={onIncrease} disabled={increaseDisabled} aria-label={`Increase ${label.toLowerCase()}`} title={label.startsWith('Chapter') ? 'Advance to next chapter' : `Advance to next ${label.toLowerCase()}`}>
-        <Plus size={15} />
-      </button>
-    </div>
-  )
-}
 
 // ─── Season Tab ─────────────────────────────────────────────────────────────
 
@@ -186,366 +58,325 @@ function SeasonTab({
   )
 }
 
-// ─── Movies ──────────────────────────────────────────────────────────────────
-// Movies: no progress card. Status change IS the progress.
-// This export exists as a no-op placeholder — component not rendered in practice.
-
-export function MovieProgressField() {
-  return null
-}
-
 // ─── Books ───────────────────────────────────────────────────────────────────
 
 export function BookProgressField({ itemId, details }: ProgressFieldProps) {
   const progressUpdate = useProgressUpdate()
-  const [expanded, setExpanded] = useState(false)
-  const [currentPage, setCurrentPage] = useState(details.currentPage ?? 0)
-  const [totalPages, setTotalPages] = useState(details.totalPages ?? null)
-  const [currentChapter, setCurrentChapter] = useState(details.currentChapter ?? null)
-  const [totalChapters, setTotalChapters] = useState(details.totalChapters ?? null)
+  const inputRef = useRef<HTMLInputElement>(null)
+  const committing = useRef(false)
+  const skipBlurSave = useRef(false)
+  const activeItemId = useRef(itemId)
+  const commitGeneration = useRef(0)
+  const [editing, setEditing] = useState(false)
+  const [savedPage, setSavedPage] = useState(Number(details.currentPage ?? 0))
+  const [draft, setDraft] = useState(String(details.currentPage ?? 0))
+  const [error, setError] = useState('')
+  const total = details.totalPages ?? details.metadataTotalPages ?? null
 
   useEffect(() => {
-    setCurrentPage(details.currentPage ?? 0)
-    setTotalPages(details.totalPages ?? null)
-    setCurrentChapter(details.currentChapter ?? null)
-    setTotalChapters(details.totalChapters ?? null)
-  }, [details.currentPage, details.totalPages, details.currentChapter, details.totalChapters])
+    const page = Number(details.currentPage ?? 0)
+    if (activeItemId.current !== itemId) {
+      activeItemId.current = itemId
+      commitGeneration.current += 1
+      committing.current = false
+      skipBlurSave.current = true
+      setSavedPage(page)
+      setDraft(String(page))
+      setError('')
+      setEditing(false)
+      return
+    }
+    setSavedPage(page)
+    if (!editing) setDraft(String(page))
+  }, [details.currentPage, itemId])
+  useEffect(() => { if (editing) inputRef.current?.focus() }, [editing])
 
-  const save = async (next: { currentPage: number; totalPages: number | null; currentChapter: number | null; totalChapters: number | null }) => {
+  const cancel = () => {
+    commitGeneration.current += 1
+    committing.current = false
+    setDraft(String(savedPage)); setError(''); setEditing(false)
+  }
+  const commit = async () => {
+    if (committing.current || skipBlurSave.current) { skipBlurSave.current = false; return }
+    const trimmed = draft.trim()
+    if (!/^\d+$/.test(trimmed)) { setError('Enter a whole page number.'); return }
+    const next = Number(trimmed)
+    if (!Number.isSafeInteger(next) || next < 0) { setError('Enter a whole page number.'); return }
+    if (total != null && next > total) { setError(`Page must be ${total} or less.`); return }
+    if (next === savedPage) { setEditing(false); setError(''); return }
+    committing.current = true
+    const generation = ++commitGeneration.current
+    const targetItemId = itemId
     try {
-      await progressUpdate.mutateAsync({
-        itemId,
-        category: 'books',
-        currentPage: next.currentPage,
-        ...(next.totalPages != null ? { totalPages: next.totalPages } : {}),
-        ...(next.currentChapter != null ? { currentChapter: next.currentChapter } : {}),
-        ...(next.totalChapters != null ? { totalChapters: next.totalChapters } : {}),
-      })
-    } catch { toast.error('Could not save progress') }
+      await progressUpdate.mutateAsync({ itemId: targetItemId, category: 'books', currentPage: next })
+      if (activeItemId.current !== targetItemId || commitGeneration.current !== generation) return
+      setSavedPage(next); setDraft(String(next)); setError(''); setEditing(false)
+    } catch {
+      if (activeItemId.current === targetItemId && commitGeneration.current === generation) setError('Could not save page. Try again.')
+    } finally {
+      if (commitGeneration.current === generation) committing.current = false
+    }
   }
 
-  // Build chapter grid
-  const chapterCount = totalChapters ?? 0
-  const currentCh = Math.min(totalChapters ?? Number.MAX_SAFE_INTEGER, Math.max(1, currentChapter ?? 1))
-  const chapterOptions = Array.from(
-    { length: Math.max(chapterCount, Math.min(currentCh + 5, 30), 1) },
-    (_, i) => i + 1,
-  )
-
-  const saveChapter = (next: number) => {
-    const clamped = Math.min(totalChapters ?? Number.MAX_SAFE_INTEGER, Math.max(1, next))
-    if (clamped === currentCh) return
-    setCurrentChapter(clamped)
-    save({ currentPage, totalPages, currentChapter: clamped, totalChapters })
-  }
-
-  return (
-    <div className="cmd-progress-field">
-      <div className="cmd-progress-field-head"><span><BookOpen size={14} /> Reading</span></div>
-      <ProgressStepper
-        label="Chapter"
-        current={currentCh}
-        total={totalChapters}
-        onDecrease={() => saveChapter(currentCh - 1)}
-        onIncrease={() => saveChapter(currentCh + 1)}
-        onToggle={() => setExpanded(value => !value)}
-        expanded={expanded}
-        guideId="book-progress-guide"
-        decreaseDisabled={currentCh <= 1}
-        increaseDisabled={totalChapters != null && currentCh >= totalChapters}
-      />
-      {expanded && (
-        <div id="book-progress-guide" className="cmd-progress-guide">
-        {/* Progress bar — only when total is known */}
-        {totalPages && (
-          <ProgressBar current={currentPage} total={totalPages} accent="blue" />
-        )}
-
-        {/* Chapter guide */}
-        {chapterOptions.length > 0 && (
-          <div>
-            <p className="text-[10px] text-muted-foreground mb-2 font-medium uppercase tracking-wider">
-              Chapters {totalChapters ? `(of ${totalChapters})` : ''}
-            </p>
-            <div className="grid grid-cols-6 gap-1.5 max-h-40 overflow-y-auto">
-              {chapterOptions.map(ch => {
-                const isCurrent = ch === currentCh
-                const isWatched = ch < currentCh
-                return (
-                  <GuideButton
-                    key={ch}
-                    ep={ch}
-                    state={isCurrent ? 'current' : isWatched ? 'watched' : 'unwatched'}
-                    onClick={() => { setCurrentChapter(ch); save({ currentPage, totalPages, currentChapter: ch, totalChapters }) }}
-                  />
-                )
-              })}
-            </div>
-          </div>
-        )}
-        </div>
-      )}
-    </div>
-  )
+  return <div className="cmd-book-page-row">
+    <span className="cmd-detail-field-label">Page</span>
+    {editing ? <div className="cmd-book-page-editor">
+      <label className="sr-only" htmlFor={`book-page-${itemId}`}>Current page</label>
+      <input ref={inputRef} id={`book-page-${itemId}`} inputMode="numeric" value={draft} aria-invalid={Boolean(error)} aria-describedby={error ? `book-page-error-${itemId}` : undefined}
+        onChange={event => { setDraft(event.target.value); setError('') }}
+        onBlur={event => { if ((event.relatedTarget as HTMLElement | null)?.closest('.cmd-book-page-editor')) return; void commit() }}
+        onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); void commit() } if (event.key === 'Escape') { event.preventDefault(); skipBlurSave.current = true; cancel() } }} />
+      <span>{total == null ? 'pages' : `/ ${total}`}</span>
+      <button type="button" onMouseDown={event => event.preventDefault()} onClick={() => void commit()}>Save</button>
+      <button type="button" onMouseDown={event => event.preventDefault()} onClick={cancel}>Cancel</button>
+      {error && <span id={`book-page-error-${itemId}`} role="alert">{error}</span>}
+    </div> : <button className="cmd-book-page-value" type="button" onClick={() => { skipBlurSave.current = false; setEditing(true) }} aria-label={`Edit current page, ${savedPage}${total == null ? '' : ` of ${total}`}`}>
+      {savedPage}{total == null ? '' : ` / ${total}`} <span aria-hidden="true">✎</span>
+    </button>}
+  </div>
 }
 
 // ─── Series ──────────────────────────────────────────────────────────────────
 
-export function SeriesProgressField({ itemId, details, externalIds = [] }: ProgressFieldProps) {
+export function SeriesProgressField(props: ProgressFieldProps & { countControl?: ReactNode }) {
+  return <TrackedSeriesProgressField {...props} />
+}
+
+function TrackedSeriesProgressField({ itemId, details, externalIds = [], countControl, anime = false }: ProgressFieldProps & { countControl?: ReactNode; anime?: boolean }) {
   const api = useSagaApi()
-  const progressUpdate = useProgressUpdate()
-  const [expanded, setExpanded] = useState(false)
-  const [season, setSeason] = useState(details.season ?? 1)
-  const [episode, setEpisode] = useState(details.episode ?? 1)
-  const [episodeMap, setEpisodeMap] = useState<Record<number, { number: number; name?: string }[]>>({})
-
-  const tvmazeId = externalIds.find(e => e.source === 'tvmaze')?.externalId
-
+  const tracking = useTracking(itemId)
+  const commandMutation = useTrackingCommand()
+  const queryClient = useQueryClient()
+  const dispatchQueue = useRef<Promise<void>>(Promise.resolve())
+  const intents = useRef(new Map<string, { itemId: string; runId: string; seasonKey: string }>())
+  const inFlight = useRef(new Set<string>())
+  const otherPending = useRef(0)
+  const [, refreshIntents] = useState(0)
+  const refresh = () => refreshIntents(value => value + 1)
+  const countMutation = useUpdateItem()
+  const [editingCount, setEditingCount] = useState(false)
+  const [countDraft, setCountDraft] = useState('')
+  const [countError, setCountError] = useState('')
+  const [sessionCompletions, setSessionCompletions] = useState<string[]>([])
+  const [completionVisible, setCompletionVisible] = useState(false)
+  const [completionUndoPending, setCompletionUndoPending] = useState(false)
+  const completionClusterRef = useRef<HTMLDivElement>(null)
+  const completionUndoPendingRef = useRef(false)
+  const completionUndoActionRef = useRef<string | null>(null)
+  const completionUndoFailedRef = useRef(false)
+  const dismissCompletionAfterUndo = useRef(false)
+  const dismissCompletion = () => {
+    if (completionUndoPendingRef.current) dismissCompletionAfterUndo.current = true
+    else if (!completionUndoFailedRef.current) setCompletionVisible(false)
+  }
   useEffect(() => {
-    setSeason(details.season ?? 1)
-    setEpisode(details.episode ?? 1)
-  }, [itemId, details.season, details.episode])
+    const outside = (event: PointerEvent) => {
+      if (!completionClusterRef.current?.contains(event.target as Node)) dismissCompletion()
+    }
+    document.addEventListener('pointerdown', outside)
+    return () => document.removeEventListener('pointerdown', outside)
+  }, [])
+  const [expanded, setExpanded] = useState(false)
+  const [browseSeason, setBrowseSeason] = useState(1)
+  const [targetEpisode, setTargetEpisode] = useState('')
+  const selectedRowRef = useRef<HTMLDivElement>(null)
+  const episodeListRef = useRef<HTMLDivElement>(null)
+  const [confirmNewRun, setConfirmNewRun] = useState(false)
+  const [error, setError] = useState('')
+  const [retryCommands, setRetryCommands] = useState<Array<TrackingCommandInput & { itemId: string }>>([])
+  const [episodeMap, setEpisodeMap] = useState<Record<number, { number: number; name?: string }[]>>({})
+  const [seasonMetadata, setSeasonMetadata] = useState<{ id: string; totals: Record<number, number | null> } | null>(null)
+  const tvmazeId = externalIds.find(entry => entry.source === 'tvmaze')?.externalId
+  const seasonTotals = seasonMetadata && seasonMetadata.id === tvmazeId ? seasonMetadata.totals : {}
 
-  // Fetch episode list from TVMaze
   useEffect(() => {
     let cancelled = false
     setEpisodeMap({})
+    setSeasonMetadata(null)
     if (!tvmazeId) return () => { cancelled = true }
-    api.tvMazeEpisodes(tvmazeId)
-      .then(data => {
-        if (cancelled || !data?.episodes) return
-        const grouped: Record<number, { number: number; name?: string }[]> = {}
-        for (const ep of data.episodes) {
-          if (!grouped[ep.season]) grouped[ep.season] = []
-          grouped[ep.season].push({ number: ep.number, name: ep.name })
-        }
-        setEpisodeMap(grouped)
-      })
-      .catch(() => {})
+    api.tvMazeSeasons(tvmazeId).then(data => {
+      if (!cancelled) setSeasonMetadata({ id: tvmazeId, totals: Object.fromEntries(data.seasons.map(row => [row.season, row.episodeOrder])) })
+    }).catch(() => {})
+    api.tvMazeEpisodes(tvmazeId).then(data => {
+      if (cancelled || !data?.episodes) return
+      const grouped: Record<number, { number: number; name?: string }[]> = {}
+      for (const row of data.episodes) {
+        if (!grouped[row.season]) grouped[row.season] = []
+        grouped[row.season].push({ number: row.number, name: row.name })
+      }
+      setEpisodeMap(grouped)
+    }).catch(() => {})
     return () => { cancelled = true }
-  }, [itemId, tvmazeId])
+  }, [api, itemId, tvmazeId])
 
-  const seasonOptions = useMemo(() => {
-    const fromApi = Object.keys(episodeMap).map(Number).sort((a, b) => a - b)
-    const fromDetails = Array.from({ length: Math.max(details.totalSeasons ?? 0, 0) }, (_, i) => i + 1)
-    return [...new Set([...fromApi, ...fromDetails, season, 1])].sort((a, b) => a - b)
-  }, [details.totalSeasons, episodeMap, season])
+  const projection = tracking.data
+  const activeSeason = projection?.activeRun?.activeSeasonKey.startsWith('s:')
+    ? Number(projection.activeRun.activeSeasonKey.slice(2)) : 1
+  const seasonOptions = [...new Set([
+    1,
+    ...Object.keys(episodeMap).map(Number),
+    ...Object.keys(seasonTotals).map(Number),
+    ...Array.from({ length: Math.max(0, Math.min(details.totalSeasons ?? 0, 100)) }, (_, index) => index + 1),
+    activeSeason,
+    browseSeason,
+  ])].sort((left, right) => left - right)
+  const browseKey = anime ? 'anime:main' : `s:${browseSeason}`
+  const browsedMarks = projection?.marks.filter(mark => mark.seasonKey === browseKey).map(mark => mark.episodeNumber) ?? []
+  const reversedIds = new Set(projection?.actions.filter(action => action.reversesActionId).map(action => action.reversesActionId!) ?? [])
+  const latestCompletion = [...(projection?.actions ?? [])].reverse().find(action => action.type === 'log_completion' && sessionCompletions.includes(action.actionId) && !reversedIds.has(action.actionId))
+  const mostRecent = [...(projection?.actions ?? [])].reverse().find(action => action.type !== 'undo' && !reversedIds.has(action.actionId))
 
-  const guidedEpisodes = useMemo(
-    () => (episodeMap[season] ?? []).map(ep => ep.number).sort((a, b) => a - b),
-    [episodeMap, season],
-  )
+  useEffect(() => {
+    if (projection?.activeRun?.activeSeasonKey.startsWith('s:')) setBrowseSeason(Number(projection.activeRun.activeSeasonKey.slice(2)))
+  }, [itemId, projection?.activeRun?.id, projection?.activeRun?.activeSeasonKey])
 
-  const totalInSeason = guidedEpisodes.length || (seasonOptions.length === 1 ? details.totalEpisodes ?? null : null)
-  const seasonIndex = seasonOptions.indexOf(season)
-  const previousSeason = seasonIndex > 0 ? seasonOptions[seasonIndex - 1] : null
-  const nextSeason = seasonIndex >= 0 && seasonIndex < seasonOptions.length - 1 ? seasonOptions[seasonIndex + 1] : null
-  const firstKnownEpisode = guidedEpisodes[0] ?? 1
-  const lastKnownEpisode = guidedEpisodes[guidedEpisodes.length - 1] ?? null
-  const lastBoundary = lastKnownEpisode ?? totalInSeason
-  const previousKnownEpisode = guidedEpisodes
-    .filter(number => number < episode)
-    .pop() ?? null
-  const nextKnownEpisode = guidedEpisodes.find(number => number > episode) ?? null
-
-  const save = async (nextSeason = season, nextEpisode = episode) => {
+  const trustedTotal = anime
+    ? (Number.isSafeInteger(details.totalEpisodes) && details.totalEpisodes > 0 ? details.totalEpisodes as number : null)
+    : (tvmazeId ? seasonTotals[activeSeason] ?? null : (details.totalSeasons === 1 && activeSeason === 1 && Number.isSafeInteger(details.totalEpisodes) && details.totalEpisodes > 0 ? details.totalEpisodes as number : null))
+  const perform = async (input: TrackingCommandInput & { itemId: string }) => {
+    if (inFlight.current.has(input.actionId)) return
+    inFlight.current.add(input.actionId)
+    if (input.type !== 'mark_next') otherPending.current++
+    refresh()
+    setError('')
+    const run = async () => {
+      const current = queryClient.getQueryData<typeof projection>(queryKeys.tracking(input.itemId))
+      if (input.type === 'mark_next' && trustedTotal !== null && current?.tracked && current.frontier >= trustedTotal && !current.actions.some(action => action.actionId === input.actionId)) {
+        throw new Error('The episode total has been reached. Retry after changing progress if needed.')
+      }
+      await commandMutation.mutateAsync(input)
+    }
+    const result = dispatchQueue.current.then(run, run)
+    dispatchQueue.current = result.then(() => undefined, () => undefined)
     try {
-      await progressUpdate.mutateAsync({ itemId, category: 'series', season: nextSeason, episode: nextEpisode })
-    } catch { toast.error('Could not save progress') }
+      await result
+      if (input.type === 'log_completion') { setSessionCompletions(ids => [...ids, input.actionId]); setCompletionVisible(true) }
+      if (input.actionId === completionUndoActionRef.current) {
+        completionUndoFailedRef.current = false
+        if (dismissCompletionAfterUndo.current) setCompletionVisible(false)
+        dismissCompletionAfterUndo.current = false
+      }
+      intents.current.delete(input.actionId)
+      setRetryCommands(commands => commands.filter(command => command.actionId !== input.actionId))
+      setConfirmNewRun(false)
+    } catch (failure) {
+      if (input.actionId === completionUndoActionRef.current) { completionUndoFailedRef.current = true; dismissCompletionAfterUndo.current = false; setCompletionVisible(true) }
+      setError(failure instanceof Error ? failure.message : 'Could not save tracking action')
+      setRetryCommands(commands => commands.some(command => command.actionId === input.actionId) ? commands : [...commands, input])
+    } finally {
+      if (input.actionId === completionUndoActionRef.current) { completionUndoPendingRef.current = false; completionUndoActionRef.current = null; setCompletionUndoPending(false) }
+      inFlight.current.delete(input.actionId)
+      if (input.type !== 'mark_next') otherPending.current--
+      refresh()
+    }
+  }
+  const send = (command: TrackingCommandInput) => perform({ ...command, itemId })
+  const undo = (targetActionId: string) => send({ type: 'undo', actionId: crypto.randomUUID(), targetActionId })
+  const selectedUndoTarget = mostRecent && ['mark_only', 'mark_next', 'mark_through', 'unmark', 'start_new_run'].includes(mostRecent.type) ? mostRecent.actionId : null
+  const completionUndoTarget = latestCompletion?.actionId ?? null
+  const runCompletionUndo = (command: TrackingCommandInput & { itemId: string }) => {
+    if (completionUndoPendingRef.current) return
+    completionUndoPendingRef.current = true
+    completionUndoActionRef.current = command.actionId
+    setCompletionUndoPending(true)
+    void perform(command)
   }
 
-  const handleSeasonChange = (newSeason: number) => {
-    const nextEpisode = episodeMap[newSeason]?.[0]?.number ?? 1
-    setSeason(newSeason)
-    setEpisode(nextEpisode)
-    save(newSeason, nextEpisode)
+  const projectedFrontier = () => {
+    const current = queryClient.getQueryData<typeof projection>(queryKeys.tracking(itemId))
+    const key = current?.activeRun?.activeSeasonKey ?? (anime ? 'anime:main' : 's:1')
+    const marks = new Set(current?.marks.filter(mark => mark.seasonKey === key).map(mark => mark.episodeNumber) ?? [])
+    let frontier = current?.frontier ?? 0
+    for (const [id, intent] of intents.current) {
+      if (intent.itemId !== itemId || (intent.runId && intent.runId !== current?.activeRun?.id) || intent.seasonKey !== key || current?.actions.some(action => action.actionId === id)) continue
+      marks.add(frontier + 1)
+      while (marks.has(frontier + 1)) frontier++
+    }
+    return frontier
   }
+  const markOneMore = () => {
+    if (otherPending.current || (trustedTotal !== null && projectedFrontier() >= trustedTotal)) return
+    const current = queryClient.getQueryData<typeof projection>(queryKeys.tracking(itemId))
+    const actionId = crypto.randomUUID()
+    intents.current.set(actionId, { itemId, runId: current?.activeRun?.id ?? '', seasonKey: current?.activeRun?.activeSeasonKey ?? (anime ? 'anime:main' : 's:1') })
+    refresh()
+    send({ type: 'mark_next', actionId })
+  }
+  const applyTarget = (type: 'mark_only' | 'mark_through') => {
+    const episode = Number(targetEpisode)
+    if (!Number.isSafeInteger(episode) || episode < 1 || episode > 10_000) {
+      setError('Enter an episode number from 1 to 10,000.')
+      return
+    }
+    send({ type, actionId: crypto.randomUUID(), season: browseSeason, episode })
+  }
+  useEffect(() => { selectedRowRef.current?.scrollIntoView?.({ block: 'nearest' }) }, [targetEpisode])
+  useEffect(() => {
+    if (expanded && !targetEpisode) episodeListRef.current?.querySelector<HTMLElement>(`[data-episode="${projection?.frontier || 1}"]`)?.scrollIntoView?.({ block: 'nearest' })
+  }, [expanded, browseSeason, episodeMap, projection?.frontier, targetEpisode])
+  const reachedTitle = episodeMap[activeSeason]?.find(row => row.number === projection?.frontier)?.name
+  const complete = trustedTotal !== null && !!projection?.tracked && projection.frontier >= trustedTotal
+  const startNewRun = () => send({ type: 'start_new_run', actionId: crypto.randomUUID() })
+  const activateSeason = () => send({ type: 'activate_season', actionId: crypto.randomUUID(), season: browseSeason })
 
-  return (
-    <div className="cmd-progress-field">
-      <div className="cmd-progress-field-head"><span><Play size={14} /> Progress</span></div>
-      <ProgressStepper
-        label={`Episode · S${season}`}
-        current={episode}
-        total={totalInSeason}
-        name={episodeMap[season]?.find(row => row.number === episode)?.name}
-        onDecrease={() => {
-          if (guidedEpisodes.length > 0 && previousKnownEpisode != null) {
-            setEpisode(previousKnownEpisode)
-            save(season, previousKnownEpisode)
-          } else if (guidedEpisodes.length === 0 && episode > 1) {
-            const next = episode - 1
-            if (next !== episode) { setEpisode(next); save(season, next) }
-          } else if (previousSeason) {
-            const previousEpisodes = episodeMap[previousSeason] ?? []
-            const previousEpisode = previousEpisodes.reduce((last, current) => Math.max(last, current.number), 1)
-            setSeason(previousSeason)
-            setEpisode(previousEpisode)
-            save(previousSeason, previousEpisode)
-          }
-        }}
-        onIncrease={() => {
-          if (guidedEpisodes.length > 0 && nextKnownEpisode != null) {
-            setEpisode(nextKnownEpisode)
-            save(season, nextKnownEpisode)
-          } else if (guidedEpisodes.length > 0 && nextSeason) {
-            const nextEpisode = episodeMap[nextSeason]?.[0]?.number ?? 1
-            setSeason(nextSeason)
-            setEpisode(nextEpisode)
-            save(nextSeason, nextEpisode)
-          } else if (guidedEpisodes.length === 0) {
-            if (lastBoundary != null && episode >= lastBoundary) return
-            const next = episode + 1
-            setEpisode(next)
-            save(season, next)
-          }
-        }}
-        onToggle={() => setExpanded(value => !value)}
-        expanded={expanded}
-        guideId="series-progress-guide"
-        decreaseDisabled={(guidedEpisodes.length > 0 ? previousKnownEpisode == null : episode <= firstKnownEpisode) && !previousSeason}
-        increaseDisabled={(guidedEpisodes.length > 0 ? nextKnownEpisode == null : lastBoundary != null && episode >= lastBoundary) && !nextSeason}
-      />
-      {expanded && (
-        <div id="series-progress-guide" className="cmd-progress-guide">
-        {/* Progress bar */}
-        {totalInSeason && (
-          <ProgressBar
-            current={guidedEpisodes.filter(number => number <= episode).length || 1}
-            total={totalInSeason}
-          />
-        )}
+  if (tracking.isLoading) return <div className="cmd-series-progress-compact" aria-label="Loading series tracking">Loading progress…</div>
+  if (tracking.isError || !projection) return <div className="cmd-series-progress-compact"><span role="alert">Could not load series tracking.</span><button type="button" onClick={() => void tracking.refetch()}>Retry</button></div>
 
-        {/* Season tabs */}
-        {seasonOptions.length > 1 && (
-          <div className="flex gap-1 flex-wrap">
-            {seasonOptions.map(s => (
-              <SeasonTab
-                key={s}
-                label={`S${s}${episodeMap[s] ? ` ${episodeMap[s].length}eps` : ''}`}
-                isActive={s === season}
-                onClick={() => handleSeasonChange(s)}
-              />
-            ))}
-          </div>
-        )}
+  const watched = trustedTotal === null ? 0 : Math.max(0, Math.min(projection.watchedCount, trustedTotal))
+  const percent = trustedTotal === null ? 0 : Math.round(watched / trustedTotal * 100)
 
-        {/* Episode guide */}
-        {guidedEpisodes.length > 0 && (
-          <div>
-            <p className="text-[10px] text-muted-foreground mb-2 font-medium uppercase tracking-wider">
-              Episodes {guidedEpisodes.length > 0 ? `(${guidedEpisodes.length} known)` : ''}
-            </p>
-            <div className="grid grid-cols-8 gap-1.5 max-h-40 overflow-y-auto">
-              {guidedEpisodes.map(ep => {
-                const meta = episodeMap[season]?.find(row => row.number === ep)
-                const isCurrent = ep === episode
-                const isWatched = ep < episode
-                return (
-                  <GuideButton
-                    key={ep}
-                    ep={ep}
-                    state={isCurrent ? 'current' : isWatched ? 'watched' : 'unwatched'}
-                    label={meta?.name ?? `Episode ${ep}`}
-                    onClick={() => { setEpisode(ep); save(season, ep) }}
-                  />
-                )
-              })}
-            </div>
-          </div>
-        )}
+  return <>
+    <div className="cmd-tracker">
+      <div className="cmd-tracker-readout"><div><button type="button" className="cmd-tracker-position" aria-expanded={expanded} aria-controls={`series-tracking-${itemId}`} onClick={() => setExpanded(value => !value)}><span aria-live="polite">{anime ? '' : `S${activeSeason} · `}Episode {projection.frontier}{trustedTotal !== null ? ` of ${trustedTotal}` : ''}</span><ChevronDown size={13} /></button>
+          {reachedTitle && projection.frontier > 0 && <div className="cmd-tracker-secondary">{reachedTitle}</div>}
+          {projection.legacyPosition && <div className="cmd-tracker-secondary">Saved position{projection.legacyPosition.season ? ` S${projection.legacyPosition.season}` : ''}{projection.legacyPosition.episode !== null ? ` · E${projection.legacyPosition.episode}` : ''} (legacy)</div>}</div>
+          <button type="button" className="cmd-tracker-increment" onClick={markOneMore} disabled={otherPending.current > 0 || (trustedTotal !== null && projectedFrontier() >= trustedTotal)} aria-label={`Mark episode ${projection.frontier + 1} watched`}>+1</button>
         </div>
-      )}
+        {trustedTotal !== null && <div className="cmd-tracker-progress"><div className="cmd-tracker-progress-rail" role="progressbar" aria-label="Episodes watched" aria-valuemin={0} aria-valuemax={trustedTotal} aria-valuenow={watched} aria-valuetext={`${projection.watchedCount} of ${trustedTotal} episodes watched`}><div className="cmd-tracker-progress-fill" style={{ width: `${percent}%` }} /></div><span className="cmd-tracker-progress-percent" aria-hidden="true">{percent}%</span></div>}
+        <div className="cmd-tracker-actions">
+          {confirmNewRun ? <div className="cmd-tracker-confirm" role="group" aria-label="Confirm starting a new viewing"><span className="cmd-tracker-confirm-copy"><RotateCcw size={13} aria-hidden="true" /> Start fresh?</span><span className="cmd-tracker-confirm-actions"><button type="button" onClick={() => setConfirmNewRun(false)}>Cancel</button><button type="button" className="cmd-tracker-confirm-start" onClick={startNewRun}>Start</button></span></div> : <>
+            <button type="button" onClick={() => setExpanded(value => !value)} aria-expanded={expanded} aria-controls={`series-tracking-${itemId}`}>Episodes <ChevronDown size={13} aria-hidden="true" /></button>
+            <span className="cmd-tracker-viewing-actions"><button type="button" disabled={!projection.tracked} onClick={() => complete ? void startNewRun() : setConfirmNewRun(true)}><RotateCcw size={13} aria-hidden="true" />New viewing</button>
+            {selectedUndoTarget && mostRecent?.type === 'start_new_run' && <button type="button" onClick={() => void undo(selectedUndoTarget)}><RotateCcw size={13} aria-hidden="true" />Undo new viewing</button>}</span>
+          </>}
+        </div>
+        {expanded && <div id={`series-tracking-${itemId}`} className="cmd-tracker-guide">
+          {!anime && <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Browse seasons">
+            {seasonOptions.map(season => <SeasonTab key={season} label={`S${season}`} isActive={browseSeason === season} onClick={() => { setBrowseSeason(season); setTargetEpisode('') }} />)}
+            {browseSeason !== activeSeason && <button type="button" className="cmd-progress-step" onClick={activateSeason}>Activate S{browseSeason}</button>}
+          </div>}
+          {browseSeason !== activeSeason && <p className="text-xs text-muted-foreground">Browsing S{browseSeason}; activate it to change watched episodes.</p>}
+          {(episodeMap[browseSeason] ?? []).length > 0 ? <div ref={episodeListRef} className="cmd-tracker-episodes" aria-label={`Episodes in season ${browseSeason}`}>
+            {(episodeMap[browseSeason] ?? []).map(row => {
+              const watched = browsedMarks.includes(row.number), selected = targetEpisode === String(row.number)
+              const current = browseSeason === activeSeason && projection.frontier > 0 && row.number === projection.frontier
+              return <div key={row.number} data-episode={row.number} ref={selected ? selectedRowRef : undefined} className={cn('cmd-tracker-episode', selected && 'is-expanded', current && 'is-current', watched && 'is-watched')}>
+                <button type="button" aria-expanded={selected} aria-label={`Episode ${row.number}${watched ? ', watched' : ''}`} onClick={() => setTargetEpisode(selected ? '' : String(row.number))}>
+                  <span className="cmd-tracker-check" aria-hidden="true">{watched ? '✓' : '○'}</span><span className="cmd-tracker-number">E{row.number}</span><span className="cmd-tracker-name">{row.name || `Episode ${row.number}`}</span>{current && <span className="cmd-tracker-current">Current</span>}
+                </button>
+                {selected && <div className="cmd-tracker-row-actions">{watched ? <button type="button" disabled={browseSeason !== activeSeason} onClick={() => send({ type: 'unmark', actionId: crypto.randomUUID(), season: browseSeason, episode: row.number })}>Unmark E{row.number}</button> : <><button type="button" disabled={browseSeason !== activeSeason} onClick={() => applyTarget('mark_through')}>Through E{row.number}</button><button type="button" disabled={browseSeason !== activeSeason} onClick={() => applyTarget('mark_only')}>Only E{row.number}</button></>}
+                  {selectedUndoTarget && mostRecent?.payload?.seasonKey === browseKey && mostRecent?.payload?.episode === row.number && <button type="button" onClick={() => void undo(selectedUndoTarget)}>Undo last action</button>}</div>}
+              </div>
+            })}
+          </div> : <div className="cmd-series-progress-manual" role="group" aria-label="Mark episodes watched">
+            <label htmlFor={`series-target-${itemId}`}>Episode</label><input id={`series-target-${itemId}`} type="number" min={1} max={10000} inputMode="numeric" value={targetEpisode} onChange={event => setTargetEpisode(event.target.value)} />
+            <button type="button" onClick={() => applyTarget('mark_only')} disabled={browseSeason !== activeSeason || !targetEpisode}>Only</button><button type="button" onClick={() => applyTarget('mark_through')} disabled={browseSeason !== activeSeason || !targetEpisode}>Through</button><button type="button" disabled={!projection.tracked || !targetEpisode || !Number.isSafeInteger(Number(targetEpisode)) || Number(targetEpisode) < 1 || Number(targetEpisode) > 10000 || browseSeason !== activeSeason} onClick={() => send({ type: 'unmark', actionId: crypto.randomUUID(), season: browseSeason, episode: Number(targetEpisode) })}>Unmark</button>
+            {selectedUndoTarget && mostRecent?.type !== 'start_new_run' && <button type="button" onClick={() => void undo(selectedUndoTarget)}>Undo last action</button>}
+          </div>}
+        </div>}
+      {(error || retryCommands.length > 0) && <div className="flex flex-wrap items-center gap-2" role="alert"><span>{error || 'A tracking action needs retry.'}</span>{retryCommands.map(command => <button key={command.actionId} type="button" onClick={() => command.type === 'undo' && command.targetActionId === completionUndoTarget ? runCompletionUndo(command) : void perform(command)}>Retry {command.actionId}</button>)}</div>}
     </div>
-  )
+    {projection.tracked ? <div ref={completionClusterRef} className="cmd-detail-history" aria-label="Total times" onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) dismissCompletion() }}>
+      <button type="button" className="cmd-detail-count-value" aria-label="Correct completion count" disabled={countMutation.isPending} onClick={() => { setCountDraft(projection.completionCount == null ? '' : String(projection.completionCount)); setEditingCount(true) }}>{projection.completionCount === null ? `Unknown total · ${projection.explicitCompletionCount} explicit logs` : projection.completionCount === 0 ? 'No completions logged' : projection.completionCount === 1 ? 'Watched once' : projection.completionCount === 2 ? 'Watched twice' : `Watched ${projection.completionCount} times`} <Pencil size={13} aria-hidden="true" /></button>
+      {editingCount && <form className="cmd-detail-count-editor" onSubmit={event => { event.preventDefault(); if (countMutation.isPending) return; const value = Number(countDraft); if (!/^\d+$/.test(countDraft.trim()) || !Number.isSafeInteger(value)) { setCountError('Enter a whole number of zero or more.'); return } void countMutation.mutateAsync({ id: itemId, consumptionCount: value }).then(async () => { await tracking.refetch(); setEditingCount(false); setCountError('') }).catch(() => setCountError('Could not save total. Retry or check the number of explicit completions.')) }}><label className="sr-only" htmlFor={`tracked-count-${itemId}`}>Total times</label><input id={`tracked-count-${itemId}`} type="number" min="0" value={countDraft} disabled={countMutation.isPending} onChange={event => { setCountDraft(event.target.value); setCountError('') }} /><button type="submit" disabled={countMutation.isPending}>Save</button><button type="button" disabled={countMutation.isPending} onClick={() => { setEditingCount(false); setCountError('') }}>Cancel</button>{countError && <span role="alert">{countError}</span>}</form>}
+      {completionUndoTarget && completionVisible && <button type="button" className="cmd-detail-completion-undo" aria-label="Undo completion" aria-disabled={completionUndoPending} onClick={() => runCompletionUndo(retryCommands.find(command => command.type === 'undo' && command.targetActionId === completionUndoTarget) ?? { itemId, type: 'undo', actionId: crypto.randomUUID(), targetActionId: completionUndoTarget })}><RotateCcw size={13} aria-hidden="true" /> Undo</button>}
+      <button type="button" className="cmd-detail-completion-log" onClick={() => send({ type: 'log_completion', actionId: crypto.randomUUID() })}><span aria-hidden="true">+</span> Log completion</button>
+    </div> : countControl}
+  </>
 }
 
 // ─── Anime ───────────────────────────────────────────────────────────────────
 
-export function AnimeProgressField({ itemId, details }: ProgressFieldProps) {
-  const progressUpdate = useProgressUpdate()
-  const [expanded, setExpanded] = useState(false)
-  const [episode, setEpisode] = useState(details.episode ?? 1)
-  const [totalEpisodes, setTotalEpisodes] = useState(details.totalEpisodes ?? null)
-
-
-  useEffect(() => {
-    setEpisode(details.episode ?? 1)
-    setTotalEpisodes(details.totalEpisodes ?? null)
-  }, [itemId, details.episode, details.totalEpisodes])
-
-
-  const displayTotal = totalEpisodes
-  const saveEpisode = async (ep: number) => {
-    try {
-      await progressUpdate.mutateAsync({ itemId, category: 'anime', episode: ep })
-    } catch { toast.error('Could not save episode') }
-  }
-
-  const episodeOptions = displayTotal
-    ? Array.from({ length: displayTotal }, (_, i) => i + 1)
-    : Array.from({ length: Math.max(episode + 5, 20) }, (_, i) => i + 1)
-  const atMinimum = episode <= 1
-  const atMaximum = displayTotal != null && episode >= displayTotal
-
-  return (
-    <div className="cmd-progress-field">
-      <div className="cmd-progress-field-head"><span><Play size={14} /> Watching</span></div>
-      <ProgressStepper
-        label="Episode"
-        current={episode}
-        total={displayTotal}
-        
-        onDecrease={() => {
-          if (atMinimum) return
-          const next = episode - 1
-          setEpisode(next)
-          saveEpisode(next)
-        }}
-        onIncrease={() => {
-          if (atMaximum) return
-          const next = displayTotal ? Math.min(displayTotal, episode + 1) : episode + 1
-          setEpisode(next)
-          saveEpisode(next)
-        }}
-        onToggle={() => setExpanded(value => !value)}
-        expanded={expanded}
-        guideId="anime-progress-guide"
-        decreaseDisabled={atMinimum}
-        increaseDisabled={atMaximum}
-      />
-      {expanded && (
-        <div id="anime-progress-guide" className="cmd-progress-guide">
-        {/* Progress bar */}
-        {displayTotal && (
-          <ProgressBar current={episode} total={displayTotal} accent="pink" />
-        )}
-
-        {/* Episode guide */}
-        {episodeOptions.length > 0 && (
-          <div>
-            <p className="text-[10px] text-muted-foreground mb-2 font-medium uppercase tracking-wider">
-              Episode guide {displayTotal ? `(${displayTotal} eps)` : ''}
-            </p>
-            <div className="grid grid-cols-8 gap-1.5 max-h-40 overflow-y-auto">
-              {episodeOptions.map((ep: number) => {
-                const isCurrent = ep === episode
-                const isWatched = displayTotal ? ep < episode : false
-                return (
-                  <GuideButton
-                    key={ep}
-                    ep={ep}
-                    state={isCurrent ? 'current' : isWatched ? 'watched' : 'unwatched'}
-                    label={`Episode ${ep}`}
-                    onClick={() => { setEpisode(ep); saveEpisode(ep) }}
-                  />
-                )
-              })}
-            </div>
-          </div>
-        )}
-        </div>
-      )}
-    </div>
-  )
+export function AnimeProgressField(props: ProgressFieldProps & { countControl?: ReactNode }) {
+  return <TrackedSeriesProgressField {...props} anime />
 }

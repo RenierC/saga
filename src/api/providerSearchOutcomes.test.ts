@@ -40,6 +40,11 @@ function resolver(category: Category, fetcher: ProviderFetcher): ResolveService 
 }
 
 describe('real provider search adapter → resolver outcomes', () => {
+  test('TVmaze resolver returns safe plain-text summary from the selected result', async () => {
+    const result = await resolver('series', async () => response([{ show: { id: 12, name: 'Fixture', summary: '<p>Small <b>voyage</b> &amp; return.</p><script>bad()</script>' } }]))
+      .resolveByCategoryWithOutcome('fixture', 'series')
+    expect(result.results[0]).toMatchObject({ externalId: '12', details: { description: 'Small voyage & return.' } })
+  })
   test('HTTP 401/429/500 and thrown network errors are unavailable for all adapters', async () => {
     for (const category of categories) {
       for (const status of [401, 429, 500]) {

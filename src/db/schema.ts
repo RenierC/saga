@@ -1,4 +1,4 @@
-import { sqliteTable, text, integer, real, blob } from 'drizzle-orm/sqlite-core'
+import { sqliteTable, text, integer, real, blob, uniqueIndex, index, check } from 'drizzle-orm/sqlite-core'
 import { sql } from 'drizzle-orm'
 
 // ─── Shared base table ──────────────────────────────────────────────────────
@@ -15,7 +15,7 @@ export const items = sqliteTable('items', {
   }).notNull().default('watchlist'),
   notes: text('notes').default(''),
   rating: integer('rating').default(sql`null`), // 0–10
-  rewatchCount: integer('rewatch_count').default(0), // how many times rewatched/reread
+  consumptionCount: integer('consumption_count').default(0), // total watches, reads, or plays, including the first
   revisit: integer('revisit').default(0),   // boolean — would revisit this title?
   tags: text('tags').default('[]'),        // JSON array as text
   coverImage: text('cover_image').default(sql`null`),
@@ -90,8 +90,9 @@ export const gameDetails = sqliteTable('game_details', {
   description: text('description').default(sql`null`),
   descriptionChecked: integer('description_checked', { mode: 'boolean' }).notNull().default(false),
   steamPortraitChecked: integer('steam_portrait_checked', { mode: 'boolean' }).notNull().default(false),
-  platform: text('platform').default(sql`null`),  // steam | battle_net | epic | gog | other
-  playtime: integer('playtime').default(0),      // hours
+  platform: text('platform').default(sql`null`),  // provider/platform availability
+  playtime: real('playtime').default(sql`null`),  // personal total hours; NULL means unknown
+  playedOn: text('played_on').default(sql`null`), // personal hardware/context
   completionStatus: text('completion_status').default(sql`null`), // not_started | in_progress | completed | dropped | paused
   achievementsUrl: text('achievements_url').default(sql`null`),
 })
@@ -103,7 +104,7 @@ export const bookProgress = sqliteTable('book_progress', {
   id: text('id').primaryKey(),
   itemId: text('item_id').notNull().references(() => items.id, { onDelete: 'cascade' }),
   currentPage: integer('current_page').notNull().default(0),
-  totalPages: integer('total_pages').notNull(),
+  totalPages: integer('total_pages').default(sql`null`),
   currentChapter: integer('current_chapter').default(sql`null`),
   totalChapters: integer('total_chapters').default(sql`null`),
   startedAt: text('started_at').default(sql`null`),
@@ -125,6 +126,47 @@ export const animeProgress = sqliteTable('anime_progress', {
   updatedAt: text('updated_at').notNull().default(sql`(datetime('now'))`),
   anilistSyncedAt: text('anilist_synced_at').default(sql`null`),
 })
+
+export const trackingRuns = sqliteTable('tracking_runs', {
+  id: text('id').primaryKey(),
+  itemId: text('item_id').notNull().references(() => items.id, { onDelete: 'cascade' }),
+  sequence: integer('sequence').notNull(),
+  startedAt: text('started_at').notNull(),
+  activeSeasonKey: text('active_season_key').notNull(),
+  endedAt: text('ended_at').default(sql`null`),
+}, table => [uniqueIndex('idx_tracking_runs_item_sequence').on(table.itemId, table.sequence)])
+
+export const trackingState = sqliteTable('tracking_state', {
+  itemId: text('item_id').primaryKey().references(() => items.id, { onDelete: 'cascade' }),
+  activeRunId: text('active_run_id').notNull().references(() => trackingRuns.id),
+  revision: integer('revision').notNull().default(0),
+  legacySeason: integer('legacy_season').default(sql`null`),
+  legacyEpisode: integer('legacy_episode').default(sql`null`),
+  completionBaseline: integer('completion_baseline').default(sql`null`),
+})
+
+export const episodeMarks = sqliteTable('episode_marks', {
+  runId: text('run_id').notNull().references(() => trackingRuns.id, { onDelete: 'cascade' }),
+  seasonKey: text('season_key').notNull(),
+  episodeNumber: integer('episode_number').notNull(),
+}, table => [
+  uniqueIndex('idx_episode_marks_identity').on(table.runId, table.seasonKey, table.episodeNumber),
+  check('episode_marks_episode_number_positive', sql`${table.episodeNumber} > 0`),
+])
+
+export const trackingActions = sqliteTable('tracking_actions', {
+  id: text('id').primaryKey(),
+  itemId: text('item_id').notNull().references(() => items.id, { onDelete: 'cascade' }),
+  runId: text('run_id').notNull().references(() => trackingRuns.id),
+  actionId: text('action_id').notNull(),
+  fingerprint: text('fingerprint').notNull(),
+  type: text('type').notNull(),
+  payload: text('payload').notNull(),
+  recordedAt: text('recorded_at').notNull(),
+  occurredAt: text('occurred_at').default(sql`null`),
+  revision: integer('revision').notNull(),
+  reversesActionId: text('reverses_action_id').default(sql`null`),
+}, table => [uniqueIndex('idx_tracking_actions_identity').on(table.itemId, table.actionId), index('idx_tracking_actions_run_revision').on(table.runId, table.revision)])
 
 
 // ─── External IDs ─────────────────────────────────────────────────────────────

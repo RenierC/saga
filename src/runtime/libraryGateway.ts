@@ -104,8 +104,16 @@ async function seedDemo(base: string, root: string, capability: string, assertLi
     const id = created.item.id
     const item = await apiJson(base, `/api/items/${encodeURIComponent(id)}`, capability, undefined, assertLive) as { details: Record<string, unknown> }
     const detailsPath = { movies: 'movie-details', books: 'book-details', series: 'series-details', anime: 'anime-details', games: 'game-details' }[entry.category]
-    if (!Object.entries(entry.details).every(([key, value]) => JSON.stringify(item.details?.[key]) === JSON.stringify(value))) {
-      await apiJson(base, `/api/items/${encodeURIComponent(id)}/${detailsPath}`, capability, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(entry.details) }, assertLive)
+    const { playtime, playedOn, ...metadata } = entry.category === 'games' ? entry.details : { ...entry.details, playtime: undefined, playedOn: undefined }
+    if (!Object.entries(metadata).every(([key, value]) => JSON.stringify(item.details?.[key]) === JSON.stringify(value))) {
+      await apiJson(base, `/api/items/${encodeURIComponent(id)}/${detailsPath}`, capability, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(metadata) }, assertLive)
+    }
+    if (entry.category === 'games' && (playtime !== undefined || playedOn !== undefined)) {
+      const latest = await apiJson(base, `/api/items/${encodeURIComponent(id)}`, capability, undefined, assertLive) as { details: Record<string, unknown> }
+      const tracking = { ...(playtime !== undefined ? { playtime } : {}), ...(playedOn !== undefined ? { playedOn } : {}) }
+      if (!Object.entries(tracking).every(([key, value]) => latest.details?.[key] === value)) {
+        await apiJson(base, `/api/items/${encodeURIComponent(id)}/game-tracking`, capability, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify(tracking) }, assertLive)
+      }
     }
     if (entry.progress) {
       const latest = await apiJson(base, `/api/items/${encodeURIComponent(id)}`, capability, undefined, assertLive) as { details: Record<string, unknown> }

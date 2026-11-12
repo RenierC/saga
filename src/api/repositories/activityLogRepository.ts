@@ -81,6 +81,8 @@ export class ActivityLogRepository {
     season?: number
     total?: number | null
     totalKnown: boolean
+    currentPage?: number
+    totalPages?: number | null
     pagesRead?: number
     playtimeHours?: number
     runtimeMinutes?: number | null
@@ -97,6 +99,12 @@ export class ActivityLogRepository {
             totalKnown: opts.totalKnown,
           }
         case 'books':
+          if (opts.currentPage !== undefined) return {
+            category: 'books',
+            currentPage: opts.currentPage,
+            totalPages: opts.totalPages ?? null,
+            pagesRead: opts.currentPage,
+          }
           return {
             category: 'books',
             chapter: opts.chapter ?? 1,

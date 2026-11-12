@@ -1,35 +1,39 @@
 import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import { useEffect, useRef, useState } from 'react'
 import { useHub } from '@/lib/HubContext'
-import { ArrowLeft, ArrowUpRight, Film } from 'lucide-react'
+import { ArrowLeft, ArrowUpRight, Film, Maximize2, Pencil } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
-import { RichTextToolbar } from '@/components/RichTextToolbar'
-import ReactMarkdown from 'react-markdown'
-import remarkGfm from 'remark-gfm'
+import { DetailNotes } from '@/components/DetailNotes'
 import { Skeleton } from '@/components/ui/skeleton'
 import { AddDetailsModal } from '@/components/AddDetailsModal'
 import { StarRating } from '@/components/StarRating'
-import { TriStateSelect } from '@/components/TriStateSelect'
 import { StatusPopover } from '@/components/StatusPopover'
 import { ActivityTimeline } from '@/components/ui/activityTimeline'
 import { ArtLightbox } from '@/components/ArtLightbox'
 import { ArtPicker } from '@/components/ArtPicker'
 import { GameSummary } from '@/components/GameSummary'
+import { GameTrackingField } from '@/components/GameTrackingField'
 import { SeriesProgressField, BookProgressField, AnimeProgressField } from '@/components/ProgressFields'
 import {
   formatRuntimeMinutes,
   formatSeriesStatusLabel,
+  isAnimeMovieFormat,
 } from '@/lib/itemPresentation'
-import { validateUpdateItem, formatZodIssues } from '@/lib/validation'
 import { getCategoryLabel } from '@/lib/categories'
-import { useItem, useUpdateItem, useDeleteItem, useProgressUpdate } from '@/lib/queryhooks'
-import { syncDetailDraftsFromItem, useDetailMetadata } from '@/lib/detailMetadata'
+import { useItem, useUpdateItem, useDeleteItem } from '@/lib/queryhooks'
+import { useDetailMetadata } from '@/lib/detailMetadata'
+import { useLibraryRuntime } from '@/lib/libraryRuntime'
 import type { ItemDetailResponse } from '@/lib/sagaApi'
+import type { GameDetails } from '@saga/shared/types/domain'
 
 type Item = ItemDetailResponse['item']
 type ExternalId = ItemDetailResponse['externalIds'][number]
 
+// Keep an item's pending writes ordered even if its detail page is reopened
+// before an earlier request finishes. Library is part of the owner key.
+type CountQueue = { queue: Promise<void>; confirmed: number | null; pending: number; owners: number }
+const countQueues = new Map<string, CountQueue>()
 
 interface SeriesDetailsData {
   description?: string | null
@@ -45,8 +49,15 @@ interface SeriesDetailsData {
 
 // ─── Props ───────────────────────────────────────────────────────────────────
 
-interface ItemDetailPageProps {
-  detailLayout?: 'split' | 'focus'
+type GameTrackingView = Pick<GameDetails, 'playtime' | 'playedOn'>
+
+function gameTrackingView(details: Record<string, unknown> | null): GameTrackingView {
+  const playtime = details?.playtime
+  const playedOn = details?.playedOn
+  return {
+    playtime: typeof playtime === 'number' && Number.isFinite(playtime) ? playtime : null,
+    playedOn: typeof playedOn === 'string' ? playedOn : null,
+  }
 }
 
 function ItemDetailSkeleton() {
@@ -61,30 +72,47 @@ function ItemDetailSkeleton() {
 
 // ─── Main Page ────────────────────────────────────────────────────────────────
 
-export function ItemDetailPage({ detailLayout = 'split' }: ItemDetailPageProps) {
+export function ItemDetailPage() {
+  const { category, id } = useParams<{ category: string; id: string }>()
+  const { selectedItemId } = useHub()
+  const { library } = useLibraryRuntime()
+  const targetId = id ?? selectedItemId ?? ''
+  return <ItemDetailPageContent key={`${library}:${category ?? ''}:${targetId}`} />
+}
 
+function ItemDetailPageContent() {
+
+  const { library } = useLibraryRuntime()
   const { category: routeCategory, id: routeId } = useParams<{ category: string; id: string }>()
   const { selectedItemId } = useHub()
   const navigate = useNavigate()
   const location = useLocation()
   const itemId = routeId ?? selectedItemId ?? undefined
   const routeCategoryFallback = routeCategory ?? ''
+  const pageOwnerKey = `${library}:${routeCategoryFallback}:${itemId ?? ''}`
 
   const { data, isLoading, error } = useItem(itemId)
 
   const [item, setItem] = useState<Item | null>(() => null)
-  // effectiveCategory is computed here (after item is initialized) to avoid
-  // TDZ error: item is declared below this line with const, so accessing it
-  // before this point would throw "Cannot access 'item' before initialization".
-  // item?.category ?? routeCategoryFallback gives the right value on every render.
   const effectiveCategory = item?.category ?? routeCategoryFallback
   const [details, setDetails] = useState<Record<string, unknown> | null>(null)
   const [externalIds, setExternalIds] = useState<ExternalId[]>([])
-  const [editing, setEditing] = useState(false)
-  const [editNotes, setEditNotes] = useState('')
-  const [editRating, setEditRating] = useState<number | null>(null)
-  const [saveError, setSaveError] = useState<string | null>(null)
-  const notesTextareaRef = useRef<HTMLTextAreaElement | null>(null)
+  const [countEditing, setCountEditing] = useState(false)
+  const [countDraft, setCountDraft] = useState('0')
+  const [countError, setCountError] = useState<string | null>(null)
+  const [countSaving, setCountSaving] = useState(false)
+  const countStateRef = useRef<CountQueue | null>(null)
+  if (!countStateRef.current) {
+    countStateRef.current = countQueues.get(pageOwnerKey) ?? { queue: Promise.resolve(), confirmed: null, pending: 0, owners: 0 }
+    countQueues.set(pageOwnerKey, countStateRef.current)
+  }
+  const countState = countStateRef.current
+  const countEditorVersionRef = useRef(0)
+  const [synopsisExpanded, setSynopsisExpanded] = useState(false)
+  const [coverFailed, setCoverFailed] = useState(false)
+  const [coverLandscape, setCoverLandscape] = useState(false)
+  const coverButtonRef = useRef<HTMLButtonElement | null>(null)
+  const activePageOwnerRef = useRef<string | null>(pageOwnerKey)
   const [showDetailsModal, setShowDetailsModal] = useState(false)
   const [itemTags, setItemTags] = useState<string[]>([])
   const [resolvedImdbId, setResolvedImdbId] = useState<string | null>(null)
@@ -93,79 +121,54 @@ export function ItemDetailPage({ detailLayout = 'split' }: ItemDetailPageProps) 
   // Route changes must invalidate provider state before the next response is
   // synchronized. The async effects below also guard their completions.
   useEffect(() => {
+    activePageOwnerRef.current = pageOwnerKey
+    countQueues.set(pageOwnerKey, countState)
+    countState.owners++
+    return () => {
+      if (activePageOwnerRef.current === pageOwnerKey) activePageOwnerRef.current = null
+      countState.owners--
+      if (!countState.owners && !countState.pending && countQueues.get(pageOwnerKey) === countState) countQueues.delete(pageOwnerKey)
+    }
+  }, [pageOwnerKey, countState])
+
+  useEffect(() => {
     setResolvedImdbId(null)
-    setEditing(false)
-    setSaveError(null)
+    setCountEditing(false)
+    setCountError(null)
+    setSynopsisExpanded(false)
+    setCoverFailed(false)
+    setCoverLandscape(false)
   }, [itemId])
 
   const [lightboxOpen, setLightboxOpen] = useState(false)
   const [lightboxImage, setLightboxImage] = useState<string | null>(null)
   const [showArtPicker, setShowArtPicker] = useState(false)
   const updateMutation = useUpdateItem()
-  const progressUpdate = useProgressUpdate()
 
   useEffect(() => {
     if (!data || !itemId) return
     const nextData: ItemDetailResponse = data
     if (!nextData.item || nextData.item.id !== itemId) return
-    setItem(nextData.item)
+    if (countState.pending === 0) countState.confirmed = nextData.item.consumptionCount ?? null
+    setItem(previous => countState.pending > 0 && previous?.id === nextData.item.id
+      ? { ...nextData.item, consumptionCount: previous.consumptionCount }
+      : nextData.item)
     setDetails(nextData.details ?? null)
     setExternalIds(nextData.externalIds || [])
-    syncDetailDraftsFromItem(nextData.item, editing, setEditNotes, setEditRating)
     try { setItemTags(JSON.parse(nextData.item.tags || '[]')) } catch { setItemTags([]) }
 
     const stored = nextData.externalIds?.find(e => e.source === 'imdb' || e.source === 'omdb' || e.source === 'cinemeta')?.externalId
     setResolvedImdbId(stored ?? null)
-  }, [data, itemId, editing])
+  }, [data, itemId, countState])
 
   const loadedItem = data && data.item?.id === itemId ? data.item : null
-  const metadataProviderSources: Record<string, string[]> = {
-    anime: ['kitsu'], series: ['tvmaze'], books: ['openlibrary'], movies: ['omdb', 'imdb', 'cinemeta'], games: ['steam'],
-  }
-  const metadataIdentity = loadedItem
-    ? data?.externalIds?.find(entry => metadataProviderSources[loadedItem.category]?.includes(entry.source) && entry.externalId.trim())
-    : undefined
   const metadataFeedback = useDetailMetadata({
     itemId: loadedItem?.id,
     category: loadedItem?.category ?? '',
     details: data?.details ?? null,
-    providerIdentity: metadataIdentity ? { source: metadataIdentity.source, externalId: metadataIdentity.externalId } : null,
+    externalIds: loadedItem ? data?.externalIds ?? [] : [],
     coverImage: loadedItem?.coverImage ?? null,
   })
-
-  const handleSave = () => {
-    if (!item) return
-    setSaveError(null)
-    const validation = validateUpdateItem({ notes: editNotes, rating: editRating })
-    if ('error' in validation) {
-      setSaveError(formatZodIssues(validation.issues))
-      return
-    }
-    updateMutation.mutate(
-      { id: item.id, notes: editNotes, rating: editRating },
-      {
-        onSuccess: data => {
-          const updatedItem = data.item
-          if (updatedItem) {
-            setItem(updatedItem)
-            setEditRating(updatedItem.rating ?? null)
-            setEditing(false)
-            toast.success('Notes saved')
-          } else {
-            const message = 'Save failed'
-            setSaveError(message)
-            toast.error(message)
-          }
-        },
-        onError: () => { setSaveError('Network error'); toast.error('Could not save notes') },
-      }
-    )
-  }
-
-  const beginNotesEdit = () => {
-    setEditing(true)
-    setEditNotes(item?.notes || '')
-  }
 
   const deleteMutation = useDeleteItem()
   const { setDetailLayout, setSelectedItemId } = useHub()
@@ -185,6 +188,7 @@ export function ItemDetailPage({ detailLayout = 'split' }: ItemDetailPageProps) 
     const deletedCategory = effectiveCategory
     try {
       await deleteMutation.mutateAsync(item.id)
+      if (activePageOwnerRef.current !== pageOwnerKey) return
       // Navigate only after the server confirms deletion; otherwise the drawer
       // and route remain available for retry when deletion fails.
       setShowDetailsModal(false)
@@ -219,14 +223,36 @@ export function ItemDetailPage({ detailLayout = 'split' }: ItemDetailPageProps) 
   if (!item || item.id !== itemId) return <ItemDetailSkeleton />
 
   const imdbId = resolvedImdbId ?? externalIds.find(e => e.source === 'imdb')?.externalId ?? null
-  const genres: string[] = (() => {
-    if (typeof details?.genres === 'string') {
-      try { return JSON.parse(details.genres) } catch { return [] }
-    }
-    return Array.isArray(details?.genres) ? details.genres : []
-  })()
   const seriesDetails = (details as SeriesDetailsData | null)
-  const repeatCount = item.rewatchCount ?? 0
+  const consumptionCount = item.consumptionCount
+  const enqueueCount = (action: { type: 'increment' } | { type: 'correct'; value: number; editorVersion: number }) => {
+    const ownerId = item.id
+    countState.pending++
+    const run = async () => {
+      try {
+        const current = countState.confirmed
+        if (action.type === 'increment' && current === null) throw new Error('Unknown count')
+        const next = action.type === 'increment' ? current! + 1 : action.value
+        const result = await updateMutation.mutateAsync({ id: ownerId, consumptionCount: next })
+        if (!result.item || result.item.consumptionCount == null) throw new Error('Missing confirmed count')
+        countState.confirmed = result.item.consumptionCount
+        if (activePageOwnerRef.current === pageOwnerKey) {
+          setItem(previous => previous?.id === ownerId ? { ...previous, consumptionCount: result.item!.consumptionCount } : previous)
+          if (action.type === 'correct' && countEditorVersionRef.current === action.editorVersion) { setCountEditing(false); setCountError(null) }
+        }
+      } catch {
+        if (activePageOwnerRef.current === pageOwnerKey) {
+          if (action.type === 'correct' && countEditorVersionRef.current === action.editorVersion) setCountError('Could not save total. Retry or cancel.')
+          else if (action.type === 'increment') toast.error('Could not update total')
+        }
+      } finally {
+        countState.pending--
+        if (!countState.owners && !countState.pending && countQueues.get(pageOwnerKey) === countState) countQueues.delete(pageOwnerKey)
+        if (action.type === 'correct' && activePageOwnerRef.current === pageOwnerKey && countEditorVersionRef.current === action.editorVersion) setCountSaving(false)
+      }
+    }
+    countState.queue = countState.queue.then(run, run)
+  }
 
   // Build the external metadata rows for the current category.
   // Each row is { label, value, href? }. Rendered as a uniform grid + plot card.
@@ -248,8 +274,8 @@ export function ItemDetailPage({ detailLayout = 'split' }: ItemDetailPageProps) 
         if (item.year) rows.push({ label: 'Year', value: String(item.year) })
         if (d.studio) rows.push({ label: 'Studio', value: String(d.studio) })
         if (d.animeType) rows.push({ label: 'Type', value: String(d.animeType) })
-        if (d.totalEpisodes != null) rows.push({ label: 'Episodes', value: String(d.totalEpisodes) })
-        if (d.sourceMaterial) rows.push({ label: 'Source Material', value: String(d.sourceMaterial) })
+        if (!isAnimeMovieFormat(d.animeType) && d.totalEpisodes != null) rows.push({ label: 'Episodes', value: String(d.totalEpisodes) })
+        if (d.sourceMaterial) rows.push({ label: 'Source material', value: String(d.sourceMaterial) })
         if (d.airingStatus) rows.push({ label: 'Airing', value: String(d.airingStatus) })
         if (d.startDate) rows.push({ label: 'Aired', value: d.endDate ? `${d.startDate} → ${d.endDate}` : `${d.startDate} →` })
         if (seriesDetails?.network) rows.push({ label: 'Network', value: String(seriesDetails.network) })
@@ -268,19 +294,27 @@ export function ItemDetailPage({ detailLayout = 'split' }: ItemDetailPageProps) 
         if (d.author) rows.push({ label: 'Author', value: String(d.author) })
         if (d.publishedYear) rows.push({ label: 'Published', value: String(d.publishedYear) })
         if (d.publisher) rows.push({ label: 'Publisher', value: String(d.publisher) })
-        if (d.totalPages != null) rows.push({ label: 'Pages', value: d.totalChapters ? `${d.totalPages} · ${d.totalChapters} chapters` : String(d.totalPages) })
+        if ((d.metadataTotalPages ?? d.totalPages) != null) rows.push({ label: 'Total pages', value: String(d.metadataTotalPages ?? d.totalPages) })
         if (d.isbn) rows.push({ label: 'ISBN', value: String(d.isbn) })
         if (d.edition) rows.push({ label: 'Edition', value: String(d.edition) })
         if (d.language) rows.push({ label: 'Language', value: String(d.language) })
         break
       case 'games':
-        if (d.platform) rows.push({ label: 'Platform', value: String(d.platform) })
-        if (d.playtime != null) rows.push({ label: 'Playtime', value: `${d.playtime}h` })
+        if (d.platform) rows.push({ label: 'Platform availability', value: String(d.platform) })
         break
     }
     return rows
   })()
-  const plotText = (details as Record<string, unknown>)?.plot
+  const plotValue = (details as Record<string, unknown>)?.plot
+  const animeIsMovie = isAnimeMovieFormat((details as Record<string, unknown>)?.animeType)
+  const detailsRecord = details as Record<string, unknown> | null
+  const plotText = effectiveCategory === 'movies'
+    ? (typeof plotValue === 'string' ? plotValue : null)
+    : effectiveCategory === 'series'
+      ? (typeof (seriesDetails?.description ?? plotValue) === 'string' ? String(seriesDetails?.description ?? plotValue) : null)
+      : effectiveCategory === 'books' || effectiveCategory === 'anime'
+        ? (typeof detailsRecord?.description === 'string' ? detailsRecord.description : null)
+        : null
 
   const castValue = (details as Record<string, unknown>)?.cast
   const cast: string[] = Array.isArray(castValue)
@@ -295,6 +329,29 @@ export function ItemDetailPage({ detailLayout = 'split' }: ItemDetailPageProps) 
   const providerHref = effectiveCategory === 'movies' && imdbId ? `https://www.imdb.com/title/${imdbId}/` : provider?.canonicalUrl ?? null
   const providerLabel = effectiveCategory === 'movies' && imdbId ? 'IMDb' : provider?.source === 'openlibrary' ? 'Open Library' : provider?.source === 'kitsu' ? 'Kitsu' : provider?.source === 'anilist' ? 'AniList (legacy)' : provider?.source === 'tvmaze' ? 'TVmaze' : provider?.source === 'steam' ? 'Steam' : provider?.source === 'rawg' ? 'RAWG' : provider?.source === 'imdb' || provider?.source === 'omdb' || provider?.source === 'cinemeta' ? 'IMDb' : null
 
+  const countControl = (
+      <div className="cmd-detail-history" aria-label="Total times">
+        <button type="button" className="cmd-detail-count-value" aria-label="Correct completion count" onClick={() => { countEditorVersionRef.current++; setCountDraft(consumptionCount == null ? '' : String(consumptionCount)); setCountError(null); setCountSaving(false); setCountEditing(true) }}>{consumptionCount == null ? 'Unknown total' : consumptionCount === 0 ? 'No completions logged' : `${effectiveCategory === 'games' ? 'Played' : effectiveCategory === 'books' ? 'Read' : 'Watched'} ${consumptionCount === 1 ? 'once' : consumptionCount === 2 ? 'twice' : `${consumptionCount} times`}`} <Pencil size={13} aria-hidden="true" /></button>
+        <button type="button" className={effectiveCategory === 'series' || (effectiveCategory === 'anime' && !animeIsMovie) ? 'cmd-detail-completion-log' : undefined} disabled={consumptionCount === null || consumptionCount === undefined} onClick={() => enqueueCount({ type: 'increment' })}><span>+</span> {effectiveCategory === 'games' ? 'Log play' : effectiveCategory === 'books' ? 'Log read' : effectiveCategory === 'series' || (effectiveCategory === 'anime' && !animeIsMovie) ? 'Log completion' : 'Log watch'}</button>
+        {countEditing && (
+          <form className="cmd-detail-count-editor" noValidate onSubmit={event => {
+            event.preventDefault()
+            const next = Number(countDraft)
+            if (!countDraft.trim() || !Number.isInteger(next) || next < 0 || !Number.isFinite(next)) { setCountError('Enter a whole number of zero or more.'); return }
+            setCountError(null)
+            setCountSaving(true)
+            enqueueCount({ type: 'correct', value: next, editorVersion: countEditorVersionRef.current })
+          }}>
+            <label className="sr-only" htmlFor="detail-count">Total times</label>
+            <input id="detail-count" type="number" min="0" step="1" value={countDraft} disabled={countSaving} onChange={event => { setCountDraft(event.target.value); setCountError(null) }} aria-invalid={Boolean(countError)} aria-describedby={countError ? 'detail-count-error' : undefined} />
+            <button type="submit" disabled={countSaving}>Save</button>
+            <button type="button" onClick={() => { countEditorVersionRef.current++; setCountEditing(false); setCountSaving(false); setCountError(null) }}>Cancel</button>
+            {countError && <span id="detail-count-error" role="alert">{countError}</span>}
+          </form>
+        )}
+      </div>
+  )
+
   // ── Content block (used in both layouts) ───────────────────────────────────
   const content = (
     <>
@@ -306,217 +363,43 @@ export function ItemDetailPage({ detailLayout = 'split' }: ItemDetailPageProps) 
           </Button>
         </div>
       )}
-      {/* Identity and contextual metadata */}
+      {/* Identity stays above the personal/reference split at every viewport. */}
+      <div className="cmd-detail-hero">
       <div className="cmd-detail-identity">
-        <h1 className="cmd-detail-title">{item.title}</h1>
-        {Boolean(item.year || genres.length > 0 || (details as Record<string, unknown>)?.year || (providerHref && providerLabel)) && (
-          <div className="cmd-detail-meta">
-            {item.year && <span>{item.year}</span>}
-            {genres.length > 0 && (
-              <span className="cmd-detail-genres">
-                {genres.slice(0, 2).map(genre => <span key={genre} className="cmd-detail-genre">{genre}</span>)}
-              </span>
-            )}
-            {(() => {
-              // Fallback: if item.year is null, try to show year from API metadata (anime seasonYear, etc.)
-              const detailsYear = (details as Record<string, unknown>)?.year as number | null | undefined
-              if (!item.year && detailsYear) {
-                return <span>{detailsYear}</span>
-              }
-              return null
-            })()}
-            {providerHref && providerLabel && <a className="cmd-detail-provider" href={providerHref} target="_blank" rel="noopener noreferrer">{providerLabel} <ArrowUpRight size={13} aria-hidden="true" /></a>}
-          </div>
-        )}
-      </div>
-
-      {/* Status and rating share one compact, responsive control row. */}
-      <div className="flex flex-wrap items-center gap-2">
-        <StatusPopover
-          value={item.status ?? ''}
-          onSelect={next => {
-            updateMutation.mutate(
-              { id: item.id, status: next as typeof item.status },
-              { onSuccess: data => { const updatedItem = data.item; if (updatedItem) setItem(updatedItem) } },
-            )
-          }}
-        />
-        <StarRating
-          value={item.rating ?? null}
-          onChange={v => {
-            setEditRating(v)
-            updateMutation.mutate(
-              { id: item.id, rating: v },
-              { onSuccess: data => { const updatedItem = data.item; if (updatedItem) { setItem(updatedItem); setEditRating(updatedItem.rating ?? null); toast.success('Rating saved') } else toast.error('Rating could not be saved') }, onError: () => toast.error('Rating could not be saved') },
-            )
-          }}
-          size="md"
-          showValue
-        />
-      </div>
-
-      {/* Personal tracking */}
-      <section className="cmd-detail-tracking">
-        <h2 className="cmd-detail-section-label">Tracking</h2>
-        <div className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
-        {effectiveCategory !== 'games' && (
-          <TriStateSelect
-            label={effectiveCategory === 'books' ? 'Reread?' : 'Rewatch?'}
-            value={item.revisit === 1 ? true : item.revisit === 0 ? false : null}
-            onChange={next => {
-              if (!item) return
-              // When starting a rewatch, reset episode/chapter progress to 1
-              const isStartingRewatch = next === true
-              if (isStartingRewatch && ['series', 'anime', 'books'].includes(effectiveCategory)) {
-                const resets: Record<string, () => void> = {
-                  series: () => progressUpdate.mutate({ itemId: item.id, category: 'series', season: 1, episode: 1 }),
-                  anime: () => progressUpdate.mutate({ itemId: item.id, category: 'anime', episode: 1 }),
-                  books: () => progressUpdate.mutate({ itemId: item.id, category: 'books', currentChapter: 1, currentPage: 0 }),
-                }
-                const reset = resets[effectiveCategory]
-                if (reset) {
-                  reset()
-                  // Update local details state so the guide reflects reset immediately
-                  setDetails(prev => prev ? {
-                    ...prev,
-                    ...(effectiveCategory === 'series' ? { season: 1, episode: 1 } : {}),
-                    ...(effectiveCategory === 'anime' ? { episode: 1 } : {}),
-                    ...(effectiveCategory === 'books' ? { currentChapter: 1, currentPage: 0 } : {}),
-                  } : prev)
-                }
-              }
-              setItem(prev => prev ? { ...prev, revisit: next === null ? null : (next ? 1 : 0) } : prev)
-              updateMutation.mutate({ id: item.id, revisit: next === null ? null : next }, { onError: () => { setItem(prev => prev ? { ...prev, revisit: item.revisit ?? null } : prev); toast.error('Could not update') } })
-            }}
-          />
-        )}
-        <button
-          type="button"
-          onClick={() => {
-            if (!item) return
-            const next = repeatCount + 1
-            setItem(prev => prev ? { ...prev, rewatchCount: next } : prev)
-            updateMutation.mutate({ id: item.id, rewatchCount: next }, { onError: () => { setItem(prev => prev ? { ...prev, rewatchCount: repeatCount } : prev); toast.error('Could not update') } })
-          }}
-          className="inline-flex items-center gap-1.5 rounded-md border border-foreground/20 bg-secondary/70 px-2.5 py-1 text-xs cursor-pointer hover:bg-secondary/80 transition-colors"
-          title={effectiveCategory === 'games' ? 'Tap to increment plays' : 'Tap to increment playcount'}
-        >
-          {effectiveCategory === 'games' ? (
-            <span className="tabular-nums font-semibold text-primary">Plays: {repeatCount}</span>
-          ) : (
-            <>
-              <span className="tabular-nums font-semibold text-primary">{repeatCount}</span>
-              <span className="text-muted-foreground">plays</span>
-            </>
-          )}
-        </button>
+        <div className="cmd-detail-cover-column">
+          <button ref={coverButtonRef} type="button" className="cmd-detail-cover" onClick={() => item.coverImage && !coverFailed && (setLightboxImage(item.coverImage), setLightboxOpen(true))} disabled={!item.coverImage || coverFailed} aria-label={item.coverImage && !coverFailed ? `View full-size cover for ${item.title}` : 'No cover artwork available'}>
+            {item.coverImage && !coverFailed ? <img className={coverLandscape ? 'is-landscape' : undefined} src={item.coverImage} alt="" onLoad={event => setCoverLandscape(event.currentTarget.naturalWidth > event.currentTarget.naturalHeight)} onError={() => setCoverFailed(true)} /> : <Film aria-hidden="true" />}
+            {item.coverImage && !coverFailed && <span className="cmd-detail-cover-enlarge-cue" aria-hidden="true"><Maximize2 size={15} /></span>}
+          </button>
         </div>
-        {effectiveCategory === 'books' && <BookProgressField itemId={item.id} details={details || {}} externalIds={externalIds} />}
-        {effectiveCategory === 'series' && <SeriesProgressField itemId={item.id} details={details || {}} externalIds={externalIds} />}
-        {effectiveCategory === 'anime' && <AnimeProgressField itemId={item.id} details={details || {}} externalIds={externalIds} />}
+        <div className="cmd-detail-identity-text">
+        <h1 className="cmd-detail-title">{item.title}</h1>
+          <div className="cmd-detail-meta">
+            {(item.year || (details as Record<string, unknown>)?.year) ? `${item.year || (details as Record<string, unknown>).year} · ` : ''}{getCategoryLabel(effectiveCategory)}
+          </div>
+        <div className="cmd-detail-hero-controls">
+          <StarRating className="cmd-detail-rating" value={item.rating ?? null} onChange={v => updateMutation.mutate({ id: item.id, rating: v }, { onSuccess: data => { if (data.item && activePageOwnerRef.current === pageOwnerKey) setItem(current => current?.id === item.id ? { ...current, rating: data.item!.rating } : current); else if (!data.item) toast.error('Rating could not be saved') }, onError: () => toast.error('Rating could not be saved') })} size="md" showValue />
+          <StatusPopover value={item.status ?? ''} onSelect={next => updateMutation.mutate({ id: item.id, status: next as typeof item.status }, { onSuccess: data => { if (data.item && activePageOwnerRef.current === pageOwnerKey) setItem(current => current?.id === item.id ? { ...current, status: data.item!.status } : current) } })} />
+        </div>
+        </div>
+      </div>
 
-      </section>
-
+      <details className="cmd-detail-reference"><summary>About</summary>
+      <div className="cmd-detail-about-content">
+      {providerHref && providerLabel && <a className="cmd-detail-provider" href={providerHref} target="_blank" rel="noopener noreferrer">{providerLabel} <ArrowUpRight size={13} aria-hidden="true" /></a>}
       {plotText && (
         <section className="space-y-2">
-          <h2 className="cmd-detail-section-label">Plot</h2>
-          <p className="max-w-3xl text-sm leading-relaxed text-foreground">{String(plotText)}</p>
-        </section>
-      )}
-
-      {effectiveCategory === 'anime' && typeof details?.description === 'string' && details.description.trim() && (
-        <section className="space-y-2" aria-label="Anime summary">
-          <h2 className="cmd-detail-section-label">Summary</h2>
-          <p className="max-w-3xl whitespace-pre-line text-sm leading-relaxed text-foreground">{details.description}</p>
+          <h3 className="cmd-detail-section-label">Synopsis</h3>
+          <div className={`cmd-detail-synopsis ${synopsisExpanded ? 'is-expanded' : ''}`}>
+            <p className="max-w-3xl whitespace-pre-line text-sm leading-relaxed text-foreground">{String(plotText)}</p>
+          </div>
+          {String(plotText).length > 280 && <button type="button" className="cmd-detail-disclosure" aria-expanded={synopsisExpanded} onClick={() => setSynopsisExpanded(value => !value)}>{synopsisExpanded ? 'Show less' : 'Read more'}</button>}
         </section>
       )}
       {effectiveCategory === 'games' && <GameSummary details={details} />}
-
-
-      {/* Inline notes */}
-      <section className="mt-1">
-        {/* Section header and editing controls */}
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-widest text-muted-foreground">
-            Personal note
-          </div>
-        </div>
-
-        {/* Notes content */}
-        <div className="pt-2">
-          {editing ? (
-            <div className="space-y-2">
-              <RichTextToolbar textareaRef={notesTextareaRef} value={editNotes} onChange={v => { setEditNotes(v); setSaveError(null) }} />
-              <textarea
-                ref={notesTextareaRef}
-                value={editNotes}
-                onChange={e => { setEditNotes(e.target.value); setSaveError(null) }}
-                rows={5}
-                placeholder="Your thoughts..."
-                className="min-h-[120px] w-full resize-y rounded-md border border-input bg-transparent px-3 py-2.5 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-              />
-              <div className="flex items-center justify-between gap-3">
-                {saveError && <p className="text-destructive text-sm">{saveError}</p>}
-                <div className="ml-auto flex shrink-0 items-center gap-2">
-                  <button type="button" onClick={() => { setEditing(false); setEditNotes(item.notes || ''); setSaveError(null) }} className="rounded-md px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground">Cancel</button>
-                  <button type="button" onClick={handleSave} className="flex items-center gap-1 rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:opacity-90 transition-opacity">Save</button>
-                </div>
-              </div>
-            </div>
-          ) : item.notes ? (
-            <div
-              className="cmd-detail-notes-surface"
-              role="button"
-              aria-label={`Edit my notes for ${item.title}`}
-              tabIndex={0}
-              onClick={beginNotesEdit}
-              onKeyDown={event => {
-                if (event.key === 'Enter' || event.key === ' ') {
-                  event.preventDefault()
-                  beginNotesEdit()
-                }
-              }}
-            >
-              <div className="prose prose-invert prose-sm max-w-none text-foreground">
-                <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                  {item.notes}
-                </ReactMarkdown>
-              </div>
-            </div>
-          ) : (
-            <div
-              className="cmd-detail-notes-surface cmd-detail-notes-surface-empty"
-              role="button"
-              aria-label={`Add notes for ${item.title}`}
-              tabIndex={0}
-              onClick={beginNotesEdit}
-              onKeyDown={event => {
-                if (event.key === 'Enter' || event.key === ' ') {
-                  event.preventDefault()
-                  beginNotesEdit()
-                }
-              }}
-            >
-              <span className="text-sm text-muted-foreground">No notes yet</span>
-              <span className="mt-1 text-xs text-muted-foreground/60">Click to add your thoughts</span>
-            </div>
-          )}
-        </div>
-      </section>
-
-      {/* Existing activity remains available after the specified composition. */}
-      <section className="border-t border-border/60 pt-4">
-        <div className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground">
-          Timeline
-        </div>
-        <div className="max-h-[320px] overflow-y-auto pt-2">
-          <ActivityTimeline itemId={item.id} />
-        </div>
-      </section>
-
       {(externalMetaRows.length > 0 || cast.length > 0) && (
         <details className="cmd-detail-subordinate">
-          <summary>Facts and cast</summary>
+          <summary>{effectiveCategory === 'books' ? 'Book facts' : effectiveCategory === 'games' ? 'Game facts' : 'Facts & cast'}</summary>
           <div className="space-y-4 pt-4">
             {externalMetaRows.length > 0 && (
               <dl className="grid grid-cols-[118px_1fr] gap-x-[18px] gap-y-[6px]">
@@ -548,7 +431,31 @@ export function ItemDetailPage({ detailLayout = 'split' }: ItemDetailPageProps) 
           </div>
         </details>
       )}
-
+      </div></details>
+      </div>
+      <section className="cmd-detail-personal" aria-label="Personal tracking">
+        <div className="cmd-detail-tracking">
+          {effectiveCategory === 'games' && <GameTrackingField itemId={item.id} details={gameTrackingView(details)} />}
+          {effectiveCategory === 'series' && <SeriesProgressField itemId={item.id} details={details || {}} externalIds={externalIds} countControl={countControl} />}
+          {effectiveCategory === 'books' && <BookProgressField itemId={item.id} details={details || {}} externalIds={externalIds} />}
+          {effectiveCategory === 'anime' && !animeIsMovie && <AnimeProgressField itemId={item.id} details={details || {}} externalIds={externalIds} countControl={countControl} />}
+        </div>
+        {(effectiveCategory !== 'series' && (effectiveCategory !== 'anime' || animeIsMovie)) && countControl}
+        <DetailNotes key={pageOwnerKey} ownerKey={pageOwnerKey} itemId={item.id} value={item.notes} valueUpdatedAt={item.updatedAt} onSaved={notes => {
+          if (activePageOwnerRef.current === pageOwnerKey) setItem(current => current?.id === item.id ? { ...current, notes } : current)
+        }} />
+        <label className="cmd-detail-revisit">{effectiveCategory === 'books' ? 'Would read again?' : effectiveCategory === 'games' ? 'Would play again?' : 'Would watch again?'}
+          <select value={item.revisit === 1 ? 'yes' : item.revisit === 0 ? 'no' : 'unknown'} onChange={event => {
+            const next = event.target.value === 'unknown' ? null : event.target.value === 'yes'
+            setItem(prev => prev ? { ...prev, revisit: next === null ? null : (next ? 1 : 0) } : prev)
+            updateMutation.mutate({ id: item.id, revisit: next === null ? null : next }, { onError: () => { setItem(prev => prev ? { ...prev, revisit: item.revisit ?? null } : prev); toast.error('Could not update') } })
+          }}><option value="yes">Yes</option><option value="no">No</option><option value="unknown">Undecided</option></select>
+        </label>
+      </section>
+      {/* Activity follows the personal and reference columns. */}
+      <section className="cmd-detail-activity">
+        <div className="cmd-detail-activity-scroll max-h-[320px] overflow-y-auto pt-2"><ActivityTimeline itemId={item.id} suppressAnimeProgress={effectiveCategory === 'anime' && animeIsMovie} /></div>
+      </section>
     </>
   )
 
@@ -567,10 +474,6 @@ export function ItemDetailPage({ detailLayout = 'split' }: ItemDetailPageProps) 
           <span className="hidden sm:inline">Back to gallery</span>
           <span className="sm:hidden">Back</span>
         </button>
-        <span className="cmd-detail-crumb-separator" aria-hidden="true">/</span>
-        <span className="cmd-detail-crumb-category">{getCategoryLabel(effectiveCategory)}</span>
-        <span className="cmd-detail-crumb-separator" aria-hidden="true">/</span>
-        <span className="cmd-detail-crumb-current">{item.title}</span>
         <button
           type="button"
           onClick={() => setShowDetailsModal(true)}
@@ -579,68 +482,7 @@ export function ItemDetailPage({ detailLayout = 'split' }: ItemDetailPageProps) 
           Edit details
         </button>
         </header>
-      {detailLayout === 'split' ? (
-        <div className="flex flex-col gap-5 p-5 min-h-full">
-          {/* Cover — always shown on mobile full-screen detail */}
-          {item.coverImage ? (
-            <div className="w-full aspect-[2/3] max-w-[200px] mx-auto overflow-hidden rounded-xl border border-border/70 bg-card/40 shadow-sm md:hidden">
-              <img
-                src={item.coverImage}
-                alt={item.title}
-                className={`w-full h-full ${effectiveCategory === 'games' ? 'object-contain bg-secondary' : 'object-cover'} cursor-pointer`}
-                onError={e => { (e.target as HTMLImageElement).style.display = 'none' }}
-                onClick={() => { setLightboxImage(item.coverImage); setLightboxOpen(true) }}
-              />
-            </div>
-          ) : (
-            <div className="w-full max-w-[200px] mx-auto aspect-[2/3] flex flex-col items-center justify-center gap-2 rounded-xl border border-border/70 bg-gradient-to-br from-muted to-muted/60 p-4 text-center md:hidden">
-              <Film className="h-10 w-10 text-muted-foreground/50" />
-              <p className="text-[10px] text-muted-foreground font-medium uppercase tracking-widest">No Cover</p>
-            </div>
-          )}
-          <button
-            type="button"
-            onClick={() => setShowArtPicker(true)}
-            className="text-xs text-muted-foreground hover:text-foreground underline-offset-4 hover:underline mx-auto md:hidden"
-          >
-            Change cover
-          </button>
-          <div className="space-y-5">{content}</div>
-        </div>
-      ) : (
-        <div className="cmd-detail-composition">
-          <aside className="w-full shrink-0 md:w-[280px]">
-            {item.coverImage ? (
-              <button
-                type="button"
-                className="block w-full cursor-zoom-in rounded-md"
-                onClick={() => { setLightboxImage(item.coverImage); setLightboxOpen(true) }}
-                aria-label={`View full-size cover for ${item.title}`}
-              >
-                <img
-                  src={item.coverImage}
-                  alt={item.title}
-                  className={`w-full aspect-[2/3] rounded-md ${effectiveCategory === 'games' ? 'object-contain bg-secondary' : 'object-cover'} shadow-lg`}
-                  onError={e => { (e.target as HTMLImageElement).style.display = 'none' }}
-                />
-              </button>
-            ) : (
-              <div className="aspect-[2/3] flex flex-col items-center justify-center gap-2 rounded-md bg-secondary p-4 text-center">
-                <Film className="h-10 w-10 text-muted-foreground/50" />
-                <p className="text-[10px] text-muted-foreground font-medium uppercase tracking-widest">No Cover</p>
-              </div>
-            )}
-            <button
-              type="button"
-              onClick={() => setShowArtPicker(true)}
-              className="mt-2 flex w-full items-center justify-center px-3 py-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
-            >
-              Change cover
-            </button>
-          </aside>
-          <div className="min-w-0 max-w-[680px] space-y-5">{content}</div>
-        </div>
-      )}
+      <div className="cmd-detail-b-layout">{content}</div>
       </div>
 
       <ArtLightbox
@@ -648,6 +490,7 @@ export function ItemDetailPage({ detailLayout = 'split' }: ItemDetailPageProps) 
         alt={item.title}
         open={lightboxOpen}
         onClose={() => setLightboxOpen(false)}
+        returnFocusRef={coverButtonRef}
       />
 
       <ArtPicker
@@ -657,6 +500,7 @@ export function ItemDetailPage({ detailLayout = 'split' }: ItemDetailPageProps) 
         onOpenChange={setShowArtPicker}
         onSave={newCover => {
           if (newCover !== undefined) {
+            setCoverFailed(false)
             setItem(prev => prev ? { ...prev, coverImage: newCover } : prev)
           }
         }}
@@ -666,6 +510,7 @@ export function ItemDetailPage({ detailLayout = 'split' }: ItemDetailPageProps) 
         <AddDetailsModal
           itemId={item.id}
           itemTitle={item.title}
+          itemYear={item.year}
           category={item.category}
           existingDetails={details || {}}
           itemTags={itemTags}
@@ -674,12 +519,12 @@ export function ItemDetailPage({ detailLayout = 'split' }: ItemDetailPageProps) 
             setShowDetailsModal(false)
             setShowArtPicker(true)
           }}
-          onClose={() => setShowDetailsModal(false)}
+          onClose={() => { if (activePageOwnerRef.current === pageOwnerKey) setShowDetailsModal(false) }}
           onSave={newDetails => {
             handleDetailsSave(newDetails)
           }}
           onItemSave={updated => {
-            setItem(prev => prev ? { ...prev, title: updated.title, tags: JSON.stringify(updated.tags) } : prev)
+            setItem(prev => prev ? { ...prev, title: updated.title, tags: JSON.stringify(updated.tags), ...(updated.year !== undefined ? { year: updated.year } : {}) } : prev)
             setItemTags(updated.tags)
           }}
           onDelete={handleDelete}

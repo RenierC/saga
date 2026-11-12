@@ -21,8 +21,11 @@ import {
   animeProgress,
   itemSubmissions,
   itemCovers,
+  trackingState,
+  trackingActions,
 } from '../../db/schema'
 import { nanoid } from 'nanoid'
+import { summarizeTrackingCompletions } from './trackingActionSummary'
 import { eq, like, desc, and, inArray } from 'drizzle-orm'
 import type { Item, Category, GalleryItem } from '@saga/shared/types/domain'
 import type {
@@ -51,6 +54,8 @@ export class IdempotencyConflictError extends Error {
 export class IdempotentItemDeletedError extends Error {
   constructor() { super('Original item for this submission no longer exists') }
 }
+export class LegacyProgressConflictError extends Error { constructor() { super('Scalar progress cannot be edited after episodic tracking starts') } }
+export class CompletionBaselineConflictError extends Error { constructor() { super('Completion total cannot be lower than explicit completion logs') } }
 
 function canonicalJson(value: unknown): string {
   const sortKeys = (input: unknown): unknown => {
@@ -273,13 +278,14 @@ export class ItemRepository {
     if (data.tags !== undefined) updates.tags = JSON.stringify(data.tags)
     if (data.coverImage !== undefined) updates.coverImage = data.coverImage
     if (data.year !== undefined) updates.year = data.year
-    if (data.rewatchCount !== undefined) updates.rewatchCount = data.rewatchCount
+    if (data.consumptionCount !== undefined) updates.consumptionCount = data.consumptionCount
     if (data.revisit !== undefined) updates.revisit = data.revisit
 
     const coverUrl = localCover ? localCoverUrl(id, localCover.digest, libraryMode) : data.coverImage
     if (coverUrl !== undefined || localCover !== undefined) {
       updates.coverImage = coverUrl ?? null
       db.transaction((tx) => {
+        this.applyItemCountCorrection(tx, id, data.consumptionCount)
         tx.update(items).set(updates).where(eq(items.id, id)).run()
         if (localCover) {
           tx.insert(itemCovers).values({ itemId: id, mimeType: localCover.mimeType, digest: localCover.digest, bytes: localCover.bytes, updatedAt: now })
@@ -287,6 +293,11 @@ export class ItemRepository {
         } else {
           tx.delete(itemCovers).where(eq(itemCovers.itemId, id)).run()
         }
+      }, { behavior: 'immediate' })
+    } else if (data.consumptionCount !== undefined) {
+      db.transaction(tx => {
+        this.applyItemCountCorrection(tx, id, data.consumptionCount)
+        tx.update(items).set(updates).where(eq(items.id, id)).run()
       }, { behavior: 'immediate' })
     } else {
       await db.update(items).set(updates).where(eq(items.id, id))
@@ -454,7 +465,7 @@ export class ItemRepository {
       case 'books': {
         const base = await db.select().from(bookDetails).where(eq(bookDetails.itemId, itemId)).get()
         const progress = await db.select().from(bookProgress).where(eq(bookProgress.itemId, itemId)).get()
-        return { ...(base || {}), ...(progress || {}) }
+        return { ...(base || {}), ...(progress || {}), metadataTotalPages: base?.totalPages ?? null }
       }
       case 'series': {
         const base = await db.select().from(seriesDetails).where(eq(seriesDetails.itemId, itemId)).get()
@@ -497,8 +508,7 @@ export class ItemRepository {
         await db.insert(animeDetails).values({ id, itemId, ...details } as typeof animeDetails.$inferInsert)
         break
       case 'games':
-        await db.delete(gameDetails).where(eq(gameDetails.itemId, itemId))
-        await db.insert(gameDetails).values({ id, itemId, ...details } as typeof gameDetails.$inferInsert)
+        await this.patchDetail('games', itemId, details)
         break
     }
   }
@@ -576,6 +586,10 @@ export class ItemRepository {
    */
   async getAnimeDetail(itemId: string): Promise<AnimeDetail | undefined> {
     return this.getDetail('anime', itemId) as Promise<AnimeDetail | undefined>
+  }
+
+  async patchGameTracking(itemId: string, data: { playtime?: number | null; playedOn?: string | null }) {
+    return this.patchDetail('games', itemId, data)
   }
 
   /**
@@ -678,33 +692,39 @@ export class ItemRepository {
     itemId: string,
     data: Record<string, unknown>,
   ): Promise<SeriesProgress | BookProgress | AnimeProgress | undefined> {
+    if (category === 'series' || category === 'anime') {
+      db.transaction(tx => {
+        const tracked = tx.select({ itemId: trackingState.itemId }).from(trackingState).where(eq(trackingState.itemId, itemId)).get()
+        if (tracked) throw new LegacyProgressConflictError()
+        if (category === 'series') {
+          const existing = tx.select().from(seriesProgress).where(eq(seriesProgress.itemId, itemId)).get()
+          if (existing) tx.update(seriesProgress).set(data).where(eq(seriesProgress.itemId, itemId)).run()
+          else tx.insert(seriesProgress).values({ id: nanoid(), itemId, ...data } as typeof seriesProgress.$inferInsert).run()
+        } else {
+          const existing = tx.select().from(animeProgress).where(eq(animeProgress.itemId, itemId)).get()
+          if (existing) tx.update(animeProgress).set(data).where(eq(animeProgress.itemId, itemId)).run()
+          else tx.insert(animeProgress).values({ id: nanoid(), itemId, ...data } as typeof animeProgress.$inferInsert).run()
+        }
+      }, { behavior: 'immediate' })
+      return this.getProgress(category, itemId)
+    }
     const existing = await this.getProgress(category, itemId)
     if (existing) {
-      switch (category) {
-        case 'series':
-          await db.update(seriesProgress).set(data).where(eq(seriesProgress.itemId, itemId))
-          break
-        case 'book':
-          await db.update(bookProgress).set(data).where(eq(bookProgress.itemId, itemId))
-          break
-        case 'anime':
-          await db.update(animeProgress).set(data).where(eq(animeProgress.itemId, itemId))
-          break
-      }
+      await db.update(bookProgress).set(data).where(eq(bookProgress.itemId, itemId))
     } else {
-      switch (category) {
-        case 'series':
-          await db.insert(seriesProgress).values({ id: nanoid(), itemId, ...data } as typeof seriesProgress.$inferInsert)
-          break
-        case 'book':
-          await db.insert(bookProgress).values({ id: nanoid(), itemId, ...data } as typeof bookProgress.$inferInsert)
-          break
-        case 'anime':
-          await db.insert(animeProgress).values({ id: nanoid(), itemId, ...data } as typeof animeProgress.$inferInsert)
-          break
-      }
+      await db.insert(bookProgress).values({ id: nanoid(), itemId, ...data } as typeof bookProgress.$inferInsert)
     }
     return this.getProgress(category, itemId)
+  }
+
+  private applyItemCountCorrection(tx: Parameters<Parameters<typeof db.transaction>[0]>[0], id: string, requested?: number) {
+    if (requested === undefined) return
+    const state = tx.select().from(trackingState).where(eq(trackingState.itemId, id)).get()
+    if (!state) return
+    const actions = tx.select().from(trackingActions).where(eq(trackingActions.itemId, id)).all()
+    const explicit = summarizeTrackingCompletions(actions).count
+    if (requested < explicit) throw new CompletionBaselineConflictError()
+    tx.update(trackingState).set({ completionBaseline: requested - explicit }).where(eq(trackingState.itemId, id)).run()
   }
 
   // ─── External IDs ─────────────────────────────────────────────────────────

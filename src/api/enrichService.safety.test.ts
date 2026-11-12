@@ -95,13 +95,44 @@ describe('real EnrichService safety regressions', () => {
     const service = new EnrichService({ tvMazeFetch: async input => {
       const url = String(input)
       requested.push(url)
-      return url.endsWith('/episodes')
-        ? Response.json([{ season: 1 }, { season: 1 }, { season: 2 }])
-        : Response.json({ premiered: '1998-04-01', image: { original: 'https://images.invalid/fixture.jpg' } })
+      return Response.json({ premiered: '1998-04-01', image: { original: 'https://images.invalid/fixture.jpg' }, network: { name: 'Fixture Network' }, status: 'Ended' })
     } })
     expect(await service.enrichItem(created.id)).toMatchObject({ enriched: true, category: 'series' })
-    expect(requested).toEqual(['https://api.tvmaze.com/shows/90003', 'https://api.tvmaze.com/shows/90003/episodes'])
-    expect(await itemRepository.getDetail('series', created.id)).toMatchObject({ totalSeasons: 2, totalEpisodes: 3 })
+    expect(requested).toEqual(['https://api.tvmaze.com/shows/90003'])
+    const enriched = await itemRepository.getSeriesDetail(created.id)
+    expect(enriched).toMatchObject({ network: 'Fixture Network', showStatus: 'Ended' })
+    expect(enriched?.totalSeasons).toBeNull()
+    expect(enriched?.totalEpisodes).toBeNull()
+  })
+
+  test('TVMaze repairs a missing synopsis on a complete-looking selected show, and retries failure', async () => {
+    const created = await item('series', `Synopsis fixture ${++sequence}`, { source: 'tvmaze', externalId: '90123', canonicalUrl: null })
+    await itemRepository.patchDetail('series', created.id, { network: 'Kept', showStatus: 'Ended' })
+    let calls = 0
+    const service = new EnrichService({ tvMazeFetch: async input => {
+      expect(String(input)).toBe('https://api.tvmaze.com/shows/90123')
+      if (++calls === 1) throw new Error('offline')
+      return Response.json({ summary: '<p>Fictional <b>voyage</b> &amp; return.</p>', network: { name: 'Other' }, status: 'Ended' })
+    } })
+    expect(await service.enrichItem(created.id)).toMatchObject({ error: 'Enrich failed' })
+    expect(await service.enrichItem(created.id)).toMatchObject({ enriched: true })
+    expect((await itemRepository.findById(created.id))?.details).toMatchObject({ description: 'Fictional voyage & return.', network: 'Kept' })
+    expect((await itemRepository.findById(created.id))?.item.notes).toBe('my notes')
+    expect(await service.enrichItem(created.id)).toMatchObject({ skipped: true })
+    expect(calls).toBe(2)
+  })
+
+  test('TVMaze preserves a curated synopsis and handles an unavailable summary', async () => {
+    const curated = await item('series', `Curated series ${++sequence}`, { source: 'tvmaze', externalId: '90124', canonicalUrl: null })
+    await itemRepository.patchDetail('series', curated.id, { description: 'Curated text' })
+    const service = new EnrichService({ tvMazeFetch: async () => Response.json({ summary: '<p>Provider text</p>', network: { name: 'Network' }, status: 'Ended' }) })
+    await service.enrichItem(curated.id)
+    expect((await itemRepository.getSeriesDetail(curated.id))?.description).toBe('Curated text')
+    const empty = await item('series', `Empty synopsis ${++sequence}`, { source: 'tvmaze', externalId: '90125', canonicalUrl: null })
+    await itemRepository.patchDetail('series', empty.id, { network: 'Network', showStatus: 'Ended' })
+    const noSummary = new EnrichService({ tvMazeFetch: async () => Response.json({ summary: null, network: { name: 'Network' }, status: 'Ended' }) })
+    expect(await noSummary.enrichItem(empty.id)).toMatchObject({ skipped: true, reason: 'description_unavailable' })
+    expect((await itemRepository.getSeriesDetail(empty.id))?.description).toBeNull()
   })
 
   test('manual/providerless item skips without searching or binding an identity', async () => {
@@ -220,7 +251,7 @@ describe('real EnrichService safety regressions', () => {
     const appId = '1145360'
     const canonicalUrl = `https://store.steampowered.com/app/${appId}`
     const created = await item('games', `Chosen Hades ${++sequence}`, { source: 'steam', externalId: appId, canonicalUrl }, { year: 2001, coverImage: 'custom-cover' })
-    await itemRepository.patchDetail('games', created.id, { platform: 'existing platform', playtime: 0, completionStatus: 'completed', achievementsUrl: '' })
+    await itemRepository.patchDetail('games', created.id, { platform: 'existing platform', playtime: 42.5, playedOn: 'Fixture Deck', completionStatus: 'completed', achievementsUrl: '' })
     let requestedId = ''
     const service = new EnrichService({ steamStoreService: {
       fetchGameById: async id => {
@@ -231,7 +262,7 @@ describe('real EnrichService safety regressions', () => {
     expect(await itemRepository.findExternalIdsByItemId(created.id)).toMatchObject([{ source: 'steam', externalId: appId, canonicalUrl }])
     expect(await service.enrichItem(created.id)).toMatchObject({ enriched: true, category: 'games', details: { description: 'Provider summary' } })
     expect(requestedId).toBe(appId)
-    expect(await itemRepository.getDetail('games', created.id)).toMatchObject({ description: 'Provider summary', platform: 'existing platform', playtime: 0, completionStatus: 'completed', achievementsUrl: '' })
+    expect(await itemRepository.getDetail('games', created.id)).toMatchObject({ description: 'Provider summary', platform: 'existing platform', playtime: 42.5, playedOn: 'Fixture Deck', completionStatus: 'completed', achievementsUrl: '' })
     expect(await itemRepository.findItemOnly(created.id)).toMatchObject({ id: created.id, title: created.title, year: 2001, coverImage: 'custom-cover', notes: 'my notes', status: 'in_progress', rating: 4 })
     expect(await itemRepository.findExternalIdsByItemId(created.id)).toMatchObject([{ source: 'steam', externalId: appId, canonicalUrl }])
     expect(await service.enrichItem(created.id)).toEqual({ skipped: true, reason: 'already_enriched' })
@@ -242,7 +273,7 @@ describe('real EnrichService safety regressions', () => {
     const header = 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/504230/header.jpg'
     const portrait = 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/504230/library_600x900.jpg'
     const created = await item('games', `Celeste selected portrait ${++sequence}`, { source: 'steam', externalId: appId, canonicalUrl: `https://store.steampowered.com/app/${appId}` }, { coverImage: header })
-    await itemRepository.patchDetail('games', created.id, { platform: 'windows', description: 'Curated description', descriptionChecked: true, playtime: 0, completionStatus: 'completed' })
+    await itemRepository.patchDetail('games', created.id, { platform: 'windows', description: 'Curated description', descriptionChecked: true, playtime: 42.5, playedOn: 'Fixture Deck', completionStatus: 'completed' })
     let detailsCalls = 0, portraitCalls = 0
     const service = new EnrichService({ steamStoreService: {
       fetchGameById: async () => { detailsCalls++; return { type: 'game', steam_appid: Number(appId), name: 'Celeste', header_image: `${header}?t=123`, short_description: 'Provider summary', platforms: { windows: true } } },
@@ -250,7 +281,7 @@ describe('real EnrichService safety regressions', () => {
     } })
     expect(await service.enrichItem(created.id)).toMatchObject({ enriched: true })
     expect(await itemRepository.findItemOnly(created.id)).toMatchObject({ coverImage: portrait, year: 2001, notes: 'my notes', status: 'in_progress' })
-    expect(await itemRepository.getDetail('games', created.id)).toMatchObject({ platform: 'windows', description: 'Curated description', descriptionChecked: true, playtime: 0, completionStatus: 'completed' })
+    expect(await itemRepository.getDetail('games', created.id)).toMatchObject({ platform: 'windows', description: 'Curated description', descriptionChecked: true, playtime: 42.5, playedOn: 'Fixture Deck', completionStatus: 'completed' })
     expect([detailsCalls, portraitCalls]).toEqual([1, 1])
   })
 

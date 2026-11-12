@@ -23,7 +23,10 @@ import type {
   SeriesProgressRoute,
   BookProgressRoute,
   AnimeProgressRoute,
+  GameTrackingRoute,
+  TrackingRoute,
   TvMazeEpisodesRoute,
+  TvMazeSeasonsRoute,
   TvMazeSearchRoute,
   TvMazeSearchEpisodesRoute,
   SteamLookupRoute,
@@ -46,6 +49,8 @@ function createRpcClients(clientBase: string) {
   const seriesProgressClient = hc<SeriesProgressRoute>(clientBase)
   const bookProgressClient = hc<BookProgressRoute>(clientBase)
   const animeProgressClient = hc<AnimeProgressRoute>(clientBase)
+  const gameTrackingClient = hc<GameTrackingRoute>(clientBase)
+  const trackingClient = hc<TrackingRoute>(clientBase)
   const movieDetailsClient = hc<MovieDetailsRoute>(clientBase)
   const bookDetailsClient = hc<BookDetailsRoute>(clientBase)
   const seriesDetailsClient = hc<SeriesDetailsRoute>(clientBase)
@@ -54,6 +59,7 @@ function createRpcClients(clientBase: string) {
   const patchAnimeDetailsClient = hc<PatchAnimeDetailsRoute>(clientBase)
 
   const tvMazeEpisodesClient = hc<TvMazeEpisodesRoute>(clientBase)
+  const tvMazeSeasonsClient = hc<TvMazeSeasonsRoute>(clientBase)
   const tvMazeSearchClient = hc<TvMazeSearchRoute>(clientBase)
   const tvMazeSearchEpisodesClient = hc<TvMazeSearchEpisodesRoute>(clientBase)
   const steamLookupClient = hc<SteamLookupRoute>(clientBase)
@@ -70,6 +76,8 @@ function createRpcClients(clientBase: string) {
   const seriesProgressEndpoint = seriesProgressClient.items[':id']['series-progress']
   const bookProgressEndpoint = bookProgressClient.items[':id']['book-progress']
   const animeProgressEndpoint = animeProgressClient.items[':id']['anime-progress']
+  const gameTrackingEndpoint = gameTrackingClient.items[':id']['game-tracking']
+  const trackingEndpoint = trackingClient.items[':id'].tracking
   const movieDetailsEndpoint = movieDetailsClient.items[':id']['movie-details']
   const bookDetailsEndpoint = bookDetailsClient.items[':id']['book-details']
   const seriesDetailsEndpoint = seriesDetailsClient.items[':id']['series-details']
@@ -80,9 +88,9 @@ function createRpcClients(clientBase: string) {
   return {
     listClient, getItemEndpoint, createClient, updateItemEndpoint, deleteItemEndpoint,
     tagsClient, addExternalIdEndpoint, getExternalIdsEndpoint, coverAlternatesEndpoint,
-    enrichEndpoint, seriesProgressEndpoint, bookProgressEndpoint, animeProgressEndpoint,
+    enrichEndpoint, seriesProgressEndpoint, bookProgressEndpoint, animeProgressEndpoint, gameTrackingEndpoint, trackingEndpoint,
     movieDetailsEndpoint, bookDetailsEndpoint, seriesDetailsEndpoint, animeDetailsEndpoint, gameDetailsEndpoint,
-    patchAnimeDetailsEndpoint, tvMazeEpisodesClient, tvMazeSearchClient,
+    patchAnimeDetailsEndpoint, tvMazeEpisodesClient, tvMazeSeasonsClient, tvMazeSearchClient,
     tvMazeSearchEpisodesClient, steamLookupClient, searchClient, resolveClient,
   }
 }
@@ -90,7 +98,8 @@ function createRpcClients(clientBase: string) {
 const {
   listClient, getItemEndpoint, createClient, updateItemEndpoint, deleteItemEndpoint,
   tagsClient, addExternalIdEndpoint, getExternalIdsEndpoint, coverAlternatesEndpoint,
-  enrichEndpoint, seriesProgressEndpoint, bookProgressEndpoint, animeProgressEndpoint,
+  enrichEndpoint, seriesProgressEndpoint, bookProgressEndpoint, animeProgressEndpoint, gameTrackingEndpoint,
+  trackingEndpoint,
   movieDetailsEndpoint, bookDetailsEndpoint, seriesDetailsEndpoint, animeDetailsEndpoint, gameDetailsEndpoint,
   patchAnimeDetailsEndpoint, searchClient, resolveClient,
 } = createRpcClients('http://saga-types.invalid/api')
@@ -107,6 +116,7 @@ type EnrichRequest = InferRequestType<typeof enrichEndpoint.$post>
 type SeriesProgressReq = InferRequestType<typeof seriesProgressEndpoint.$post>
 type BookProgressReq = InferRequestType<typeof bookProgressEndpoint.$post>
 type AnimeProgressReq = InferRequestType<typeof animeProgressEndpoint.$post>
+export type TrackingCommandRequest = InferRequestType<typeof trackingEndpoint.$post>['json']
 
 export type Item = InferResponseType<typeof listClient.items.$get, 200>['items'][number]
 export type ItemDetailResponse = InferResponseType<typeof getItemEndpoint.$get, 200>
@@ -129,6 +139,11 @@ export type AnimeProgressRequest = AnimeProgressReq['json']
 export type SeriesProgressResponse = InferResponseType<typeof seriesProgressEndpoint.$post, 200>
 export type BookProgressResponse = InferResponseType<typeof bookProgressEndpoint.$post, 200>
 export type AnimeProgressResponse = InferResponseType<typeof animeProgressEndpoint.$post, 200>
+export type TrackingResponse = InferResponseType<typeof trackingEndpoint.$get, 200>
+export type TrackingMutationResponse = InferResponseType<typeof trackingEndpoint.$post, 200>
+type GameTrackingReq = InferRequestType<typeof gameTrackingEndpoint.$patch>
+export type GameTrackingRequest = GameTrackingReq['json']
+export type GameTrackingResponse = InferResponseType<typeof gameTrackingEndpoint.$patch, 200>
 
 type MovieDetailsReq = InferRequestType<typeof movieDetailsEndpoint.$post>
 type BookDetailsReq = InferRequestType<typeof bookDetailsEndpoint.$post>
@@ -165,8 +180,9 @@ function createApiWithBase(apiBase: string) {
     listClient, getItemEndpoint, createClient, updateItemEndpoint, deleteItemEndpoint,
     tagsClient, addExternalIdEndpoint, getExternalIdsEndpoint, coverAlternatesEndpoint,
     enrichEndpoint, seriesProgressEndpoint, bookProgressEndpoint, animeProgressEndpoint,
+    gameTrackingEndpoint, trackingEndpoint,
     movieDetailsEndpoint, bookDetailsEndpoint, seriesDetailsEndpoint, animeDetailsEndpoint, gameDetailsEndpoint,
-    patchAnimeDetailsEndpoint, tvMazeEpisodesClient, tvMazeSearchClient,
+    patchAnimeDetailsEndpoint, tvMazeEpisodesClient, tvMazeSeasonsClient, tvMazeSearchClient,
     tvMazeSearchEpisodesClient, steamLookupClient, searchClient, resolveClient,
   } = createRpcClients(`${window.location.origin}${apiBase}`)
 
@@ -264,6 +280,30 @@ async function updateAnimeProgress(
   return response.json()
 }
 
+async function updateGameTracking(id: string, input: GameTrackingRequest) {
+  const response = await gameTrackingEndpoint.$patch({ param: { id }, json: input })
+  if (response.status !== 200) throw unexpectedStatus(response.status)
+  return response.json()
+}
+
+async function getTracking(id: string): Promise<TrackingResponse> {
+  const response = await trackingEndpoint.$get({ param: { id } })
+  if (response.status !== 200) throw unexpectedStatus(response.status)
+  return response.json()
+}
+
+async function executeTrackingCommand(id: string, input: TrackingCommandRequest): Promise<TrackingMutationResponse> {
+  const response = await trackingEndpoint.$post({ param: { id }, json: input })
+  if (response.status !== 200) {
+    if (response.status === 409) {
+      const body = await response.json()
+      throw new Error('error' in body ? body.error : 'Tracking changed; refresh and retry')
+    }
+    throw unexpectedStatus(response.status)
+  }
+  return response.json()
+}
+
 async function saveMovieDetails(id: string, input: MovieDetailsRequest) {
   const response = await movieDetailsEndpoint.$post({ param: { id }, json: input })
   if (response.status !== 201) throw unexpectedStatus(response.status)
@@ -310,6 +350,12 @@ async function tvMazeEpisodes(showId: string) {
     const body = await response.json()
     throw new Error('error' in body ? body.error : 'Validation failed')
   }
+  if (response.status !== 200) throw unexpectedStatus(response.status)
+  return response.json()
+}
+
+async function tvMazeSeasons(showId: string) {
+  const response = await tvMazeSeasonsClient.tvmaze.shows[':id'].seasons.$get({ param: { id: showId } })
   if (response.status !== 200) throw unexpectedStatus(response.status)
   return response.json()
 }
@@ -383,10 +429,11 @@ async function steamLookup(appId: string) {
   return {
     apiBase, listItems, getItem, createItem, updateItem, deleteItem, getTags,
     addExternalId, getExternalIds, getCoverAlternates, enrichItem,
-    updateSeriesProgress, updateBookProgress, updateAnimeProgress,
+    updateSeriesProgress, updateBookProgress, updateAnimeProgress, updateGameTracking,
+    getTracking, executeTrackingCommand,
     saveMovieDetails, saveBookDetails, saveSeriesDetails, saveAnimeDetails,
     saveGameDetails, patchAnimeDetails,
-    tvMazeEpisodes, tvMazeSearch, tvMazeSearchEpisodes, steamLookup,
+    tvMazeEpisodes, tvMazeSeasons, tvMazeSearch, tvMazeSearchEpisodes, steamLookup,
     searchItems, resolveExternal,
   }
 }

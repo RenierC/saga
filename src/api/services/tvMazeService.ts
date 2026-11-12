@@ -7,8 +7,25 @@
  */
 
 import type { ResolverResult } from '@saga/shared/types'
+import { z } from 'zod'
 
 type ProviderFetcher = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>
+
+export function tvMazeSummaryText(value: unknown): string | null {
+  if (typeof value !== 'string') return null
+  const text = value.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, ' ')
+    .replace(/<br\s*\/?>|<\/(?:p|div|li|h[1-6])\s*>/gi, ' ')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&(#x[\da-f]+|#\d+|amp|lt|gt|quot|apos|nbsp);/gi, (_entity, code: string) => {
+      if (code[0] === '#') {
+        const hex = code[1]?.toLowerCase() === 'x'
+        const point = Number.parseInt(code.slice(hex ? 2 : 1), hex ? 16 : 10)
+        return Number.isFinite(point) && point > 0 && point <= 0x10ffff ? String.fromCodePoint(point) : ' '
+      }
+      return ({ amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' } as Record<string, string>)[code.toLowerCase()] ?? ' '
+    }).replace(/\s+/g, ' ').trim()
+  return text ? text.slice(0, 10_000) : null
+}
 
 interface TvMazeShow {
   id: number
@@ -21,6 +38,7 @@ interface TvMazeShow {
   status?: string
   rating?: { average: number | null }
   officialSite?: string | null
+  summary?: string | null
 }
 
 interface TvMazeRow {
@@ -31,6 +49,16 @@ export class TvMazeService {
   private readonly searchUrl = 'https://api.tvmaze.com/search/shows'
 
   constructor(private readonly fetcher: ProviderFetcher = fetch) {}
+
+  async seasons(showId: string) {
+    const response = await this.fetcher(`https://api.tvmaze.com/shows/${encodeURIComponent(showId)}/seasons`)
+    if (!response.ok) throw new Error('TVMaze season lookup failed')
+    const schema = z.array(z.object({ number: z.number().int().min(0).max(10000), episodeOrder: z.number().int().min(1).max(10000).nullable().optional() }))
+    const parsed = schema.parse(await response.json())
+    const seasons = parsed.filter(row => row.number > 0).map(row => ({ season: row.number, episodeOrder: row.episodeOrder ?? null }))
+    if (new Set(seasons.map(row => row.season)).size !== seasons.length) throw new Error('Duplicate seasons')
+    return seasons
+  }
 
   /**
    * Search for TV shows by title.
@@ -62,6 +90,7 @@ export class TvMazeService {
           showStatus: show.status || null,
           officialSite: show.officialSite || show.url || null,
           tvmazeRating: show.rating?.average || null,
+          description: tvMazeSummaryText(show.summary),
         },
       }
     })

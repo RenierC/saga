@@ -7,7 +7,7 @@ type MetadataInput = {
   itemId: string | undefined
   category: string
   details: Record<string, unknown> | null
-  providerIdentity: { source: string; externalId: string } | null
+  externalIds: readonly { source: string; externalId: string }[]
   coverImage: string | null
 }
 
@@ -15,10 +15,14 @@ const supportedCategories = new Set(['series', 'books', 'anime', 'movies', 'game
 const supportedSources: Record<string, readonly string[]> = {
   anime: ['kitsu'], series: ['tvmaze'], books: ['openlibrary'], movies: ['omdb', 'imdb', 'cinemeta'], games: ['steam'],
 }
+export function selectMetadataIdentity<T extends { source: string; externalId: string }>(category: string, identities: readonly T[]): T | undefined {
+  return identities.find(entry => supportedSources[category]?.includes(entry.source) && entry.externalId.trim())
+}
+
 const requiredDetails: Record<string, readonly string[]> = {
   books: ['author', 'totalPages', 'publisher', 'publishedYear'],
   movies: ['runtime', 'director', 'plot', 'genres', 'imdbRating'],
-  series: ['totalSeasons', 'totalEpisodes', 'network', 'showStatus'],
+  series: ['totalSeasons', 'totalEpisodes', 'network', 'showStatus', 'description'],
   anime: ['animeMetadataChecked'],
   games: ['description'],
 }
@@ -48,31 +52,21 @@ function hasCompleteDetails(category: string, details: Record<string, unknown> |
 
 type Feedback = { key: string; unavailable: boolean }
 
-export function syncDetailDraftsFromItem(
-  item: { notes: string | null; rating: number | null },
-  editing: boolean,
-  setNotes: (value: string) => void,
-  setRating: (value: number | null) => void,
-) {
-  if (editing) return
-  setNotes(item.notes || '')
-  setRating(item.rating ?? null)
-}
-
 export function useDetailMetadata(input: MetadataInput) {
   const runtime = useLibraryRuntime()
-  const enrichment = useEnrichItem()
+  const enrichment = useEnrichItem(input.category === 'series' ? { retry: false } : undefined)
+  const providerIdentity = selectMetadataIdentity(input.category, input.externalIds)
   const key = `${runtime.library}:${input.itemId ?? ''}`
   const attemptedKey = useRef<string | null>(null)
   const currentKey = useRef(key)
   const initializedKey = useRef(key)
   const [feedback, setFeedback] = useState<Feedback>({ key, unavailable: false })
-  const needsSteamPortraitUpgrade = input.category === 'games' && input.providerIdentity?.source === 'steam'
+  const needsSteamPortraitUpgrade = input.category === 'games' && providerIdentity?.source === 'steam'
     && input.details?.steamPortraitChecked !== true
-    && (input.coverImage == null || isSelectedSteamHeader(input.coverImage, input.providerIdentity.externalId))
+    && (input.coverImage == null || isSelectedSteamHeader(input.coverImage, providerIdentity.externalId))
   const eligible = Boolean(
     input.itemId && supportedCategories.has(input.category) &&
-    input.providerIdentity?.source && supportedSources[input.category]?.includes(input.providerIdentity.source) && input.providerIdentity.externalId.trim() &&
+    providerIdentity &&
     (!hasCompleteDetails(input.category, input.details) || needsSteamPortraitUpgrade),
   )
 

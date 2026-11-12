@@ -1,80 +1,32 @@
-import * as React from "react"
-import { ImageIcon, X, Trash2 } from "lucide-react"
-import { toast } from 'sonner'
-import { Input } from "@/components/ui/input"
-import { Dialog, DialogContent } from "@/components/ui/dialog"
-import { TagEditor } from "@/components/TagEditor"
-import { getCategoryLabel } from "@/lib/categories"
-import { useConfirm } from "@/components/ConfirmDialog"
-import {
-  AnimeDetailsSchema,
-  BookDetailsSchema,
-  GameDetailsSchema,
-  MovieDetailsSchema,
-  SeriesDetailsSchema,
-  type Category,
-} from "@saga/shared/types"
-import { useSaveDetails, useUpdateItem } from "@/lib/queryhooks"
+import * as React from 'react'
+import { ImageIcon, X } from 'lucide-react'
+import { Input } from '@/components/ui/input'
+import { Dialog, DialogContent } from '@/components/ui/dialog'
+import { AnimeDetailsSchema, BookDetailsSchema, GameDetailsSchema, MovieDetailsSchema, SeriesDetailsSchema, type Category } from '@saga/shared/types'
+import { useSaveDetails, useUpdateItem } from '@/lib/queryhooks'
+import './AddDetailsModal.css'
 
-const MOVIE_FIELDS = [
-  { key: "year", label: "Year", placeholder: "1999", type: "number" },
-  { key: "director", label: "Director", placeholder: "The Wachowskis" },
-  { key: "runtime", label: "Runtime (min)", placeholder: "136", type: "number" },
-  { key: "plot", label: "Plot", placeholder: "A brief synopsis..." },
-  { key: "genres", label: "Genres", placeholder: "sci-fi, action, thriller (comma-separated)" },
-] as const
-
-const BOOK_FIELDS = [
-  { key: "author", label: "Author", placeholder: "Andy Weir" },
-  { key: "totalPages", label: "Total Pages", placeholder: "500", type: "number" },
-  { key: "totalChapters", label: "Total Chapters", placeholder: "—", type: "number" },
-  { key: "publisher", label: "Publisher", placeholder: "Random House" },
-  { key: "publishedYear", label: "Published Year", placeholder: "2021", type: "number" },
-  { key: "isbn", label: "ISBN", placeholder: "978-0593135204" },
-  { key: "description", label: "Description", placeholder: "A brief description of the book..." },
-] as const
-
-const SERIES_FIELDS = [
-  { key: "totalSeasons", label: "Total Seasons", placeholder: "1", type: "number" },
-  { key: "totalEpisodes", label: "Total Episodes", placeholder: "10", type: "number" },
-  { key: "network", label: "Network / Platform", placeholder: "Apple TV+" },
-  { key: "showStatus", label: "Status", placeholder: "Ongoing / Ended" },
-  { key: "officialSite", label: "Official Site", placeholder: "https://..." },
-  { key: "description", label: "Description", placeholder: "A brief description of the series..." },
-] as const
-
-const ANIME_FIELDS = [
-  { key: "studio", label: "Studio", placeholder: "MAPPA" },
-  { key: "animeType", label: "Type", placeholder: "TV, Movie, OVA..." },
-  { key: "totalEpisodes", label: "Total Episodes", placeholder: "12", type: "number" },
-  { key: "sourceMaterial", label: "Source Material", placeholder: "Manga / Light Novel / Original..." },
-  { key: "airingStatus", label: "Airing Status", placeholder: "Airing / Finished / Upcoming" },
-  { key: "description", label: "Description", placeholder: "A brief description of the anime..." },
-] as const
-
-const GAME_FIELDS = [
-  { key: "platform", label: "Platform", placeholder: "Steam, PC emulator, Steam Deck..." },
-  { key: "playtime", label: "Playtime (hours)", placeholder: "42", type: "number" },
-] as const
-
-interface DetailField {
-  key: string
-  label: string
-  placeholder: string
-  type?: string
+type Field = { key: string; label: string; type?: 'number'; placeholder?: string }
+const fieldsByCategory: Record<Category, Field[]> = {
+  movies: [{ key: 'year', label: 'Release year (metadata)', type: 'number' }, { key: 'director', label: 'Director' }, { key: 'runtime', label: 'Runtime (min)', type: 'number' }, { key: 'genres', label: 'Genres', placeholder: 'Comma-separated' }],
+  books: [{ key: 'publishedYear', label: 'Published year (metadata)', type: 'number' }, { key: 'author', label: 'Author' }, { key: 'totalPages', label: 'Total pages', type: 'number' }, { key: 'publisher', label: 'Publisher' }, { key: 'isbn', label: 'ISBN' }],
+  series: [{ key: 'totalSeasons', label: 'Total seasons', type: 'number' }, { key: 'totalEpisodes', label: 'Total episodes', type: 'number' }, { key: 'network', label: 'Network / platform' }, { key: 'showStatus', label: 'Release status' }, { key: 'officialSite', label: 'Official site' }],
+  anime: [{ key: 'studio', label: 'Studio' }, { key: 'animeType', label: 'Type' }, { key: 'totalEpisodes', label: 'Total episodes', type: 'number' }, { key: 'sourceMaterial', label: 'Source material' }, { key: 'airingStatus', label: 'Airing status' }],
+  games: [{ key: 'platform', label: 'Platform availability' }],
 }
-
-const FIELD_MAP: Record<Category, readonly DetailField[]> = {
-  movies: MOVIE_FIELDS,
-  books: BOOK_FIELDS,
-  series: SERIES_FIELDS,
-  anime: ANIME_FIELDS,
-  games: GAME_FIELDS,
+const schemas = { movies: MovieDetailsSchema, books: BookDetailsSchema, series: SeriesDetailsSchema, anime: AnimeDetailsSchema, games: GameDetailsSchema }
+// Only metadata accepted by replacement routes; joined progress and personal game fields stay out.
+function initialValue(key: string, value: unknown): string {
+  if (key === 'genres' && typeof value === 'string') {
+    try { const parsed: unknown = JSON.parse(value); if (Array.isArray(parsed)) return parsed.join(', ') } catch { /* Preserve non-JSON values for correction. */ }
+  }
+  return Array.isArray(value) ? value.join(', ') : value == null ? '' : String(value)
 }
-
+const extraKeys: Record<Category, string[]> = { movies: ['imdbRating'], books: [], series: ['tvmazeRating'], anime: [], games: [] }
 interface AddDetailsModalProps {
   itemId: string
   itemTitle: string
+  itemYear?: number | null
   category: Category
   existingDetails?: Record<string, unknown>
   itemTags: string[]
@@ -82,278 +34,106 @@ interface AddDetailsModalProps {
   onChangeCover: () => void
   onClose: () => void
   onSave: (details: Record<string, unknown>) => void
-  onItemSave: (item: { title: string; tags: string[] }) => void
+  onItemSave: (item: { title: string; tags: string[]; year?: number | null }) => void
   onDelete: () => Promise<void>
 }
 
-export function AddDetailsModal({ itemId, itemTitle, category, existingDetails = {}, itemTags, coverImage, onChangeCover, onClose, onSave, onItemSave, onDelete }: AddDetailsModalProps) {
-  const { confirm } = useConfirm()
+export function AddDetailsModal({ itemId, itemTitle, itemYear, category, existingDetails = {}, itemTags, coverImage, onChangeCover, onClose, onSave, onItemSave, onDelete }: AddDetailsModalProps) {
   const saveDetails = useSaveDetails()
   const updateItem = useUpdateItem()
-  const fields = FIELD_MAP[category] || []
-  const [values, setValues] = React.useState<Record<string, string>>(() => {
-    const init: Record<string, string> = {}
-    fields.forEach(f => { init[f.key] = existingDetails[f.key] != null ? String(existingDetails[f.key]) : "" })
-    return init
-  })
-  const [saving, setSaving] = React.useState(false)
+  const descriptionKey = category === 'movies' ? 'plot' : 'description'
+  const fields = fieldsByCategory[category]
   const [title, setTitle] = React.useState(itemTitle)
-  const [tags, setTags] = React.useState(itemTags)
-  const [error, setError] = React.useState<string | null>(null)
-  const [fieldErrors, setFieldErrors] = React.useState<Record<string, string>>({})
+  const [year, setYear] = React.useState(itemYear == null ? '' : String(itemYear))
+  const [values, setValues] = React.useState<Record<string, string>>(() => Object.fromEntries([...fields.map(f => f.key), descriptionKey].map(key => [key, initialValue(key, existingDetails[key])])))
+  const [baseline, setBaseline] = React.useState(() => ({ title: itemTitle, year: itemYear == null ? '' : String(itemYear), values: JSON.stringify(values) }))
+  const [saving, setSaving] = React.useState(false)
   const [deleting, setDeleting] = React.useState(false)
+  const [decision, setDecision] = React.useState<'remove' | 'discard' | null>(null)
+  const [destination, setDestination] = React.useState<'close' | 'artwork'>('close')
+  const [error, setError] = React.useState<string | null>(null)
+  const [expanded, setExpanded] = React.useState(false)
+  const dirty = title !== baseline.title || year !== baseline.year || JSON.stringify(values) !== baseline.values
+  const busy = saving || deleting
+  const decisionCancelRef = React.useRef<HTMLButtonElement>(null)
+  const removeRef = React.useRef<HTMLButtonElement>(null)
+  const opener = React.useRef(document.activeElement instanceof HTMLElement ? document.activeElement : null)
+  React.useEffect(() => { if (decision) decisionCancelRef.current?.focus() }, [decision])
 
-  function validateField(key: string, value: string): string | null {
-    if (!value.trim()) return null
-    const year = new Date().getFullYear()
-    switch (key) {
-      case 'year':
-      case 'publishedYear': {
-        const n = parseInt(value)
-        if (isNaN(n) || String(n).length !== 4) return 'Must be a 4-digit year'
-        if (n < 1800 || n > year) return `Must be 1800–${year}`
-        return null
-      }
-      case 'runtime':
-      case 'totalPages':
-      case 'totalEpisodes':
-      case 'totalSeasons': {
-        const n = parseInt(value)
-        if (isNaN(n) || n < 0) return 'Must be a positive number'
-        return null
-      }
-      case 'playtime': {
-        const n = Number(value)
-        if (!Number.isInteger(n) || n < 0) return 'Must be a non-negative whole number'
-        return null
-      }
-      case 'isbn': {
-        const cleaned = value.replace(/[-\s]/g, '')
-        if (!/^(978|979)\d{10}$/.test(cleaned) && !/^\d{9}[\dX]$/.test(cleaned)) return 'Invalid ISBN format'
-        return null
-      }
-      case 'officialSite': {
-        try { new URL(value); return null } catch { return 'Must be a valid URL' }
-      }
-      default: return null
-    }
+  function requestExit(target: 'close' | 'artwork') {
+    if (busy) return
+    if (decision === 'remove') { setDecision(null); setError(null); requestAnimationFrame(() => removeRef.current?.focus()); return }
+    if (decision === 'discard') { setDecision(null); return }
+    if (dirty) { setDestination(target); setDecision('discard'); return }
+    target === 'artwork' ? onChangeCover() : onClose()
   }
-
-  const handleFieldChange = (key: string, value: string) => {
-    setValues(v => ({ ...v, [key]: value }))
-    const err = validateField(key, value)
-    setFieldErrors(prev => err ? { ...prev, [key]: err } : { ...prev, [key]: '' })
-  }
-
-  const handleFieldBlur = (key: string, value: string) => {
-    const err = validateField(key, value)
-    setFieldErrors(prev => err ? { ...prev, [key]: err } : { ...prev, [key]: '' })
-  }
-
-  const handleSave = async () => {
-    if (!title.trim()) {
-      setError('Title is required')
-      return
-    }
-    // Validate all fields first
-    const allErrors: Record<string, string> = {}
-    let hasErrors = false
-    fields.forEach(f => {
-      const err = validateField(f.key, values[f.key] || '')
-      if (err) { allErrors[f.key] = err; hasErrors = true }
-    })
-    if (hasErrors) { setFieldErrors(allErrors); return }
-
-    setSaving(true)
-    setError(null)
+  async function handleSave() {
+    if (!title.trim() || title.trim().length > 500) { setError('Title is required and must be 500 characters or fewer.'); return }
+    if (itemYear !== undefined && year && (!/^\d{4}$/.test(year) || Number(year) < 1800 || Number(year) > 2100)) { setError('Year must be between 1800 and 2100.'); return }
+    const detailsChanged = JSON.stringify(values) !== baseline.values
     const body: Record<string, unknown> = {}
-    fields.forEach(f => {
-      const raw = values[f.key]
-      if (!raw.trim()) return
-      body[f.key] = f.type === "number" ? parseInt(raw) || 0 : raw
-    })
-    try {
-      await updateItem.mutateAsync({ id: itemId, title: title.trim(), tags })
-
-      let savedDetails: Record<string, unknown>
-      switch (category) {
-        case 'movies': {
-          const details = MovieDetailsSchema.parse({
-            ...body,
-            genres: typeof body.genres === 'string'
-              ? body.genres.split(',').map(genre => genre.trim()).filter(Boolean)
-              : [],
-          })
-          await saveDetails.mutateAsync({ itemId, category, details })
-          savedDetails = details
-          break
-        }
-        case 'books': {
-          const details = BookDetailsSchema.parse(body)
-          await saveDetails.mutateAsync({ itemId, category, details })
-          savedDetails = details
-          break
-        }
-        case 'series': {
-          const details = SeriesDetailsSchema.parse(body)
-          await saveDetails.mutateAsync({ itemId, category, details })
-          savedDetails = details
-          break
-        }
-        case 'anime': {
-          const details = AnimeDetailsSchema.parse(body)
-          await saveDetails.mutateAsync({ itemId, category, details })
-          savedDetails = details
-          break
-        }
-        case 'games': {
-          const details = GameDetailsSchema.parse(body)
-          await saveDetails.mutateAsync({ itemId, category, details })
-          savedDetails = details
-          break
-        }
-      }
-      onSave(savedDetails)
-      onItemSave({ title: title.trim(), tags })
-      onClose()
-      toast.success('Details saved')
-    } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : 'Could not save details'
-      setError(message)
-      toast.error(message)
-    } finally {
-      setSaving(false)
+    for (const key of extraKeys[category]) if (existingDetails[key] != null) body[key] = existingDetails[key]
+    for (const field of fields) {
+      const raw = values[field.key]
+      if ((field.key === 'year' || field.key === 'publishedYear') && raw && (!/^\d{4}$/.test(raw) || Number(raw) < (field.key === 'year' ? 1800 : 1000) || Number(raw) > 2100)) { setExpanded(true); setError(`${field.label} is outside the supported range.`); return }
+      if (field.type === 'number' && raw && (!/^\d+$/.test(raw) || Number(raw) <= 0)) { setExpanded(true); setError(`${field.label} must be a positive whole number.`); return }
+      if (field.key === 'officialSite' && raw) { try { new URL(raw) } catch { setExpanded(true); setError('Official site must be a valid URL.'); return } }
+      if (category === 'books' && field.type === 'number' && !raw && existingDetails[field.key] != null) { setExpanded(true); setError(`${field.label} cannot be cleared by this editor.`); return }
+      if (raw !== '') body[field.key] = field.type === 'number' ? Number(raw) : field.key === 'genres' ? raw.split(',').map(v => v.trim()).filter(Boolean) : raw
+      else if (field.key === 'genres') body[field.key] = []
+      else if ((category === 'games' || category === 'books') && field.type !== 'number' && existingDetails[field.key] != null) body[field.key] = ''
     }
+    if (values[descriptionKey] !== '') body[descriptionKey] = values[descriptionKey]
+    else if (category === 'games' && existingDetails.description != null) body.description = null
+    else if (category === 'books' && existingDetails.description != null) body.description = ''
+    const parsed = schemas[category].safeParse(body)
+    if (!parsed.success) { setError(parsed.error.issues[0]?.message || 'Check the details and try again.'); return }
+    const details = parsed.data as Record<string, unknown>
+    setSaving(true); setError(null)
+    let itemCommitted = false
+    try {
+      const itemChange = title.trim() !== baseline.title || (itemYear !== undefined && year !== baseline.year)
+      if (itemChange) {
+        const item = { title: title.trim(), tags: itemTags, ...(itemYear !== undefined && year !== baseline.year ? { year: year ? Number(year) : null } : {}) }
+        await updateItem.mutateAsync({ id: itemId, ...item })
+        itemCommitted = true
+        onItemSave(item)
+        setBaseline(prev => ({ ...prev, title: item.title, year }))
+      }
+      if (category !== 'anime' || detailsChanged) {
+        await saveDetails.mutateAsync({ itemId, category, details } as Parameters<typeof saveDetails.mutateAsync>[0])
+        onSave(details)
+      }
+      onClose()
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : 'Please try again.'
+      setError(itemCommitted ? `Title and year changes were saved, but other details were not saved: ${message} Retry to save the remaining details.` : `Could not save details: ${message} Retry to try again.`)
+    } finally { setSaving(false) }
   }
-
-  return (
-    <Dialog open onOpenChange={open => !open && onClose()}>
-      <DialogContent
-        variant="drawer"
-        aria-labelledby="edit-details-title"
-        aria-describedby="edit-details-description"
-        onPointerDownOutside={event => {
-          if (deleting) event.preventDefault()
-        }}
-        className="cmd-edit-details-drawer gap-0 overflow-hidden bg-sidebar p-0 text-foreground"
-        showCloseButton={false}
-      >
-        <div className="cmd-edit-details-head">
-          <div>
-            <h2 id="edit-details-title" className="m-0 text-base font-semibold">Edit details <span className="font-normal text-muted-foreground">· {itemTitle}</span></h2>
-            <p id="edit-details-description" className="m-0 mt-0.5 text-xs text-muted-foreground">{getCategoryLabel(category)} metadata only</p>
-          </div>
-          <button aria-label="Close edit details" onClick={onClose} className="border-none bg-transparent text-muted-foreground cursor-pointer p-1 hover:text-foreground transition-colors">
-            <X size={18} />
-          </button>
-        </div>
-        <div className="cmd-edit-details-body">
-          <div className="grid gap-2 sm:grid-cols-[120px_1fr] sm:gap-3 items-center">
-            <label htmlFor="edit-item-title" className="text-xs font-medium text-muted-foreground">Title</label>
-            <Input
-              id="edit-item-title"
-              value={title}
-              onChange={event => setTitle(event.target.value)}
-              placeholder="Title"
-            />
-          </div>
-
-          <div className="grid gap-2 sm:grid-cols-[120px_1fr] sm:gap-3 items-center">
-            <span className="text-xs font-medium text-muted-foreground">Cover art</span>
-            <button
-              type="button"
-              onClick={onChangeCover}
-              className="flex items-center gap-3 rounded-lg border border-border bg-background p-2 text-left transition-colors hover:bg-secondary"
-            >
-              {coverImage ? (
-                <img src={coverImage} alt="" className="h-16 w-11 rounded object-cover" />
-              ) : (
-                <span className="flex h-16 w-11 items-center justify-center rounded bg-secondary text-muted-foreground">
-                  <ImageIcon size={18} />
-                </span>
-              )}
-              <span className="text-xs font-medium text-foreground">Change cover</span>
-            </button>
-          </div>
-
-          {fields.map(f => (
-            <div key={f.key} className="grid gap-2 sm:grid-cols-[120px_1fr] sm:gap-3 items-start">
-              <label className="text-xs font-medium text-muted-foreground pt-2">{f.label}</label>
-              <div>
-                {f.key === "plot" || f.key === "description" ? (
-                  <textarea
-                    value={values[f.key] || ""}
-                    onChange={e => handleFieldChange(f.key, e.target.value)}
-                    placeholder={f.placeholder}
-                    rows={3}
-                    className="flex w-full rounded-lg border border-input bg-background px-3 py-2 text-sm resize-y min-h-[72px] placeholder:text-foreground/45 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                  />
-                ) : (
-                  <Input
-                    type={f.type || "text"}
-                    value={values[f.key] || ""}
-                    onChange={e => handleFieldChange(f.key, e.target.value)}
-                    onBlur={e => handleFieldBlur(f.key, e.target.value)}
-                    placeholder={f.placeholder}
-                    className={fieldErrors[f.key] ? 'border-destructive focus-visible:ring-destructive placeholder:text-foreground/45' : 'placeholder:text-foreground/45'}
-                  />
-                )}
-                {fieldErrors[f.key] && (
-                  <p className="text-destructive text-xs mt-1">{fieldErrors[f.key]}</p>
-                )}
-              </div>
-            </div>
-          ))}
-
-          <div className="grid gap-2 sm:grid-cols-[120px_1fr] sm:gap-3 items-start">
-            <span className="pt-2 text-xs font-medium text-muted-foreground">Tags</span>
-            <TagEditor tags={tags} onChange={setTags} />
-          </div>
-          {error && <p className="text-destructive text-sm">{error}</p>}
-        </div>
-        <div className="cmd-edit-details-footer">
-          <span className="mr-auto hidden text-[11px] text-muted-foreground md:inline">Personal tracking and notes stay inline.</span>
-          <button
-            type="button"
-            disabled={deleting}
-            onClick={async () => {
-              if (deleting) return
-              setDeleting(true)
-              const ok = await confirm({ title: 'Delete item', description: `Delete "${itemTitle}"? This cannot be undone.`, confirmationLabel: 'Delete item' })
-              if (!ok) {
-                setDeleting(false)
-                return
-              }
-              try {
-                await onDelete()
-                onClose()
-              } catch {
-                // The parent surfaces the mutation error; keep this drawer actionable.
-              } finally {
-                setDeleting(false)
-              }
-            }}
-            className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-xs text-destructive transition-colors hover:bg-destructive/10 disabled:pointer-events-none disabled:opacity-50"
-          >
-            <Trash2 size={14} />{deleting ? "Deleting..." : "Delete"}
-          </button>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-md px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            onClick={handleSave}
-            disabled={saving}
-            className="rounded-md border border-primary bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary transition-colors hover:bg-primary hover:text-primary-foreground disabled:pointer-events-none disabled:opacity-50"
-          >
-            {saving ? "Saving..." : "Save"}
-          </button>
-        </div>
-      </DialogContent>
-    </Dialog>
-  )
+  async function handleDelete() {
+    setDeleting(true); setError(null)
+    try { await onDelete(); onClose() } catch (cause) { setError(`Could not remove item: ${cause instanceof Error ? cause.message : 'Please try again.'}`) } finally { setDeleting(false) }
+  }
+  function fieldControl(field: Field) {
+    return <div className="saga-drawer-field" key={field.key}>
+      <label htmlFor={`edit-details-${field.key}`}>{field.label}</label>
+      <Input id={`edit-details-${field.key}`} type={field.type || 'text'} value={values[field.key]} placeholder={field.placeholder} onChange={e => setValues(v => ({ ...v, [field.key]: e.target.value }))} />
+    </div>
+  }
+  return <Dialog open onOpenChange={open => { if (!open) requestExit('close') }}>
+    <DialogContent variant="drawer" aria-labelledby="edit-details-title" aria-describedby={undefined} showCloseButton={false} className="saga-metadata-drawer overflow-hidden bg-sidebar p-0 text-foreground"
+      onCloseAutoFocus={e => { if (opener.current?.isConnected) { e.preventDefault(); opener.current.focus() } }} onEscapeKeyDown={e => { e.preventDefault(); requestExit('close') }} onPointerDownOutside={e => { e.preventDefault(); requestExit('close') }}>
+      <header className="saga-drawer-head"><h2 id="edit-details-title">Edit details</h2><button type="button" aria-label="Close edit details" disabled={busy} onClick={() => requestExit('close')}><X size={18} /></button></header>
+      <fieldset className="saga-drawer-body" disabled={busy}>
+        <div className="saga-drawer-art">{coverImage ? <img src={coverImage} alt="" /> : <span><ImageIcon size={24} /></span>}<button type="button" disabled={busy} onClick={() => requestExit('artwork')}>Change artwork</button></div>
+        <div className="saga-drawer-field"><label htmlFor="edit-item-title">Title</label><Input id="edit-item-title" value={title} onChange={e => setTitle(e.target.value)} /></div>
+        <div className="saga-drawer-field"><label htmlFor="edit-item-year">Year</label><Input id="edit-item-year" type="number" value={year} disabled={itemYear === undefined} onChange={e => setYear(e.target.value)} />{itemYear === undefined && <small>Year is unavailable in this editor.</small>}</div>
+        <div className="saga-drawer-field"><label htmlFor="edit-item-description">Description</label><textarea id="edit-item-description" rows={4} value={values[descriptionKey]} onChange={e => setValues(v => ({ ...v, [descriptionKey]: e.target.value }))} /></div>
+        {fields.length > 0 && <div className="saga-drawer-other"><button type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>Other details <span aria-hidden="true">{expanded ? '−' : '+'}</span></button>{expanded && <div>{fields.map(fieldControl)}</div>}</div>}
+      </fieldset>
+      <footer className="saga-drawer-footer">
+        {decision === 'remove' ? <><p>Remove “{itemTitle}” permanently? Its notes, tracking and history will also be deleted. This cannot be undone.</p>{error && <p role="alert">{error}</p>}<div className="saga-drawer-actions"><button ref={decisionCancelRef} type="button" disabled={busy} onClick={() => { setDecision(null); setError(null); requestAnimationFrame(() => removeRef.current?.focus()) }}>Cancel</button><button className="saga-drawer-danger" type="button" disabled={busy} onClick={handleDelete}>{deleting ? 'Removing…' : error ? 'Retry remove' : 'Remove'}</button></div></> : decision === 'discard' ? <><p>Discard unsaved metadata changes? Artwork and changes already saved will remain.</p><div className="saga-drawer-actions"><button ref={decisionCancelRef} type="button" onClick={() => setDecision(null)}>Keep editing</button><button type="button" onClick={() => destination === 'artwork' ? onChangeCover() : onClose()}>Discard changes</button></div></> : <>{error && <p role="alert">{error}</p>}<div className="saga-drawer-actions"><button ref={removeRef} className="saga-drawer-remove" type="button" disabled={busy} onClick={() => { setError(null); setDecision('remove') }}>Remove</button><button type="button" disabled={busy} onClick={() => requestExit('close')}>Cancel</button><button className="saga-drawer-save" type="button" disabled={busy} onClick={handleSave}>{saving ? 'Saving…' : error ? 'Retry save' : 'Save changes'}</button></div></>}
+      </footer>
+    </DialogContent>
+  </Dialog>
 }

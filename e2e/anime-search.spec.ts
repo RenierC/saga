@@ -37,16 +37,18 @@ test('Kitsu anime tracer selects the later exact identity and tracks locally usi
   const selected = page.getByRole('button', { name: /Kitsu Anime Tracer Selected/ })
   await expect(first).toBeVisible()
   await expect(selected).toBeVisible()
+  const createResponse = page.waitForResponse(response => response.request().method() === 'POST' && new URL(response.url()).pathname === '/api/libraries/demo/items' && response.ok())
   await selected.click()
-  await expect(page).toHaveURL(/\/anime\/[A-Za-z0-9_-]+$/)
-
-  const id = page.url().split('/').pop()!
+  const id = ((await (await createResponse).json()) as { item: { id: string } }).item.id
   createdAnimeId = id
+  await expect(page).toHaveURL(new RegExp(`/anime/${id}$`))
   await expect(page.getByRole('heading', { name: 'Kitsu Anime Tracer Selected', exact: true })).toBeVisible()
+  const reference = page.locator('details').filter({ has: page.locator('summary').getByText('About', { exact: true }) })
+  await reference.locator('summary').first().click()
   await expect(page.getByText('Fictional Kitsu fixture synopsis.', { exact: true })).toBeVisible()
-  await expect(page.getByRole('region', { name: 'Anime summary' })).toContainText('Fictional Kitsu fixture synopsis.')
+  await expect(reference).toContainText('Fictional Kitsu fixture synopsis.')
   await expect(page.getByText('Metadata unavailable', { exact: true })).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Add notes for Kitsu Anime Tracer Selected' })).not.toContainText('Fictional Kitsu fixture synopsis.')
+  await expect(page.getByRole('textbox', { name: 'Personal note' })).toHaveValue('')
   const record = await (await request.get(`/api/libraries/demo/items/${id}`)).json()
   expect(record).toMatchObject({
     item: { title: 'Kitsu Anime Tracer Selected', year: 2021 },
@@ -58,13 +60,13 @@ test('Kitsu anime tracer selects the later exact identity and tracks locally usi
   const captures: Array<{ screenshot: string; viewport: { width: number; height: number }; route: string; metadataCheck: boolean; episodeProgress: string }> = []
   for (const viewport of [{ width: 1440, height: 1000 }, { width: 390, height: 844 }]) {
     await page.setViewportSize(viewport)
-    if (viewport.width === 390) await page.getByRole('region', { name: 'Anime summary' }).scrollIntoViewIfNeeded()
-    await expect(page.getByRole('region', { name: 'Anime summary' })).toContainText('Fictional Kitsu fixture synopsis.')
+    if (viewport.width === 390) await reference.scrollIntoViewIfNeeded()
+    await expect(reference).toContainText('Fictional Kitsu fixture synopsis.')
     await expect(page.getByText('Kitsu', { exact: true })).toBeVisible()
-    await expect(page.getByText('1 / 12')).toBeVisible()
+    await expect(page.locator('.cmd-tracker-readout')).toContainText('Episode 0 of 12')
     const screenshot = path.join(evidenceDir, `kitsu-anime-summary-${viewport.width}.png`)
     await page.screenshot({ path: screenshot, animations: 'disabled' })
-    captures.push({ screenshot, viewport, route: new URL(page.url()).pathname, metadataCheck: record.details.animeMetadataChecked, episodeProgress: '1 / 12' })
+    captures.push({ screenshot, viewport, route: new URL(page.url()).pathname, metadataCheck: record.details.animeMetadataChecked, episodeProgress: 'Episode 0 of 12' })
   }
 
   const networkRequests: string[] = []
@@ -72,16 +74,26 @@ test('Kitsu anime tracer selects the later exact identity and tracks locally usi
     const url = requestEvent.url()
     if (/anilist|kitsu\.io|graphql\.anilist/i.test(url)) networkRequests.push(url)
   })
-  await expect(page.getByText('1 / 12')).toBeVisible()
-  await page.getByRole('button', { name: 'Increase episode' }).click()
-  await expect(page.locator('.cmd-progress-summary-main strong').filter({ hasText: '2 / 12' })).toBeVisible()
+  expect(await (await request.get(`/api/libraries/demo/items/${id}/tracking`)).json()).toMatchObject({ tracked: false, marks: [] })
+  await page.getByRole('button', { name: 'Mark episode 1 watched' }).click()
+  await expect(page.locator('.cmd-tracker-readout')).toContainText('Episode 1 of 12')
+  await expect.poll(async () => (await (await request.get(`/api/libraries/demo/items/${id}`)).json()).details.episode).toBe(1)
+  await page.getByRole('button', { name: 'Mark episode 2 watched' }).click()
+  await expect(page.locator('.cmd-tracker-readout')).toContainText('Episode 2 of 12')
   await page.reload()
-  await expect(page.locator('.cmd-progress-summary-main strong').filter({ hasText: '2 / 12' })).toBeVisible()
+  await expect(page.locator('.cmd-tracker-readout')).toContainText('Episode 2 of 12')
   await expect(page.getByText('Metadata unavailable', { exact: true })).toHaveCount(0)
   expect(enrichRequests).toHaveLength(1)
   expect(networkRequests).toEqual([])
   const tracked = await (await request.get(`/api/libraries/demo/items/${id}`)).json()
   expect(tracked.details).toMatchObject({ totalEpisodes: 12, episode: 2 })
   expect(tracked.item).toMatchObject({ title: 'Kitsu Anime Tracer Selected' })
+  const state = await (await request.get(`/api/libraries/demo/items/${id}/tracking`)).json()
+  expect(state).toMatchObject({ tracked: true, frontier: 2, watchedCount: 2 })
+  expect(state.marks.map((mark: any) => mark.episodeNumber)).toEqual([1, 2])
+  const complete = await request.post(`/api/libraries/demo/items/${id}/tracking`, { data: { type: 'mark_through', season: 1, episode: 12, actionId: crypto.randomUUID(), expectedRevision: state.revision } })
+  expect(complete.status(), await complete.text()).toBe(200)
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Mark episode 13 watched' })).toBeDisabled()
   await writeFile(path.join(evidenceDir, 'kitsu-anime-summary-checks.json'), `${JSON.stringify({ itemId: id, captures, notesDistinct: true, guardProbe: { status: guardProbe.status(), error: 'TVMaze search failed' }, enrichRequests, trackedDetails: tracked.details }, null, 2)}\n`)
 })

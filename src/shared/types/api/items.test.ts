@@ -3,6 +3,7 @@ import {
   CreateItemSchema,
   CoverImageSchema,
   GameDetailsSchema,
+  GameTrackingInputSchema,
   ItemIdParamSchema,
   ItemListQuerySchema,
   UpdateItemSchema,
@@ -94,7 +95,7 @@ describe('item API schemas', () => {
 
 describe('category detail schemas', () => {
   test('accepts an optional nullable provider summary without requiring it for legacy game details', () => {
-    expect(GameDetailsSchema.parse({ platform: 'PC', playtime: 12 })).toEqual({ platform: 'PC', playtime: 12 })
+    expect(GameDetailsSchema.parse({ platform: 'PC' })).toEqual({ platform: 'PC' })
     expect(GameDetailsSchema.parse({ description: 'Store summary', platform: 'PC' })).toMatchObject({ description: 'Store summary' })
     expect(GameDetailsSchema.parse({ description: null })).toEqual({ description: null })
     expect(GameDetailsSchema.safeParse({ description: 'x'.repeat(10_001) }).success).toBe(false)
@@ -104,15 +105,22 @@ describe('category detail schemas', () => {
     expect(GameDetailsSchema.parse({
       description: 'Provider summary',
       platform: 'PC',
-      playtime: 42,
       completionStatus: 'completed',
       achievementsUrl: 'https://example.test/achievements',
     })).toEqual({
       description: 'Provider summary',
       platform: 'PC',
-      playtime: 42,
       completionStatus: 'completed',
       achievementsUrl: 'https://example.test/achievements',
     })
+  })
+
+  test('separates nullable decimal game tracking from strict provider metadata', () => {
+    expect(GameTrackingInputSchema.parse({ playtime: 0 })).toEqual({ playtime: 0 })
+    expect(GameTrackingInputSchema.parse({ playtime: 42.5, playedOn: 'Custom hardware' })).toEqual({ playtime: 42.5, playedOn: 'Custom hardware' })
+    expect(GameTrackingInputSchema.parse({ playtime: null, playedOn: null })).toEqual({ playtime: null, playedOn: null })
+    expect(GameTrackingInputSchema.safeParse({ playtime: -0.1 }).success).toBe(false)
+    expect(GameTrackingInputSchema.safeParse({}).success).toBe(false)
+    expect(GameDetailsSchema.safeParse({ platform: 'PC', playtime: 12 }).success).toBe(false)
   })
 })

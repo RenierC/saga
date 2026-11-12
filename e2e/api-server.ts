@@ -1,16 +1,18 @@
 import './fetch-guard'
-import { ensureDatabaseReady } from '../src/db'
+import { ensureDatabaseReady, sqlite } from '../src/db'
 import { createApp } from '../src/api/app'
 import { EnrichService } from '../src/api/services/enrichService'
 import { ResolveService } from '../src/api/services/resolveService'
 import { CinemetaService } from '../src/api/services/cinemetaService'
 import { SteamStoreService } from '../src/api/services/steamStoreService'
+import { TvMazeService } from '../src/api/services/tvMazeService'
 
 import { savedHadesDetailsFixture, savedHadesSearchFixture } from '../src/api/fixtures/steam-store-test-fixtures'
 
 // Deterministic provider objects are constructed inside each child process.
 // No credentials or live provider calls are inherited by this fixture entry.
 let selectedMetadataFailures = 0
+let annotationMetadataFailures = 0
 const fixtureOpenLibrary = {
   async searchByTitle(query: string) {
     if (query.includes('Acceptance Atlas')) {
@@ -74,8 +76,22 @@ const emptyResolver = { async searchByTitle(): Promise<[]> { return [] } }
 const fixtureTvMazeFetch = async (input: string | URL | Request) => {
   const url = new URL(String(input))
   if (url.origin !== 'https://api.tvmaze.com') throw new Error('Unexpected TVMaze fixture host')
-  if (url.pathname === '/shows/90003') return Response.json({ premiered: '1998-04-01', image: { original: 'https://images.invalid/tvmaze-fixture.jpg' } })
-  if (url.pathname === '/shows/90003/episodes') return Response.json([{ season: 1 }, { season: 1 }, { season: 2 }])
+  if (url.pathname === '/search/shows' && url.searchParams.get('q')?.toLowerCase().includes('annotation series')) return Response.json([{ show: { id: 90123, name: 'Annotation Series', premiered: '2022-01-01', url: 'https://www.tvmaze.com/shows/90123', image: { original: 'https://images.invalid/annotation-portrait.png' }, summary: '<p>A fictional <b>signal</b> crosses a quiet sea.</p>', network: { name: 'Fixture Network' }, status: 'Ended' } }])
+  if (url.pathname === '/search/shows') return Response.json([])
+  if (url.pathname === '/shows/90123') {
+    if (annotationMetadataFailures++ === 0) return Response.json({ error: 'fixture temporary failure' }, { status: 503 })
+    return Response.json({ premiered: '2022-01-01', summary: '<p>A fictional <b>signal</b> crosses a quiet sea.</p>', network: { name: 'Fixture Network' }, status: 'Ended' })
+  }
+  if (url.pathname === '/shows/90123/episodes') return Response.json(Array.from({ length: 10 }, (_, i) => ({ id: 94000 + i, name: `Signal ${i + 1}`, season: 1, number: i + 1, airdate: null })))
+  if (url.pathname === '/shows/90123/seasons') return Response.json([{ number: 1, episodeOrder: 10 }])
+  if (url.pathname === '/shows/90003/seasons') return Response.json([{ number: 1, episodeOrder: 10 }, { number: 2, episodeOrder: 8 }])
+  if (url.pathname === '/shows/90004/seasons') return Response.json([{ number: 1, episodeOrder: null }, { number: 2, episodeOrder: null }])
+  if (url.pathname === '/shows/90003' || url.pathname === '/shows/90004') return Response.json({ premiered: '1998-04-01', image: { original: 'https://images.invalid/tvmaze-fixture.jpg' } })
+  if (url.pathname === '/shows/90003/episodes' || url.pathname === '/shows/90004/episodes') return Response.json([
+    { id: 93001, name: 'Fixture episode one', season: 1, number: 1, airdate: null },
+    { id: 93002, name: 'Fixture episode two', season: 1, number: 2, airdate: null },
+    { id: 93003, name: 'Fixture episode three', season: 2, number: 1, airdate: null },
+  ])
   throw new Error(`Unexpected TVMaze fixture path: ${url.pathname}`)
 }
 const fixtureKitsu = {
@@ -170,10 +186,17 @@ const app = createApp({
   resolveService: new ResolveService({
     openLibraryService: fixtureOpenLibrary,
     cinemetaService: fixtureCinemeta,
-    tvMazeService: emptyResolver,
+    tvMazeService: new TvMazeService(fixtureTvMazeFetch),
     kitsuService: fixtureKitsu,
     steamStoreService,
   }),
   enrichService: new EnrichService({ openLibraryService: fixtureOpenLibrary, steamStoreService, cinemetaService: fixtureCinemeta, kitsuService: fixtureKitsu, tvMazeFetch: fixtureTvMazeFetch }),
+  tvMazeEpisodesFetch: fixtureTvMazeFetch,
+})
+// Test-only legacy fixture: the public API deliberately cannot create an
+// unknown historical count. Limit this to a specifically named test record.
+app.post('/api/test-fixtures/:id/unknown-count', c => {
+  const row = sqlite.query("UPDATE items SET consumption_count = NULL WHERE id = ? AND title LIKE 'Ready anime %' AND NOT EXISTS (SELECT 1 FROM tracking_state WHERE item_id = items.id) RETURNING id").get(c.req.param('id')) as { id: string } | null
+  return c.json({ changed: row ? 1 : 0 }, row ? 200 : 404)
 })
 Bun.serve({ hostname: '127.0.0.1', port: Number(Bun.env.SAGA_API_PORT), fetch: app.fetch })

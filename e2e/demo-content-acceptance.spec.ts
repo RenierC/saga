@@ -10,6 +10,42 @@ const demoCatalog = [
   ['series', 'The Blue Hour Workshop'], ['series', 'Last Stop, Quiet Platform'],
   ['games', 'Copper Garden'], ['games', 'Night Ferry Atlas'],
 ] as const
+type DemoSnapshot = { id: string; category: 'anime' | 'books'; notes: string; status: string; details: Record<string, unknown> }
+const demoSnapshots: DemoSnapshot[] = []
+const ownedPersonalFixtureIds: string[] = []
+
+test.afterEach(async ({ request }) => {
+  const failures: string[] = []
+  for (const snapshot of demoSnapshots.splice(0)) {
+    try {
+      const current = await request.get(`/api/libraries/demo/items/${snapshot.id}`)
+      if (current.status() === 404) continue // The test completed its intentional canonical demo reset.
+      if (!current.ok()) { failures.push(`GET ${snapshot.id}: ${current.status()}`); continue }
+      const item = await current.json() as { item: { notes: string; status: string } }
+      if (item.item.notes !== snapshot.notes || item.item.status !== snapshot.status) {
+        const restored = await request.patch(`/api/libraries/demo/items/${snapshot.id}`, { data: { notes: snapshot.notes, status: snapshot.status } })
+        if (restored.status() !== 200) failures.push(`PATCH ${snapshot.id}: ${restored.status()}`)
+      }
+      const path = snapshot.category === 'anime' ? 'anime-progress' : 'book-progress'
+      const progress = snapshot.category === 'anime'
+        ? { episode: snapshot.details.episode }
+        : { currentPage: snapshot.details.currentPage, totalPages: snapshot.details.totalPages, currentChapter: snapshot.details.currentChapter, totalChapters: snapshot.details.totalChapters }
+      const restored = await request.post(`/api/libraries/demo/items/${snapshot.id}/${path}`, { data: progress })
+      if (![200, 201].includes(restored.status())) failures.push(`POST ${snapshot.id}/${path}: ${restored.status()}`)
+    } catch (error) {
+      failures.push(`restore ${snapshot.id}: ${error instanceof Error ? error.message : String(error)}`)
+    }
+  }
+  for (const id of ownedPersonalFixtureIds.splice(0)) {
+    try {
+      const response = await request.delete(`/api/libraries/personal/items/${id}`)
+      if (response.status() !== 200) failures.push(`DELETE personal ${id}: ${response.status()} ${await response.text()}`)
+    } catch (error) {
+      failures.push(`DELETE personal ${id}: ${error instanceof Error ? error.message : String(error)}`)
+    }
+  }
+  expect(failures, 'failed to restore edited demo fixtures or delete owned personal fixtures').toEqual([])
+})
 
 async function capture(page: Page, name: string, state: string) {
   await expect(page.getByText(/loading…|loading\.\.\./i)).toHaveCount(0)
@@ -101,8 +137,10 @@ test('demo catalog, local art, editable tracking, personal isolation, and reset 
   await page.goto('/anime')
   await page.getByRole('button', { name: /The Glass Orbit/ }).click()
   await expect(page.getByRole('heading', { name: 'The Glass Orbit', exact: true })).toBeVisible()
-  const completedEpisode = page.getByRole('button', { name: /Episode/ })
-  await expect(completedEpisode).not.toContainText('0 / 12')
+  const glass = initialItems.find(item => item.title === 'The Glass Orbit')!
+  const glassState = await (await request.get(`/api/libraries/demo/items/${glass.id}/tracking`)).json()
+  expect(glassState).toMatchObject({ tracked: false, frontier: 0, marks: [], legacyPosition: null })
+  await expect(page.locator('.cmd-tracker-readout')).toContainText('Episode 0 of 12')
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/movies')
   await expect(page.getByRole('button', { name: /The Paper Kingdom/ })).toBeVisible()
@@ -112,24 +150,30 @@ test('demo catalog, local art, editable tracking, personal isolation, and reset 
 
   const anime = initialItems.find(item => item.title === 'Moss Radio Club')!
   const book = initialItems.find(item => item.title === 'The Lantern Archive')!
+  const animeSnapshotResponse = await request.get(`/api/libraries/demo/items/${anime.id}`)
+  expect(animeSnapshotResponse.status()).toBe(200)
+  const animeSnapshot = await animeSnapshotResponse.json() as { item: { notes: string; status: string }; details: Record<string, unknown> }
+  demoSnapshots.push({ id: anime.id, category: 'anime', notes: animeSnapshot.item.notes, status: animeSnapshot.item.status, details: animeSnapshot.details })
   const editedNote = `Acceptance note ${Date.now()}: saved through the detail editor.`
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/anime')
   await page.getByRole('button', { name: /Moss Radio Club/ }).click()
   await expect(page).toHaveURL(new RegExp(`/anime/${anime.id}$`))
   await expect(page.getByRole('heading', { name: 'Moss Radio Club', exact: true })).toBeVisible()
-  await page.getByRole('button', { name: 'Edit my notes for Moss Radio Club' }).click()
-  await page.getByPlaceholder('Your thoughts...').fill(editedNote)
-  await page.getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(page.getByRole('button', { name: `Edit my notes for Moss Radio Club` })).toContainText(editedNote)
-  await page.getByRole('button', { name: 'Increase episode' }).click()
-  await expect(page.getByRole('button', { name: /Episode/ })).toContainText('5 / 10')
-  await expect.poll(async () => (await request.get(`/api/libraries/demo/items/${anime.id}`)).json()).toMatchObject({ item: { notes: editedNote }, details: { episode: 5 } })
+  await page.getByRole('textbox', { name: 'Personal note' }).fill(editedNote)
+  await expect.poll(async () => (await request.get(`/api/libraries/demo/items/${anime.id}`)).json()).toMatchObject({ item: { notes: editedNote } })
+  await expect(page.getByText('Saved position · E4 (legacy)')).toBeVisible()
+  expect(await (await request.get(`/api/libraries/demo/items/${anime.id}/tracking`)).json()).toMatchObject({ tracked: false, marks: [], legacyPosition: { episode: 4 } })
+  await page.getByRole('button', { name: 'Mark episode 1 watched' }).click()
+  await expect(page.locator('.cmd-tracker-readout')).toContainText('Episode 1 of 10')
+  await expect.poll(async () => (await request.get(`/api/libraries/demo/items/${anime.id}/tracking`)).json()).toMatchObject({ tracked: true, frontier: 1, watchedCount: 1, marks: [{ seasonKey: 'anime:main', episodeNumber: 1 }], legacyPosition: { episode: 4 } })
+  await expect.poll(async () => (await request.get(`/api/libraries/demo/items/${anime.id}`)).json()).toMatchObject({ item: { notes: editedNote }, details: { episode: 4 } })
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Moss Radio Club', exact: true })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Edit my notes for Moss Radio Club' })).toContainText(editedNote)
-  await expect(page.getByRole('button', { name: /Episode/ })).toContainText('5 / 10')
-  await page.getByText('Personal note', { exact: true }).scrollIntoViewIfNeeded()
+  await expect(page.getByRole('textbox', { name: 'Personal note' })).toHaveValue(editedNote)
+  await expect(page.locator('.cmd-tracker-readout')).toContainText('Episode 1 of 10')
+  await expect(page.getByText('Saved position · E4 (legacy)')).toBeVisible()
+  await page.getByRole('textbox', { name: 'Personal note' }).scrollIntoViewIfNeeded()
   captures.push(await capture(page, 'demo-anime-detail-phone', 'anime note and episode progress visibly framed after UI edit and reload'))
 
   await page.setViewportSize({ width: 390, height: 844 })
@@ -137,15 +181,20 @@ test('demo catalog, local art, editable tracking, personal isolation, and reset 
   await page.getByRole('button', { name: /The Lantern Archive/ }).click()
   await expect(page).toHaveURL(new RegExp(`/books/${book.id}$`))
   await expect(page.getByRole('heading', { name: 'The Lantern Archive', exact: true })).toBeVisible()
-  await expect(page.getByRole('button', { name: /Chapter/ })).toContainText('5 / 20')
-  await page.getByRole('button', { name: /Chapter/ }).click()
-  await page.getByRole('button', { name: 'Increase chapter' }).click()
-  await expect(page.getByRole('button', { name: /Chapter/ })).toContainText('6 / 20')
-  await expect.poll(async () => (await request.get(`/api/libraries/demo/items/${book.id}`)).json()).toMatchObject({ details: { currentChapter: 6, currentPage: 72 } })
+  const bookSnapshotResponse = await request.get(`/api/libraries/demo/items/${book.id}`)
+  expect(bookSnapshotResponse.status()).toBe(200)
+  const bookSnapshot = await bookSnapshotResponse.json() as { item: { notes: string; status: string }; details: Record<string, unknown> }
+  demoSnapshots.push({ id: book.id, category: 'books', notes: bookSnapshot.item.notes, status: bookSnapshot.item.status, details: bookSnapshot.details })
+  await expect(page.getByRole('button', { name: 'Edit current page, 72 of 288' })).toBeVisible()
+  await page.getByRole('button', { name: 'Edit current page, 72 of 288' }).click()
+  await page.getByRole('textbox', { name: 'Current page' }).fill('73')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Edit current page, 73 of 288' })).toBeVisible()
+  await expect.poll(async () => (await request.get(`/api/libraries/demo/items/${book.id}`)).json()).toMatchObject({ details: { currentChapter: 5, currentPage: 73 } })
   await page.reload()
   await expect(page.getByRole('heading', { name: 'The Lantern Archive', exact: true })).toBeVisible()
-  await expect(page.getByRole('button', { name: /Chapter/ })).toContainText('6 / 20')
-  await page.getByText('Personal note', { exact: true }).scrollIntoViewIfNeeded()
+  await expect(page.getByRole('button', { name: 'Edit current page, 73 of 288' })).toBeVisible()
+  await page.getByRole('textbox', { name: 'Personal note' }).scrollIntoViewIfNeeded()
   captures.push(await capture(page, 'demo-book-detail-phone', 'book note and chapter/page progress visibly framed and persisted after reload'))
 
   await page.goto('/settings')
@@ -164,10 +213,13 @@ test('demo catalog, local art, editable tracking, personal isolation, and reset 
   await expect(page.getByRole('radiogroup', { name: 'Category' }).getByRole('radio')).toHaveCount(5)
   await expect(page.getByRole('radiogroup', { name: 'Category' }).getByRole('radio', { name: 'Movies' })).toHaveAttribute('aria-checked', 'true')
   await page.getByRole('dialog').getByRole('textbox', { name: 'Title', exact: true }).fill(personalTitle)
+  const personalCreateResponsePromise = page.waitForResponse(response => response.request().method() === 'POST' && new URL(response.url()).pathname === '/api/libraries/personal/items')
   await page.getByRole('button', { name: 'Add to library' }).click()
+  const personalCreated = await (await personalCreateResponsePromise).json() as { item: { id: string } }
+  const personalId = personalCreated.item.id
+  ownedPersonalFixtureIds.push(personalId)
   await expect(page).toHaveURL(/\/movies\/[A-Za-z0-9_-]+$/)
   await expect(page.getByRole('heading', { name: personalTitle, exact: true })).toBeVisible()
-  const personalId = page.url().split('/').pop()!
   const personalDetail = await request.get(`/api/libraries/personal/items/${personalId}`)
   expect(personalDetail.status()).toBe(200)
   expect(await personalDetail.json()).toMatchObject({ item: { id: personalId, title: personalTitle, category: 'movies' }, externalIds: [] })
@@ -188,7 +240,7 @@ test('demo catalog, local art, editable tracking, personal isolation, and reset 
   await expect(page.getByRole('alertdialog')).toHaveCount(0)
   expect(resetRequests).toBe(0)
   expect((await request.get(`/api/libraries/demo/items/${anime.id}`)).status()).toBe(200)
-  expect((await request.get(`/api/libraries/demo/items/${anime.id}`)).json()).resolves.toMatchObject({ item: { notes: editedNote }, details: { episode: 5 } })
+  await expect.poll(async () => (await request.get(`/api/libraries/demo/items/${anime.id}`)).json()).toMatchObject({ item: { notes: editedNote }, details: { episode: 4 } })
 
   await page.getByRole('button', { name: 'Reset demo' }).click()
   await expect(page.getByRole('alertdialog', { name: 'Reset demo' })).toBeVisible()

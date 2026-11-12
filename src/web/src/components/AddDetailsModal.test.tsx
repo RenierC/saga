@@ -1,49 +1,124 @@
-import { describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { AddDetailsModal } from './AddDetailsModal'
-import { ConfirmDialogProvider } from './ConfirmDialog'
 
-vi.mock('@/lib/queryhooks', () => ({
-  useSaveDetails: () => ({ mutateAsync: vi.fn() }),
-  useUpdateItem: () => ({ mutateAsync: vi.fn() }),
-  useTags: () => ({ data: [] }),
-}))
+const mocks = vi.hoisted(() => ({ update: vi.fn(), save: vi.fn() }))
+vi.mock('@/lib/queryhooks', () => ({ useSaveDetails: () => ({ mutateAsync: mocks.save }), useUpdateItem: () => ({ mutateAsync: mocks.update }) }))
+const base = { itemId: 'one', itemTitle: 'Example', itemYear: 2001, category: 'games' as const, itemTags: ['kept'], coverImage: null, onChangeCover: vi.fn(), onClose: vi.fn(), onSave: vi.fn(), onItemSave: vi.fn(), onDelete: vi.fn() }
+beforeEach(() => { vi.clearAllMocks(); mocks.update.mockResolvedValue({}); mocks.save.mockResolvedValue({}); base.onDelete.mockResolvedValue(undefined) })
 
-describe('AddDetailsModal', () => {
-  it('keeps the drawer open while confirming deletion through its portal', async () => {
+describe('metadata drawer', () => {
+  it('does not replace anime provider metadata for a title-only save', async () => {
     const user = userEvent.setup()
-    const onDelete = vi.fn().mockResolvedValue(undefined)
-    const onClose = vi.fn()
-
-    render(
-      <ConfirmDialogProvider>
-        <AddDetailsModal
-          itemId="item-1"
-          itemTitle="Example item"
-          category="games"
-          itemTags={[]}
-          coverImage={null}
-          onChangeCover={vi.fn()}
-          onClose={onClose}
-          onSave={vi.fn()}
-          onItemSave={vi.fn()}
-          onDelete={onDelete}
-        />
-      </ConfirmDialogProvider>,
-    )
-
-    await user.click(screen.getByRole('button', { name: 'Delete' }))
-    const confirmButton = screen.getByRole('button', { name: 'Delete item' })
-    expect(confirmButton.closest('[role="alertdialog"]')).toHaveClass('bg-card', 'text-card-foreground')
-    fireEvent.pointerDown(confirmButton)
-    expect(onClose).not.toHaveBeenCalled()
-    fireEvent.click(confirmButton)
-
-    await waitFor(() => {
-      expect(onDelete).toHaveBeenCalledOnce()
-      expect(onClose).toHaveBeenCalledOnce()
-    })
-    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    render(<AddDetailsModal {...base} category="anime" existingDetails={{ animeMetadataChecked: true, anilistListId: 'list-1', studio: 'Studio' }} />)
+    await user.clear(screen.getByLabelText('Title')); await user.type(screen.getByLabelText('Title'), 'Renamed')
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(base.onClose).toHaveBeenCalledOnce())
+    expect(mocks.update).toHaveBeenCalledOnce()
+    expect(mocks.save).not.toHaveBeenCalled()
+  })
+  it('saves anime metadata corrections without sending provider or progress fields', async () => {
+    const user = userEvent.setup()
+    render(<AddDetailsModal {...base} category="anime" existingDetails={{ animeMetadataChecked: true, anilistListId: 'list-1', studio: 'Studio', description: 'Old', episode: 4 }} />)
+    await user.clear(screen.getByLabelText('Description')); await user.type(screen.getByLabelText('Description'), 'Corrected')
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(base.onClose).toHaveBeenCalledOnce())
+    expect(mocks.save).toHaveBeenCalledWith({ itemId: 'one', category: 'anime', details: { studio: 'Studio', description: 'Corrected' } })
+    expect(mocks.update).not.toHaveBeenCalled()
+    expect(base.onSave).toHaveBeenCalledWith({ studio: 'Studio', description: 'Corrected' })
+  })
+  it('shows essential fields and preserves personal data and tags on save', async () => {
+    const user = userEvent.setup()
+    render(<AddDetailsModal {...base} existingDetails={{ description: 'A game', platform: 'PC', playtime: 10, completionStatus: 'finished', achievementsUrl: 'private' }} />)
+    expect(screen.getByLabelText('Year')).toHaveValue(2001)
+    expect(screen.getByLabelText('Description')).toHaveValue('A game')
+    expect(screen.queryByText('Tags')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Platform availability')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Other details' }))
+    expect(screen.getByLabelText('Platform availability')).toHaveValue('PC')
+    await user.clear(screen.getByLabelText('Title')); await user.type(screen.getByLabelText('Title'), 'New title')
+    await user.clear(screen.getByLabelText('Year')); await user.type(screen.getByLabelText('Year'), '2020')
+    await user.clear(screen.getByLabelText('Description')); await user.type(screen.getByLabelText('Description'), 'New summary')
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(mocks.save).toHaveBeenCalledWith({ itemId: 'one', category: 'games', details: { description: 'New summary', platform: 'PC' } }))
+    expect(mocks.update).toHaveBeenCalledWith({ id: 'one', title: 'New title', tags: ['kept'], year: 2020 })
+    expect(base.onItemSave).toHaveBeenCalledWith({ title: 'New title', tags: ['kept'], year: 2020 })
+  })
+  it('preserves replacement metadata and identifies release status', async () => {
+    const user = userEvent.setup()
+    render(<AddDetailsModal {...base} category="series" existingDetails={{ description: 'Synopsis', network: 'Network', showStatus: 'Ended', tvmazeRating: 8, currentSeason: 3, currentEpisode: 2 }} />)
+    await user.click(screen.getByRole('button', { name: 'Other details' }))
+    expect(screen.getByLabelText('Release status')).toHaveValue('Ended')
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(mocks.save).toHaveBeenCalledWith({ itemId: 'one', category: 'series', details: { description: 'Synopsis', network: 'Network', showStatus: 'Ended', tvmazeRating: 8 } }))
+  })
+  it('preserves movie genres and provider rating and supports movie metadata year', async () => {
+    const user = userEvent.setup()
+    render(<AddDetailsModal {...base} category="movies" existingDetails={{ genres: '["Drama","Comedy"]', year: 1999, plot: 'Plot', imdbRating: 7.5 }} />)
+    await user.click(screen.getByRole('button', { name: 'Other details' }))
+    expect(screen.getByLabelText('Release year (metadata)')).toHaveValue(1999)
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(mocks.save).toHaveBeenCalledWith({ itemId: 'one', category: 'movies', details: { year: 1999, plot: 'Plot', genres: ['Drama', 'Comedy'], imdbRating: 7.5 } }))
+  })
+  it('does not silently clear a book total through the patch endpoint', async () => {
+    const user = userEvent.setup()
+    render(<AddDetailsModal {...base} category="books" existingDetails={{ totalPages: 100 }} />)
+    await user.click(screen.getByRole('button', { name: 'Other details' }))
+    await user.clear(screen.getByLabelText('Total pages'))
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('cannot be cleared')
+    expect(mocks.save).not.toHaveBeenCalled()
+  })
+  it('validates title and years before any mutations', async () => {
+    const user = userEvent.setup(); render(<AddDetailsModal {...base} />)
+    await user.clear(screen.getByLabelText('Title')); await user.click(screen.getByRole('button', { name: 'Save changes' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('Title is required')
+    expect(mocks.update).not.toHaveBeenCalled(); expect(mocks.save).not.toHaveBeenCalled()
+  })
+  it('reports partial save and retries only remaining work', async () => {
+    const user = userEvent.setup(); mocks.save.mockRejectedValueOnce(new Error('offline'))
+    render(<AddDetailsModal {...base} />)
+    await user.clear(screen.getByLabelText('Title')); await user.type(screen.getByLabelText('Title'), 'Changed')
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('were saved, but other details were not saved')
+    expect(base.onClose).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Retry save' }))
+    await waitFor(() => expect(base.onClose).toHaveBeenCalledOnce())
+    expect(mocks.update).toHaveBeenCalledOnce(); expect(mocks.save).toHaveBeenCalledTimes(2)
+  })
+  it('guards dirty close, Escape, outside and artwork transitions', async () => {
+    const user = userEvent.setup(); render(<AddDetailsModal {...base} />)
+    await user.type(screen.getByLabelText('Title'), '!')
+    await user.keyboard('{Escape}')
+    expect(screen.getByText(/Discard unsaved metadata/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Keep editing' })).toHaveFocus()
+    await user.keyboard('{Escape}')
+    await user.click(screen.getByRole('button', { name: 'Close edit details' }))
+    await user.click(screen.getByRole('button', { name: 'Keep editing' }))
+    await user.pointer({ keys: '[MouseLeft]', target: document.querySelector('[data-slot="dialog-overlay"]')! })
+    expect(screen.getByText(/Discard unsaved metadata/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Keep editing' }))
+    await user.click(screen.getByRole('button', { name: 'Change artwork' }))
+    expect(base.onChangeCover).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Discard changes' }))
+    expect(base.onChangeCover).toHaveBeenCalledOnce(); expect(base.onClose).not.toHaveBeenCalled()
+  })
+  it('transforms footer, cancels, handles failure and waits for successful deletion', async () => {
+    const user = userEvent.setup(); let resolve!: () => void
+    base.onDelete.mockRejectedValueOnce(new Error('offline')).mockImplementationOnce(() => new Promise<void>(r => { resolve = r }))
+    render(<AddDetailsModal {...base} />)
+    await user.click(screen.getByRole('button', { name: 'Remove' }))
+    expect(screen.getByText(/notes, tracking and history/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Save changes' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus()
+    await user.keyboard('{Escape}')
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Remove' })); await user.click(screen.getByRole('button', { name: 'Remove' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('offline')
+    await user.click(screen.getByRole('button', { name: 'Retry remove' }))
+    expect(screen.getByRole('button', { name: 'Removing…' })).toBeDisabled()
+    await user.keyboard('{Escape}'); expect(base.onClose).not.toHaveBeenCalled()
+    resolve(); await waitFor(() => expect(base.onClose).toHaveBeenCalledOnce())
   })
 })

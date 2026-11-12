@@ -1,11 +1,27 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'bun:test'
 import { ensureDatabaseReady } from '../db'
-import { app } from './app'
+import { app, createApp } from './app'
 import { itemRepository } from './repositories/itemRepository'
 
 describe('item HTTP validation contract', () => {
   beforeAll(() => {
     ensureDatabaseReady()
+  })
+
+  test('validates selected TVmaze season metadata and keeps unknown orders unknown', async () => {
+    let requested = ''
+    let payload: unknown = [{ number: 1, episodeOrder: 12 }, { number: 2, episodeOrder: null }, { number: 3 }]
+    const fixture = createApp({ tvMazeEpisodesFetch: async input => { requested = String(input); return Response.json(payload) } })
+    const response = await fixture.request('/api/tvmaze/shows/90003/seasons')
+    expect(response.status).toBe(200)
+    expect(requested).toBe('https://api.tvmaze.com/shows/90003/seasons')
+    expect(await response.json()).toEqual({ seasons: [{ season: 1, episodeOrder: 12 }, { season: 2, episodeOrder: null }, { season: 3, episodeOrder: null }] })
+    payload = [{ number: 1, episodeOrder: '12' }]
+    expect((await fixture.request('/api/tvmaze/shows/90003/seasons')).status).toBe(502)
+    payload = [{ number: 1, episodeOrder: 3 }, { number: 1, episodeOrder: 4 }]
+    expect((await fixture.request('/api/tvmaze/shows/90003/seasons')).status).toBe(502)
+    const unavailable = createApp({ tvMazeEpisodesFetch: async () => { throw new Error('offline') } })
+    expect((await unavailable.request('/api/tvmaze/shows/90003/seasons')).status).toBe(502)
   })
 
   test('denies non-loopback hosts and cross-site mutations before routing', async () => {
@@ -104,7 +120,7 @@ describe('item HTTP validation contract', () => {
       title: 'Dune',
       status: 'watchlist',
       notes: '',
-      rewatchCount: 0,
+      consumptionCount: 0,
       revisit: null,
     })
 
@@ -349,6 +365,66 @@ describe('progress HTTP validation contract', () => {
     expect(body.progress).toMatchObject({ season: 2, episode: 5 })
   })
 
+  test('PATCH revisit preference leaves persisted series progress unchanged', async () => {
+    const { id } = await createItem('series', 'Revisit preference progress')
+    const progressResponse = await app.request(`/api/items/${id}/series-progress`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ season: 3, episode: 7 }),
+    })
+    expect(progressResponse.status).toBe(200)
+
+    const preferenceResponse = await app.request(`/api/items/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ revisit: true }),
+    })
+    expect(preferenceResponse.status).toBe(200)
+    expect((await preferenceResponse.json()).item.revisit).toBe(1)
+
+    const detailResponse = await app.request(`/api/items/${id}`)
+    expect((await detailResponse.json()).details).toMatchObject({ season: 3, episode: 7 })
+  })
+
+  test('PATCH consumptionCount updates the exact total without changing status, progress, or notes', async () => {
+    const { id } = await createItem('series', 'Consumption count independence')
+    const progressResponse = await app.request(`/api/items/${id}/series-progress`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ season: 3, episode: 7 }),
+    })
+    expect(progressResponse.status).toBe(200)
+    const initial = await app.request(`/api/items/${id}`, {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: 'in_progress', notes: 'Personal note retained' }),
+    })
+    expect(initial.status).toBe(200)
+
+    const update = await app.request(`/api/items/${id}`, {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ consumptionCount: 4 }),
+    })
+    expect(update.status).toBe(200)
+    expect((await update.json()).item).toMatchObject({
+      consumptionCount: 4, status: 'in_progress', notes: 'Personal note retained',
+    })
+    const detail = await app.request(`/api/items/${id}`)
+    expect(await detail.json()).toMatchObject({
+      item: { consumptionCount: 4, status: 'in_progress', notes: 'Personal note retained' },
+      details: { season: 3, episode: 7 },
+    })
+  })
+
+  test('PATCH rejects negative and fractional consumptionCount values', async () => {
+    const { id } = await createItem('movies', 'Invalid consumption count')
+    for (const consumptionCount of [-1, 1.5]) {
+      const response = await app.request(`/api/items/${id}`, {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ consumptionCount }),
+      })
+      expect(response.status).toBe(400)
+    }
+  })
+
   test('POST /api/items/:id/series-progress applies defaults when fields absent', async () => {
     const { id } = await createItem('series', 'Test Series 2')
     const r = await app.request(`/api/items/${id}/series-progress`, {
@@ -376,15 +452,81 @@ describe('progress HTTP validation contract', () => {
     expect(body.progress).toMatchObject({ currentPage: 50, totalPages: 300, currentChapter: 3, totalChapters: 20 })
   })
 
-  test('POST /api/items/:id/book-progress without totalPages on new progress returns 400', async () => {
+  test('POST /api/items/:id/book-progress allows an unknown total and keeps legacy chapter fields', async () => {
     const { id } = await createItem('books', 'Test Book 2')
+    await itemRepository.upsertProgress('book', id, { currentPage: 4, totalPages: null, currentChapter: 3, totalChapters: 20 })
     const r = await app.request(`/api/items/${id}/book-progress`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ currentPage: 10 }),
     })
+    expect(r.status).toBe(200)
+    expect((await r.json()).progress).toMatchObject({ currentPage: 10, totalPages: null, currentChapter: 3, totalChapters: 20 })
+  })
+
+  test('POST book-progress rejects a page beyond the known total without changing saved progress', async () => {
+    const { id } = await createItem('books', 'Bounded Book')
+    await itemRepository.upsertProgress('book', id, { currentPage: 50, totalPages: 100, currentChapter: 2, totalChapters: 10 })
+    const r = await app.request(`/api/items/${id}/book-progress`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ currentPage: 101 }) })
     expect(r.status).toBe(400)
-    expect(await r.json()).toEqual({ error: 'totalPages required for new progress' })
+    expect(await itemRepository.getBookProgress(id)).toMatchObject({ currentPage: 50, totalPages: 100, currentChapter: 2 })
+  })
+
+  test('POST book-progress uses metadata as a bound when saved progress total is unknown and rejects fractions', async () => {
+    const { id } = await createItem('books', 'Metadata Bounded Book')
+    await itemRepository.upsertDetails('books', id, { totalPages: 300 })
+    await itemRepository.upsertProgress('book', id, { currentPage: 42, totalPages: null, currentChapter: 3, totalChapters: 9 })
+    const over = await app.request(`/api/items/${id}/book-progress`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ currentPage: 301 }) })
+    const fraction = await app.request(`/api/items/${id}/book-progress`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ currentPage: 42.5 }) })
+    expect(over.status).toBe(400)
+    expect(fraction.status).toBe(400)
+    expect(await itemRepository.getBookProgress(id)).toMatchObject({ currentPage: 42, totalPages: null, currentChapter: 3, totalChapters: 9 })
+  })
+
+  test('PATCH game tracking stores decimal hours and hardware without changing provider metadata', async () => {
+    const { id } = await createItem('games', 'Tracking Game')
+    await itemRepository.upsertDetails('games', id, { platform: 'Windows, macOS' })
+    const r = await app.request(`/api/items/${id}/game-tracking`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ playtime: 42.5, playedOn: 'Steam Deck' }) })
+    expect(r.status).toBe(200)
+    expect(await itemRepository.getDetail('games', id)).toMatchObject({ platform: 'Windows, macOS', playtime: 42.5, playedOn: 'Steam Deck' })
+    const metadata = await app.request(`/api/items/${id}/game-details`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ platform: 'Windows' }) })
+    expect(metadata.status).toBe(201)
+    expect(await itemRepository.getDetail('games', id)).toMatchObject({ platform: 'Windows', playtime: 42.5, playedOn: 'Steam Deck' })
+  })
+
+  test('POST anime-details preserves provider bookkeeping, identity and progress while replacing editable metadata', async () => {
+    const { id } = await createItem('anime', 'Editable provider anime')
+    await itemRepository.createExternalId({ itemId: id, source: 'anilist', externalId: '123', canonicalUrl: 'https://anilist.co/anime/123' })
+    await itemRepository.patchDetail('anime', id, { studio: 'Old studio', description: 'Old summary', animeType: 'TV', totalEpisodes: 12, sourceMaterial: 'Manga', airingStatus: 'Finished', anilistListId: 'list-1', animeMetadataChecked: true })
+    await itemRepository.upsertProgress('anime', id, { episode: 4, anilistSyncedAt: '2025-01-01T00:00:00Z' })
+    const before = await itemRepository.getDetail('anime', id)
+    const progress = await itemRepository.getAnimeProgress(id)
+    const identity = await itemRepository.findExternalIdsByItemId(id)
+    const item = await itemRepository.findItemOnly(id)
+
+    const response = await app.request(`/api/items/${id}/anime-details`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ studio: 'Corrected studio', description: 'Corrected summary', totalEpisodes: 12 }),
+    })
+    expect(response.status).toBe(201)
+    const { details } = await response.json()
+    expect(details).toMatchObject({ id: before?.id, itemId: id, studio: 'Corrected studio', description: 'Corrected summary', totalEpisodes: 12, animeType: null, sourceMaterial: null, airingStatus: null, anilistListId: 'list-1', animeMetadataChecked: true })
+    expect(await itemRepository.getDetail('anime', id)).toEqual(details)
+    expect(await itemRepository.getAnimeProgress(id)).toEqual(progress)
+    expect(await itemRepository.findExternalIdsByItemId(id)).toEqual(identity)
+    expect(await itemRepository.findItemOnly(id)).toEqual(item)
+  })
+
+  test('POST anime-details creates missing details and returns 201 with null defaults', async () => {
+    const { id } = await createItem('anime', 'Fresh anime details')
+    expect(await itemRepository.getDetail('anime', id)).toBeUndefined()
+    const response = await app.request(`/api/items/${id}/anime-details`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ description: 'Fresh summary' }),
+    })
+    expect(response.status).toBe(201)
+    const { details } = await response.json()
+    expect(details).toMatchObject({ itemId: id, description: 'Fresh summary', studio: null, animeType: null, totalEpisodes: null, sourceMaterial: null, airingStatus: null, anilistListId: null, animeMetadataChecked: false })
+    expect(await itemRepository.getDetail('anime', id)).toEqual(details)
   })
 
   // ── Anime progress ────────────────────────────────────────────────────────
@@ -430,6 +572,16 @@ describe('progress HTTP validation contract', () => {
     expect(r.status).toBe(200)
     const body = await r.json()
     expect(body.progress).toMatchObject({ episode: 1 })
+  })
+
+  test('anime Movie retains stored episode data without creating episode activity', async () => {
+    const { id } = await createItem('anime', 'Movie Format Anime')
+    await itemRepository.upsertDetails('anime', id, { animeType: ' Movie ', totalEpisodes: 1 })
+    const response = await app.request(`/api/items/${id}/anime-progress`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ episode: 5 }) })
+    expect(response.status).toBe(200)
+    expect(await itemRepository.getAnimeProgress(id)).toMatchObject({ episode: 5 })
+    const activity = await app.request(`/api/activity-log?item_id=${id}`)
+    expect((await activity.json()).events.filter((event: { eventType: string }) => event.eventType === 'progressed')).toHaveLength(0)
   })
 
 })
@@ -521,16 +673,18 @@ describe('category detail HTTP contract', () => {
     const created = await app.request(`/api/items/${itemId}/game-details`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ description: 'Store summary', platform: 'PC', playtime: 42, completionStatus: 'completed' }),
+      body: JSON.stringify({ description: 'Store summary', platform: 'PC', completionStatus: 'completed' }),
     })
+    const tracking = await app.request(`/api/items/${itemId}/game-tracking`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ playtime: 42.5, playedOn: 'Steam Deck' }) })
     const patched = await app.request(`/api/items/${itemId}/game-details`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ platform: 'Steam Deck' }),
     })
     expect(created.status).toBe(201)
-    expect(await created.json()).toMatchObject({ details: { itemId, description: 'Store summary', platform: 'PC', playtime: 42 } })
-    expect(await patched.json()).toMatchObject({ details: { itemId, description: 'Store summary', platform: 'Steam Deck', playtime: 42, completionStatus: 'completed' } })
+    expect(await created.json()).toMatchObject({ details: { itemId, description: 'Store summary', platform: 'PC', playtime: null } })
+    expect(tracking.status).toBe(200)
+    expect(await patched.json()).toMatchObject({ details: { itemId, description: 'Store summary', platform: 'Steam Deck', playtime: 42.5, playedOn: 'Steam Deck', completionStatus: 'completed' } })
   })
 
   test('POST and PATCH anime-details preserve update behavior', async () => {
