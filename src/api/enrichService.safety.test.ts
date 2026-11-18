@@ -89,6 +89,20 @@ describe('real EnrichService safety regressions', () => {
     expect(await itemRepository.findExternalIdsByItemId(created.id)).toMatchObject([{ source: 'rawg', externalId: '77', canonicalUrl: 'https://rawg.io/games/77' }])
   })
 
+  test('manual and malformed legacy TVMaze identities never infer a title match', async () => {
+    let fetches = 0
+    const service = new EnrichService({ tvMazeFetch: async () => { fetches++; throw new Error('unexpected lookup') } })
+    for (const externalId of [null, '', '  ', '../search/shows', '0']) {
+      const created = await item('series', `No inferred identity ${++sequence}`)
+      await itemRepository.patchDetail('series', created.id, { description: 'Manual synopsis', genres: '["Drama"]' })
+      if (externalId !== null) await itemRepository.createExternalId({ itemId: created.id, source: 'tvmaze', externalId, canonicalUrl: null })
+      expect(await service.enrichItem(created.id)).toEqual({ skipped: true, reason: 'no_provider_identity' })
+      expect(await itemRepository.getDetail('series', created.id)).toMatchObject({ description: 'Manual synopsis', genres: '["Drama"]' })
+      expect(await itemRepository.findExternalIdsByItemId(created.id)).toHaveLength(externalId === null ? 0 : 1)
+    }
+    expect(fetches).toBe(0)
+  })
+
   test('TVMaze enrichment uses the injected deterministic HTTP fixture', async () => {
     const created = await item('series', `Fixture series ${++sequence}`, { source: 'tvmaze', externalId: '90003', canonicalUrl: 'https://www.tvmaze.com/shows/90003/fixture' }, { year: 1998 })
     const requested: string[] = []

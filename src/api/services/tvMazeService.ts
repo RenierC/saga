@@ -39,6 +39,7 @@ interface TvMazeShow {
   rating?: { average: number | null }
   officialSite?: string | null
   summary?: string | null
+  genres?: string[]
 }
 
 interface TvMazeRow {
@@ -91,6 +92,7 @@ export class TvMazeService {
           officialSite: show.officialSite || show.url || null,
           tvmazeRating: show.rating?.average || null,
           description: tvMazeSummaryText(show.summary),
+          genres: Array.isArray(show.genres) ? show.genres : [],
         },
       }
     })

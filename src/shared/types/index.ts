@@ -71,3 +71,5 @@ export {
   validateAnimeProgress,
   validateExternalId,
 } from './api'
+
+export * from './api/activityOverview'

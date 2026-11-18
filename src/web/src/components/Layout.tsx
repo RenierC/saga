@@ -30,7 +30,7 @@ function AppShell({ overrideContent }: { overrideContent?: ReactNode }) {
   const activeCat = location.pathname.split('/').filter(Boolean)[0] || 'movies'
   const { id: routeId } = useParams<{ category: string; id: string }>()
   const isDetailRoute = Boolean(routeId)
-  const isGalleryRoute = !isDetailRoute && !location.pathname.startsWith('/settings') && location.pathname !== '/analytics'
+  const isGalleryRoute = !isDetailRoute && !location.pathname.startsWith('/settings') && location.pathname !== '/activity'
   const effectiveCollapsed = narrowDesktop ? (narrowOverride ?? true) : sidebarCollapsed
 
   useEffect(() => {

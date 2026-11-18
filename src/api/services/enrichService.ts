@@ -14,13 +14,14 @@
 
 import { itemRepository } from '../repositories/itemRepository'
 import { openLibraryService } from './openLibraryService'
-import { tvMazeService, tvMazeSummaryText } from './tvMazeService'
+import { tvMazeSummaryText } from './tvMazeService'
 import { kitsuService } from './kitsuService'
 import { cinemetaService } from './cinemetaService'
 import type { CinemetaService } from './cinemetaService'
 import { steamStoreService } from './steamStoreService'
 import type { Category } from '@saga/shared/types/domain'
 import { isSelectedSteamHeader } from '@saga/shared/steamCover'
+import { normalizeGenres } from './genreMetadata'
 
 function steamPlainText(value: unknown): string | null {
   if (typeof value !== 'string') return null
@@ -77,15 +78,15 @@ export class EnrichService {
     }
     const extIds = await itemRepository.findAllExternalIds(id)
     const selected = extIds.find(e => selectedSource[item.category as Category]?.includes(e.source))
-    if (!selected) return { skipped: true, reason: 'no_provider_identity' }
+    if (!selected || (item.category === 'series' && !/^[1-9][0-9]*$/.test(selected.externalId))) return { skipped: true, reason: 'no_provider_identity' }
 
     const existingDetails = await itemRepository.getDetail(item.category as Category, id) as Record<string, unknown> | undefined
     const requiredByCategory: Partial<Record<Category, string[]>> = {
       books: ['author', 'totalPages', 'publisher', 'publishedYear'], movies: ['runtime', 'director', 'plot', 'genres', 'imdbRating'],
       // TVMaze episode rows are useful for browsing but may be partial; they
       // never establish a declared season or episode denominator.
-      series: ['network', 'showStatus', 'description'], anime: ['animeMetadataChecked'],
-      games: ['platform', 'steamDescriptionResolved'],
+      series: ['network', 'showStatus', 'description', 'genres'], anime: ['animeMetadataChecked'],
+      games: ['platform', 'steamDescriptionResolved', 'genres'],
     }
     const required = requiredByCategory[item.category as Category] ?? []
     const isPresent = (value: unknown) => value !== null && value !== undefined && value !== '' && value !== '[]'
@@ -93,16 +94,16 @@ export class EnrichService {
       && (item.coverImage == null || isSelectedSteamHeader(item.coverImage, selected.externalId))
     if (existingDetails && required.length > 0 && !needsSteamPortraitUpgrade && required.every(key => key === 'steamDescriptionResolved'
       ? isPresent(existingDetails.description) || existingDetails.descriptionChecked === true
+      : key === 'genres' ? isPresent(existingDetails.genres) || existingDetails.genresChecked === true
       : isPresent(existingDetails[key]))) {
       return { skipped: true, reason: 'already_enriched' }
     }
 
     // Fetch external IDs for this item
-    const tvmazeId = extIds.find(e => e.source === 'tvmaze')?.externalId
     const openLibraryId = extIds.find(e => e.source === 'openlibrary')?.externalId
 
     try {
-      return await this.enrichByCategory(item.id, item.title, item.category as Category, extIds, tvmazeId, openLibraryId)
+      return await this.enrichByCategory(item.id, item.title, item.category as Category, extIds, selected.externalId, openLibraryId)
     } catch {
       return { error: 'Enrich failed', detail: 'The metadata provider could not complete the request.' }
     }
@@ -113,12 +114,12 @@ export class EnrichService {
     title: string,
     category: Category,
     extIds: { source: string; externalId: string; canonicalUrl: string | null }[],
-    tvmazeId: string | undefined,
+    selectedId: string,
     openLibraryId: string | undefined,
   ): Promise<Record<string, unknown>> {
     switch (category) {
       case 'series':
-        return this.enrichSeries(id, title, extIds, tvmazeId)
+        return this.enrichSeries(id, selectedId)
       case 'books':
         return this.enrichBook(id, title, openLibraryId)
       case 'movies':
@@ -151,10 +152,10 @@ export class EnrichService {
     const existing = await itemRepository.getDetail(category, id) as Record<string, unknown> | undefined
     const meaningful = (value: unknown) => value !== null && value !== undefined && value !== false && value !== '' && value !== '[]' && (!Array.isArray(value) || value.length > 0)
     const missingOnly = Object.fromEntries(Object.entries(detailsData).filter(([key, value]) =>
-      meaningful(value) && !meaningful(existing?.[key]),
+      meaningful(value) && !meaningful(existing?.[key]) && !(key === 'genres' && existing?.genresChecked === true),
     ))
-    const metadataFields = Object.keys(missingOnly).filter(key => key !== 'workId')
-    if (metadataFields.length > 0) await itemRepository.patchDetail(category, id, missingOnly)
+    const metadataFields = Object.keys(missingOnly).filter(key => key !== 'workId' && key !== 'genresChecked')
+    if (Object.keys(missingOnly).some(key => key !== 'workId')) await itemRepository.patchDetail(category, id, missingOnly)
 
     const item = await itemRepository.findItemOnly(id)
     const { year, coverImage } = patchFields
@@ -170,70 +171,40 @@ export class EnrichService {
 
   private async enrichSeries(
     id: string,
-    title: string,
-    extIds: { source: string; externalId: string; canonicalUrl: string | null }[],
-    tvmazeId: string | undefined,
+    tvmazeId: string,
   ): Promise<Record<string, unknown>> {
     const seriesDetailsData: Record<string, unknown> = {}
     const fetchTvMaze = this.providers.tvMazeFetch ?? fetch
     let seriesYear: number | null = null
 
-    if (tvmazeId) {
-      // Fetch show data for premiered year
-      const showRes = await fetchTvMaze(`https://api.tvmaze.com/shows/${tvmazeId}`)
-      if (!showRes.ok) throw new Error(`TVMaze request failed (${showRes.status})`)
-      if (showRes.ok) {
-        const show = await showRes.json() as {
-          premiered?: string
-          image?: { original?: string; medium?: string }
-          network?: { name?: string } | null
-          webChannel?: { name?: string } | null
-          status?: string
-          officialSite?: string | null
-          url?: string
-          rating?: { average?: number | null }
-          summary?: string | null
-        }
-        if (show?.premiered) {
-          seriesYear = Number(show.premiered.split('-')[0]) || null
-        }
-        seriesDetailsData.network = show.network?.name || show.webChannel?.name || null
-        seriesDetailsData.showStatus = show.status ?? null
-        seriesDetailsData.officialSite = show.officialSite || show.url || null
-        seriesDetailsData.tvmazeRating = show.rating?.average ?? null
-        seriesDetailsData.description = tvMazeSummaryText(show.summary)
-        if (!seriesDetailsData.coverImage) {
-          seriesDetailsData.coverImage = show.image?.original || show.image?.medium || null
-        }
+    // Fetch show data for premiered year
+    const showRes = await fetchTvMaze(`https://api.tvmaze.com/shows/${tvmazeId}`)
+    if (!showRes.ok) throw new Error(`TVMaze request failed (${showRes.status})`)
+    if (showRes.ok) {
+      const show = await showRes.json() as {
+        premiered?: string
+        image?: { original?: string; medium?: string }
+        network?: { name?: string } | null
+        webChannel?: { name?: string } | null
+        status?: string
+        officialSite?: string | null
+        url?: string
+        rating?: { average?: number | null }
+        summary?: string | null
+        genres?: string[] | null
       }
-    } else {
-      // Fall back to search by title via tvMazeService
-      const searchResults = await tvMazeService.searchByTitle(title)
-      const match = searchResults[0]
-      if (match) {
-        const showId = match.externalId
-        // Copy fields from search result details
-        if (match.details) {
-          const d = match.details as Record<string, unknown>
-          seriesDetailsData.network = d.network ?? null
-          seriesDetailsData.showStatus = d.showStatus ?? null
-          seriesDetailsData.tvmazeRating = d.tvmazeRating ?? null
-          seriesDetailsData.officialSite = d.officialSite ?? null
-          if (!seriesDetailsData.coverImage) {
-            seriesDetailsData.coverImage = d.coverImage ?? null
-          }
-        }
-
-        // Attach TVMaze external ID
-        const existing = extIds.find(e => e.source === 'tvmaze')
-        if (!existing) {
-          await itemRepository.createExternalId({
-            itemId: id,
-            source: 'tvmaze',
-            externalId: showId,
-            canonicalUrl: match.canonicalUrl || `https://www.tvmaze.com/shows/${showId}`,
-          })
-        }
+      if (show?.premiered) {
+        seriesYear = Number(show.premiered.split('-')[0]) || null
+      }
+      seriesDetailsData.network = show.network?.name || show.webChannel?.name || null
+      seriesDetailsData.showStatus = show.status ?? null
+      seriesDetailsData.officialSite = show.officialSite || show.url || null
+      seriesDetailsData.tvmazeRating = show.rating?.average ?? null
+      seriesDetailsData.description = tvMazeSummaryText(show.summary)
+      seriesDetailsData.genres = JSON.stringify(normalizeGenres(show.genres))
+      seriesDetailsData.genresChecked = true
+      if (!seriesDetailsData.coverImage) {
+        seriesDetailsData.coverImage = show.image?.original || show.image?.medium || null
       }
     }
 
@@ -294,7 +265,8 @@ export class EnrichService {
       director: directors || null,
       year,
       plot: typeof movie.description === 'string' && movie.description.trim() ? movie.description : null,
-      genres: JSON.stringify(Array.isArray(movie.genres) ? movie.genres : []),
+      genres: JSON.stringify(normalizeGenres(movie.genres)),
+      genresChecked: true,
       imdbRating: Number.isFinite(rating) ? rating : null,
     }
     const changed = await this.persist('movies', id, detailsData, {
@@ -358,7 +330,7 @@ export class EnrichService {
         } catch { portraitCheckTransient = true }
       }
       const detailsData = {
-        platform, description, descriptionChecked: true,
+        platform, description, genres: JSON.stringify(normalizeGenres(media.genres?.map(genre => genre.description))), genresChecked: true, descriptionChecked: true,
         ...(!portraitCheckTransient ? { steamPortraitChecked: shouldCheckPortrait || detailsBeforePortrait?.steamPortraitChecked === true } : {}),
       }
       const coverImage = portrait?.url ?? media.header_image ?? null

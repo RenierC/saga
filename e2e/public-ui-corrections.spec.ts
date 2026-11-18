@@ -86,7 +86,7 @@ async function verifyIdentity(page: Page, viewport: { width: number; height: num
     expect(geometry.sidebars[0].width, `${viewport.width}px ${state}: settled desktop sidebar width`).toBe(collapsed ? 68 : 220)
     await expect(page.locator('.cmd-shell-sidebar .cmd-sidebar-toggle:visible')).toHaveCount(1)
     if (collapsed) {
-      for (const name of ['Movies', 'Analytics', 'Settings']) {
+      for (const name of ['Movies', 'Activity', 'Settings']) {
         const link = page.locator('.cmd-shell-sidebar').getByRole('link', { name, exact: true })
         await expect(link).toBeVisible()
         const box = await link.boundingBox()
@@ -167,18 +167,18 @@ test('Demo identity and navigation geometry follow the shell across routes and v
       captures.push(await capture(page, 'settings-1440-sidebar-collapsed', viewport, 'Settings, sidebar collapsed'))
     }
 
-    await page.goto('/analytics')
-    await expect(page.getByRole('heading', { name: 'Analytics' })).toBeVisible()
+    await page.goto('/activity')
+    await expect(page.getByRole('heading', { name: 'Activity' })).toBeVisible()
     await expect(page.locator('.cmd-topfilter button:visible')).toHaveCount(0)
     if (mobile) {
       await setSidebarState(page, false)
-      captures.push(await capture(page, `analytics-${viewport.width}-drawer-closed`, viewport, 'Analytics, drawer closed'))
+      captures.push(await capture(page, `activityOverview-${viewport.width}-drawer-closed`, viewport, 'ActivityOverview, drawer closed'))
     } else {
       const collapseSidebar = page.getByRole('button', { name: 'Collapse sidebar' })
       if (await collapseSidebar.isVisible()) await collapseSidebar.click()
       await expect(page.getByRole('button', { name: 'Expand sidebar' })).toBeVisible()
       await waitForLayoutSettled(page)
-      captures.push(await capture(page, 'analytics-1440-sidebar-collapsed', viewport, 'Analytics, sidebar collapsed'))
+      captures.push(await capture(page, 'activityOverview-1440-sidebar-collapsed', viewport, 'ActivityOverview, sidebar collapsed'))
     }
   }
 

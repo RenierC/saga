@@ -281,6 +281,7 @@ export function useEnrichItem(options?: { retry?: boolean }) {
     onSuccess: (result, input) => {
       if (result.enriched === true && result.details && Object.keys(result.details).length > 0) {
         contextByVariables.current.get(input)?.queryClient.invalidateQueries({ queryKey: queryKeys.item(input.id) })
+        contextByVariables.current.get(input)?.queryClient.invalidateQueries({ queryKey: ['items', 'activityOverview'] })
       }
     },
   })

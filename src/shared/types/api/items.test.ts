@@ -2,6 +2,8 @@ import { describe, expect, test } from 'bun:test'
 import {
   CreateItemSchema,
   CoverImageSchema,
+  MovieDetailsSchema,
+  AnimeDetailsSchema,
   GameDetailsSchema,
   GameTrackingInputSchema,
   ItemIdParamSchema,
@@ -94,6 +96,12 @@ describe('item API schemas', () => {
 })
 
 describe('category detail schemas', () => {
+  test('movie and anime patches preserve omissions and accept explicit clears', () => {
+    expect(MovieDetailsSchema.parse({})).toEqual({})
+    expect(MovieDetailsSchema.parse({ genres: [], director: null, runtime: null })).toEqual({ genres: [], director: null, runtime: null })
+    expect(AnimeDetailsSchema.parse({})).toEqual({})
+    expect(AnimeDetailsSchema.parse({ animeType: null, totalEpisodes: null })).toEqual({ animeType: null, totalEpisodes: null })
+  })
   test('accepts an optional nullable provider summary without requiring it for legacy game details', () => {
     expect(GameDetailsSchema.parse({ platform: 'PC' })).toEqual({ platform: 'PC' })
     expect(GameDetailsSchema.parse({ description: 'Store summary', platform: 'PC' })).toMatchObject({ description: 'Store summary' })

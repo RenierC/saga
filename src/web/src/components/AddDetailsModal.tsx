@@ -80,10 +80,12 @@ export function AddDetailsModal({ itemId, itemTitle, itemYear, category, existin
       if (field.key === 'officialSite' && raw) { try { new URL(raw) } catch { setExpanded(true); setError('Official site must be a valid URL.'); return } }
       if (category === 'books' && field.type === 'number' && !raw && existingDetails[field.key] != null) { setExpanded(true); setError(`${field.label} cannot be cleared by this editor.`); return }
       if (raw !== '') body[field.key] = field.type === 'number' ? Number(raw) : field.key === 'genres' ? raw.split(',').map(v => v.trim()).filter(Boolean) : raw
-      else if (field.key === 'genres') body[field.key] = []
+      else if (field.key === 'genres' && initialValue(field.key, existingDetails[field.key]) !== '') body[field.key] = []
+      else if (field.key !== 'genres' && (category === 'movies' || category === 'anime') && existingDetails[field.key] != null) body[field.key] = null
       else if ((category === 'games' || category === 'books') && field.type !== 'number' && existingDetails[field.key] != null) body[field.key] = ''
     }
     if (values[descriptionKey] !== '') body[descriptionKey] = values[descriptionKey]
+    else if ((category === 'movies' || category === 'anime') && existingDetails[descriptionKey] != null) body[descriptionKey] = null
     else if (category === 'games' && existingDetails.description != null) body.description = null
     else if (category === 'books' && existingDetails.description != null) body.description = ''
     const parsed = schemas[category].safeParse(body)

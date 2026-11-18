@@ -34,6 +34,7 @@ export const movieDetails = sqliteTable('movie_details', {
   year: integer('year').default(sql`null`),
   plot: text('plot').default(sql`null`),
   genres: text('genres').default('[]'),        // JSON array
+  genresChecked: integer('genres_checked', { mode: 'boolean' }).notNull().default(false),
   imdbRating: real('imdb_rating').default(sql`null`), // public IMDb score (0-10)
 })
 
@@ -47,6 +48,7 @@ export const bookDetails = sqliteTable('book_details', {
   currentPage: integer('current_page').default(0),
   publisher: text('publisher').default(sql`null`),
   publishedYear: integer('published_year').default(sql`null`),
+  genres: text('genres').default('[]'),        // JSON array
 })
 
 export const seriesDetails = sqliteTable('series_details', {
@@ -59,6 +61,8 @@ export const seriesDetails = sqliteTable('series_details', {
   showStatus: text('show_status').default(sql`null`), // ongoing | ended | returning
   officialSite: text('official_site').default(sql`null`),
   tvmazeRating: real('tvmaze_rating').default(sql`null`), // public TVMaze score (0-10)
+  genres: text('genres').default('[]'),        // JSON array
+  genresChecked: integer('genres_checked', { mode: 'boolean' }).notNull().default(false),
 })
 
 export const animeDetails = sqliteTable('anime_details', {
@@ -72,6 +76,7 @@ export const animeDetails = sqliteTable('anime_details', {
   airingStatus: text('airing_status').default(sql`null`), // airing | finished | upcoming
   anilistListId: text('anilist_list_id').default(sql`null`),
   animeMetadataChecked: integer('anime_metadata_checked', { mode: 'boolean' }).notNull().default(false),
+  genres: text('genres').default('[]'),        // JSON array
 })
 
 export const foodDetails = sqliteTable('food_details', {
@@ -88,6 +93,8 @@ export const gameDetails = sqliteTable('game_details', {
   id: text('id').primaryKey(),
   itemId: text('item_id').notNull().references(() => items.id, { onDelete: 'cascade' }),
   description: text('description').default(sql`null`),
+  genres: text('genres').default('[]'),        // JSON array
+  genresChecked: integer('genres_checked', { mode: 'boolean' }).notNull().default(false),
   descriptionChecked: integer('description_checked', { mode: 'boolean' }).notNull().default(false),
   steamPortraitChecked: integer('steam_portrait_checked', { mode: 'boolean' }).notNull().default(false),
   platform: text('platform').default(sql`null`),  // provider/platform availability

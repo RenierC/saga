@@ -38,14 +38,15 @@ export const movieDetailsRoute = new Hono()
       const item = await itemRepository.findById(id)
       if (!item) return c.json({ error: 'Item not found' }, 404)
 
-      await itemRepository.upsertDetails('movies', id, {
-        runtime: body.runtime ?? null,
-        director: body.director ?? null,
-        year: body.year ?? null,
-        plot: body.plot ?? null,
-        genres: JSON.stringify(body.genres ?? []),
-        imdbRating: body.imdbRating ?? null,
-      })
+      const updates = {
+        ...(body.runtime !== undefined ? { runtime: body.runtime } : {}),
+        ...(body.director !== undefined ? { director: body.director } : {}),
+        ...(body.year !== undefined ? { year: body.year } : {}),
+        ...(body.plot !== undefined ? { plot: body.plot } : {}),
+        ...(body.genres !== undefined ? { genres: JSON.stringify(body.genres), genresChecked: true } : {}),
+        ...(body.imdbRating !== undefined ? { imdbRating: body.imdbRating } : {}),
+      }
+      if (Object.keys(updates).length > 0) await itemRepository.patchDetail('movies', id, updates)
       const details = await itemRepository.getDetail('movies', id)
       return c.json({ details }, 201)
     },
@@ -69,7 +70,10 @@ export const bookDetailsRoute = new Hono()
       const item = await itemRepository.findById(id)
       if (!item) return c.json({ error: 'Item not found' }, 404)
 
-      await itemRepository.patchDetail('books', id, body)
+      await itemRepository.patchDetail('books', id, {
+        ...body,
+        ...(body.genres !== undefined ? { genres: JSON.stringify(body.genres) } : {}),
+      })
       const details = await itemRepository.getDetail('books', id)
       return c.json({ details }, 201)
     },
@@ -93,15 +97,12 @@ export const seriesDetailsRoute = new Hono()
       const item = await itemRepository.findById(id)
       if (!item) return c.json({ error: 'Item not found' }, 404)
 
-      await itemRepository.upsertDetails('series', id, {
-        totalSeasons: body.totalSeasons ?? null,
-        totalEpisodes: body.totalEpisodes ?? null,
-        network: body.network ?? null,
-        showStatus: body.showStatus ?? null,
-        officialSite: body.officialSite ?? null,
-        tvmazeRating: body.tvmazeRating ?? null,
-        description: body.description ?? null,
-      })
+      if (Object.keys(body).length > 0) {
+        await itemRepository.patchDetail('series', id, {
+          ...body,
+          ...(body.genres !== undefined ? { genres: JSON.stringify(body.genres), genresChecked: true } : {}),
+        })
+      }
       const details = await itemRepository.getDetail('series', id)
       return c.json({ details }, 201)
     },
@@ -125,14 +126,16 @@ export const animeDetailsRoute = new Hono()
       const item = await itemRepository.findById(id)
       if (!item) return c.json({ error: 'Item not found' }, 404)
 
-      await itemRepository.patchDetail('anime', id, {
-        studio: body.studio ?? null,
-        animeType: body.animeType ?? null,
-        totalEpisodes: body.totalEpisodes ?? null,
-        sourceMaterial: body.sourceMaterial ?? null,
-        airingStatus: body.airingStatus ?? null,
-        description: body.description ?? null,
-      })
+      const updates = {
+        ...(body.studio !== undefined ? { studio: body.studio } : {}),
+        ...(body.animeType !== undefined ? { animeType: body.animeType } : {}),
+        ...(body.totalEpisodes !== undefined ? { totalEpisodes: body.totalEpisodes } : {}),
+        ...(body.sourceMaterial !== undefined ? { sourceMaterial: body.sourceMaterial } : {}),
+        ...(body.airingStatus !== undefined ? { airingStatus: body.airingStatus } : {}),
+        ...(body.description !== undefined ? { description: body.description } : {}),
+        ...(body.genres !== undefined ? { genres: JSON.stringify(body.genres) } : {}),
+      }
+      if (Object.keys(updates).length > 0) await itemRepository.patchDetail('anime', id, updates)
       const details = await itemRepository.getDetail('anime', id)
       return c.json({ details }, 201)
     },
@@ -158,6 +161,7 @@ export const gameDetailsRoute = new Hono()
 
       const updates = {
         ...(body.description !== undefined ? { description: body.description } : {}),
+        ...(body.genres !== undefined ? { genres: JSON.stringify(body.genres), genresChecked: true } : {}),
         ...(body.platform !== undefined ? { platform: body.platform } : {}),
         ...(body.completionStatus !== undefined ? { completionStatus: body.completionStatus } : {}),
         ...(body.achievementsUrl !== undefined ? { achievementsUrl: body.achievementsUrl } : {}),
@@ -185,9 +189,9 @@ export const patchAnimeDetailsRoute = new Hono()
       const item = await itemRepository.findItemOnly(id)
       if (!item) return c.json({ error: 'Item not found' }, 404)
 
-      const details = await itemRepository.patchDetail('anime', id, {
-        totalEpisodes: body.totalEpisodes ?? null,
-      })
+      const details = body.totalEpisodes !== undefined
+        ? await itemRepository.patchDetail('anime', id, { totalEpisodes: body.totalEpisodes })
+        : await itemRepository.getDetail('anime', id)
       return c.json({ details }, 200)
     },
   )

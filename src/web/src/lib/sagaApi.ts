@@ -4,6 +4,7 @@ import {
   type InferResponseType,
 } from 'hono/client'
 import type {
+  ActivityOverviewRoute,
   AnimeDetailsRoute,
   BookDetailsRoute,
   CreateItemRoute,
@@ -36,6 +37,7 @@ import type {
 import type { Category } from '@saga/shared/types'
 
 function createRpcClients(clientBase: string) {
+  const activityOverviewClient = hc<ActivityOverviewRoute>(clientBase)
   const listClient = hc<ListItemsRoute>(clientBase)
   const getClient = hc<GetItemRoute>(clientBase)
   const createClient = hc<CreateItemRoute>(clientBase)
@@ -86,7 +88,7 @@ function createRpcClients(clientBase: string) {
   const patchAnimeDetailsEndpoint = patchAnimeDetailsClient.items[':id']['anime-details']
 
   return {
-    listClient, getItemEndpoint, createClient, updateItemEndpoint, deleteItemEndpoint,
+    activityOverviewClient, listClient, getItemEndpoint, createClient, updateItemEndpoint, deleteItemEndpoint,
     tagsClient, addExternalIdEndpoint, getExternalIdsEndpoint, coverAlternatesEndpoint,
     enrichEndpoint, seriesProgressEndpoint, bookProgressEndpoint, animeProgressEndpoint, gameTrackingEndpoint, trackingEndpoint,
     movieDetailsEndpoint, bookDetailsEndpoint, seriesDetailsEndpoint, animeDetailsEndpoint, gameDetailsEndpoint,
@@ -96,13 +98,18 @@ function createRpcClients(clientBase: string) {
 }
 
 const {
-  listClient, getItemEndpoint, createClient, updateItemEndpoint, deleteItemEndpoint,
+  activityOverviewClient, listClient, getItemEndpoint, createClient, updateItemEndpoint, deleteItemEndpoint,
   tagsClient, addExternalIdEndpoint, getExternalIdsEndpoint, coverAlternatesEndpoint,
   enrichEndpoint, seriesProgressEndpoint, bookProgressEndpoint, animeProgressEndpoint, gameTrackingEndpoint,
   trackingEndpoint,
   movieDetailsEndpoint, bookDetailsEndpoint, seriesDetailsEndpoint, animeDetailsEndpoint, gameDetailsEndpoint,
   patchAnimeDetailsEndpoint, searchClient, resolveClient,
 } = createRpcClients('http://saga-types.invalid/api')
+
+export type ActivityOverviewTransportQuery = NonNullable<InferRequestType<typeof activityOverviewClient.activity.$get>['query']>
+export type ActivityOverview = InferResponseType<typeof activityOverviewClient.activity.$get, 200>
+const activityOverviewRecordsEndpoint = activityOverviewClient.activity.titles[':id'].records
+export type ActivityOverviewRecordsQuery = NonNullable<InferRequestType<typeof activityOverviewRecordsEndpoint.$get>['query']>
 
 type ListRequest = InferRequestType<typeof listClient.items.$get>
 type GetRequest = InferRequestType<typeof getItemEndpoint.$get>
@@ -177,7 +184,7 @@ export type ResolveResponse = InferResponseType<typeof resolveClient.resolve.$ge
 // must obtain a client from createSagaApi and a LibraryRuntime.
 function createApiWithBase(apiBase: string) {
   const {
-    listClient, getItemEndpoint, createClient, updateItemEndpoint, deleteItemEndpoint,
+    activityOverviewClient, listClient, getItemEndpoint, createClient, updateItemEndpoint, deleteItemEndpoint,
     tagsClient, addExternalIdEndpoint, getExternalIdsEndpoint, coverAlternatesEndpoint,
     enrichEndpoint, seriesProgressEndpoint, bookProgressEndpoint, animeProgressEndpoint,
     gameTrackingEndpoint, trackingEndpoint,
@@ -188,6 +195,18 @@ function createApiWithBase(apiBase: string) {
 
   function unexpectedStatus(status: number): Error {
     return new Error(`HTTP ${status}`)
+  }
+
+  async function getActivityOverview(query: ActivityOverviewTransportQuery) {
+    const response = await activityOverviewClient.activity.$get({ query })
+    if (response.status !== 200) throw unexpectedStatus(response.status)
+    return response.json()
+  }
+
+  async function getActivityOverviewRecords(id: string, query: ActivityOverviewRecordsQuery) {
+    const response = await activityOverviewClient.activity.titles[':id'].records.$get({ param: { id }, query })
+    if (response.status !== 200) throw unexpectedStatus(response.status)
+    return response.json()
   }
 
   async function listItems(query: ListRequest['query'] = {}) {
@@ -427,7 +446,7 @@ async function steamLookup(appId: string) {
   }
 
   return {
-    apiBase, listItems, getItem, createItem, updateItem, deleteItem, getTags,
+    apiBase, getActivityOverview, getActivityOverviewRecords, listItems, getItem, createItem, updateItem, deleteItem, getTags,
     addExternalId, getExternalIds, getCoverAlternates, enrichItem,
     updateSeriesProgress, updateBookProgress, updateAnimeProgress, updateGameTracking,
     getTracking, executeTrackingCommand,

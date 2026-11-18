@@ -101,11 +101,11 @@ export const ItemIdParamSchema = z.object({
 // ─── Category detail schemas ──────────────────────────────────────────────────
 
 export const MovieDetailsSchema = z.object({
-  runtime: z.number().int().positive().optional(),
-  director: z.string().optional(),
-  year: z.number().int().min(1800).max(2100).optional(),
-  plot: z.string().optional(),
-  genres: z.array(z.string()).optional().default([]),
+  runtime: z.number().int().positive().nullable().optional(),
+  director: z.string().nullable().optional(),
+  year: z.number().int().min(1800).max(2100).nullable().optional(),
+  plot: z.string().nullable().optional(),
+  genres: z.array(z.string()).optional(),
   imdbRating: z.number().min(0).max(10).optional(),
 })
 
@@ -116,6 +116,7 @@ export const BookDetailsSchema = z.object({
   publisher: z.string().optional(),
   publishedYear: z.number().int().min(1000).max(2100).optional(),
   description: z.string().optional(),
+  genres: z.array(z.string()).optional(),
 })
 
 export const SeriesDetailsSchema = z.object({
@@ -126,19 +127,22 @@ export const SeriesDetailsSchema = z.object({
   officialSite: z.string().url().optional(),
   tvmazeRating: z.number().min(0).max(10).optional(),
   description: z.string().optional(),
+  genres: z.array(z.string()).optional(),
 })
 
 export const AnimeDetailsSchema = z.object({
-  studio: z.string().optional(),
-  animeType: z.string().optional(),
-  totalEpisodes: z.number().int().positive().optional(),
-  sourceMaterial: z.string().optional(),
-  airingStatus: z.string().optional(),
-  description: z.string().optional(),
+  studio: z.string().nullable().optional(),
+  animeType: z.string().nullable().optional(),
+  totalEpisodes: z.number().int().positive().nullable().optional(),
+  sourceMaterial: z.string().nullable().optional(),
+  airingStatus: z.string().nullable().optional(),
+  description: z.string().nullable().optional(),
+  genres: z.array(z.string()).optional(),
 })
 
 export const GameDetailsSchema = z.object({
   description: z.string().max(10_000).nullable().optional(),
+  genres: z.array(z.string()).optional(),
   platform: z.string().optional(),
   completionStatus: z.string().optional(),
   achievementsUrl: z.string().optional(),

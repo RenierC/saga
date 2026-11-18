@@ -3,7 +3,7 @@ import type {
   AddExternalIdRoute, AnimeDetailsRoute, AnimeProgressRoute, BookDetailsRoute, BookProgressRoute,
   CreateItemRoute, DeleteItemRoute, EnrichItemRoute, GameDetailsRoute, GetCoverAlternatesRoute,
   GetExternalIdsRoute, GetItemRoute, GetTagsRoute, ListItemsRoute, MovieDetailsRoute, ResolveRoute,
-  SearchRoute, SeriesDetailsRoute, SeriesProgressRoute, TvMazeSeasonsRoute, UpdateItemRoute,
+  SearchRoute, SeriesDetailsRoute, SeriesProgressRoute, TvMazeSeasonsRoute, UpdateItemRoute, ActivityOverviewRoute, ActivityOverviewTitleRecordsRoute,
 } from './app'
 
 const base = 'http://localhost:3190/api'
@@ -37,6 +37,9 @@ const details = [
   hc<BookProgressRoute>(base).items[':id']['book-progress'].$post({ param: { id: 'item-1' }, json: { currentPage: 1 } }),
   hc<SeriesProgressRoute>(base).items[':id']['series-progress'].$post({ param: { id: 'item-1' }, json: { season: 1, episode: 1 } }),
 ]
+const activityOverview = hc<ActivityOverviewRoute>(base).activity.$get({ query: { offset: '0', limit: '10' } })
+const activityOverviewRecords = hc<ActivityOverviewTitleRecordsRoute>(base).activity.titles[':id'].records.$get({ param: { id: 'item-1' }, query: { offset: '0', limit: '25' } })
+void [activityOverview, activityOverviewRecords]
 export type ListContract = Awaited<typeof list>
 type GalleryListItem = InferResponseType<typeof listClient.items.$get, 200>['items'][number]
 const galleryProgressProjection: NonNullable<GalleryListItem['galleryProgress']> = {
@@ -51,3 +54,7 @@ createClient.items.$post({ json: { category: 'anime', title: 'Demo', providerIde
 // @ts-expect-error progress episode must be numeric.
 animeProgressClient.items[':id']['anime-progress'].$post({ param: { id: 'item-1' }, json: { episode: '3' } })
 void [update, get, del, tags, external, externalIds, covers, enrich, search, resolve, details]
+// @ts-expect-error activityOverview category is constrained to supported media.
+hc<ActivityOverviewRoute>(base).activity.$get({ query: { category: 'food' } })
+// @ts-expect-error activityOverview pagination uses query strings.
+hc<ActivityOverviewRoute>(base).activity.$get({ query: { limit: 10 } })

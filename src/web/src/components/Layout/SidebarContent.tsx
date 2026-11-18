@@ -72,7 +72,7 @@ export function SidebarContent({ variant, collapsed = false, addCategory, onTogg
         {links.map(cat => row(cat.href, cat.label, cat.Icon, location.pathname.startsWith(cat.href), cat.count))}
       </nav>
       <nav className="cmd-sidebar-utility-nav" aria-label="Utilities">
-        {row('/analytics', 'Analytics', BarChart2, location.pathname === '/analytics')}
+        {row('/activity', 'Activity', BarChart2, location.pathname === '/activity')}
         {row('/settings', 'Settings', Settings, location.pathname.startsWith('/settings'))}
       </nav>
     </>

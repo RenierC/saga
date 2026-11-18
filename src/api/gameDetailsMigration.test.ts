@@ -27,9 +27,10 @@ describe('provider metadata schema migration', () => {
       legacy.exec("INSERT INTO items(id, category, title, normalized_title) VALUES ('selected-steam-id', 'games', 'Legacy game', 'legacy game')")
       legacy.exec(`CREATE TABLE game_details (
         id TEXT PRIMARY KEY, item_id TEXT NOT NULL REFERENCES items(id) ON DELETE CASCADE, platform TEXT DEFAULT NULL,
-        playtime INTEGER DEFAULT 0, completion_status TEXT DEFAULT NULL, achievements_url TEXT DEFAULT NULL
+        playtime INTEGER DEFAULT 0, completion_status TEXT DEFAULT NULL, achievements_url TEXT DEFAULT NULL,
+        genres_checked INTEGER NOT NULL DEFAULT 0
       )`)
-      legacy.exec("INSERT INTO game_details(id, item_id, platform, playtime) VALUES ('legacy', 'selected-steam-id', 'windows', 0)")
+      legacy.exec("INSERT INTO game_details(id, item_id, platform, playtime, genres_checked) VALUES ('legacy', 'selected-steam-id', 'windows', 0, 1)")
       legacy.exec(`CREATE TABLE anime_details (
         id TEXT PRIMARY KEY, item_id TEXT NOT NULL, description TEXT DEFAULT NULL,
         studio TEXT DEFAULT NULL, anime_type TEXT DEFAULT NULL, total_episodes INTEGER DEFAULT NULL,
@@ -38,8 +39,8 @@ describe('provider metadata schema migration', () => {
       legacy.exec("INSERT INTO anime_details(id, item_id, description, total_episodes, anilist_list_id) VALUES ('legacy-anime', 'legacy-anime-item', 'Curated fictional synopsis', 26, 'legacy-provider-id')")
       ensureDatabaseReady(legacy)
       ensureDatabaseReady(legacy)
-      const row = legacy.query("SELECT id, platform, playtime, played_on, description, description_checked, steam_portrait_checked FROM game_details WHERE id='legacy'").get()
-      expect(row).toEqual({ id: 'legacy', platform: 'windows', playtime: 0, played_on: null, description: null, description_checked: 0, steam_portrait_checked: 0 })
+      const row = legacy.query("SELECT id, platform, playtime, played_on, description, description_checked, steam_portrait_checked, genres_checked FROM game_details WHERE id='legacy'").get()
+      expect(row).toEqual({ id: 'legacy', platform: 'windows', playtime: 0, played_on: null, description: null, description_checked: 0, steam_portrait_checked: 0, genres_checked: 1 })
       const anime = legacy.query("SELECT description, total_episodes, anilist_list_id, anime_metadata_checked FROM anime_details WHERE id='legacy-anime'").get()
       expect(anime).toEqual({ description: 'Curated fictional synopsis', total_episodes: 26, anilist_list_id: 'legacy-provider-id', anime_metadata_checked: 0 })
     } finally {

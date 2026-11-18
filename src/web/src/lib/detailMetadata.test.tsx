@@ -1,5 +1,6 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { type ReactNode } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createLibraryRuntime, LibraryRuntimeProvider } from './libraryRuntime'
 import { useEnrichItem, useItem } from './queryhooks'
@@ -132,15 +133,24 @@ describe('detail metadata lifecycle', () => {
   })
 
   it('does not auto-enrich a game whose description check is already recorded', async () => {
-    const checkedEmptySummary = harness({ ...identity({ source: 'steam', externalId: '1145360' }, { platform: 'windows, mac', descriptionChecked: true, steamPortraitChecked: true }, 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1145360/header.jpg'), category: 'games', itemId: 'checked-game' })
+    const checkedEmptySummary = harness({ ...identity({ source: 'steam', externalId: '1145360' }, { platform: 'windows, mac', descriptionChecked: true, genresChecked: true, steamPortraitChecked: true }, 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1145360/header.jpg'), category: 'games', itemId: 'checked-game' })
     await act(async () => {})
     expect(checkedEmptySummary.calls).toEqual([])
     checkedEmptySummary.unmount()
   })
 
+  it.each(['games', 'series'] as const)('enriches %s when genres have not been checked', async category => {
+    const details = category === 'games'
+      ? { descriptionChecked: true, steamPortraitChecked: true }
+      : { totalSeasons: 2, totalEpisodes: 20, network: 'Network', showStatus: 'Ended', description: 'Description' }
+    const h = harness({ ...identity({ source: category === 'games' ? 'steam' : 'tvmaze', externalId: '123' }, details, 'https://covers.example/curated.jpg'), category, itemId: 'unchecked-genres' })
+    await waitFor(() => expect(h.calls).toEqual(['unchecked-genres']))
+    h.unmount()
+  })
+
   it('repairs a complete legacy Steam summary only when the selected Steam header is still displayed', async () => {
     const header = 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1145360/header.jpg'
-    const complete = { platform: 'windows', description: 'Saved summary', descriptionChecked: true, steamPortraitChecked: false }
+    const complete = { platform: 'windows', description: 'Saved summary', descriptionChecked: true, genresChecked: true, steamPortraitChecked: false }
     const eligible = harness({ ...identity({ source: 'steam', externalId: '1145360' }, complete, header), category: 'games', itemId: 'legacy-complete' }, { enriched: true, details: { steamPortraitChecked: true } })
     await waitFor(() => expect(eligible.calls).toEqual(['legacy-complete']))
     eligible.unmount()
@@ -226,10 +236,28 @@ describe('detail metadata lifecycle', () => {
     expect(h.runtime.api.getItem).toHaveBeenCalledWith('movie-2')
   })
 
+  it('refetches an active Activity overview after enrichment', async () => {
+    const runtime = createLibraryRuntime('demo')
+    let genres: string[] = []
+    const load = vi.fn(async () => [...genres])
+    runtime.api.enrichItem = vi.fn(async () => { genres = ['Adventure']; return { enriched: true, details: { genres } } }) as typeof runtime.api.enrichItem
+    const wrapper = ({ children }: { children: ReactNode }) => <LibraryRuntimeProvider runtime={runtime}>{children}</LibraryRuntimeProvider>
+    const { result } = renderHook(() => ({
+      overview: useQuery({ queryKey: ['items', 'activityOverview', 'journal', {}], queryFn: load }),
+      enrich: useEnrichItem(),
+    }), { wrapper })
+    await waitFor(() => expect(result.current.overview.data).toEqual([]))
+    await act(async () => { await result.current.enrich.mutateAsync({ id: 'game-1' }) })
+    await waitFor(() => expect(result.current.overview.data).toEqual(['Adventure']))
+    expect(load).toHaveBeenCalledTimes(2)
+  })
+
   it('keeps the mutation and cache invalidation bound to its initiating library', async () => {
     const demo = createLibraryRuntime('demo')
     const personal = createLibraryRuntime('personal')
     demo.queryClient.setQueryData(['item', 'movie-1'], { item: { id: 'movie-1' } })
+    demo.queryClient.setQueryData(['items', 'activityOverview', 'journal', {}], { pages: [] })
+    personal.queryClient.setQueryData(['items', 'activityOverview', 'journal', {}], { pages: [] })
     let finish!: (value: { enriched: boolean; details: Record<string, unknown> }) => void
     demo.api.enrichItem = vi.fn(() => new Promise(resolve => { finish = resolve })) as typeof demo.api.enrichItem
     personal.api.enrichItem = vi.fn(async () => ({ enriched: true, details: { plot: 'wrong library' } })) as typeof personal.api.enrichItem
@@ -245,5 +273,7 @@ describe('detail metadata lifecycle', () => {
     expect(demo.api.enrichItem).toHaveBeenCalledWith('movie-1')
     expect(personal.api.enrichItem).not.toHaveBeenCalled()
     expect(demo.queryClient.getQueryState(['item', 'movie-1'])?.isInvalidated).toBe(true)
+    expect(demo.queryClient.getQueryState(['items', 'activityOverview', 'journal', {}])?.isInvalidated).toBe(true)
+    expect(personal.queryClient.getQueryState(['items', 'activityOverview', 'journal', {}])?.isInvalidated).toBe(false)
   })
 })

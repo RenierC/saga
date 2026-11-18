@@ -1,6 +1,6 @@
 /**
- * Minimal shell for the /analytics route — shares the sidebar from Layout,
- * but replaces the main content area with AnalyticsPage.
+ * Minimal shell for the /activity route — shares the sidebar from Layout,
+ * but replaces the main content area with ActivityOverviewPage.
  */
 import { lazy, Suspense } from 'react'
 import { Routes, Route, Navigate, useParams } from 'react-router-dom'
@@ -11,7 +11,7 @@ import { CommandPalette } from '@/components/CommandPalette/CommandPalette'
 import { ConfirmDialogProvider } from '@/components/ConfirmDialog'
 import { useEffect } from 'react'
 
-const AnalyticsPage = lazy(() => import('@/pages/AnalyticsPage').then(m => ({ default: m.AnalyticsPage })))
+const ActivityOverviewPage = lazy(() => import('@/pages/ActivityOverviewPage').then(m => ({ default: m.ActivityOverviewPage })))
 const SettingsPage = lazy(() => import('@/pages/SettingsPage').then(m => ({ default: m.SettingsPage })))
 
 /**
@@ -56,7 +56,7 @@ export function App() {
         <ConfirmDialogProvider>
           <Routes>
             <Route path="/" element={<Navigate to="/movies" replace />} />
-            <Route path="/analytics" element={<AnalyticsShell />} />
+            <Route path="/activity" element={<ActivityOverviewShell />} />
             <Route path="/settings" element={<SettingsShell />} />
             <Route path="/settings/anilist" element={<Navigate to="/settings" replace />} />
             <Route path="/:category" element={<AppRoutes />} />
@@ -82,24 +82,24 @@ function CommandPaletteShortcutsMount() {
 }
 
 /**
- * AnalyticsShell — wraps AnalyticsPage in the same sidebar Layout shell.
- * Renders AnalyticsPage in the main content area with the full toolbar visible.
+ * ActivityOverviewShell — wraps ActivityOverviewPage in the same sidebar Layout shell.
+ * Renders ActivityOverviewPage in the main content area with the full toolbar visible.
  */
-function AnalyticsShell() {
+function ActivityOverviewShell() {
   const { setSelectedItemId } = useHub()
 
-  // Clear any selected item when entering analytics
+  // Clear any selected item when entering activityOverview
   useEffect(() => {
     setSelectedItemId(null)
   }, [setSelectedItemId])
 
   return (
     <>
-      {/* Sidebar with analytics nav link */}
+      {/* Sidebar with activityOverview nav link */}
       <Layout
         overrideContent={
-          <Suspense fallback={<div className="flex items-center justify-center h-full text-muted-foreground text-sm">Loading analytics…</div>}>
-            <AnalyticsPage />
+          <Suspense fallback={<div className="flex items-center justify-center h-full text-muted-foreground text-sm">Loading Activity…</div>}>
+            <ActivityOverviewPage />
           </Suspense>
         }
       />

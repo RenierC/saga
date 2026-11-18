@@ -22,9 +22,9 @@ export function selectMetadataIdentity<T extends { source: string; externalId: s
 const requiredDetails: Record<string, readonly string[]> = {
   books: ['author', 'totalPages', 'publisher', 'publishedYear'],
   movies: ['runtime', 'director', 'plot', 'genres', 'imdbRating'],
-  series: ['totalSeasons', 'totalEpisodes', 'network', 'showStatus', 'description'],
+  series: ['network', 'showStatus', 'description', 'genres'],
   anime: ['animeMetadataChecked'],
-  games: ['description'],
+  games: ['platform', 'description', 'genres'],
 }
 
 function hasMeaningfulValue(value: unknown, field: string): boolean {
@@ -46,8 +46,11 @@ function hasMeaningfulValue(value: unknown, field: string): boolean {
 
 function hasCompleteDetails(category: string, details: Record<string, unknown> | null): boolean {
   const required = requiredDetails[category]
-  if (category === 'games' && details?.descriptionChecked === true) return true
-  return Boolean(required && details && required.every(field => hasMeaningfulValue(details[field], field)))
+  return Boolean(required && details && required.every(field =>
+    hasMeaningfulValue(details[field], field) ||
+    (field === 'description' && category === 'games' && details.descriptionChecked === true) ||
+    (field === 'genres' && details.genresChecked === true),
+  ))
 }
 
 type Feedback = { key: string; unavailable: boolean }

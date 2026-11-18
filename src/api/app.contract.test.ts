@@ -494,7 +494,7 @@ describe('progress HTTP validation contract', () => {
     expect(await itemRepository.getDetail('games', id)).toMatchObject({ platform: 'Windows', playtime: 42.5, playedOn: 'Steam Deck' })
   })
 
-  test('POST anime-details preserves provider bookkeeping, identity and progress while replacing editable metadata', async () => {
+  test('POST anime-details preserves provider bookkeeping, identity and progress while patching editable metadata', async () => {
     const { id } = await createItem('anime', 'Editable provider anime')
     await itemRepository.createExternalId({ itemId: id, source: 'anilist', externalId: '123', canonicalUrl: 'https://anilist.co/anime/123' })
     await itemRepository.patchDetail('anime', id, { studio: 'Old studio', description: 'Old summary', animeType: 'TV', totalEpisodes: 12, sourceMaterial: 'Manga', airingStatus: 'Finished', anilistListId: 'list-1', animeMetadataChecked: true })
@@ -510,8 +510,12 @@ describe('progress HTTP validation contract', () => {
     })
     expect(response.status).toBe(201)
     const { details } = await response.json()
-    expect(details).toMatchObject({ id: before?.id, itemId: id, studio: 'Corrected studio', description: 'Corrected summary', totalEpisodes: 12, animeType: null, sourceMaterial: null, airingStatus: null, anilistListId: 'list-1', animeMetadataChecked: true })
+    expect(details).toMatchObject({ id: before?.id, itemId: id, studio: 'Corrected studio', description: 'Corrected summary', totalEpisodes: 12, animeType: 'TV', sourceMaterial: 'Manga', airingStatus: 'Finished', anilistListId: 'list-1', animeMetadataChecked: true })
     expect(await itemRepository.getDetail('anime', id)).toEqual(details)
+    const clear = await app.request(`/api/items/${id}/anime-details`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ animeType: null, totalEpisodes: null, description: null }),
+    })
+    expect((await clear.json()).details).toMatchObject({ animeType: null, totalEpisodes: null, description: null, sourceMaterial: 'Manga' })
     expect(await itemRepository.getAnimeProgress(id)).toEqual(progress)
     expect(await itemRepository.findExternalIdsByItemId(id)).toEqual(identity)
     expect(await itemRepository.findItemOnly(id)).toEqual(item)
@@ -668,6 +672,77 @@ describe('category detail HTTP contract', () => {
     })
   })
 
+  test('movie and anime genre-only updates preserve omitted metadata and empty bodies are no-ops', async () => {
+    const movieId = await createDetailItem('movies', 'Genre-only Movie Patch')
+    const animeId = await createDetailItem('anime', 'Genre-only Anime Patch')
+    await itemRepository.patchItem(movieId, { notes: 'movie note' })
+    await itemRepository.patchItem(animeId, { notes: 'anime note' })
+    await itemRepository.createExternalId({ itemId: movieId, source: 'imdb', externalId: 'tt8843', canonicalUrl: null })
+    await itemRepository.createExternalId({ itemId: animeId, source: 'kitsu', externalId: '8844', canonicalUrl: null })
+    await itemRepository.patchDetail('movies', movieId, {
+      runtime: 121, director: 'Existing Director', year: 2024, plot: 'Existing plot', imdbRating: 8.2, genres: '["Existing"]',
+    })
+    await itemRepository.patchDetail('anime', animeId, {
+      studio: 'Existing Studio', animeType: 'TV', totalEpisodes: 12, sourceMaterial: 'Manga',
+      airingStatus: 'Finished', description: 'Existing description', genres: '["Existing"]',
+    })
+
+    for (const [id, kind, genres] of [[movieId, 'movie', ['New Movie Genre']], [animeId, 'anime', ['New Anime Genre']]] as const) {
+      const path = `/api/items/${id}/${kind}-details`
+      const update = await app.request(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ genres }) })
+      expect(update.status).toBe(201)
+      expect((await update.json()).details.genres).toBe(JSON.stringify(genres))
+      const beforeEmptyPost = await itemRepository.getDetail(kind === 'movie' ? 'movies' : 'anime', id)
+      const empty = await app.request(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
+      expect(empty.status).toBe(201)
+      expect((await empty.json()).details).toEqual(beforeEmptyPost)
+    }
+
+    expect(await itemRepository.getDetail('movies', movieId)).toMatchObject({
+      runtime: 121, director: 'Existing Director', year: 2024, plot: 'Existing plot', imdbRating: 8.2, genres: '["New Movie Genre"]',
+    })
+    expect(await itemRepository.getDetail('anime', animeId)).toMatchObject({
+      studio: 'Existing Studio', animeType: 'TV', totalEpisodes: 12, sourceMaterial: 'Manga',
+      airingStatus: 'Finished', description: 'Existing description', genres: '["New Anime Genre"]',
+    })
+    expect((await itemRepository.findItemOnly(movieId))?.notes).toBe('movie note')
+    expect((await itemRepository.findItemOnly(animeId))?.notes).toBe('anime note')
+    expect(await itemRepository.findExternalIdsByItemId(movieId)).toMatchObject([{ source: 'imdb', externalId: 'tt8843' }])
+    expect(await itemRepository.findExternalIdsByItemId(animeId)).toMatchObject([{ source: 'kitsu', externalId: '8844' }])
+  })
+
+  test('movie and anime detail routes allow explicit genre clearing', async () => {
+    const movieId = await createDetailItem('movies', 'Clear Movie Genre')
+    const animeId = await createDetailItem('anime', 'Clear Anime Genre')
+    await itemRepository.patchDetail('movies', movieId, { genres: '["Saved"]' })
+    await itemRepository.patchDetail('anime', animeId, { genres: '["Saved"]' })
+    for (const [id, kind] of [[movieId, 'movie'], [animeId, 'anime']] as const) {
+      const response = await app.request(`/api/items/${id}/${kind}-details`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ genres: [] }) })
+      expect(response.status).toBe(201)
+      expect((await response.json()).details.genres).toBe('[]')
+    }
+  })
+
+  test('manual non-movie detail inputs persist JSON genres and omitted updates preserve saved genre metadata', async () => {
+    const bookId = await createDetailItem('books', 'Genre Contract Book')
+    const seriesId = await createDetailItem('series', 'Genre Contract Series')
+    const animeId = await createDetailItem('anime', 'Genre Contract Anime')
+    const gameId = await createDetailItem('games', 'Genre Contract Game')
+    const calls = [
+      ['/api/items/' + bookId + '/book-details', { genres: ['Fantasy'] }],
+      ['/api/items/' + seriesId + '/series-details', { genres: ['Drama'] }],
+      ['/api/items/' + animeId + '/anime-details', { genres: ['Slice of Life'] }],
+      ['/api/items/' + gameId + '/game-details', { genres: ['Puzzle'] }],
+    ] as const
+    for (const [path, body] of calls) {
+      const response = await app.request(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      expect(response.status).toBe(201)
+      expect((await response.json() as { details: { genres: string } }).details.genres).toBe(JSON.stringify(body.genres))
+    }
+    const seriesPatch = await app.request(`/api/items/${seriesId}/series-details`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
+    expect((await seriesPatch.json() as { details: { genres: string } }).details.genres).toBe('["Drama"]')
+  })
+
   test('POST game-details accepts provider summary and partial updates preserve existing summary and tracking', async () => {
     const itemId = await createDetailItem('games', 'Contract Game')
     const created = await app.request(`/api/items/${itemId}/game-details`, {
@@ -699,10 +774,17 @@ describe('category detail HTTP contract', () => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ totalEpisodes: 24 }),
     })
+    const emptyPatch = await app.request(`/api/items/${itemId}/anime-details`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({}),
+    })
 
     expect(created.status).toBe(201)
     expect(updated.status).toBe(200)
     expect(await updated.json()).toMatchObject({ details: { itemId, totalEpisodes: 24 } })
+    expect(emptyPatch.status).toBe(200)
+    expect(await emptyPatch.json()).toMatchObject({ details: { itemId, totalEpisodes: 24 } })
   })
 })
 

@@ -30,6 +30,8 @@ import {
   seriesProgressRoute,
 } from './routes/progressRpc'
 import { trackingRoute } from './routes/trackingRpc'
+import { activityOverviewRoute } from './routes/activityOverviewRpc'
+export type { ActivityOverviewRoute, ActivityOverviewTitleRecordsRoute } from './routes/activityOverviewRpc'
 import {
   animeDetailsRoute,
   bookDetailsRoute,
@@ -111,6 +113,7 @@ api.route('/', bookProgressRoute)
 api.route('/', animeProgressRoute)
 api.route('/', gameTrackingRoute)
 api.route('/', trackingRoute)
+api.route('/', activityOverviewRoute)
 api.route('/', movieDetailsRoute)
 api.route('/', bookDetailsRoute)
 api.route('/', seriesDetailsRoute)

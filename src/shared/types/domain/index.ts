@@ -60,6 +60,7 @@ export interface BookDetails {
   publisher?: string
   publishedYear?: number
   description?: string
+  genres?: string[]
 }
 
 export interface SeriesDetails {
@@ -70,6 +71,7 @@ export interface SeriesDetails {
   officialSite?: string
   tvmazeRating?: number
   description?: string
+  genres?: string[]
 }
 
 export interface AnimeDetails {
@@ -79,10 +81,12 @@ export interface AnimeDetails {
   sourceMaterial?: string
   airingStatus?: string
   description?: string
+  genres?: string[]
 }
 
 export interface GameDetails {
   description?: string | null
+  genres?: string[]
   platform?: string
   playtime?: number | null
   playedOn?: string | null

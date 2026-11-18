@@ -308,42 +308,27 @@ export class ItemRepository {
     // Status transitions
     if (data.status !== undefined && data.status !== prevStatus) {
       const category = existing.category as Item['category']
+      const transitionId = nanoid()
+      const lifecycleEvent = (eventType: 'started' | 'completed' | 'dropped' | 'paused' | 'resumed', payload: Parameters<typeof activityLogRepository.logEvent>[0]['payload']) =>
+        activityLogRepository.logEvent({
+          itemId: id, eventType, payload, source: 'direct', sourceId: transitionId, eventTime: now,
+        })
       if (data.status === 'in_progress' && prevStatus === 'watchlist') {
-        await activityLogRepository.logEvent({
-          itemId: id, eventType: 'started',
-          payload: { fromStatus: prevStatus, category },
-          source: 'direct',
-        })
+        await lifecycleEvent('started', { fromStatus: prevStatus, category })
       } else if (data.status === 'completed') {
-        await activityLogRepository.logEvent({
-          itemId: id, eventType: 'completed',
-          payload: { category, rating: data.rating ?? prevRating, rewatchNumber: null },
-          source: 'direct',
-        })
+        await lifecycleEvent('completed', { category, rating: data.rating ?? prevRating, rewatchNumber: null })
       } else if (data.status === 'dropped') {
-        await activityLogRepository.logEvent({
-          itemId: id, eventType: 'dropped',
-          payload: { category, rating: data.rating ?? prevRating },
-          source: 'direct',
-        })
+        await lifecycleEvent('dropped', { category, rating: data.rating ?? prevRating })
       } else if (data.status === 'paused') {
-        await activityLogRepository.logEvent({
-          itemId: id, eventType: 'paused',
-          payload: { category },
-          source: 'direct',
-        })
+        await lifecycleEvent('paused', { category })
       } else if (data.status === 'in_progress' && prevStatus === 'paused') {
-        await activityLogRepository.logEvent({
-          itemId: id, eventType: 'resumed',
-          payload: { category },
-          source: 'direct',
-        })
+        await lifecycleEvent('resumed', { category })
       }
       // Generic status_changed (covers any other transition)
       await activityLogRepository.logEvent({
         itemId: id, eventType: 'status_changed',
         payload: { from: prevStatus, to: data.status, category },
-        source: 'direct',
+        source: 'direct', sourceId: transitionId, eventTime: now,
       })
     }
 

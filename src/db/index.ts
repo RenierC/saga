@@ -54,6 +54,7 @@ const BASE_SCHEMA_SQL = `
     year INTEGER DEFAULT NULL,
     plot TEXT DEFAULT NULL,
     genres TEXT DEFAULT '[]',
+    genres_checked INTEGER NOT NULL DEFAULT 0,
     imdb_rating REAL DEFAULT NULL
   );
 
@@ -66,7 +67,8 @@ const BASE_SCHEMA_SQL = `
     total_pages INTEGER DEFAULT NULL,
     current_page INTEGER DEFAULT 0,
     publisher TEXT DEFAULT NULL,
-    published_year INTEGER DEFAULT NULL
+    published_year INTEGER DEFAULT NULL,
+    genres TEXT DEFAULT '[]'
   );
 
   CREATE TABLE IF NOT EXISTS series_details (
@@ -77,7 +79,10 @@ const BASE_SCHEMA_SQL = `
     total_episodes INTEGER DEFAULT NULL,
     network TEXT DEFAULT NULL,
     show_status TEXT DEFAULT NULL,
-    official_site TEXT DEFAULT NULL
+    official_site TEXT DEFAULT NULL,
+    tvmaze_rating REAL DEFAULT NULL,
+    genres TEXT DEFAULT '[]',
+    genres_checked INTEGER NOT NULL DEFAULT 0
   );
 
   CREATE TABLE IF NOT EXISTS anime_details (
@@ -90,7 +95,8 @@ const BASE_SCHEMA_SQL = `
     source_material TEXT DEFAULT NULL,
     airing_status TEXT DEFAULT NULL,
     anilist_list_id TEXT DEFAULT NULL,
-    anime_metadata_checked INTEGER NOT NULL DEFAULT 0
+    anime_metadata_checked INTEGER NOT NULL DEFAULT 0,
+    genres TEXT DEFAULT '[]'
   );
 
   CREATE TABLE IF NOT EXISTS food_details (
@@ -203,6 +209,8 @@ const BASE_SCHEMA_SQL = `
     id TEXT PRIMARY KEY,
     item_id TEXT NOT NULL REFERENCES items(id) ON DELETE CASCADE,
     description TEXT DEFAULT NULL,
+    genres TEXT DEFAULT '[]',
+    genres_checked INTEGER NOT NULL DEFAULT 0,
     description_checked INTEGER NOT NULL DEFAULT 0,
     steam_portrait_checked INTEGER NOT NULL DEFAULT 0,
     platform TEXT DEFAULT NULL,
@@ -311,6 +319,20 @@ function migrateBookProgressNullableTotal(sqlite: Database): void {
   })
 }
 
+function ensureGenreColumn(sqlite: Database, table: 'book_details' | 'series_details' | 'anime_details' | 'game_details'): void {
+  const columns = sqlite.query(`PRAGMA table_info('${table}')`).all() as Array<{ name: string }>
+  if (!columns.some(column => column.name === 'genres')) {
+    sqlite.exec(`ALTER TABLE ${table} ADD COLUMN genres TEXT DEFAULT '[]'`)
+  }
+}
+
+function ensureGenreCheckedColumn(sqlite: Database, table: 'movie_details' | 'series_details' | 'game_details'): void {
+  const columns = sqlite.query(`PRAGMA table_info('${table}')`).all() as Array<{ name: string }>
+  if (!columns.some(column => column.name === 'genres_checked')) {
+    sqlite.exec(`ALTER TABLE ${table} ADD COLUMN genres_checked INTEGER NOT NULL DEFAULT 0`)
+  }
+}
+
 /** Add personal Played on and decimal/nullable hours without changing provider platform or old values. */
 function migrateGamePersonalTracking(sqlite: Database): void {
   const columns = sqlite.query("PRAGMA table_info('game_details')").all() as Array<{ name: string; type: string }>
@@ -324,6 +346,8 @@ function migrateGamePersonalTracking(sqlite: Database): void {
         id TEXT PRIMARY KEY,
         item_id TEXT NOT NULL REFERENCES items(id) ON DELETE CASCADE,
         description TEXT DEFAULT NULL,
+        genres TEXT DEFAULT '[]',
+        genres_checked INTEGER NOT NULL DEFAULT 0,
         description_checked INTEGER NOT NULL DEFAULT 0,
         steam_portrait_checked INTEGER NOT NULL DEFAULT 0,
         platform TEXT DEFAULT NULL,
@@ -334,8 +358,8 @@ function migrateGamePersonalTracking(sqlite: Database): void {
       )
     `)
     sqlite.exec(`
-      INSERT INTO game_details_stage2 (rowid, id, item_id, description, description_checked, steam_portrait_checked, platform, playtime, played_on, completion_status, achievements_url)
-      SELECT rowid, id, item_id, description, description_checked, steam_portrait_checked, platform, playtime, ${playedOnSelect}, completion_status, achievements_url
+      INSERT INTO game_details_stage2 (rowid, id, item_id, description, genres, genres_checked, description_checked, steam_portrait_checked, platform, playtime, played_on, completion_status, achievements_url)
+      SELECT rowid, id, item_id, description, genres, genres_checked, description_checked, steam_portrait_checked, platform, playtime, ${playedOnSelect}, completion_status, achievements_url
       FROM game_details
     `)
     sqlite.exec('DROP TABLE game_details')
@@ -597,6 +621,8 @@ export function ensureDatabaseReady(database = defaultSqlite) {
         id TEXT PRIMARY KEY,
         item_id TEXT NOT NULL REFERENCES items(id) ON DELETE CASCADE,
         description TEXT DEFAULT NULL,
+        genres TEXT DEFAULT '[]',
+        genres_checked INTEGER NOT NULL DEFAULT 0,
         description_checked INTEGER NOT NULL DEFAULT 0,
         steam_portrait_checked INTEGER NOT NULL DEFAULT 0,
         platform TEXT DEFAULT NULL,
@@ -700,7 +726,14 @@ export function ensureDatabaseReady(database = defaultSqlite) {
     }
   }
 
+  ensureGenreColumn(sqlite, 'book_details')
+  ensureGenreColumn(sqlite, 'series_details')
+  ensureGenreColumn(sqlite, 'anime_details')
+  ensureGenreColumn(sqlite, 'game_details')
   migrateBookProgressNullableTotal(sqlite)
+  ensureGenreCheckedColumn(sqlite, 'movie_details')
+  ensureGenreCheckedColumn(sqlite, 'series_details')
+  ensureGenreCheckedColumn(sqlite, 'game_details')
   migrateGamePersonalTracking(sqlite)
 }
 
