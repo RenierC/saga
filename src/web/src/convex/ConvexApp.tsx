@@ -14,6 +14,7 @@ import { bookDetailPath } from './bookRouting'
 import { AnimeRoute } from './AnimeRoutes'
 import { MoviesRoute } from './MoviesRoute'
 import { GamesRoute } from './GamesRoute'
+import { SeriesRoute } from './SeriesRoutes'
 
 function BooksGallery({ books, loading, onAdd, onLoadMore }: { books: ReturnType<typeof useBooksPort>['books']; loading: boolean; onAdd: () => void; onLoadMore?: () => void }) {
   const location = useLocation()
@@ -110,6 +111,8 @@ function ConvexRoutes() {
     <Route path="/movies/:id" element={<MoviesRoute />} />
     <Route path="/games" element={<GamesRoute />} />
     <Route path="/games/:id" element={<GamesRoute />} />
+    <Route path="/series" element={<SeriesRoute />} />
+    <Route path="/series/:id" element={<SeriesRoute />} />
     <Route path="/activity" element={<BoundedRoute kind="activity" />} />
     <Route path="/settings" element={<BoundedRoute kind="settings" />} />
     <Route path="/settings/*" element={<BoundedRoute kind="settings" />} />

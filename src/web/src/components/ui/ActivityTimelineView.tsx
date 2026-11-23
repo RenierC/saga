@@ -9,8 +9,11 @@ const EVENT_LABELS: Record<string, string> = {
   note_removed: 'Note removed',
   read_count_corrected: 'Read count corrected',
   episode_marked: 'Episode marked',
+  episodes_marked_through: 'Episodes marked',
   episode_unmarked: 'Episode unmarked',
+  series_season_activated: 'Season activated',
   completion_logged: 'Completion logged',
+  completion_count_corrected: 'Completion count corrected',
   action_reversed: 'Action undone',
   viewing_run_started: 'Viewing started',
   created:            'Added to library',
@@ -69,8 +72,11 @@ function formatPayload(eventType: string, payload: Record<string, unknown> | nul
   if (!payload) return null
   switch (eventType) {
     case 'episode_marked':
+    case 'episodes_marked_through':
     case 'episode_unmarked':
+    case 'series_season_activated':
     case 'completion_logged':
+    case 'completion_count_corrected':
     case 'action_reversed':
     case 'viewing_run_started':
     case 'reading_position_changed':
@@ -83,11 +89,12 @@ function formatPayload(eventType: string, payload: Record<string, unknown> | nul
         const season = seasonKey.startsWith('s:') ? `S${seasonKey.slice(2)} ` : ''
         if (action === 'start_tracking') return 'Started an empty viewing'
         if (action === 'start_new_run') return 'Started a new viewing'
-        if (action === 'activate_season') return `Activated ${String(trackingPayload.seasonKey ?? 'season')}`
+        if (action === 'activate_season') return season ? `Activated ${season.trim()}` : 'Activated season'
         if (action === 'mark_only' || action === 'mark_next') return `Marked ${season}E${episode} watched`
         if (action === 'mark_through') return `Marked through ${season}E${episode}`
         if (action === 'unmark') return `Unmarked ${season}E${episode}`
         if (action === 'log_completion') return `Logged completion${payload.occurredAt == null ? ' · date unknown' : ''}`
+        if (action === 'correct_count') return trackingPayload.value == null ? 'Total set to unknown' : `Total set to ${trackingPayload.value}`
         if (action === 'undo') return `Undid ${String(trackingPayload.targetType ?? 'tracking action').replace(/_/g, ' ')}`
         return 'Updated episode tracking'
       }

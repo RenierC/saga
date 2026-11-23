@@ -14,6 +14,7 @@ import type * as books from "../books.js";
 import type * as coverImage from "../coverImage.js";
 import type * as coverLifecycle from "../coverLifecycle.js";
 import type * as crons from "../crons.js";
+import type * as episodicRanges from "../episodicRanges.js";
 import type * as gameCovers from "../gameCovers.js";
 import type * as gameProvider from "../gameProvider.js";
 import type * as games from "../games.js";
@@ -24,6 +25,10 @@ import type * as openLibrary from "../openLibrary.js";
 import type * as policy from "../policy.js";
 import type * as providerCover from "../providerCover.js";
 import type * as runtime from "../runtime.js";
+import type * as series from "../series.js";
+import type * as seriesCovers from "../seriesCovers.js";
+import type * as seriesProvider from "../seriesProvider.js";
+import type * as seriesTracking from "../seriesTracking.js";
 
 import type {
   ApiFromModules,
@@ -38,6 +43,7 @@ declare const fullApi: ApiFromModules<{
   coverImage: typeof coverImage;
   coverLifecycle: typeof coverLifecycle;
   crons: typeof crons;
+  episodicRanges: typeof episodicRanges;
   gameCovers: typeof gameCovers;
   gameProvider: typeof gameProvider;
   games: typeof games;
@@ -48,6 +54,10 @@ declare const fullApi: ApiFromModules<{
   policy: typeof policy;
   providerCover: typeof providerCover;
   runtime: typeof runtime;
+  series: typeof series;
+  seriesCovers: typeof seriesCovers;
+  seriesProvider: typeof seriesProvider;
+  seriesTracking: typeof seriesTracking;
 }>;
 
 /**
