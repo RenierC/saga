@@ -26,6 +26,10 @@ export function useLibrarySession() {
   return session
 }
 
+export function useOptionalLibrarySession() {
+  return useContext(LibrarySessionContext)
+}
+
 export function LibrarySessionGate({ children }: { children: ReactNode }) {
   const [runtimes] = useState(() => ({ demo: createLibraryRuntime('demo'), personal: createLibraryRuntime('personal') }))
   const [library, setLibrary] = useState<Library | null>(readRememberedLibrary)

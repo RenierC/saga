@@ -4,18 +4,30 @@ import { useCommandPalette } from '@/components/CommandPalette/useCommandPalette
 import { Toaster } from '@/components/ui/sonner'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { LibraryControl } from '@/components/LibraryControls'
-import { useLibrarySession } from '@/lib/LibrarySession'
+import { useOptionalLibrarySession } from '@/lib/LibrarySession'
 import { Plus, Search, SquareMousePointer, X } from 'lucide-react'
 import { useHub } from '@/lib/HubContext'
-import { SidebarContent } from './Layout/SidebarContent'
-import { TopFilterBar } from './Layout/TopFilterBar'
+import { SidebarContent, SidebarPresentation } from './Layout/SidebarContent'
+import { TopFilterBar, TopFilterBarPresentation } from './Layout/TopFilterBar'
 import { GalleryContinuityProvider } from '@/lib/galleryContinuity'
 import { getCategoryMeta } from '@/lib/categories'
 
 const HubPage = lazy(() => import('@/pages/HubPage').then(m => ({ default: m.HubPage })))
 const ItemDetailPage = lazy(() => import('@/pages/ItemDetailPage').then(m => ({ default: m.ItemDetailPage })))
 
-function AppShell({ overrideContent }: { overrideContent?: ReactNode }) {
+export interface ConvexBooksShellData {
+  itemCount: number | null
+  categoryCounts: Record<string, number | undefined>
+  onAdd: () => void
+  onSearch: () => void
+  enableEntry?: boolean
+  findLabel?: string
+  addLabel?: string
+  manualLabel?: string
+  onManualAdd?: () => void
+}
+
+function AppShell({ overrideContent, detailContent, convexBooks }: { overrideContent?: ReactNode; detailContent?: ReactNode; convexBooks?: ConvexBooksShellData }) {
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [mobileFabOpen, setMobileFabOpen] = useState(false)
@@ -25,7 +37,8 @@ function AppShell({ overrideContent }: { overrideContent?: ReactNode }) {
   const fabRef = useRef<HTMLButtonElement>(null)
   const { sidebarCollapsed, setSidebarCollapsed, itemCount } = useHub()
   const { openCmdK, isOpen: paletteOpen } = useCommandPalette()
-  const { library } = useLibrarySession()
+  const librarySession = useOptionalLibrarySession()
+  const library = librarySession?.library
   const location = useLocation()
   const activeCat = location.pathname.split('/').filter(Boolean)[0] || 'movies'
   const { id: routeId } = useParams<{ category: string; id: string }>()
@@ -73,7 +86,12 @@ function AppShell({ overrideContent }: { overrideContent?: ReactNode }) {
   return (
     <div className="flex flex-row h-screen w-full overflow-hidden bg-background text-foreground">
       <aside className={`cmd-shell-sidebar hidden md:flex ${effectiveCollapsed ? 'rail' : ''}`}>
-        <SidebarContent
+        {convexBooks ? <SidebarPresentation
+          variant="desktop" collapsed={effectiveCollapsed}
+          pathname={location.pathname} counts={convexBooks.categoryCounts} showLaunchers={convexBooks.enableEntry !== false}
+          searchLabel={convexBooks.findLabel ?? (activeCat === 'movies' ? 'Find in your movies' : 'Search Open Library')} onSearch={() => convexBooks.onSearch()} onAdd={() => convexBooks.onAdd()}
+          onToggle={() => { if (narrowDesktop) setNarrowOverride(!effectiveCollapsed); else setSidebarCollapsed(!effectiveCollapsed) }}
+        /> : <SidebarContent
           variant="desktop"
           collapsed={effectiveCollapsed}
           addCategory={getCategoryMeta(activeCat)?.key}
@@ -81,7 +99,7 @@ function AppShell({ overrideContent }: { overrideContent?: ReactNode }) {
             if (narrowDesktop) setNarrowOverride(!effectiveCollapsed)
             else setSidebarCollapsed(!effectiveCollapsed)
           }}
-        />
+        />}
       </aside>
       <Dialog open={mobileNavOpen} onOpenChange={setMobileNavOpen}>
         <DialogContent
@@ -94,7 +112,7 @@ function AppShell({ overrideContent }: { overrideContent?: ReactNode }) {
           }}
         >
           <DialogTitle className="sr-only">Navigation</DialogTitle>
-          <SidebarContent variant="mobile" onToggle={() => setMobileNavOpen(false)} />
+          {convexBooks ? <SidebarPresentation variant="mobile" pathname={location.pathname} counts={convexBooks.categoryCounts} showLaunchers={false} onToggle={() => setMobileNavOpen(false)} /> : <SidebarContent variant="mobile" onToggle={() => setMobileNavOpen(false)} />}
         </DialogContent>
       </Dialog>
       <div className="relative flex flex-col flex-1 min-w-0 overflow-hidden">
@@ -107,7 +125,12 @@ function AppShell({ overrideContent }: { overrideContent?: ReactNode }) {
             )}
           </div>
         )}
-        <TopFilterBar
+        {convexBooks ? <TopFilterBarPresentation
+          activeCategory={activeCat} collapsed={effectiveCollapsed} itemCount={convexBooks.itemCount}
+          hidden={!isGalleryRoute || Boolean(convexBooks && activeCat !== 'books' && activeCat !== 'movies')} onMenuToggle={() => setMobileNavOpen(true)} menuRef={menuRef}
+          filtersOpen={filtersOpen} setFiltersOpen={setFiltersOpen}
+          categoryCount={convexBooks.categoryCounts[activeCat] ?? null}
+        /> : <TopFilterBar
           activeCategory={activeCat}
           collapsed={effectiveCollapsed}
           itemCount={itemCount}
@@ -116,8 +139,18 @@ function AppShell({ overrideContent }: { overrideContent?: ReactNode }) {
           menuRef={menuRef}
           filtersOpen={filtersOpen}
           setFiltersOpen={setFiltersOpen}
-        />
-        {isGalleryRoute && !mobileNavOpen && !filtersOpen && !paletteOpen && (
+        />}
+        {convexBooks && convexBooks.enableEntry !== false && isGalleryRoute && !mobileNavOpen && !filtersOpen && (
+          <div className="md:hidden fixed bottom-6 right-6 z-40 flex flex-col items-end gap-3">
+            {mobileFabOpen && <><div className="fixed inset-0 bg-background/60" onClick={() => setMobileFabOpen(false)} /><div className="relative flex flex-col gap-2">
+              <button className="cmd-fab-menu-item" onClick={() => { setMobileFabOpen(false); convexBooks.onSearch() }}><Search size={14} /> {convexBooks.findLabel ?? (activeCat === 'movies' ? 'Find in your movies' : 'Search Open Library')}</button>
+              <button className="cmd-fab-menu-item" onClick={() => { setMobileFabOpen(false); convexBooks.onAdd() }}><Plus size={14} /> {convexBooks.addLabel ?? (activeCat === 'movies' ? 'Add from Cinemeta' : 'Add title')}</button>
+              {convexBooks.onManualAdd && <button className="cmd-fab-menu-item" onClick={() => { setMobileFabOpen(false); convexBooks.onManualAdd?.() }}><Plus size={14} /> {convexBooks.manualLabel ?? 'Add manually'}</button>}
+            </div></>}
+            <button ref={fabRef} className="cmd-fab relative" onClick={() => setMobileFabOpen(v => !v)} aria-label={mobileFabOpen ? 'Close actions' : 'Open actions'} aria-expanded={mobileFabOpen}>{mobileFabOpen ? <X size={20} aria-hidden="true" /> : <SquareMousePointer size={20} aria-hidden="true" />}</button>
+          </div>
+        )}
+        {!convexBooks && isGalleryRoute && !mobileNavOpen && !filtersOpen && !paletteOpen && (
           <div className="md:hidden fixed bottom-6 right-6 z-40 flex flex-col items-end gap-3">
             {mobileFabOpen && (
               <>
@@ -159,7 +192,7 @@ function AppShell({ overrideContent }: { overrideContent?: ReactNode }) {
           {isDetailRoute ? (
             <div className="flex-1 min-w-0 overflow-y-auto">
               <Suspense fallback={<div className="p-4">Loading…</div>}>
-                <ItemDetailPage />
+                {detailContent ?? <ItemDetailPage />}
               </Suspense>
             </div>
           ) : (
@@ -175,10 +208,10 @@ function AppShell({ overrideContent }: { overrideContent?: ReactNode }) {
   )
 }
 
-export function Layout({ overrideContent }: { overrideContent?: ReactNode } = {}) {
+export function Layout({ overrideContent, detailContent, convexBooks }: { overrideContent?: ReactNode; detailContent?: ReactNode; convexBooks?: ConvexBooksShellData } = {}) {
   return (
     <>
-      <GalleryContinuityProvider><AppShell overrideContent={overrideContent} /></GalleryContinuityProvider>
+      <GalleryContinuityProvider><AppShell overrideContent={overrideContent} detailContent={detailContent} convexBooks={convexBooks} /></GalleryContinuityProvider>
       <Toaster />
     </>
   )

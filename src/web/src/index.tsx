@@ -1,18 +1,24 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
-import { App } from './App.tsx'
+import { lazy, Suspense } from 'react'
 import './styles.css'
 import { ErrorBoundary } from './components/ErrorBoundary.tsx'
 import { BrowserRouter } from 'react-router-dom'
 import { ThemeProvider } from './lib/ThemeContext'
 import { LibrarySessionGate } from './lib/LibrarySession'
 
+const experimentalBooks = import.meta.env.VITE_SAGA_BOOKS_CONVEX === 'true'
+const AppView = lazy(() => experimentalBooks
+  ? import('./convex/ConvexApp').then(module => ({ default: module.ConvexApp }))
+  : import('./App.tsx').then(module => ({ default: module.App })))
+
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <ErrorBoundary>
       <ThemeProvider>
         <BrowserRouter>
-          <LibrarySessionGate><App /></LibrarySessionGate>
+          {experimentalBooks ? <Suspense fallback={<div className="p-4 text-sm text-muted-foreground">Loading Books experiment…</div>}><AppView /></Suspense>
+            : <LibrarySessionGate><Suspense fallback={<div className="p-4 text-sm text-muted-foreground">Loading Saga…</div>}><AppView /></Suspense></LibrarySessionGate>}
         </BrowserRouter>
       </ThemeProvider>
     </ErrorBoundary>

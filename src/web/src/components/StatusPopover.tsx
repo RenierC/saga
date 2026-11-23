@@ -22,15 +22,16 @@ function StatusIcon({ status }: { status: string }) {
 interface StatusPopoverProps {
   value: string
   onSelect: (status: string) => void
+  announceSelection?: boolean
 }
 
-export function StatusPopover({ value, onSelect }: StatusPopoverProps) {
+export function StatusPopover({ value, onSelect, announceSelection = true }: StatusPopoverProps) {
   const [open, setOpen] = useState(false)
 
   const handleSelect = (status: string) => {
     onSelect(status)
     setOpen(false)
-    toast.success('Status updated')
+    if (announceSelection) toast.success('Status updated')
   }
 
   return (

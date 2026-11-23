@@ -19,13 +19,29 @@
     "test:shared": "bun run --cwd src/shared test",
     "test:api": "bun run --cwd src/api test",
     "test:runtime": "bun test src/runtime",
+    "test:convex-provider": "bun test scripts/convex-provider.test.ts",
+    "test:convex-games-provider": "bun test scripts/convex-games-provider.test.ts",
+    "test:convex-cover": "bun test scripts/convex-cover.test.ts",
+    "test:convex-lifecycle": "bun test scripts/convex-lifecycle.test.ts",
+    "test:convex-lifecycle-mutations": "bunx --bun vitest run --config convex/vitest.config.ts convex/coverLifecycle.mutations.test.ts convex/books.mutations.test.ts convex/anime.mutations.test.ts convex/movies.mutations.test.ts convex/games.mutations.test.ts",
+    "test:convex-runtime-mutations": "bunx --bun vitest run --config convex/vitest.config.ts convex/runtime.mutations.test.ts",
     "test:web": "bun run --cwd src/web test",
-    "test": "bun run test:shared && bun run test:api && bun run test:runtime && bun run test:web",
-    "test:e2e": "playwright test"
+    "test": "bun run test:shared && bun run test:api && bun run test:runtime && bun run test:convex-provider && bun run test:convex-games-provider && bun run test:convex-cover && bun run test:convex-lifecycle && bun run test:convex-lifecycle-mutations && bun run test:convex-runtime-mutations && bun run test:web",
+    "test:e2e": "playwright test",
+    "convex:initialize-local": "bun scripts/convex-initialize-local.ts",
+    "convex:dev": "bun scripts/convex-local.ts dev",
+    "convex:web": "bun scripts/convex-vite.ts",
+    "convex:integration": "bun scripts/convex-books-integration.ts",
+    "convex:fault-proof": "bun scripts/convex-fault-proof.ts",
+    "convex:isolation-proof": "bun scripts/convex-isolation-proof.ts",
+    "convex:startup-test": "bun test scripts/convex-runtime.test.ts",
+    "convex:typecheck": "bunx --bun tsc -p convex/tsconfig.json && bun run --cwd src/web typecheck",
+    "convex:build": "VITE_SAGA_BOOKS_CONVEX=true bun run build"
   },
   "dependencies": {
     "@saga/shared": "workspace:*",
     "drizzle-orm": "^0.45.4",
+    "jpeg-js": "0.4.4",
     "nanoid": "^6.0.2"
   },
   "devDependencies": {
@@ -35,14 +51,20 @@
     "@types/node": "^26.6.5",
     "@vitejs/plugin-react": "^6.1.2",
     "bun-types": "^1.4.4",
+    "convex": "1.50.0",
+    "convex-test": "^0.0.73",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.4",
     "tailwindcss": "^4.3.3",
     "typescript": "^7.0.2",
-    "vite": "^8.3.5"
+    "vite": "^8.3.5",
+    "vitest": "5.0.5"
   },
   "overrides": {
     "@tailwindcss/typography>postcss-selector-parser": "6.1.5"
+  },
+  "patchedDependencies": {
+    "convex@1.50.0": "patches/convex@1.50.0.patch"
   }
 }

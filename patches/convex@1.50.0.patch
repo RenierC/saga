@@ -1,0 +1,13 @@
+diff --git a/dist/cli.bundle.cjs b/dist/cli.bundle.cjs
+index 035a703b7869afb232cd194e01ef37898fc2c991..fdf7d7aa764d16eee2a8640771c6d3c3bbd87f53 100644
+--- a/dist/cli.bundle.cjs
++++ b/dist/cli.bundle.cjs
+@@ -73484,6 +73484,8 @@ async function runLocalBackend(ctx, args) {
+   ctx.fs.mkdir(deploymentDir, { recursive: true });
+   const deploymentNameSha = (0, import_crypto3.createHash)("sha256").update(args.deploymentName).digest("hex");
+   const commandArgs = [
++    "--interface",
++    "127.0.0.1",
+     "--port",
+     ports.cloud.toString(),
+     "--site-proxy-port",

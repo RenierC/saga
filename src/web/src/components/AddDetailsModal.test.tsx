@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { AddDetailsModal } from './AddDetailsModal'
+import { AddDetailsModalView } from './AddDetailsModalView'
 
 const mocks = vi.hoisted(() => ({ update: vi.fn(), save: vi.fn() }))
 vi.mock('@/lib/queryhooks', () => ({ useSaveDetails: () => ({ mutateAsync: mocks.save }), useUpdateItem: () => ({ mutateAsync: mocks.update }) }))
@@ -71,6 +72,15 @@ describe('metadata drawer', () => {
     await waitFor(() => expect(mocks.save).toHaveBeenCalledWith({ itemId: 'one', category: 'games', details: { description: 'New summary', platform: 'PC' } }))
     expect(mocks.update).toHaveBeenCalledWith({ id: 'one', title: 'New title', tags: ['kept'], year: 2020 })
     expect(base.onItemSave).toHaveBeenCalledWith({ title: 'New title', tags: ['kept'], year: 2020 })
+  })
+  it('clears Games platform availability without sending untouched reference fields', async () => {
+    const user = userEvent.setup()
+    const saveTogether = vi.fn().mockResolvedValue(undefined)
+    render(<AddDetailsModalView {...base} saveTogether={saveTogether} existingDetails={{ platform: 'PC', description: 'Reference text', genres: [] }} />)
+    await user.click(screen.getByRole('button', { name: 'Other details' }))
+    await user.clear(screen.getByLabelText('Platform availability'))
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(saveTogether).toHaveBeenCalledWith({ id: 'one', title: 'Example', tags: ['kept'], details: { platform: null } }))
   })
   it('preserves replacement metadata and identifies release status', async () => {
     const user = userEvent.setup()

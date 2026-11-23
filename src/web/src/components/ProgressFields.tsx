@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { BookProgressPresentation } from './BookProgressPresentation'
+export { BookProgressPresentation } from './BookProgressPresentation'
+import { AnimeProgressControls } from './AnimeProgressControls'
 import { ChevronDown, Pencil, RotateCcw } from 'lucide-react'
 import { cva } from 'class-variance-authority'
 import { cn } from '@/lib/utils'
@@ -62,78 +65,12 @@ function SeasonTab({
 
 export function BookProgressField({ itemId, details }: ProgressFieldProps) {
   const progressUpdate = useProgressUpdate()
-  const inputRef = useRef<HTMLInputElement>(null)
-  const committing = useRef(false)
-  const skipBlurSave = useRef(false)
-  const activeItemId = useRef(itemId)
-  const commitGeneration = useRef(0)
-  const [editing, setEditing] = useState(false)
-  const [savedPage, setSavedPage] = useState(Number(details.currentPage ?? 0))
-  const [draft, setDraft] = useState(String(details.currentPage ?? 0))
-  const [error, setError] = useState('')
-  const total = details.totalPages ?? details.metadataTotalPages ?? null
-
-  useEffect(() => {
-    const page = Number(details.currentPage ?? 0)
-    if (activeItemId.current !== itemId) {
-      activeItemId.current = itemId
-      commitGeneration.current += 1
-      committing.current = false
-      skipBlurSave.current = true
-      setSavedPage(page)
-      setDraft(String(page))
-      setError('')
-      setEditing(false)
-      return
-    }
-    setSavedPage(page)
-    if (!editing) setDraft(String(page))
-  }, [details.currentPage, itemId])
-  useEffect(() => { if (editing) inputRef.current?.focus() }, [editing])
-
-  const cancel = () => {
-    commitGeneration.current += 1
-    committing.current = false
-    setDraft(String(savedPage)); setError(''); setEditing(false)
-  }
-  const commit = async () => {
-    if (committing.current || skipBlurSave.current) { skipBlurSave.current = false; return }
-    const trimmed = draft.trim()
-    if (!/^\d+$/.test(trimmed)) { setError('Enter a whole page number.'); return }
-    const next = Number(trimmed)
-    if (!Number.isSafeInteger(next) || next < 0) { setError('Enter a whole page number.'); return }
-    if (total != null && next > total) { setError(`Page must be ${total} or less.`); return }
-    if (next === savedPage) { setEditing(false); setError(''); return }
-    committing.current = true
-    const generation = ++commitGeneration.current
-    const targetItemId = itemId
-    try {
-      await progressUpdate.mutateAsync({ itemId: targetItemId, category: 'books', currentPage: next })
-      if (activeItemId.current !== targetItemId || commitGeneration.current !== generation) return
-      setSavedPage(next); setDraft(String(next)); setError(''); setEditing(false)
-    } catch {
-      if (activeItemId.current === targetItemId && commitGeneration.current === generation) setError('Could not save page. Try again.')
-    } finally {
-      if (commitGeneration.current === generation) committing.current = false
-    }
-  }
-
-  return <div className="cmd-book-page-row">
-    <span className="cmd-detail-field-label">Page</span>
-    {editing ? <div className="cmd-book-page-editor">
-      <label className="sr-only" htmlFor={`book-page-${itemId}`}>Current page</label>
-      <input ref={inputRef} id={`book-page-${itemId}`} inputMode="numeric" value={draft} aria-invalid={Boolean(error)} aria-describedby={error ? `book-page-error-${itemId}` : undefined}
-        onChange={event => { setDraft(event.target.value); setError('') }}
-        onBlur={event => { if ((event.relatedTarget as HTMLElement | null)?.closest('.cmd-book-page-editor')) return; void commit() }}
-        onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); void commit() } if (event.key === 'Escape') { event.preventDefault(); skipBlurSave.current = true; cancel() } }} />
-      <span>{total == null ? 'pages' : `/ ${total}`}</span>
-      <button type="button" onMouseDown={event => event.preventDefault()} onClick={() => void commit()}>Save</button>
-      <button type="button" onMouseDown={event => event.preventDefault()} onClick={cancel}>Cancel</button>
-      {error && <span id={`book-page-error-${itemId}`} role="alert">{error}</span>}
-    </div> : <button className="cmd-book-page-value" type="button" onClick={() => { skipBlurSave.current = false; setEditing(true) }} aria-label={`Edit current page, ${savedPage}${total == null ? '' : ` of ${total}`}`}>
-      {savedPage}{total == null ? '' : ` / ${total}`} <span aria-hidden="true">✎</span>
-    </button>}
-  </div>
+  return <BookProgressPresentation
+    itemId={itemId}
+    page={details.currentPage == null ? undefined : Number(details.currentPage)}
+    totalPages={details.totalPages ?? details.metadataTotalPages ?? undefined}
+    onSave={page => progressUpdate.mutateAsync({ itemId, category: 'books', currentPage: page })}
+  />
 }
 
 // ─── Series ──────────────────────────────────────────────────────────────────
@@ -324,6 +261,33 @@ function TrackedSeriesProgressField({ itemId, details, externalIds = [], countCo
 
   const watched = trustedTotal === null ? 0 : Math.max(0, Math.min(projection.watchedCount, trustedTotal))
   const percent = trustedTotal === null ? 0 : Math.round(watched / trustedTotal * 100)
+
+  if (anime) {
+    const latestCompletionCommand = latestCompletion && retryCommands.find(command => command.type === 'undo' && command.targetActionId === latestCompletion.actionId)
+    const legacyCountControl = <><button type="button" className="cmd-detail-count-value" aria-label="Correct completion count" disabled={countMutation.isPending}
+      onClick={() => { setCountDraft(projection.completionCount == null ? '' : String(projection.completionCount)); setEditingCount(true) }}>
+      {projection.completionCount === null ? `Unknown total · ${projection.explicitCompletionCount} explicit logs` : projection.completionCount === 0 ? 'No completions logged' : projection.completionCount === 1 ? 'Watched once' : projection.completionCount === 2 ? 'Watched twice' : `Watched ${projection.completionCount} times`} <Pencil size={13} aria-hidden="true" />
+    </button>{editingCount && <form className="cmd-detail-count-editor" onSubmit={event => {
+      event.preventDefault(); if (countMutation.isPending) return
+      const value = Number(countDraft)
+      if (!/^\d+$/.test(countDraft.trim()) || !Number.isSafeInteger(value)) { setCountError('Enter a whole number of zero or more.'); return }
+      void countMutation.mutateAsync({ id: itemId, consumptionCount: value }).then(async () => { await tracking.refetch(); setEditingCount(false); setCountError('') }).catch(() => setCountError('Could not save total. Retry or check the number of explicit completions.'))
+    }}><label className="sr-only" htmlFor={`tracked-count-${itemId}`}>Total times</label><input id={`tracked-count-${itemId}`} type="number" min="0" value={countDraft} disabled={countMutation.isPending} onChange={event => { setCountDraft(event.target.value); setCountError('') }} />
+      <button type="submit" disabled={countMutation.isPending}>Save</button><button type="button" disabled={countMutation.isPending} onClick={() => { setEditingCount(false); setCountError('') }}>Cancel</button>{countError && <span role="alert">{countError}</span>}
+    </form>}</>
+    return <AnimeProgressControls itemId={itemId} frontier={projection.frontier} marks={projection.marks.filter(mark => mark.seasonKey === 'anime:main').map(mark => mark.episodeNumber)}
+      totalEpisodes={trustedTotal} completionCount={projection.completionCount} explicitCompletionCount={projection.explicitCompletionCount}
+      actions={projection.actions} pending={otherPending.current > 0} error={error || undefined} legacyPosition={projection.legacyPosition}
+      countControl={legacyCountControl}
+      onMarkNext={markOneMore}
+      onManualAction={(type, episode) => send({ type, actionId: crypto.randomUUID(), season: 1, episode })}
+      onLogCompletion={() => send({ type: 'log_completion', actionId: crypto.randomUUID() })}
+      onUndo={actionId => {
+        if (latestCompletion?.actionId === actionId) runCompletionUndo(latestCompletionCommand ?? { itemId, type: 'undo', actionId: crypto.randomUUID(), targetActionId: actionId })
+        else void undo(actionId)
+      }}
+      onRetry={() => { const command = retryCommands[retryCommands.length - 1]; if (command) void perform(command) }} />
+  }
 
   return <>
     <div className="cmd-tracker">

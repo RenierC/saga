@@ -20,10 +20,18 @@ interface TopFilterBarProps {
 export function TopFilterBar({
   activeCategory, collapsed, itemCount, hidden, onMenuToggle, menuRef, filtersOpen, setFiltersOpen,
 }: TopFilterBarProps) {
-  const [searchParams] = useSearchParams()
-  const navigate = useNavigate()
   const { data: allItems } = useAllItems()
   const categoryCount = allItems ? allItems.filter(item => item.category === activeCategory).length : null
+  return <TopFilterBarPresentation activeCategory={activeCategory} collapsed={collapsed} itemCount={itemCount}
+    hidden={hidden} onMenuToggle={onMenuToggle} menuRef={menuRef} filtersOpen={filtersOpen}
+    setFiltersOpen={setFiltersOpen} categoryCount={categoryCount} />
+}
+
+export function TopFilterBarPresentation({
+  activeCategory, collapsed, itemCount, hidden, onMenuToggle, menuRef, filtersOpen, setFiltersOpen, categoryCount,
+}: TopFilterBarProps & { categoryCount: number | null }) {
+  const [searchParams] = useSearchParams()
+  const navigate = useNavigate()
   const filterRef = useRef<HTMLButtonElement>(null)
   const toolbarRef = useRef<HTMLDivElement>(null)
   const viewsRef = useRef<HTMLDivElement>(null)

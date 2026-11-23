@@ -26,6 +26,7 @@ import { useDetailMetadata } from '@/lib/detailMetadata'
 import { useLibraryRuntime } from '@/lib/libraryRuntime'
 import type { ItemDetailResponse } from '@/lib/sagaApi'
 import type { GameDetails } from '@saga/shared/types/domain'
+import { BookDetailPresentation, DetailPageFrame, type BookPresentationItem, type BookReferenceData } from '@/pages/BookDetailPresentation'
 
 type Item = ItemDetailResponse['item']
 type ExternalId = ItemDetailResponse['externalIds'][number]
@@ -458,6 +459,52 @@ function ItemDetailPageContent() {
       </section>
     </>
   )
+
+  if (effectiveCategory === 'books') {
+    const bookDetails = (details ?? {}) as Record<string, unknown>
+    const bookItem: BookPresentationItem = {
+      id: item.id, title: item.title, year: item.year, coverImage: item.coverImage,
+      rating: item.rating, status: item.status, notes: item.notes, updatedAt: item.updatedAt,
+      consumptionCount: item.consumptionCount, revisit: item.revisit,
+    }
+    const bookReferences: BookReferenceData = {
+      author: typeof bookDetails.author === 'string' ? bookDetails.author : null,
+      publishedYear: typeof bookDetails.publishedYear === 'number' ? bookDetails.publishedYear : null,
+      publisher: typeof bookDetails.publisher === 'string' ? bookDetails.publisher : null,
+      totalPages: typeof (bookDetails.metadataTotalPages ?? bookDetails.totalPages) === 'number' ? Number(bookDetails.metadataTotalPages ?? bookDetails.totalPages) : null,
+      isbn: typeof bookDetails.isbn === 'string' ? bookDetails.isbn : null,
+      edition: typeof bookDetails.edition === 'string' ? bookDetails.edition : null,
+      language: typeof bookDetails.language === 'string' ? bookDetails.language : null,
+      description: typeof bookDetails.description === 'string' ? bookDetails.description : null,
+      genres: Array.isArray(bookDetails.genres) ? bookDetails.genres.filter((genre): genre is string => typeof genre === 'string') : null,
+      source: { provider: provider?.source ?? 'manual', id: provider?.externalId ?? '', summary: '', canonicalUrl: providerHref },
+    }
+    const revisitControl = <label className="cmd-detail-revisit">Would read again?
+      <select value={item.revisit === 1 ? 'yes' : item.revisit === 0 ? 'no' : 'unknown'} onChange={event => {
+        const next = event.target.value === 'unknown' ? null : event.target.value === 'yes'
+        setItem(prev => prev ? { ...prev, revisit: next === null ? null : (next ? 1 : 0) } : prev)
+        updateMutation.mutate({ id: item.id, revisit: next === null ? null : next }, { onError: () => { setItem(prev => prev ? { ...prev, revisit: item.revisit ?? null } : prev); toast.error('Could not update') } })
+      }}><option value="yes">Yes</option><option value="no">No</option><option value="unknown">Undecided</option></select>
+    </label>
+    const overlays = <>
+      <ArtLightbox src={lightboxImage} alt={item.title} open={lightboxOpen} onClose={() => setLightboxOpen(false)} returnFocusRef={coverButtonRef} />
+      <ArtPicker itemId={item.id} currentCover={item.coverImage} open={showArtPicker} onOpenChange={setShowArtPicker} onSave={newCover => { if (newCover !== undefined) { setCoverFailed(false); setItem(prev => prev ? { ...prev, coverImage: newCover } : prev) } }} />
+      {showDetailsModal && <AddDetailsModal itemId={item.id} itemTitle={item.title} itemYear={item.year} category="books" existingDetails={details || {}} itemTags={itemTags} coverImage={item.coverImage}
+        onChangeCover={() => { setShowDetailsModal(false); setShowArtPicker(true) }} onClose={() => { if (activePageOwnerRef.current === pageOwnerKey) setShowDetailsModal(false) }}
+        onSave={newDetails => handleDetailsSave(newDetails)} onItemSave={updated => { setItem(prev => prev ? { ...prev, title: updated.title, tags: JSON.stringify(updated.tags), ...(updated.year !== undefined ? { year: updated.year } : {}) } : prev); setItemTags(updated.tags) }} onDelete={handleDelete} />}
+    </>
+    return <DetailPageFrame onBack={handleCloseDetail} onEdit={() => setShowDetailsModal(true)} overlays={overlays}>
+      <BookDetailPresentation item={bookItem} details={bookReferences} providerHref={providerHref} providerLabel={providerLabel} coverButtonRef={coverButtonRef}
+        onCoverClick={() => item.coverImage && (setLightboxImage(item.coverImage), setLightboxOpen(true))}
+        synopsisExpanded={synopsisExpanded} onSynopsisExpanded={setSynopsisExpanded}
+        ratingControl={<StarRating className="cmd-detail-rating" value={item.rating ?? null} onChange={value => updateMutation.mutate({ id: item.id, rating: value }, { onSuccess: result => { if (result.item && activePageOwnerRef.current === pageOwnerKey) setItem(current => current?.id === item.id ? { ...current, rating: result.item!.rating } : current); else if (!result.item) toast.error('Rating could not be saved') }, onError: () => toast.error('Rating could not be saved') })} size="md" showValue />}
+        statusControl={<StatusPopover value={item.status ?? ''} onSelect={next => updateMutation.mutate({ id: item.id, status: next as typeof item.status }, { onSuccess: result => { if (result.item && activePageOwnerRef.current === pageOwnerKey) setItem(current => current?.id === item.id ? { ...current, status: result.item!.status } : current) } })} />}
+        progressControl={<BookProgressField itemId={item.id} details={details || {}} externalIds={externalIds} />}
+        countControl={countControl}
+        notesControl={<DetailNotes key={pageOwnerKey} ownerKey={pageOwnerKey} itemId={item.id} value={item.notes} valueUpdatedAt={item.updatedAt} onSaved={notes => { if (activePageOwnerRef.current === pageOwnerKey) setItem(current => current?.id === item.id ? { ...current, notes } : current) }} />}
+        revisitControl={revisitControl} historyControl={<ActivityTimeline itemId={item.id} />} />
+    </DetailPageFrame>
+  }
 
   // ── Return ─────────────────────────────────────────────────────────────────
   return (

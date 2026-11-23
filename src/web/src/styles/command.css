@@ -415,7 +415,38 @@ html[data-theme="command"],
 }
 .cmd-detail-cover:disabled { cursor: default; }
 .cmd-detail-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.cmd-book-cover-art { position: absolute; inset: 0; display: grid; place-items: center; }
+.cmd-book-cover-image { position: absolute; inset: 0; width: 100%; height: 100%; }
 .cmd-detail-cover img.is-landscape { object-fit: contain; }
+.cmd-book-cover-status {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  bottom: 0.4rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  width: 104px;
+  min-width: 0;
+  max-width: calc(100% - 0.5rem);
+  box-sizing: border-box;
+  padding: 0.2rem 0.4rem;
+  transform: translateX(-50%);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: color-mix(in oklch, var(--popover) 94%, transparent);
+  color: var(--foreground);
+  font-size: 0.625rem;
+  line-height: 1rem;
+  white-space: normal;
+  text-align: center;
+  pointer-events: none;
+}
+.cmd-book-cover-status > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.cmd-book-cover-status.is-compact { width: 28px; min-width: 0; height: 28px; justify-content: center; padding: 0; border-radius: 50%; }
+.cmd-book-cover-spinner { flex: none; animation: cmd-book-cover-spin 1s linear infinite; }
+@keyframes cmd-book-cover-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .cmd-book-cover-spinner { animation: none; } }
 .cmd-detail-cover-enlarge-cue {
   position: absolute;
   right: 0.45rem;

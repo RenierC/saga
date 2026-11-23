@@ -115,6 +115,8 @@ export const BookDetailsSchema = z.object({
   totalPages: z.number().int().positive().optional(),
   publisher: z.string().optional(),
   publishedYear: z.number().int().min(1000).max(2100).optional(),
+  edition: z.string().optional(),
+  language: z.string().optional(),
   description: z.string().optional(),
   genres: z.array(z.string()).optional(),
 })

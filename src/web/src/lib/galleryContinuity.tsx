@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react'
 import { useLocation, useParams } from 'react-router-dom'
-import { useLibrarySession } from './LibrarySession'
+import { useOptionalLibrarySession } from './LibrarySession'
 import { getCategoryMeta, SORT_OPTIONS, STATUS_OPTIONS } from './categories'
 
 type Snapshot = { key: string; itemId: string; index: number; scrollTop: number }
@@ -23,7 +23,10 @@ export function getGalleryViewKey(library: string, category: string | undefined,
 export function GalleryContinuityProvider({ children }: { children: ReactNode }) {
   const snapshot = useRef<Snapshot | null>(null)
   const root = useRef<HTMLDivElement>(null)
-  const { library } = useLibrarySession()
+  // The experimental Convex Books shell shares gallery continuity without
+  // mounting the legacy SQLite library-session provider.
+  const session = useOptionalLibrarySession()
+  const library = session?.library ?? 'books-experiment'
   const location = useLocation()
   const { category, id } = useParams<{ category: string; id: string }>()
   const key = useMemo(() => getGalleryViewKey(library, category, location.search), [library, category, location.search])

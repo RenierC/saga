@@ -1,6 +1,6 @@
 import { StrictMode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { render as rtlRender, screen, waitFor } from '@testing-library/react'
+import { act, render as rtlRender, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { AnimeProgressField, BookProgressField } from './ProgressFields'
 import { createLibraryRuntime, LibraryRuntimeProvider } from '@/lib/libraryRuntime'
@@ -50,6 +50,16 @@ beforeEach(() => {
   executeTrackingCommand.mockReset()
 })
 
+function deferred<T>() {
+  let resolve!: (value: T) => void
+  let reject!: (reason?: unknown) => void
+  const promise = new Promise<T>((resolvePromise, rejectPromise) => {
+    resolve = resolvePromise
+    reject = rejectPromise
+  })
+  return { promise, resolve, reject }
+}
+
 describe('BookProgressField', () => {
   it('opens a direct page editor and saves only changed page progress', async () => {
     const user = userEvent.setup()
@@ -61,6 +71,7 @@ describe('BookProgressField', () => {
     await user.type(input, '148{Enter}')
     await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ itemId: 'book-1', category: 'books', currentPage: 148 }))
     await waitFor(() => expect(screen.getByRole('button', { name: 'Edit current page, 148 of 300' })).toBeInTheDocument())
+    expect(mutateAsync).toHaveBeenCalledOnce()
   })
 
   it('allows unknown totals and Escape discards an edit without a write', async () => {
@@ -71,6 +82,91 @@ describe('BookProgressField', () => {
     await user.clear(input); await user.type(input, '0{Escape}')
     expect(screen.getByText('4')).toBeInTheDocument()
     expect(mutateAsync).not.toHaveBeenCalled()
+  })
+
+  it('does not save an unchanged page, including the displayed fallback for an unknown saved page', async () => {
+    const user = userEvent.setup()
+    render(<BookProgressField itemId="book-unknown" details={{ currentPage: null, totalPages: null }} />)
+
+    await user.click(screen.getByRole('button', { name: 'Edit current page, 0' }))
+    const input = screen.getByRole('textbox', { name: 'Current page' })
+    expect(input).toHaveValue('0')
+    await user.keyboard('{Enter}')
+
+    expect(mutateAsync).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'Edit current page, 0' })).toHaveFocus()
+  })
+
+  it.each(['resolve', 'reject'] as const)('ignores a deferred %s after switching to another item', async outcome => {
+    const user = userEvent.setup()
+    const save = deferred<unknown>()
+    mutateAsync.mockReturnValueOnce(save.promise)
+    const view = render(<BookProgressField itemId="book-old" details={{ currentPage: 2, totalPages: null }} />)
+
+    await user.click(screen.getByRole('button', { name: /Edit current page/ }))
+    const input = screen.getByRole('textbox', { name: 'Current page' })
+    await user.clear(input)
+    await user.type(input, '9{Enter}')
+    expect(mutateAsync).toHaveBeenCalledWith({ itemId: 'book-old', category: 'books', currentPage: 9 })
+
+    view.rerender(<BookProgressField itemId="book-current" details={{ currentPage: 17, totalPages: 240 }} />)
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Edit current page, 17 of 240' })).toBeInTheDocument())
+    await user.click(screen.getByRole('button', { name: /Edit current page/ }))
+    const currentInput = screen.getByRole('textbox', { name: 'Current page' })
+    expect(currentInput).toHaveValue('17')
+
+    await act(async () => {
+      if (outcome === 'resolve') save.resolve({})
+      else save.reject(new Error('stale failure'))
+      await save.promise.catch(() => undefined)
+    })
+
+    expect(screen.getByRole('textbox', { name: 'Current page' })).toHaveValue('17')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(mutateAsync).toHaveBeenCalledOnce()
+  })
+
+  it('keeps a newer draft when the current item save resolves', async () => {
+    const user = userEvent.setup()
+    const save = deferred<unknown>()
+    mutateAsync.mockReturnValueOnce(save.promise)
+    render(<BookProgressField itemId="book-1" details={{ currentPage: 10, totalPages: null }} />)
+
+    await user.click(screen.getByRole('button', { name: /Edit current page/ }))
+    const input = screen.getByRole('textbox', { name: 'Current page' })
+    await user.clear(input)
+    await user.type(input, '20{Enter}')
+    expect(mutateAsync).toHaveBeenCalledOnce()
+
+    await user.clear(input)
+    await user.type(input, '30')
+    await act(async () => {
+      save.resolve({})
+      await save.promise
+    })
+
+    expect(screen.getByRole('textbox', { name: 'Current page' })).toHaveValue('30')
+    expect(screen.getByRole('textbox', { name: 'Current page' })).toBeInTheDocument()
+  })
+
+  it('invalidates a pending save when the presentation unmounts', async () => {
+    const user = userEvent.setup()
+    const save = deferred<unknown>()
+    mutateAsync.mockReturnValueOnce(save.promise)
+    const view = render(<BookProgressField itemId="book-1" details={{ currentPage: 1, totalPages: null }} />)
+
+    await user.click(screen.getByRole('button', { name: /Edit current page/ }))
+    const input = screen.getByRole('textbox', { name: 'Current page' })
+    await user.clear(input)
+    await user.type(input, '2{Enter}')
+    expect(mutateAsync).toHaveBeenCalledOnce()
+
+    view.unmount()
+    await act(async () => {
+      save.resolve({})
+      await save.promise
+    })
+    expect(mutateAsync).toHaveBeenCalledOnce()
   })
 })
 

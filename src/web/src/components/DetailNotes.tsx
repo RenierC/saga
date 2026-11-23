@@ -1,13 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { RichTextToolbar } from '@/components/RichTextToolbar'
 import { useUpdateItem } from '@/lib/queryhooks'
-import type { UpdateItemResponse } from '@/lib/sagaApi'
 import './DetailNotes.css'
 
-type Props = { itemId: string; ownerKey: string; value: string | null; valueUpdatedAt?: string | null; onSaved?: (notes: string) => void }
+type Props = { itemId: string; ownerKey: string; value: string | null; valueUpdatedAt?: string | null; onSaved?: (notes: string) => void; saveMode?: 'autosave' | 'explicit' }
+type SendNote = (input: { id: string; notes: string; expectedNotes?: string }) => Promise<{ item?: { updatedAt?: string | null } | null }>
 type RecordState = {
   itemId: string; draft: string; saved: string; pending: boolean; failed: boolean; savedAt?: number
-  timer?: ReturnType<typeof setTimeout>; send: (input: { id: string; notes: string }) => Promise<UpdateItemResponse>
+  timer?: ReturnType<typeof setTimeout>; send: SendNote
   listeners: Set<() => void>; savedListeners: Set<(text: string) => void>
 }
 const records = new Map<string, RecordState>()
@@ -29,46 +29,48 @@ function updateWarning() {
   if (needed && !warningInstalled) { window.addEventListener('beforeunload', warn); warningInstalled = true }
   if (!needed && warningInstalled) { window.removeEventListener('beforeunload', warn); warningInstalled = false }
 }
-function flush(r: RecordState) {
+function flush(r: RecordState, saveNewerDraft = true) {
   clearTimeout(r.timer); r.timer = undefined
   if (r.pending || (r.draft === r.saved && !r.failed)) { updateWarning(); return }
   const text = r.draft
   r.pending = true; r.failed = false; notify(r); updateWarning()
-  void r.send({ id: r.itemId, notes: text }).then(result => {
+  void r.send({ id: r.itemId, notes: text, expectedNotes: r.saved }).then(result => {
     r.pending = false; r.saved = text; r.failed = false
     const savedAt = time(result?.item?.updatedAt)
     r.savedAt = savedAt
     r.savedListeners.forEach(listener => listener(text))
     notify(r); updateWarning()
-    if (r.draft !== r.saved) flush(r)
+    if (saveNewerDraft && r.draft !== r.saved) flush(r, saveNewerDraft)
   }, () => {
     r.pending = false; r.failed = true; notify(r); updateWarning()
   })
 }
-function edit(r: RecordState, text: string) {
+function edit(r: RecordState, text: string, autosave: boolean) {
   r.draft = text
   clearTimeout(r.timer)
   // A failed draft remains explicitly retryable, including subsequent edits.
-  if (!r.failed && !r.pending && r.draft !== r.saved) r.timer = setTimeout(() => flush(r), 500)
+  if (autosave && !r.failed && !r.pending && r.draft !== r.saved) r.timer = setTimeout(() => flush(r), 500)
   notify(r); updateWarning()
 }
 
 export function DetailNotes(props: Props) {
-  return <NotesOwner key={props.ownerKey} {...props} />
-}
-function NotesOwner({ itemId, ownerKey, value, valueUpdatedAt, onSaved }: Props) {
   const mutation = useUpdateItem()
+  return <DetailNotesPresentation key={props.ownerKey} {...props} send={async input => {
+    const result = await mutation.mutateAsync({ id: input.id, notes: input.notes })
+    return { item: { updatedAt: result.item?.updatedAt ?? null } }
+  }} />
+}
+
+export function DetailNotesPresentation({ itemId, ownerKey, value, valueUpdatedAt, onSaved, send, saveMode = 'autosave' }: Props & { send: SendNote }) {
   const initial = value ?? ''
   const recordRef = useRef<RecordState | null>(null)
   if (!recordRef.current) {
-    let record = records.get(ownerKey)
-    if (!record) {
-      record = { itemId, draft: initial, saved: initial, pending: false, failed: false, send: mutation.mutateAsync, listeners: new Set(), savedListeners: new Set() }
-      records.set(ownerKey, record)
-    }
+    const existing = records.get(ownerKey)
+    const record: RecordState = existing ?? { itemId, draft: initial, saved: initial, pending: false, failed: false, send, listeners: new Set(), savedListeners: new Set() }
+    if (!existing) records.set(ownerKey, record)
     recordRef.current = record
   }
-  const r = recordRef.current
+  const r = recordRef.current!
   const [, render] = useState(0)
   const [focused, setFocused] = useState(false)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
@@ -80,9 +82,9 @@ function NotesOwner({ itemId, ownerKey, value, valueUpdatedAt, onSaved }: Props)
     r.listeners.add(listener); r.savedListeners.add(savedListener)
     return () => {
       r.listeners.delete(listener); r.savedListeners.delete(savedListener)
-      if (!r.failed) flush(r)
+      if (saveMode === 'autosave' && !r.failed) flush(r)
     }
-  }, [r])
+  }, [r, saveMode])
   useEffect(() => {
     const incoming = value ?? ''
     const incomingAt = time(valueUpdatedAt)
@@ -108,11 +110,12 @@ function NotesOwner({ itemId, ownerKey, value, valueUpdatedAt, onSaved }: Props)
     return () => { observer?.disconnect(); window.removeEventListener('resize', resize) }
   }, [r.draft])
   return <div className="detail-notes" onBlur={event => {
-    if (!event.currentTarget.contains(event.relatedTarget)) { setFocused(false); if (!r.failed) flush(r) }
+    if (!event.currentTarget.contains(event.relatedTarget)) { setFocused(false); if (saveMode === 'autosave' && !r.failed) flush(r) }
   }}>
-    {focused && <RichTextToolbar textareaRef={textareaRef} value={r.draft} onChange={text => edit(r, text)} />}
-    <textarea ref={textareaRef} aria-label="Personal note" placeholder="Leave your thoughts here…" value={r.draft} onFocus={() => setFocused(true)} onChange={event => edit(r, event.target.value)} rows={3} />
+    {focused && <RichTextToolbar textareaRef={textareaRef} value={r.draft} onChange={text => edit(r, text, saveMode === 'autosave')} />}
+    <textarea ref={textareaRef} aria-label="Personal note" placeholder="Leave your thoughts here…" value={r.draft} onFocus={() => setFocused(true)} onChange={event => edit(r, event.target.value, saveMode === 'autosave')} rows={3} />
     {r.pending && <div className="detail-notes-status" role="status">Saving…</div>}
     {r.failed && <div className="detail-notes-status" role="alert">Could not save note. <button type="button" onClick={() => flush(r)}>Retry</button></div>}
+    {saveMode === 'explicit' && (r.draft !== r.saved || r.failed) && <div className="flex gap-2 pt-2"><button type="button" disabled={r.pending} onClick={() => flush(r, false)}>{r.failed ? 'Retry save note' : 'Save note'}</button><button type="button" disabled={r.pending} onClick={() => { clearTimeout(r.timer); r.timer = undefined; r.draft = r.saved; r.failed = false; notify(r); updateWarning() }}>Cancel</button></div>}
   </div>
 }

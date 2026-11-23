@@ -9,6 +9,7 @@ AGENTS.md
 .env.*
 !.env.example
 .saga-data/
+/.convex/
 
 # Local SQLite storage is runtime data, not public source.
 /data/

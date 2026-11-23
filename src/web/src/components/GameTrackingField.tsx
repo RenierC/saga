@@ -9,8 +9,14 @@ function hoursText(value: number | null | undefined) {
   return value == null ? '' : String(value)
 }
 
+type GameTrackingSave = (input: { itemId: string; playtime?: number | null; playedOn?: string | null }) => Promise<unknown>
+
 export function GameTrackingField({ itemId, details }: { itemId: string; details: GameTrackingValues }) {
   const mutation = useGameTrackingUpdate()
+  return <GameTrackingFieldView itemId={itemId} details={details} save={input => mutation.mutateAsync(input)} />
+}
+
+export function GameTrackingFieldView({ itemId, details, save }: { itemId: string; details: GameTrackingValues; save: GameTrackingSave }) {
   const [hoursEditing, setHoursEditing] = useState(false)
   const [hoursDraft, setHoursDraft] = useState(() => hoursText(details.playtime))
   const [savedHours, setSavedHours] = useState<number | null>(details.playtime ?? null)
@@ -115,7 +121,7 @@ export function GameTrackingField({ itemId, details }: { itemId: string; details
     const identity = identityGeneration.current
     const targetItemId = itemId
     try {
-      await mutation.mutateAsync({ itemId: targetItemId, playtime: value })
+      await save({ itemId: targetItemId, playtime: value })
       if (activeItemId.current !== targetItemId || identityGeneration.current !== identity || hoursGeneration.current !== generation) return
       lastPlaytime.current = value
       pendingPlaytime.current = undefined
@@ -146,7 +152,7 @@ export function GameTrackingField({ itemId, details }: { itemId: string; details
     setCustomDraft('')
     requestAnimationFrame(() => pickerButtonRef.current?.focus())
     try {
-      await mutation.mutateAsync({ itemId: targetItemId, playedOn: value })
+      await save({ itemId: targetItemId, playedOn: value })
       if (activeItemId.current === targetItemId && identityGeneration.current === identity && playedOnGeneration.current === generation) lastPlayedOn.current = value
     } catch {
       if (activeItemId.current === targetItemId && identityGeneration.current === identity && playedOnGeneration.current === generation) {

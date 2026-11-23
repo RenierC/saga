@@ -59,6 +59,8 @@ export interface BookDetails {
   totalPages?: number | null
   publisher?: string
   publishedYear?: number
+  edition?: string
+  language?: string
   description?: string
   genres?: string[]
 }
