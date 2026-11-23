@@ -9,6 +9,12 @@
  */
 
 import type * as anime from "../anime.js";
+import type * as animeArtwork from "../animeArtwork.js";
+import type * as animeCovers from "../animeCovers.js";
+import type * as animeEnrichment from "../animeEnrichment.js";
+import type * as animeProvider from "../animeProvider.js";
+import type * as animeRemoteImage from "../animeRemoteImage.js";
+import type * as animeTracking from "../animeTracking.js";
 import type * as bookCovers from "../bookCovers.js";
 import type * as books from "../books.js";
 import type * as coverImage from "../coverImage.js";
@@ -38,6 +44,12 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   anime: typeof anime;
+  animeArtwork: typeof animeArtwork;
+  animeCovers: typeof animeCovers;
+  animeEnrichment: typeof animeEnrichment;
+  animeProvider: typeof animeProvider;
+  animeRemoteImage: typeof animeRemoteImage;
+  animeTracking: typeof animeTracking;
   bookCovers: typeof bookCovers;
   books: typeof books;
   coverImage: typeof coverImage;

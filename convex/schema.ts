@@ -26,6 +26,12 @@ const seriesDetails = v.object({
   description: v.optional(v.union(v.string(), v.null())), genres: v.optional(v.union(v.array(v.string()), v.null())),
   descriptionChecked: v.optional(v.boolean()), genresChecked: v.optional(v.boolean()), providerCleared: v.optional(v.array(v.string())),
 });
+const animeDetails = v.object({
+  description: v.optional(v.union(v.string(), v.null())), studio: v.optional(v.union(v.string(), v.null())),
+  animeType: v.optional(v.union(v.string(), v.null())), sourceMaterial: v.optional(v.union(v.string(), v.null())),
+  airingStatus: v.optional(v.union(v.string(), v.null())), genres: v.optional(v.union(v.array(v.string()), v.null())),
+  descriptionChecked: v.optional(v.boolean()), genresChecked: v.optional(v.boolean()), providerCleared: v.optional(v.array(v.string())),
+});
 const seriesFields = {
   year: v.union(v.number(), v.null()), details: v.optional(seriesDetails), detailsRevision: v.optional(v.number()),
   coverMode: v.optional(coverMode), remoteCoverUrl: v.optional(v.string()), providerPosterUrl: v.optional(v.string()),
@@ -76,7 +82,12 @@ export default defineSchema({
   libraryRuntime: defineTable({ mode: v.union(v.literal("demo"), v.literal("personal")), fixtureItemId: v.optional(v.id("items")) }),
   items: defineTable(v.union(
     v.object({ ...commonItem, category: v.literal("books"), ...bookDetails }),
-    v.object({ ...commonItem, category: v.literal("anime"), year: v.union(v.number(), v.null()), totalEpisodes: v.union(v.number(), v.null()) }),
+    v.object({ ...commonItem, category: v.literal("anime"), year: v.union(v.number(), v.null()), totalEpisodes: v.union(v.number(), v.null()),
+      details: v.optional(animeDetails), detailsRevision: v.optional(v.number()), yearCleared: v.optional(v.boolean()),
+      coverRevision: v.optional(v.number()), coverMode: v.optional(coverMode), providerPosterUrl: v.optional(v.string()), remoteCoverUrl: v.optional(v.string()),
+      customCover: v.optional(v.object({ detailId: v.id("_storage"), galleryId: v.id("_storage") })),
+      customCoverJob: v.optional(v.object({ revision: v.number(), startedAt: v.number(), intentId: v.string(), fingerprint: v.string(), kind: v.optional(v.union(v.literal("remote"), v.literal("provider"))), url: v.optional(v.string()) })),
+    }),
     v.object({ ...commonItem, category: v.literal("movies"), ...movieFields }),
     v.object({ ...commonItem, category: v.literal("games"), year: v.union(v.number(), v.null()), ...gameFields }),
     v.object({ ...commonItem, category: v.literal("series"), ...seriesFields }),
@@ -91,6 +102,6 @@ export default defineSchema({
   seriesTracking: defineTable({ itemId: v.id("items"), revision: v.number(), runSequence: v.number(), runId: v.union(v.string(), v.null()), activeSeasonKey: v.string(), completionBaseline: v.union(v.number(), v.null()), explicitCompletionCount: v.number(), latestCompletionActionId: v.union(v.string(), v.null()), latestCountCorrectionActionId: v.union(v.string(), v.null()) }).index("by_item", ["itemId"]),
   seriesActions: defineTable({ itemId: v.id("items"), runId: v.union(v.string(), v.null()), seasonKey: v.optional(v.string()), actionId: v.string(), fingerprint: v.string(), type: v.union(v.literal("mark_next"), v.literal("mark_only"), v.literal("mark_through"), v.literal("unmark"), v.literal("activate_season"), v.literal("start_tracking"), v.literal("start_new_run"), v.literal("log_completion"), v.literal("correct_count"), v.literal("undo")), revision: v.number(), payload: animeActionPayload, occurredAt: v.union(v.string(), v.null()), reversesActionId: v.union(v.string(), v.null()), eventId: v.optional(v.id("activity")) }).index("by_item_action", ["itemId", "actionId"]).index("by_item_revision", ["itemId", "revision"]).index("by_item_type_revision", ["itemId", "type", "revision"]).index("by_item_reversal", ["itemId", "reversesActionId"]).index("by_item_run_season_revision", ["itemId", "runId", "seasonKey", "revision"]),
   activity: defineTable({ itemId: v.id("items"), category: v.union(v.literal("books"), v.literal("anime"), v.literal("movies"), v.literal("games"), v.literal("series")), meaning: v.union(v.literal("item_added"), v.literal("reading_position_changed"), v.literal("details_edited"), v.literal("status_changed"), v.literal("rating_changed"), v.literal("rating_cleared"), v.literal("revisit_changed"), v.literal("note_added"), v.literal("note_edited"), v.literal("note_removed"), v.literal("read_logged"), v.literal("read_count_corrected"), v.literal("completion_count_corrected"), v.literal("episode_marked"), v.literal("episode_unmarked"), v.literal("episodes_marked_through"), v.literal("series_season_activated"), v.literal("completion_logged"), v.literal("action_reversed"), v.literal("viewing_run_started"), v.literal("game_play_logged")), payload: activityPayload, occurredAt: v.union(v.string(), v.null()), reversesEventId: v.optional(v.id("activity")) }).index("by_item_recorded", ["itemId"]).index("by_category_recorded", ["category"]),
-  animeTracking: defineTable({ itemId: v.id("items"), revision: v.number(), runSequence: v.number(), runId: v.string(), startedAt: v.string(), endedAt: v.union(v.string(), v.null()), activeSeasonKey: v.string(), marks: v.array(episodeRange), completionCount: v.number() }).index("by_item", ["itemId"]),
-  animeActions: defineTable({ itemId: v.id("items"), actionId: v.string(), fingerprint: v.string(), type: v.union(v.literal("mark_next"), v.literal("mark_only"), v.literal("mark_through"), v.literal("unmark"), v.literal("log_completion"), v.literal("start_new_run"), v.literal("undo")), revision: v.number(), payload: animeActionPayload, occurredAt: v.union(v.string(), v.null()), reversesActionId: v.union(v.string(), v.null()), eventId: v.optional(v.id("activity")) }).index("by_item_action", ["itemId", "actionId"]).index("by_item_revision", ["itemId", "revision"]),
+  animeTracking: defineTable({ itemId: v.id("items"), revision: v.number(), runSequence: v.number(), runId: v.string(), startedAt: v.string(), endedAt: v.union(v.string(), v.null()), activeSeasonKey: v.string(), marks: v.array(episodeRange), completionCount: v.number(), completionBaseline: v.optional(v.union(v.number(), v.null())), explicitCompletionCount: v.optional(v.number()), latestCompletionActionId: v.optional(v.union(v.string(), v.null())), latestCountCorrectionActionId: v.optional(v.union(v.string(), v.null())) }).index("by_item", ["itemId"]),
+  animeActions: defineTable({ itemId: v.id("items"), actionId: v.string(), fingerprint: v.string(), type: v.union(v.literal("mark_next"), v.literal("mark_only"), v.literal("mark_through"), v.literal("unmark"), v.literal("log_completion"), v.literal("correct_count"), v.literal("start_new_run"), v.literal("undo")), revision: v.number(), payload: animeActionPayload, occurredAt: v.union(v.string(), v.null()), reversesActionId: v.union(v.string(), v.null()), eventId: v.optional(v.id("activity")) }).index("by_item_action", ["itemId", "actionId"]).index("by_item_revision", ["itemId", "revision"]).index("by_item_reversal", ["itemId", "reversesActionId"]),
 });

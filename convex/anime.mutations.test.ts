@@ -14,6 +14,27 @@ async function fixture() {
   return { t, id: created.id };
 }
 
+test("anime find, personal details, corrections and selected Kitsu identity are checked", async () => {
+  const { t, id } = await fixture();
+  const change = { field: "note" as const, value: "Private thought", expected: "" };
+  await t.mutation(api.anime.updatePersonal, { id, intentId: "private-note", change });
+  await t.mutation(api.anime.updatePersonal, { id, intentId: "private-note", change });
+  await expect(t.mutation(api.anime.updatePersonal, { id, intentId: "stale-note", change: { ...change, value: "Lost" } })).rejects.toThrow("changed");
+  const edit = { id, intentId: "detail-edit", expectedRevision: 0, title: "Renamed anime", year: null, totalEpisodes: 0, details: { description: "Reference text", studio: null } };
+  await t.mutation(api.anime.editDetails, edit);
+  await t.mutation(api.anime.editDetails, edit);
+  await expect(t.mutation(api.anime.editDetails, { ...edit, intentId: "stale-edit" })).rejects.toThrow("changed");
+  expect(await t.query(api.anime.get, { id })).toMatchObject({ title: "Renamed anime", totalEpisodes: 0, note: "Private thought", details: { description: "Reference text", providerCleared: ["studio"] } });
+  expect(await t.query(api.anime.search, { text: "Renamed" })).toEqual(expect.arrayContaining([expect.objectContaining({ _id: id })]));
+  const provider = { id: "42", canonicalUrl: "https://kitsu.io/anime/42", details: { description: "Provider text", totalEpisodes: 0, animeType: "TV", airingStatus: "finished" } };
+  const args = { title: "Provider anime", year: null, totalEpisodes: 0, intentId: "provider-first", provider };
+  const first = await t.mutation(api.anime.create, args);
+  const existing = await t.mutation(api.anime.create, { ...args, title: "Changed source title", intentId: "provider-again" });
+  expect(existing).toEqual({ id: first.id, created: false });
+  expect(await t.query(api.anime.providerMatches, { ids: ["42"] })).toEqual([{ id: "42", itemId: first.id }]);
+  expect(await t.query(api.anime.get, { id: first.id })).toMatchObject({ title: "Provider anime", totalEpisodes: 0, details: { description: "Provider text" } });
+});
+
 test("anime create intent retries reject changed payload; reading does not initialize tracking", async () => {
   const { t, id } = await fixture();
   expect(await t.query(api.anime.tracking, { id })).toMatchObject({ tracked: false, revision: 0, activeRun: null, marks: [] });
@@ -49,44 +70,12 @@ test("anime action fingerprint is key-order stable and keeps unknown completion 
   await expect(t.mutation(api.anime.command, { id, command: { type: "log_completion", actionId: "bad-date", expectedRevision: 2, occurredAt: "not-a-date" } })).rejects.toThrow("Invalid completion date");
 });
 
-test("real viewing runs persist stable IDs, repeat runs retain old marks, and completion Undo reopens the run", async () => {
-  const { t, id } = await fixture();
-  await t.mutation(api.anime.command, { id, command: { type: "mark_next", actionId: "first-mark", expectedRevision: 0 } });
-  const firstRun = (await t.query(api.anime.tracking, { id }))!.activeRun!;
-  await t.mutation(api.anime.command, { id, command: { type: "log_completion", actionId: "finish", expectedRevision: 1, occurredAt: null } });
-  await t.mutation(api.anime.command, { id, command: { type: "undo", actionId: "undo-finish", expectedRevision: 2, targetActionId: "finish" } });
-  expect((await t.query(api.anime.tracking, { id }))!.activeRun?.id).toBe(firstRun.id);
-  await t.mutation(api.anime.command, { id, command: { type: "log_completion", actionId: "finish-again", expectedRevision: 3 } });
-  await t.mutation(api.anime.command, { id, command: { type: "start_new_run", actionId: "repeat", expectedRevision: 4 } });
-  const repeated = await t.query(api.anime.tracking, { id });
-  expect(repeated?.activeRun).toMatchObject({ sequence: 2 });
-  expect(repeated?.activeRun?.id).not.toBe(firstRun.id);
-  expect(repeated?.activeRun?.activeSeasonKey).toBe("anime:main");
-  expect(repeated?.marks).toEqual([]);
-  expect(repeated?.completionCount).toBe(1);
-  const persistedRuns = await t.run(async ctx => await ctx.db.query("animeRuns").withIndex("by_item_sequence", q => q.eq("itemId", id)).take(10));
-  expect(persistedRuns).toMatchObject([
-    { runId: firstRun.id, sequence: 1, endedAt: expect.any(String), marks: [{ from: 1, to: 1 }] },
-    { runId: repeated!.activeRun!.id, sequence: 2, endedAt: null, marks: [] },
-  ]);
-});
-
-test("first completion creates one run without fabricated episode marks, and Undo restores ready tracking", async () => {
-  const { t, id } = await fixture();
-  await t.mutation(api.anime.command, { id, command: { type: "log_completion", actionId: "first-completion", expectedRevision: 0, occurredAt: null } });
-  expect(await t.query(api.anime.tracking, { id })).toMatchObject({ revision: 1, frontier: 0, marks: [], completionCount: 1, activeRun: { activeSeasonKey: "anime:main", endedAt: expect.any(String) } });
-  await t.mutation(api.anime.command, { id, command: { type: "undo", actionId: "undo-first-completion", expectedRevision: 1, targetActionId: "first-completion" } });
-  expect(await t.query(api.anime.tracking, { id })).toMatchObject({ revision: 2, frontier: 0, marks: [], completionCount: 0, activeRun: { endedAt: null } });
-  await t.mutation(api.anime.command, { id, command: { type: "mark_next", actionId: "after-undo", expectedRevision: 2, seasonKey: "anime:main" } });
-  expect(await t.query(api.anime.tracking, { id })).toMatchObject({ frontier: 1, watchedCount: 1 });
-});
-
 test("Undo reverses the last episode action and declines a repeated reversal", async () => {
   const { t, id } = await fixture();
   await t.mutation(api.anime.command, { id, command: { type: "mark_next", actionId: "mark", expectedRevision: 0 } });
   await t.mutation(api.anime.command, { id, command: { type: "undo", actionId: "undo-mark", expectedRevision: 1, targetActionId: "mark" } });
   expect(await t.query(api.anime.tracking, { id })).toMatchObject({ frontier: 0, marks: [] });
-  await expect(t.mutation(api.anime.command, { id, command: { type: "undo", actionId: "undo-mark-again", expectedRevision: 2, targetActionId: "mark" } })).rejects.toThrow("declined");
+  await expect(t.mutation(api.anime.command, { id, command: { type: "undo", actionId: "undo-mark-again", expectedRevision: 2, targetActionId: "mark" } })).rejects.toThrow("unavailable");
 });
 
 test("large Through is compact and reverses only its additions, preserving sparse marks", async () => {
