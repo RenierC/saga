@@ -1,6 +1,7 @@
+import { useLibraryNavigate } from './useLibraryNavigate'
 import { useEffect, useRef, useState } from 'react'
 import { useAction, useMutation, usePaginatedQuery, useQuery } from 'convex/react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { useLocation } from 'react-router-dom'
 import { toast } from 'sonner'
 import { type FunctionReturnType } from 'convex/server'
 import { api } from '../../../../convex/_generated/api'
@@ -115,7 +116,7 @@ export function MovieDetailRoute({ id }: { id: string }) {
   const updateCount = useMutation(api.movies.updateCount)
   const editDetails = useMutation(api.movies.editDetails)
   const remove = useMutation(api.movies.remove)
-  const navigate = useNavigate()
+  const navigate = useLibraryNavigate()
   const location = useLocation()
   const { setSelectedItemId, setDetailLayout } = useHub()
   const owner = useRef<string | null>(id)

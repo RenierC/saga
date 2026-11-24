@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { BrowserRouter } from 'react-router-dom'
+import { BrowserRouter, useLocation } from 'react-router-dom'
 import { LibrarySessionGate, useLibrarySession } from './LibrarySession'
 import { useTheme, ThemeProvider } from './ThemeContext'
 import { useLibraryRuntime } from './libraryRuntime'
+import { useLibraryNavigate } from '@/convex/useLibraryNavigate'
 
 function Probe() {
   const { library } = useLibraryRuntime()
@@ -67,4 +68,40 @@ describe('LibrarySessionGate', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Start my library' }))
     expect(screen.getByText('personal')).toBeTruthy()
   })
+})
+
+it('invalidates an old session after switching away and back', () => {
+  let old: ReturnType<typeof useLibrarySession> | undefined
+  function Capture() {
+    const session = useLibrarySession()
+    if (!old) old = session
+    return <button onClick={() => session.switchLibrary(session.library === 'demo' ? 'personal' : 'demo')}>switch</button>
+  }
+  localStorage.setItem('saga.library', 'demo')
+  render(<ThemeProvider><BrowserRouter><LibrarySessionGate convex><Capture /></LibrarySessionGate></BrowserRouter></ThemeProvider>)
+  expect(old!.isCurrent()).toBe(true)
+  fireEvent.click(screen.getByRole('button', { name: 'switch' }))
+  expect(old!.isCurrent()).toBe(false)
+  fireEvent.click(screen.getByRole('button', { name: 'switch' }))
+  expect(old!.isCurrent()).toBe(false)
+})
+
+it('ignores delayed navigation from an earlier library session', () => {
+  let late: (() => void) | undefined
+  function Capture() {
+    const session = useLibrarySession()
+    const navigate = useLibraryNavigate()
+    const location = useLocation()
+    if (!late) late = () => navigate('/books/old-item')
+    return <><span data-testid="path">{location.pathname}</span><button onClick={() => session.switchLibrary(session.library === 'demo' ? 'personal' : 'demo')}>switch</button></>
+  }
+  localStorage.setItem('saga.library', 'demo')
+  render(<ThemeProvider><BrowserRouter><LibrarySessionGate convex><Capture /></LibrarySessionGate></BrowserRouter></ThemeProvider>)
+  fireEvent.click(screen.getByRole('button', { name: 'switch' }))
+  const path = screen.getByTestId('path').textContent
+  late!()
+  expect(screen.getByTestId('path').textContent).toBe(path)
+  fireEvent.click(screen.getByRole('button', { name: 'switch' }))
+  late!()
+  expect(screen.getByTestId('path').textContent).toBe(path)
 })

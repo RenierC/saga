@@ -21,7 +21,7 @@ interface SidebarPresentationProps {
 
 export function SidebarPresentation({ variant, collapsed = false, counts, pathname, onToggle, onSearch, onAdd, searchLabel = 'Search your library', showLaunchers = true }: SidebarPresentationProps) {
   const closeOnMobile = variant === 'mobile' ? onToggle : undefined
-  const links = PRIMARY_CATEGORIES.map(cat => ({ ...cat, Icon: icons[cat.key], href: `/${cat.key}`, count: counts[cat.key] ?? 0 }))
+  const links = PRIMARY_CATEGORIES.map(cat => ({ ...cat, Icon: icons[cat.key], href: `/${cat.key}`, count: counts[cat.key] }))
   const row = (href: string, label: string, Icon: typeof Film, active: boolean, count?: number) => (
     <Link key={href} to={href} onClick={closeOnMobile} className={`cmd-sidebar-link ${active ? 'active' : ''}`} aria-current={active ? 'page' : undefined} aria-label={collapsed ? label : undefined}>
       <span className="cat-icon"><Icon size={16} aria-hidden="true" /></span>
@@ -57,7 +57,7 @@ export function SidebarContent(props: Omit<SidebarPresentationProps, 'counts' | 
   const { data: items = [] } = useAllItems()
   const { openCmdK } = useCommandPalette()
   const { pathname } = useLocation()
-  const counts = items.reduce<Record<string, number>>((result, item) => { result[item.category] = (result[item.category] ?? 0) + 1; return result }, {})
+  const counts = items.reduce<Record<string, number>>((result, item) => { result[item.category] = (result[item.category] ?? 0) + 1; return result }, Object.fromEntries(PRIMARY_CATEGORIES.map(category => [category.key, 0])))
   return <SidebarPresentation {...props} pathname={pathname} counts={counts}
     onSearch={element => openCmdK({ mode: 'default', returnFocusTo: element })}
     onAdd={element => openCmdK({ mode: 'add', addCategory: props.addCategory, returnFocusTo: element })} />

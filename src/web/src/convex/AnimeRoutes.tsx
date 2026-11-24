@@ -1,3 +1,4 @@
+import { useLibraryNavigate } from './useLibraryNavigate'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Clapperboard } from 'lucide-react'
 import { ArtLightbox } from '@/components/ArtLightbox'
@@ -5,11 +6,12 @@ import { Button } from '@/components/ui/button'
 import { normalizeBookCover } from './normalizeBookCover'
 import { useAction, useMutation, usePaginatedQuery, useQuery } from 'convex/react'
 import type { FunctionReturnType } from 'convex/server'
-import { useLocation, useNavigate, useParams } from 'react-router-dom'
+import { useLocation, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { api } from '../../../..//convex/_generated/api'
 import type { Id } from '../../../../convex/_generated/dataModel'
-import { Layout, type ConvexBooksShellData } from '@/components/Layout'
+import { type ConvexBooksShellData } from '@/components/Layout'
+import { ConvexLayout as Layout } from './ConvexLayout'
 import { AnimeProgressControls } from './AnimeProgressControls'
 import { GalleryResultsView, type GalleryCardItem } from '@/components/GalleryPresentation'
 import { DetailPageFrame } from '@/pages/BookDetailPresentation'
@@ -160,7 +162,7 @@ function AnimeDetail({ id }: { id: AnimeId }) {
   const enrich = useAction(api.animeEnrichment.enrich); const attempted = useRef<string | null>(null); const [enrichmentError, setEnrichmentError] = useState(false)
   useEffect(() => { if (item?.source?.provider !== 'kitsu' || attempted.current === String(id)) return; attempted.current = String(id); void enrich({ id }).catch(() => setEnrichmentError(true)) }, [id, item?.source?.provider, enrich])
   const update = useMutation(api.anime.updatePersonal); const edit = useMutation(api.anime.editDetails); const remove = useMutation(api.anime.remove)
-  const navigate = useNavigate(); const location = useLocation(); const { setSelectedItemId, setDetailLayout } = useHub()
+  const navigate = useLibraryNavigate(); const location = useLocation(); const { setSelectedItemId, setDetailLayout } = useHub()
   const [editing, setEditing] = useState(false); const [artworkOpen, setArtworkOpen] = useState(false); const [lightbox, setLightbox] = useState(false); const coverButton = useRef<HTMLButtonElement>(null); const [error, setError] = useState(''); const revision = useRef(0)
   const owner = useRef<string | null>(null); useLayoutEffect(() => { owner.current = location.key; return () => { owner.current = null } }, [location.key])
   const intents = useRef(new Map<string, string>()); const intent = (key: string) => { if (!intents.current.has(key)) intents.current.set(key, crypto.randomUUID()); return intents.current.get(key)! }
@@ -182,7 +184,7 @@ function AnimeGallery() {
   const rowsPage = usePaginatedQuery(api.anime.list, {}, { initialNumItems: 50 })
   const rows = rowsPage.results
   const create = useMutation(api.anime.create)
-  const location = useLocation(); const navigate = useNavigate(); const { setSelectedItemId, selectedItemId, viewMode } = useHub()
+  const location = useLocation(); const navigate = useLibraryNavigate(); const { setSelectedItemId, selectedItemId, viewMode } = useHub()
   const [adding, setAdding] = useState(false)
   const [providerOpen, setProviderOpen] = useState(false)
   const [finding, setFinding] = useState(false); const [find, setFind] = useState('')

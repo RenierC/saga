@@ -1,8 +1,10 @@
+import { useLibraryNavigate } from './useLibraryNavigate'
 import { useEffect, useMemo, useState } from 'react'
 import { usePaginatedQuery } from 'convex/react'
-import { useLocation, useNavigate, useParams } from 'react-router-dom'
+import { useLocation, useParams } from 'react-router-dom'
 import { api } from '../../../../convex/_generated/api'
-import { Layout, type ConvexBooksShellData } from '@/components/Layout'
+import { type ConvexBooksShellData } from '@/components/Layout'
+import { ConvexLayout as Layout } from './ConvexLayout'
 import { GalleryResultsView, type GalleryCardItem } from '@/components/GalleryPresentation'
 import { useHub } from '@/lib/HubContext'
 import { useGalleryContinuity } from '@/lib/galleryContinuity'
@@ -15,7 +17,7 @@ export function MoviesRoute() {
   const page = usePaginatedQuery(api.movies.list, {}, { initialNumItems: 50 })
   const rows = page.results
   const location = useLocation()
-  const navigate = useNavigate()
+  const navigate = useLibraryNavigate()
   const { id } = useParams<{ id: string }>()
   const { selectedItemId, setSelectedItemId, viewMode } = useHub()
   const { capture } = useGalleryContinuity()

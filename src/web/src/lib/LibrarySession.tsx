@@ -1,11 +1,11 @@
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { createLibraryRuntime, LibraryRuntimeProvider, type Library } from './libraryRuntime'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 
 const STORAGE_KEY = 'saga.library'
-const LibrarySessionContext = createContext<{ library: Library; switchLibrary: (next: Library) => boolean } | null>(null)
+const LibrarySessionContext = createContext<{ library: Library; switchLibrary: (next: Library) => boolean; isCurrent: () => boolean } | null>(null)
 
 function readRememberedLibrary(): Library | null {
   try {
@@ -30,29 +30,35 @@ export function useOptionalLibrarySession() {
   return useContext(LibrarySessionContext)
 }
 
-export function LibrarySessionGate({ children }: { children: ReactNode }) {
+export function LibrarySessionGate({ children, convex = false }: { children: ReactNode; convex?: boolean }) {
   const [runtimes] = useState(() => ({ demo: createLibraryRuntime('demo'), personal: createLibraryRuntime('personal') }))
   const [library, setLibrary] = useState<Library | null>(readRememberedLibrary)
+  const generation = useRef(0)
   const navigate = useNavigate()
   const location = useLocation()
 
   const switchLibrary = useCallback((next: Library) => {
     if (!library || library === next) return true
-    if (runtimes[library].queryClient.isMutating() > 0) return false
+    if (!convex && runtimes[library].queryClient.isMutating() > 0) return false
+    generation.current++
     setLibrary(next)
     rememberLibrary(next)
     const routeCategory = location.pathname.split('/').filter(Boolean)[0]
     const validCategory = ['anime', 'movies', 'series', 'books', 'games'].includes(routeCategory) ? routeCategory : 'movies'
-    navigate(`/${validCategory}`, { replace: true })
+    navigate({ pathname: `/${validCategory}`, search: location.search }, { replace: true })
     return true
-  }, [library, location.pathname, navigate, runtimes])
+  }, [convex, library, location.pathname, location.search, navigate, runtimes])
 
   const choose = (next: Library) => {
     rememberLibrary(next)
+    generation.current++
     setLibrary(next)
   }
 
-  const session = useMemo(() => library ? ({ library, switchLibrary }) : null, [library, switchLibrary])
+  const session = useMemo(() => {
+    const owner = generation.current
+    return library ? ({ library, switchLibrary, isCurrent: () => generation.current === owner }) : null
+  }, [library, switchLibrary])
   if (!library) {
     return (
       <Dialog open onOpenChange={() => {}}>

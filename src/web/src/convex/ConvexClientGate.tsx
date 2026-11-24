@@ -1,8 +1,7 @@
-import { useState, type ReactNode } from 'react'
+import { type ReactNode } from 'react'
 import { ConvexProvider, ConvexReactClient } from 'convex/react'
 import { BooksPortProvider } from './BooksContext'
 
-export function ConvexClientGate({ url, children }: { url: string; children: ReactNode }) {
-  const [client] = useState(() => new ConvexReactClient(url))
+export function ConvexClientGate({ client, children }: { client: ConvexReactClient; children: ReactNode }) {
   return <ConvexProvider client={client}><BooksPortProvider>{children}</BooksPortProvider></ConvexProvider>
 }

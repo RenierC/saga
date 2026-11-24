@@ -27,6 +27,21 @@ Settings exports are downloaded locally, but import/restore and automatic backup
 
 For separate development processes, use `bun run dev:api` or `bun run dev:web`. API and web settings include `SAGA_API_PORT`, `SAGA_WEB_PORT`, and `SAGA_WEB_ORIGINS`; the combined launcher also supports `SAGA_GATEWAY_PORT`, `SAGA_DEMO_API_PORT`, `SAGA_PERSONAL_API_PORT`, and `SAGA_DATA_ROOT`. Use a fresh data root for isolated work.
 
+## Convex migration preview
+
+The separate Convex preview is a work in progress; `bun run dev` above still starts the legacy stack. On Linux x86_64, install the locked dependencies with Bun and choose a new, private, absolute data directory outside this source tree. For example:
+
+```sh
+install -d -m 700 "$HOME/.local/share/saga-convex-preview"
+SAGA_DATA_ROOT="$HOME/.local/share/saga-convex-preview" bun run convex:local
+```
+
+Open <http://127.0.0.1:34391>. The preview starts separately owned demo and personal Convex targets on loopback ports 3210/3211 and 3220/3221. It requires those ports and the web port to be free; `SAGA_WEB_PORT` changes only the web port. The first launch downloads the anonymous local Convex backend and initializes a fictional Books example in the demo. Restart with the same data directory to retain each library. Do not point it at another Saga installation or expose these loopback services. Stop the launcher with Ctrl-C and wait for it to exit. Activity, full Settings and demo reset, gallery and palette integration, and personal-library transfer remain future work in this preview. Local Convex is beta development infrastructure, not hosted authorization or a supported release.
+
+If first initialization is interrupted, the next launch may refuse incomplete state rather than repair it automatically. Stop the launcher and preserve that data directory; do not delete marker, configuration, or library files to bypass the refusal. If this was your first setup and you have no existing library to retain, you can try again with a different new, private, empty absolute `SAGA_DATA_ROOT`, leaving the original directory untouched. For an existing library, preserve its original data directory and investigate the refusal instead of replacing or deleting its state.
+
+The paired preview has been exercised with fresh anonymous data and this checkout's installed dependencies. A clean-machine install and operation without Node have not yet been verified for this launcher.
+
 ## Checks
 
 ```sh

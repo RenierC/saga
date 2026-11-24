@@ -17,8 +17,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
     <ErrorBoundary>
       <ThemeProvider>
         <BrowserRouter>
-          {experimentalBooks ? <Suspense fallback={<div className="p-4 text-sm text-muted-foreground">Loading Books experiment…</div>}><AppView /></Suspense>
-            : <LibrarySessionGate><Suspense fallback={<div className="p-4 text-sm text-muted-foreground">Loading Saga…</div>}><AppView /></Suspense></LibrarySessionGate>}
+          <LibrarySessionGate convex={experimentalBooks}><Suspense fallback={<div className="p-4 text-sm text-muted-foreground">Loading Saga…</div>}><AppView /></Suspense></LibrarySessionGate>
         </BrowserRouter>
       </ThemeProvider>
     </ErrorBoundary>

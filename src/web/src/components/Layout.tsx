@@ -116,11 +116,11 @@ function AppShell({ overrideContent, detailContent, convexBooks }: { overrideCon
         </DialogContent>
       </Dialog>
       <div className="relative flex flex-col flex-1 min-w-0 overflow-hidden">
-        {library === 'demo' && (
+        {library && (library === 'demo' || convexBooks) && (
           <div className="cmd-demo-strip">
-            <strong aria-label="Demo library">Demo library</strong>
-            <span className="cmd-demo-description">You're editing example data.</span>
-            {!location.pathname.startsWith('/settings') && (
+            <strong aria-label={library === 'demo' ? 'Demo library' : 'Personal library'}>{library === 'demo' ? 'Demo library' : 'My library'}</strong>
+            {library === 'demo' && <span className="cmd-demo-description">You're editing example data.</span>}
+            {(convexBooks || !location.pathname.startsWith('/settings')) && (
               <div className="ml-auto"><LibraryControl compactShell /></div>
             )}
           </div>

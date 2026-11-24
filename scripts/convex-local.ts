@@ -70,7 +70,8 @@ if (process.argv[2] === 'verify') {
     const stop = () => { controller.abort(); child.kill('SIGTERM'); };
     for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, stop);
     try {
-      const deadline = Date.now() + 45_000;
+      // A fresh anonymous cache may still be downloading the local dashboard.
+      const deadline = Date.now() + 180_000;
       let bound = false;
       while (!exited && !controller.signal.aborted && Date.now() < deadline) {
         let existing: unknown;

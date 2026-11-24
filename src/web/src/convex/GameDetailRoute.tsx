@@ -1,7 +1,8 @@
+import { useLibraryNavigate } from './useLibraryNavigate'
 import { useEffect, useRef, useState } from 'react'
 import { useAction, useMutation, usePaginatedQuery, useQuery } from 'convex/react'
 import { type FunctionReturnType } from 'convex/server'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { useLocation } from 'react-router-dom'
 import { toast } from 'sonner'
 import { api } from '../../../../convex/_generated/api'
 import { type Id } from '../../../../convex/_generated/dataModel'
@@ -39,7 +40,7 @@ function GameArtwork({ game, onClose }: { game: Game; onClose: () => void }) {
 export function GameDetailRoute({ id }: { id: string }) {
   const target=gameId(id); const game=useQuery(api.games.get,{id:target}); const enrich=useAction(api.gameProvider.enrich); const updatePersonal=useMutation(api.games.updatePersonal); const updateTracking=useMutation(api.games.updateTracking); const logPlay=useMutation(api.games.logPlay); const correctCount=useMutation(api.games.correctCount); const editDetails=useMutation(api.games.editDetails); const remove=useMutation(api.games.remove)
   const coverButtonRef=useRef<HTMLButtonElement>(null)
-  const navigate=useNavigate(); const location=useLocation(); const {setSelectedItemId,setDetailLayout}=useHub(); const owner=useRef<string|null>(id); useEffect(()=>{owner.current=id;return()=>{owner.current=null}},[id]);
+  const navigate=useLibraryNavigate(); const location=useLocation(); const {setSelectedItemId,setDetailLayout}=useHub(); const owner=useRef<string|null>(id); useEffect(()=>{owner.current=id;return()=>{owner.current=null}},[id]);
   const [enrichmentAttempted,setEnrichmentAttempted]=useState(false);const [enrichmentError,setEnrichmentError]=useState('');const [artworkOpen,setArtworkOpen]=useState(false);const [detailsOpen,setDetailsOpen]=useState(false);const [lightbox,setLightbox]=useState(false);const [countEdit,setCountEdit]=useState(false);const [countDraft,setCountDraft]=useState('');const [countError,setCountError]=useState('');const [countBusy,setCountBusy]=useState(false);const [retryPlays,setRetryPlays]=useState<string[]>([]);const playFlight=useRef(new Set<string>());const expectedCount=useRef<number|null>(null);const detailsRevision=useRef(0);const intents=useRef(new Map<string,string>());const intent=(key:string)=>{if(!intents.current.has(key))intents.current.set(key,crypto.randomUUID());return intents.current.get(key)!};const replay=async<T,>(key:string,send:(token:string)=>Promise<T>)=>{const token=intent(key);const result=await send(token);if(intents.current.get(key)===token)intents.current.delete(key);return result};
   const missing=Boolean(game?.source?.provider==='steam'&&(!game.details.descriptionChecked||!game.details.genresChecked||game.details.platform===undefined||game.details.steamPortraitChecked!==true));useEffect(()=>{if(!game||game._id!==target||!missing||enrichmentAttempted)return;setEnrichmentAttempted(true);const visit=id;void enrich({id:target}).then(result=>{if(owner.current===visit)setEnrichmentError(result?.portrait==='retryable_failure'?'Steam portrait could not be checked; retry details to try again.':'')}).catch(()=>{if(owner.current===visit)setEnrichmentError('Steam details could not be loaded.')})},[game,target,missing,enrich,id,enrichmentAttempted]);
   if(game===undefined)return <div className="space-y-4 p-5"><Skeleton className="h-5 w-24"/><Skeleton className="h-8 w-48"/><Skeleton className="h-4 w-32"/></div>

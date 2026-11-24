@@ -1,10 +1,12 @@
+import { useLibraryNavigate } from './useLibraryNavigate'
 import { useEffect, useMemo, useState } from 'react'
-import { Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import { ConvexClientGate } from './ConvexClientGate'
 import { useBooksPort } from './BooksContext'
 import { BookEntryDialog } from './BookEntryDialog'
 import { BooksDetailRoute } from './BooksDetailRoute'
-import { Layout, type ConvexBooksShellData } from '@/components/Layout'
+import { type ConvexBooksShellData } from '@/components/Layout'
+import { ConvexLayout as Layout } from './ConvexLayout'
 import { HubProvider, useHub } from '@/lib/HubContext'
 import { CommandPaletteProvider } from '@/components/CommandPalette/useCommandPalette'
 import { GalleryResultsView } from '@/components/GalleryPresentation'
@@ -15,10 +17,12 @@ import { AnimeRoute } from './AnimeRoutes'
 import { MoviesRoute } from './MoviesRoute'
 import { GamesRoute } from './GamesRoute'
 import { SeriesRoute } from './SeriesRoutes'
+import { ConvexReactClient } from 'convex/react'
+import { useLibrarySession } from '@/lib/LibrarySession'
 
 function BooksGallery({ books, loading, onAdd, onLoadMore }: { books: ReturnType<typeof useBooksPort>['books']; loading: boolean; onAdd: () => void; onLoadMore?: () => void }) {
   const location = useLocation()
-  const navigate = useNavigate()
+  const navigate = useLibraryNavigate()
   const [searchParams] = useSearchParamsCompat()
   const { selectedItemId, setSelectedItemId, setItemCount, viewMode } = useHub()
   const { capture } = useGalleryContinuity()
@@ -54,7 +58,7 @@ function useSearchParamsCompat() {
 function BooksRoute() {
   const { id } = useParams<{ id: string }>()
   const location = useLocation()
-  const navigate = useNavigate()
+  const navigate = useLibraryNavigate()
   const port = useBooksPort()
   const { setSelectedItemId } = useHub()
   const [entry, setEntry] = useState<'manual' | 'provider' | null>(null)
@@ -74,21 +78,11 @@ function BooksRoute() {
 }
 
 function BoundedContent({ title }: { title: string }) {
-  return <div className="flex h-full min-h-0 items-center justify-center p-6 text-center"><section className="max-w-md space-y-3"><h1 className="text-lg font-semibold">{title}</h1><p className="text-sm text-muted-foreground">This route is outside the Books and Anime Convex experiment. Its SQLite data is not represented here.</p><a className="text-sm text-primary underline" href="/books">Return to Books</a></section></div>
+  return <div className="flex h-full min-h-0 items-center justify-center p-6 text-center"><section className="max-w-md space-y-3"><h1 className="text-lg font-semibold">{title}</h1><p className="text-sm text-muted-foreground">This feature is not connected yet.</p><a className="text-sm text-primary underline" href="/books">Return to Books</a></section></div>
 }
 
 function SettingsContent() {
-  const port = useBooksPort()
-  const [busy, setBusy] = useState(false)
-  const [message, setMessage] = useState('')
-  const reset = async () => {
-    if (!window.confirm('Reset the fictional Books experiment entry? This affects only the Convex Books experiment.')) return
-    setBusy(true); setMessage('')
-    try { await port.resetDemo(); setMessage('Fictional Books demo restored.') }
-    catch (cause) { setMessage(cause instanceof Error ? cause.message : 'Could not reset the Books demo.') }
-    finally { setBusy(false) }
-  }
-  return <div className="flex h-full min-h-0 items-center justify-center p-6 text-center"><section className="max-w-md space-y-3"><h1 className="text-lg font-semibold">Books experiment settings</h1><p className="text-sm text-muted-foreground">This bounded route provides only the fictional Books reset. It does not change the original SQLite demo, personal library or Activity history.</p><button type="button" className="cmd-detail-edit" disabled={busy} onClick={() => void reset()}>{busy ? 'Resetting…' : 'Reset fictional Books demo'}</button>{message && <p role="status" className="text-sm text-muted-foreground">{message}</p>}</section></div>
+  return <div className="flex h-full min-h-0 items-center justify-center p-6 text-center"><section className="max-w-md space-y-3"><h1 className="text-lg font-semibold">Settings</h1><p className="text-sm text-muted-foreground">Library settings and demo reset are not available yet.</p></section></div>
 }
 
 function BoundedRoute({ kind }: { kind: 'activity' | 'settings' | 'category' | 'detail' }) {
@@ -122,8 +116,15 @@ function ConvexRoutes() {
   </Routes>
 }
 
+// A tab owns one client per fixed library for its entire lifetime. Do not close a
+// client on switch: mutations and actions initiated there may still be in flight.
+const clients = new Map<string, ConvexReactClient>()
 export function ConvexApp() {
-  const endpoint = import.meta.env.VITE_CONVEX_URL
-  if (!endpoint || !/^http:\/\/127\.0\.0\.1:\d+$/.test(endpoint)) return <div className="p-6 text-sm text-muted-foreground" role="alert">The Books experiment needs its guarded IPv4 loopback Convex endpoint. Run <code>bun run convex:dev</code> first.</div>
-  return <ConvexClientGate url={endpoint}><HubProvider><CommandPaletteProvider><ConvexRoutes /></CommandPaletteProvider></HubProvider></ConvexClientGate>
+  const { library } = useLibrarySession()
+  const endpoint = library === 'demo' ? import.meta.env.VITE_SAGA_DEMO_URL : import.meta.env.VITE_SAGA_PERSONAL_URL
+  const expected = library === 'demo' ? 'http://127.0.0.1:3210' : 'http://127.0.0.1:3220'
+  if (endpoint !== expected) return <div className="p-6 text-sm text-muted-foreground" role="alert">Saga needs both guarded local libraries. Start the local Saga launcher.</div>
+  let client = clients.get(library)
+  if (!client) { client = new ConvexReactClient(endpoint); clients.set(library, client) }
+  return <ConvexClientGate client={client}><HubProvider><CommandPaletteProvider><ConvexRoutes /></CommandPaletteProvider></HubProvider></ConvexClientGate>
 }

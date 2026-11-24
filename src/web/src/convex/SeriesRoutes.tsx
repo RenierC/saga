@@ -1,10 +1,12 @@
+import { useLibraryNavigate } from './useLibraryNavigate'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useAction, useMutation, usePaginatedQuery, useQuery } from 'convex/react'
-import { useLocation, useNavigate, useParams } from 'react-router-dom'
+import { useLocation, useParams } from 'react-router-dom'
 import { type FunctionArgs, type FunctionReturnType } from 'convex/server'
 import { api } from '../../../../convex/_generated/api'
 import type { Id } from '../../../../convex/_generated/dataModel'
-import { Layout, type ConvexBooksShellData } from '@/components/Layout'
+import { type ConvexBooksShellData } from '@/components/Layout'
+import { ConvexLayout as Layout } from './ConvexLayout'
 import { GalleryResultsView, type GalleryCardItem } from '@/components/GalleryPresentation'
 import { DetailPageFrame } from '@/pages/BookDetailPresentation'
 import { DetailNotesPresentation } from '@/components/DetailNotes'
@@ -31,7 +33,7 @@ type ProviderRow = FunctionReturnType<typeof api.seriesProvider.search>[number]
 
 export function SeriesRoute() {
   const page = usePaginatedQuery(api.series.list, {}, { initialNumItems: 50 })
-  const location = useLocation(); const navigate = useNavigate(); const { id } = useParams<{ id: string }>()
+  const location = useLocation(); const navigate = useLibraryNavigate(); const { id } = useParams<{ id: string }>()
   const { selectedItemId, setSelectedItemId, viewMode } = useHub()
   const [entry, setEntry] = useState<{ owner: string; mode: EntryMode } | null>(null)
   const mode = entry?.owner === location.key ? entry.mode : null
@@ -154,7 +156,7 @@ function SeriesArtwork({ series, onClose }: { series: Series; onClose: () => voi
 }
 
 function SeriesDetailRoute({ id }: { id: string }) {
-  const series=useQuery(api.series.get,{id});const update=useMutation(api.series.updatePersonal);const editDetails=useMutation(api.series.editDetails);const remove=useMutation(api.series.remove);const navigate=useNavigate();const location=useLocation();const {setSelectedItemId,setDetailLayout}=useHub();const owner=useRef<string | null>(null);useLayoutEffect(()=>{owner.current=location.key;return()=>{owner.current=null}},[location.key]);const detailsRevision=useRef(0);const intents=useRef(new Map<string,string>());const token=(key:string)=>{if(!intents.current.has(key))intents.current.set(key,crypto.randomUUID());return intents.current.get(key)!};const [detailsOpen,setDetailsOpen]=useState(false);const [artworkOpen,setArtworkOpen]=useState(false);const [lightbox,setLightbox]=useState(false);const [synopsisExpanded,setSynopsisExpanded]=useState(false);const [error,setError]=useState('');const coverButtonRef=useRef<HTMLButtonElement>(null)
+  const series=useQuery(api.series.get,{id});const update=useMutation(api.series.updatePersonal);const editDetails=useMutation(api.series.editDetails);const remove=useMutation(api.series.remove);const navigate=useLibraryNavigate();const location=useLocation();const {setSelectedItemId,setDetailLayout}=useHub();const owner=useRef<string | null>(null);useLayoutEffect(()=>{owner.current=location.key;return()=>{owner.current=null}},[location.key]);const detailsRevision=useRef(0);const intents=useRef(new Map<string,string>());const token=(key:string)=>{if(!intents.current.has(key))intents.current.set(key,crypto.randomUUID());return intents.current.get(key)!};const [detailsOpen,setDetailsOpen]=useState(false);const [artworkOpen,setArtworkOpen]=useState(false);const [lightbox,setLightbox]=useState(false);const [synopsisExpanded,setSynopsisExpanded]=useState(false);const [error,setError]=useState('');const coverButtonRef=useRef<HTMLButtonElement>(null)
   if(series===undefined)return <div className="space-y-4 p-5"><Skeleton className="h-5 w-24"/><Skeleton className="h-8 w-48"/><Skeleton className="h-4 w-32"/></div>
   if(!series)return <DetailPageFrame onBack={()=>navigate(`/series${location.search}`)} onEdit={()=>{}} showEdit={false}><p role="status" className="py-12 text-center text-muted-foreground">Series not found.</p></DetailPageFrame>
   const target=series._id

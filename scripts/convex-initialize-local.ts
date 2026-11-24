@@ -68,12 +68,22 @@ console.log('CLI anonymous mode is explicitly forced with CONVEX_AGENT_MODE=anon
 const child = spawn('bun', [
   cliPath, 'dev', '--once', '--local-cloud-port', String(ports.cloud), '--local-site-port', String(ports.site),
   '--typecheck', 'enable', '--codegen', 'enable',
-], { cwd: root, env: localCliEnv(cacheHome), stdio: 'inherit' });
-for (const signal of ['SIGINT', 'SIGTERM'] as const) process.once(signal, () => child.kill(signal));
+], { cwd: root, env: localCliEnv(cacheHome), stdio: 'inherit', detached: true });
+for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, () => child.kill(signal));
 const code = await new Promise<number>((resolveExit, reject) => {
   child.once('error', reject);
   child.once('exit', (status, signal) => resolveExit(status ?? (signal ? 1 : 0)));
 });
+// The CLI may exit before its backend workers. This group belongs only to the
+// initializer, including on a successful --once run.
+if (child.pid) {
+  try { process.kill(-child.pid, 'SIGTERM'); } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ESRCH') throw error;
+  }
+  try { process.kill(-child.pid, 'SIGKILL'); } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ESRCH') throw error;
+  }
+}
 if (code !== 0) throw new Error(`Convex anonymous local initializer failed with exit code ${code}.`);
 if (!(await entry(envPath))?.isFile() || !(await entry(statePath))?.isFile()) throw new Error('Convex CLI exited without generating the required local state.');
 console.log('PASS anonymous local configuration generated in this worktree.');

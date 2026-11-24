@@ -1,5 +1,6 @@
+import { useLibraryNavigate } from './useLibraryNavigate'
 import { useEffect, useRef, useState } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { useLocation } from 'react-router-dom'
 import { usePaginatedQuery, useQuery } from 'convex/react'
 import { toast } from 'sonner'
 import { api } from '../../../..//convex/_generated/api'
@@ -29,7 +30,7 @@ function BooksHistory({ id }: { id: string }) {
 }
 
 export function BooksDetailRoute({ id }: { id: string }) {
-  const navigate = useNavigate()
+  const navigate = useLibraryNavigate()
   const location = useLocation()
   const port = useBooksPort()
   const { setSelectedItemId, setDetailLayout } = useHub()

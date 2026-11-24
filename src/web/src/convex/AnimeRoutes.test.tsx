@@ -12,7 +12,7 @@ vi.mock('convex/react', () => ({
   useAction: () => mocks.action,
   usePaginatedQuery: (reference: Parameters<typeof getFunctionName>[0]) => {
     const name = getFunctionName(reference)
-    if (name === 'anime:list' || name === 'anime:activityFor') return { results: [], status: 'Exhausted', loadMore: vi.fn() }
+    if (name === 'anime:list' || name === 'anime:activityFor' || name === 'runtime:categoryCountPage') return { results: [], status: 'Exhausted', loadMore: vi.fn() }
     throw new Error(`Unexpected paginated query ${name}`)
   },
   useQuery: (reference: Parameters<typeof getFunctionName>[0], args: { id?: string }) => {
