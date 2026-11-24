@@ -25,6 +25,11 @@ describe('gallery view continuity identity', () => {
     expect(new Set(views).size).toBe(views.length)
   })
 
+  it('distinguishes movie year filters without changing other categories', () => {
+    expect(getGalleryViewKey('demo', 'movies', '?year=2020')).not.toBe(getGalleryViewKey('demo', 'movies', '?year=2021'))
+    expect(getGalleryViewKey('demo', 'anime', '?year=2020')).toBe(getGalleryViewKey('demo', 'anime', ''))
+  })
+
   it('matches the gallery movie fallback for an unsupported category', () => {
     expect(getGalleryViewKey('demo', undefined, ''))
       .toBe(getGalleryViewKey('demo', 'movies', ''))

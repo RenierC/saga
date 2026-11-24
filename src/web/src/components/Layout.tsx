@@ -127,7 +127,7 @@ function AppShell({ overrideContent, detailContent, convexBooks }: { overrideCon
         )}
         {convexBooks ? <TopFilterBarPresentation
           activeCategory={activeCat} collapsed={effectiveCollapsed} itemCount={convexBooks.itemCount}
-          hidden={!isGalleryRoute || Boolean(convexBooks && activeCat !== 'books' && activeCat !== 'movies')} onMenuToggle={() => setMobileNavOpen(true)} menuRef={menuRef}
+          hidden={!isGalleryRoute} onMenuToggle={() => setMobileNavOpen(true)} menuRef={menuRef}
           filtersOpen={filtersOpen} setFiltersOpen={setFiltersOpen}
           categoryCount={convexBooks.categoryCounts[activeCat] ?? null}
         /> : <TopFilterBar

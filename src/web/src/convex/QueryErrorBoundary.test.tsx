@@ -1,0 +1,16 @@
+import { fireEvent, render, screen } from '@testing-library/react'
+import { expect, test, vi } from 'vitest'
+import { QueryErrorBoundary } from './QueryErrorBoundary'
+
+test('query failure offers a retry that remounts its child', () => {
+  let failed = true
+  function Query() { if (failed) throw new Error('injected query failure'); return <div>Library loaded</div> }
+  const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+  try {
+    render(<QueryErrorBoundary><Query /></QueryErrorBoundary>)
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not load the library')
+    failed = false
+    fireEvent.click(screen.getByRole('button', {name:'Retry'}))
+    expect(screen.getByText('Library loaded')).toBeInTheDocument()
+  } finally { consoleError.mockRestore() }
+})

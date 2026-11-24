@@ -12,11 +12,13 @@ export function getGalleryViewKey(library: string, category: string | undefined,
   const params = new URLSearchParams(search)
   const status = params.get('status') ?? ''
   const sort = params.get('sort') ?? 'createdAt'
+  const year = params.get('year') ?? ''
   return JSON.stringify([
     library,
     getCategoryMeta(category)?.key ?? 'movies',
     STATUS_OPTIONS.some(option => option.value === status) ? status : '',
     SORT_OPTIONS.some(option => option.value === sort) ? sort : 'createdAt',
+    category === 'movies' && /^\d{1,4}$/.test(year) ? year : '',
   ])
 }
 
@@ -29,7 +31,8 @@ export function GalleryContinuityProvider({ children }: { children: ReactNode })
   const library = session?.library ?? 'books-experiment'
   const location = useLocation()
   const { category, id } = useParams<{ category: string; id: string }>()
-  const key = useMemo(() => getGalleryViewKey(library, category, location.search), [library, category, location.search])
+  const pathCategory = location.pathname.split('/').filter(Boolean)[0] || category
+  const key = useMemo(() => getGalleryViewKey(library, pathCategory, location.search), [library, pathCategory, location.search])
   const wasDetail = useRef(Boolean(id))
   const capture = useCallback((itemId: string) => {
     const scrollport = root.current?.querySelector<HTMLElement>('[data-gallery-scrollport]')

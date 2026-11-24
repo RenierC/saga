@@ -41,6 +41,7 @@ describe('ReadCountControl', () => {
     await act(async () => { failures.forEach(reject => reject(new Error('connection interrupted'))) })
     fireEvent.click(screen.getByRole('button', { name: /Retry log read/ }))
     await waitFor(() => expect(onLogRead).toHaveBeenCalledTimes(3))
+    await waitFor(() => expect(screen.getByRole('button', { name: /Retry log read/ })).toBeEnabled())
     fireEvent.click(screen.getByRole('button', { name: /Retry log read/ }))
     await waitFor(() => expect(onLogRead).toHaveBeenCalledTimes(4))
     expect(onLogRead.mock.calls.slice(2).map(([id]) => id)).toEqual([first, second])

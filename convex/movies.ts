@@ -1,3 +1,5 @@
+import { titleSortKeyV1, withoutGallerySortFields } from "./titleSort";
+import { galleryPage, gallerySort, galleryStatus } from "./galleryQuery";
 import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
 import { internalMutation, internalQuery, mutation, query } from "./_generated/server";
@@ -49,7 +51,7 @@ async function releaseCustomCover(ctx: MutationCtx, itemId: Id<"items">, cover: 
   }
 }
 function publicMovie(item: Movie) {
-  const { customCoverJob: _job, customCover: _custom, ...rest } = item;
+  const { customCoverJob: _job, customCover: _custom, ...rest } = withoutGallerySortFields(item);
   return { ...rest, details: item.details ?? {}, detailsRevision: item.detailsRevision ?? 0, coverRevision: item.coverRevision ?? 0, galleryCoverUrl: undefined as string | null | undefined, coverUrl: undefined as string | null | undefined };
 }
 async function withCoverUrls(ctx: QueryCtx, item: Movie) {
@@ -73,11 +75,11 @@ function validateDetails(details: Record<string, unknown>) {
 }
 
 export const list = query({
-  args: { paginationOpts: paginationOptsValidator },
-  handler: async (ctx, { paginationOpts }) => {
+  args: { paginationOpts: paginationOptsValidator, status: galleryStatus, sort: gallerySort, year: v.optional(v.number()) },
+  handler: async (ctx, { paginationOpts, status, sort, year }) => {
     await requireLocalLibrary(ctx);
     if (!Number.isSafeInteger(paginationOpts.numItems) || paginationOpts.numItems < 1 || paginationOpts.numItems > 100) throw new Error("Gallery page size must be 1–100");
-    const page = await ctx.db.query("items").withIndex("by_category", q => q.eq("category", "movies")).order("desc").paginate(paginationOpts);
+    const page = await galleryPage(ctx, "movies", paginationOpts, status, sort, year);
     return { ...page, page: await Promise.all(page.page.filter(movie).map(item => galleryMovie(ctx, item))) };
   },
 });
@@ -134,7 +136,7 @@ export const create = mutation({
         if (row && movie(row)) { await receipt(ctx, args.intentId, fingerprint, row._id); return { id: row._id, created: false }; }
       }
     }
-    const id = await ctx.db.insert("items", { category: "movies", title, searchText: title, status: normalized.status, rating: null, consumptionCount: 0, revisit: null, note: normalized.note, details: args.year === undefined ? {} : { year: args.year }, detailsRevision: 0, coverRevision: 0, source: args.provider ? { provider: "cinemeta", id: args.provider.id, summary: "", canonicalUrl: `https://www.imdb.com/title/${args.provider.id}/` } : { provider: "manual", id: "", summary: "" }, ...(args.provider ? { sourceKey: `cinemeta:${args.provider.id}`, providerPosterUrl: args.provider.posterUrl, coverMode: "provider" as const } : {}) });
+    const id = await ctx.db.insert("items", { category: "movies", title, titleSortV1: titleSortKeyV1(title), galleryUpdatedAtV1: Date.now(), searchText: title, status: normalized.status, rating: null, ratingSortV1: 0, consumptionCount: 0, revisit: null, note: normalized.note, details: args.year === undefined ? {} : { year: args.year }, detailsRevision: 0, coverRevision: 0, source: args.provider ? { provider: "cinemeta", id: args.provider.id, summary: "", canonicalUrl: `https://www.imdb.com/title/${args.provider.id}/` } : { provider: "manual", id: "", summary: "" }, ...(args.provider ? { sourceKey: `cinemeta:${args.provider.id}`, providerPosterUrl: args.provider.posterUrl, coverMode: "provider" as const } : {}) });
     await event(ctx, id, "item_added", { status: normalized.status });
     if (args.provider) await ctx.db.insert("providerRecords", { category: "movies", provider: "cinemeta", providerId: args.provider.id, itemId: id });
     await receipt(ctx, args.intentId, fingerprint, id);
@@ -157,7 +159,7 @@ export const editDetails = mutation({
       return value === null ? current !== null : JSON.stringify(current) !== JSON.stringify(value);
     });
     if (changed) {
-      await ctx.db.patch("items", args.id, { title, searchText: title, details: next, detailsRevision: (item.detailsRevision ?? 0) + 1 });
+      await ctx.db.patch("items", args.id, { title, titleSortV1: titleSortKeyV1(title), galleryUpdatedAtV1: Date.now(), searchText: title, details: next, detailsRevision: (item.detailsRevision ?? 0) + 1 });
       await event(ctx, args.id, "details_edited", { detailsEdited: true });
     }
     await receipt(ctx, args.intentId, fingerprint, args.id);
@@ -177,7 +179,7 @@ export const updatePersonal = mutation({
     if (field === "rating" && change.value !== null && (!Number.isInteger(change.value) || change.value < 0 || change.value > 10)) throw new Error("Rating must be a whole number from 0 to 10");
     if (field === "note" && change.value.length > 20_000) throw new Error("Personal note is too long");
     if (current !== change.value) {
-      await ctx.db.patch("items", id, { [field]: change.value } as Partial<Movie>);
+      await ctx.db.patch("items", id, { [field]: change.value, galleryUpdatedAtV1: Date.now(), ...(field === "rating" ? { ratingSortV1: change.value ?? 0 } : {}) } as Partial<Movie>);
       if (field === "status") await event(ctx, id, "status_changed", { from: String(current), to: String(change.value) });
       else if (field === "rating") await event(ctx, id, change.value === null ? "rating_cleared" : "rating_changed", { rating: change.value });
       else if (field === "revisit") await event(ctx, id, "revisit_changed", { prevRevisit: current, revisit: change.value });
@@ -205,12 +207,12 @@ export const updateCount = mutation({
       next = change.value ?? -1;
     }
     if (change.kind === "correct" && change.value === null) {
-      await ctx.db.patch("items", id, { consumptionCount: null });
+      await ctx.db.patch("items", id, { consumptionCount: null, galleryUpdatedAtV1: Date.now() });
       await receipt(ctx, intentId, fingerprint, id);
       return null;
     }
     if (!Number.isSafeInteger(next) || next < 0 || next > 10_000_000) throw new Error("Movie count is out of range");
-    await ctx.db.patch("items", id, { consumptionCount: next });
+    await ctx.db.patch("items", id, { consumptionCount: next, galleryUpdatedAtV1: Date.now() });
     await receipt(ctx, intentId, fingerprint, id);
     return null;
   },
@@ -294,7 +296,7 @@ export const setArtwork = mutation({
     if ((item.coverRevision ?? 0) !== args.expectedRevision) throw new Error("Artwork changed; reload before saving");
     if (args.choice.kind === "remote" && !validHttpsUrl(args.choice.url)) throw new Error("Artwork URL must use HTTPS");
     const old = item.customCover;
-    const patch: Partial<Movie> = { coverRevision: args.expectedRevision + 1, customCoverJob: undefined };
+    const patch: Partial<Movie> = { coverRevision: args.expectedRevision + 1, customCoverJob: undefined, galleryUpdatedAtV1: Date.now() };
     if (args.choice.kind === "remote") { patch.remoteCoverUrl = args.choice.url; patch.coverMode = "provider"; patch.customCover = undefined; }
     if (args.choice.kind === "provider") { patch.coverMode = "provider"; patch.remoteCoverUrl = undefined; patch.customCover = undefined; }
     if (args.choice.kind === "removed") { patch.coverMode = "removed"; patch.customCover = undefined; }
@@ -338,7 +340,7 @@ export const finishCustomCover = internalMutation({
       if (await ctx.db.query("coverReferences").withIndex("by_storage", q => q.eq("storageId", storageId)).first()) throw new Error("Processed cover assets must be new and unshared");
     }
     const old = item.customCover;
-    await ctx.db.patch("items", args.id, { customCover: { detailId: args.detailId, galleryId: args.galleryId }, coverMode: "custom", customCoverJob: undefined });
+    await ctx.db.patch("items", args.id, { customCover: { detailId: args.detailId, galleryId: args.galleryId }, coverMode: "custom", customCoverJob: undefined, galleryUpdatedAtV1: Date.now() });
     await ctx.db.insert("coverReferences", { itemId: args.id, storageId: args.detailId });
     await ctx.db.insert("coverReferences", { itemId: args.id, storageId: args.galleryId });
     await receipt(ctx, args.intentId, item.customCoverJob.fingerprint, args.id);

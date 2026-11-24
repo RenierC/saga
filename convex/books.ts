@@ -1,3 +1,5 @@
+import { titleSortKeyV1 } from "./titleSort";
+import { galleryPage, gallerySort, galleryStatus } from "./galleryQuery";
 import { v } from "convex/values";
 import { paginationOptsValidator } from "convex/server";
 import { internalMutation, mutation, query, action } from "./_generated/server";
@@ -86,7 +88,7 @@ async function coverUrls(ctx: QueryCtx, book: BookDoc) {
 }
 
 function publicBook(book: BookDoc) {
-  const { coverRevision: _revision, coverPreviousState: _previousState, coverJob: _job, providerCoverRetries: _retries, customCover: _custom, providerCover: _provider, ...fields } = book;
+  const { titleSortV1: _titleSort, ratingSortV1: _ratingSort, galleryUpdatedAtV1: _updatedAt, coverRevision: _revision, coverPreviousState: _previousState, coverJob: _job, providerCoverRetries: _retries, customCover: _custom, providerCover: _provider, ...fields } = book;
   return fields;
 }
 
@@ -225,6 +227,8 @@ async function createBook(ctx: MutationCtx, args: {
     category: "books",
     ...(sourceKey ? { sourceKey } : {}),
     title: args.title.trim(),
+    titleSortV1: titleSortKeyV1(args.title.trim()),
+    galleryUpdatedAtV1: Date.now(), ratingSortV1: 0,
     searchText: `${args.title.trim()} ${args.author.trim()}`,
     detailsRevision: 0,
     author: args.author.trim(),
@@ -247,11 +251,11 @@ async function createBook(ctx: MutationCtx, args: {
 }
 
 export const list = query({
-  args: { paginationOpts: paginationOptsValidator },
-  handler: async (ctx, { paginationOpts }) => {
+  args: { paginationOpts: paginationOptsValidator, status: galleryStatus, sort: gallerySort },
+  handler: async (ctx, { paginationOpts, status, sort }) => {
     await requireLocalLibrary(ctx);
     if (!Number.isSafeInteger(paginationOpts.numItems) || paginationOpts.numItems < 1 || paginationOpts.numItems > 100) throw new Error("Gallery page size must be 1–100");
-    const page = await ctx.db.query("items").withIndex("by_category", q => q.eq("category", "books")).order("desc").paginate(paginationOpts);
+    const page = await galleryPage(ctx, "books", paginationOpts, status, sort);
     return { ...page, page: await Promise.all(page.page.filter(book => book.category === "books").map(async book => ({
     ...publicBook(book),
     author: book.author ?? "",
@@ -382,9 +386,9 @@ export const saveDetails = mutation({
       JSON.stringify(currentFields[key] ?? null) !== JSON.stringify(value));
     if (!changed) return null;
     await ctx.db.patch("items", args.id, {
-      detailsRevision: (book.detailsRevision ?? 0) + 1,
+      detailsRevision: (book.detailsRevision ?? 0) + 1, galleryUpdatedAtV1: Date.now(),
       ...(args.title === undefined && args.author === undefined ? {} : { searchText: `${(args.title ?? book.title).trim()} ${(args.author ?? book.author ?? "").trim()}` }),
-      ...(args.title === undefined ? {} : { title: args.title.trim() }),
+      ...(args.title === undefined ? {} : { title: args.title.trim(), titleSortV1: titleSortKeyV1(args.title.trim()) }),
       ...(args.author === undefined ? {} : { author: args.author ?? undefined }),
       ...(args.publishedYear === undefined ? {} : { publishedYear: args.publishedYear ?? undefined }),
       ...(args.publisher === undefined ? {} : { publisher: args.publisher ?? undefined }),
@@ -406,7 +410,7 @@ export const saveStatus = mutation({
     const book = await getBook(ctx, id);
     if (!book) throw new Error("Book no longer exists");
     if (book.status === status) return null;
-    await ctx.db.patch("items", id, { status });
+    await ctx.db.patch("items", id, { status, galleryUpdatedAtV1: Date.now() });
     await appendEvent(ctx, id, "status_changed", "Status changed", { from: book.status, to: status });
     return null;
   },
@@ -419,7 +423,7 @@ export const saveRating = mutation({
     if (!book) throw new Error("Book no longer exists");
     if (rating !== null && (!Number.isFinite(rating) || rating < 0 || rating > 10 || rating * 2 !== Math.round(rating * 2))) throw new Error("Rating must be 0–10 in half steps");
     if ((book.rating ?? null) === rating) return null;
-    await ctx.db.patch("items", id, { rating });
+    await ctx.db.patch("items", id, { rating, ratingSortV1: rating ?? 0, galleryUpdatedAtV1: Date.now() });
     await appendEvent(ctx, id, rating === null ? "rating_cleared" : "rated", rating === null ? "Rating cleared" : "Rating updated", { rating });
     return null;
   },
@@ -431,7 +435,7 @@ export const saveRevisit = mutation({
     const book = await getBook(ctx, id);
     if (!book) throw new Error("Book no longer exists");
     if ((book.revisit ?? null) === revisit) return null;
-    await ctx.db.patch("items", id, { revisit });
+    await ctx.db.patch("items", id, { revisit, galleryUpdatedAtV1: Date.now() });
     await appendEvent(ctx, id, "revisit_toggled", "Reread preference updated", { prevRevisit: book.revisit ?? null, revisit });
     return null;
   },
@@ -445,7 +449,7 @@ export const saveNote = mutation({
     if (note.length > 20_000) throw new Error("Personal note is too long");
     if (!book) throw new Error("Book no longer exists");
     if (book.note === note) return null;
-    await ctx.db.patch("items", id, { note });
+    await ctx.db.patch("items", id, { note, galleryUpdatedAtV1: Date.now() });
     const kind: BookEventKind = !book.note && note ? "note_added" : book.note && !note ? "note_deleted" : "note_edited";
     await appendEvent(ctx, id, kind, kind === "note_added" ? "Personal note added" : kind === "note_deleted" ? "Personal note removed" : "Personal note edited", { contentLength: note.length });
     return null;
@@ -460,7 +464,7 @@ export const saveCount = mutation({
     if (!book) throw new Error("Book no longer exists");
     if (consumptionCount !== null && (!Number.isSafeInteger(consumptionCount) || consumptionCount < 0)) throw new Error("Read count must be a non-negative whole number");
     if ((book.consumptionCount ?? null) === consumptionCount) return null;
-    await ctx.db.patch("items", id, { consumptionCount });
+    await ctx.db.patch("items", id, { consumptionCount, galleryUpdatedAtV1: Date.now() });
     await appendEvent(ctx, id, "count_corrected", "Read count corrected", { from: book.consumptionCount ?? null, to: consumptionCount });
     return null;
   },
@@ -476,7 +480,7 @@ export const logRead = mutation({
     if (!book) throw new Error("Book no longer exists");
     if (book.consumptionCount === undefined || book.consumptionCount === null) throw new Error("Set a known read count before logging another read");
     const consumptionCount = book.consumptionCount + 1;
-    await ctx.db.patch("items", id, { consumptionCount });
+    await ctx.db.patch("items", id, { consumptionCount, galleryUpdatedAtV1: Date.now() });
     await appendEvent(ctx, id, "read_logged", `Read logged · total ${consumptionCount}`, { total: consumptionCount });
     await ctx.db.insert("bookLogIntents", { itemId: id, intentId });
     return null;
@@ -495,6 +499,18 @@ export const search = query({
     if (normalized.length > 120) throw new Error("Search text must be 120 characters or fewer");
     if (!normalized) return (await ctx.db.query("items").withIndex("by_category", q => q.eq("category", "books")).order("desc").take(boundedLimit)).map(book => book._id);
     return (await ctx.db.query("items").withSearchIndex("search_books", q => q.search("searchText", normalized).eq("category", "books")).take(boundedLimit)).map(book => book._id);
+  },
+});
+
+export const find = query({
+  args: { text: v.string() },
+  handler: async (ctx, { text }) => {
+    await requireLocalLibrary(ctx);
+    const term = text.trim();
+    if (term.length > 120) throw new Error("Search text must be 120 characters or fewer");
+    if (!term) return [];
+    const rows = await ctx.db.query("items").withSearchIndex("search_books", q => q.search("searchText", term).eq("category", "books")).take(50);
+    return rows.filter(row => row.category === "books").map(row => ({ id: row._id, title: row.title, author: row.author ?? "" }));
   },
 });
 
@@ -539,7 +555,7 @@ export const removeCover = mutation({
   handler: async (ctx, { id }) => {
     const book = await getBook(ctx, id);
     if (!book) throw new Error("Book no longer exists");
-    await ctx.db.patch("items", id, { coverStorageId: undefined, customCover: undefined, providerCover: undefined, coverMode: "removed", coverState: "none", coverPreviousState: undefined, coverJob: undefined, coverRevision: (book.coverRevision ?? 0) + 1 });
+    await ctx.db.patch("items", id, { galleryUpdatedAtV1: Date.now(), coverStorageId: undefined, customCover: undefined, providerCover: undefined, coverMode: "removed", coverState: "none", coverPreviousState: undefined, coverJob: undefined, coverRevision: (book.coverRevision ?? 0) + 1 });
     await deleteBookCovers(ctx, book);
     return null;
   },
@@ -576,7 +592,7 @@ export const finishCustomCover = internalMutation({
     }
     const previousCustom = book.customCover;
     const previousLegacy = book.coverStorageId;
-    await ctx.db.patch("items", id, { customCover: { detailId, galleryId }, coverStorageId: undefined, coverMode: "custom", coverState: "ready", coverPreviousState: undefined, coverJob: undefined });
+    await ctx.db.patch("items", id, { galleryUpdatedAtV1: Date.now(), customCover: { detailId, galleryId }, coverStorageId: undefined, coverMode: "custom", coverState: "ready", coverPreviousState: undefined, coverJob: undefined });
     await syncCoverReferences(ctx, id);
     await deleteCoverIfUnreferenced(ctx, previousCustom?.detailId);
     await deleteCoverIfUnreferenced(ctx, previousCustom?.galleryId);
@@ -626,7 +642,7 @@ export const finishProviderCover = internalMutation({
   returns: v.boolean(),
   handler: async (ctx, { id, revision, coverId, detailId, galleryId }) => {
     const book = await getOptionalBook(ctx, id);
-    if (!book || book.coverRevision !== revision || !book.coverJob || !["provider", "restore"].includes(book.coverJob.kind) || !isCurrentCoverJob(book.coverJob, revision, Date.now()) || book.coverMode === "removed" || (book.coverJob.kind === "provider" && book.coverMode !== "provider") ||
+    if (!book || book.coverRevision !== revision || !book.coverJob || !["provider", "restore"].includes(book.coverJob.kind) || !isCurrentCoverJob(book.coverJob, revision, Date.now()) || (book.coverJob.kind === "provider" && book.coverMode !== "provider") ||
       book.source?.provider !== "openlibrary" || book.source.coverId !== coverId) return false;
     for (const storageId of [detailId, galleryId]) {
       const file = await ctx.db.system.get(storageId);
@@ -635,7 +651,7 @@ export const finishProviderCover = internalMutation({
     const previous = book.providerCover;
     const oldCustom = book.customCover;
     const oldLegacy = book.coverStorageId;
-    await ctx.db.patch("items", id, { providerCover: { detailId, galleryId, coverId }, customCover: undefined, coverStorageId: undefined, coverMode: "provider", coverState: "ready", coverPreviousState: undefined, coverJob: undefined });
+    await ctx.db.patch("items", id, { ...(book.coverJob.kind === "restore" ? { galleryUpdatedAtV1: Date.now() } : {}), providerCover: { detailId, galleryId, coverId }, customCover: undefined, coverStorageId: undefined, coverMode: "provider", coverState: "ready", coverPreviousState: undefined, coverJob: undefined });
     await syncCoverReferences(ctx, id);
     await deleteCoverIfUnreferenced(ctx, oldCustom?.detailId);
     await deleteCoverIfUnreferenced(ctx, oldCustom?.galleryId);
@@ -680,7 +696,7 @@ export const beginProviderRestore = internalMutation({
     if (cachedPair && cachedIsUsable) {
       const oldCustom = current.customCover;
       const oldLegacy = current.coverStorageId;
-      await ctx.db.patch("items", id, { customCover: undefined, coverStorageId: undefined, coverMode: "provider", coverState: "ready", coverPreviousState: undefined, coverJob: undefined, providerCoverRetries: 0, coverRevision: (current.coverRevision ?? 0) + 1 });
+      await ctx.db.patch("items", id, { galleryUpdatedAtV1: Date.now(), customCover: undefined, coverStorageId: undefined, coverMode: "provider", coverState: "ready", coverPreviousState: undefined, coverJob: undefined, providerCoverRetries: 0, coverRevision: (current.coverRevision ?? 0) + 1 });
       await syncCoverReferences(ctx, id);
       await deleteCoverIfUnreferenced(ctx, oldCustom?.detailId);
       await deleteCoverIfUnreferenced(ctx, oldCustom?.galleryId);
@@ -749,6 +765,8 @@ export const resetDemo = mutation({
     const id = await ctx.db.insert("items", {
       category: "books",
       title: "Moon-Sail Chronicles",
+      titleSortV1: titleSortKeyV1("Moon-Sail Chronicles"),
+      galleryUpdatedAtV1: Date.now(), ratingSortV1: 0,
       author: "Iris Quill",
       totalPages: 240,
       status: "watchlist",

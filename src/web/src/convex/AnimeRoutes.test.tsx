@@ -17,6 +17,8 @@ vi.mock('convex/react', () => ({
   },
   useQuery: (reference: Parameters<typeof getFunctionName>[0], args: { id?: string }) => {
     const name = getFunctionName(reference)
+    if (name === 'runtime:categoryHasItems') return false
+    if (name === 'runtime:resolveSelection') return args.id
     if (name === 'anime:get') return mocks.item(args.id) ?? { _id: args.id, title: args.id, year: null, totalEpisodes: 12, details: {}, detailsRevision: 0, source: null, coverUrl: null, rating: null, status: 'watchlist', note: '', revisit: null }
     if (name === 'anime:activityFor') return { page: [] }
     if (name === 'anime:search') return undefined

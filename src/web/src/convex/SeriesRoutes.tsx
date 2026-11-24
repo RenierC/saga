@@ -1,5 +1,6 @@
+import { useGalleryParams } from './galleryParams'
 import { useLibraryNavigate } from './useLibraryNavigate'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useAction, useMutation, usePaginatedQuery, useQuery } from 'convex/react'
 import { useLocation, useParams } from 'react-router-dom'
 import { type FunctionArgs, type FunctionReturnType } from 'convex/server'
@@ -32,7 +33,9 @@ type EntryMode = 'find' | 'provider' | 'manual'
 type ProviderRow = FunctionReturnType<typeof api.seriesProvider.search>[number]
 
 export function SeriesRoute() {
-  const page = usePaginatedQuery(api.series.list, {}, { initialNumItems: 50 })
+
+  const gallery = useGalleryParams()
+  const page = usePaginatedQuery(api.series.list, gallery, { initialNumItems: 50 })
   const location = useLocation(); const navigate = useLibraryNavigate(); const { id } = useParams<{ id: string }>()
   const { selectedItemId, setSelectedItemId, viewMode } = useHub()
   const [entry, setEntry] = useState<{ owner: string; mode: EntryMode } | null>(null)
@@ -41,17 +44,14 @@ export function SeriesRoute() {
   useLayoutEffect(() => { setEntry(current => current?.owner === location.key ? current : null) }, [location.key])
   const [imageErrors, setImageErrors] = useState<Set<string>>(new Set())
   useEffect(() => setSelectedItemId(id ?? null), [id, setSelectedItemId])
-  const params = useMemo(() => new URLSearchParams(location.search), [location.search])
-  const filter = params.get('status') ?? ''; const sort = params.get('sort') ?? 'createdAt'
-  const rows = page.results.filter(row => !['watchlist','in_progress','completed','dropped','paused'].includes(filter) || row.status === filter)
-  const ordered = [...rows].sort((a,b) => sort === 'title' ? a.title.localeCompare(b.title) : sort === 'rating' ? (b.rating ?? 0)-(a.rating ?? 0) : 0)
-  const cards: GalleryCardItem[] = ordered.map(row => ({ id: String(row._id), category: 'series', title: row.title, year: row.year ?? null, status: row.status, rating: row.rating, coverImage: row.galleryCoverUrl ?? null }))
+  const hasItems = useQuery(api.runtime.categoryHasItems, gallery.status ? {category:'series'} : 'skip')
+  const cards: GalleryCardItem[] = page.results.map(row => ({ id: String(row._id), category: 'series', title: row.title, year: row.year ?? null, status: row.status, rating: row.rating, coverImage: row.galleryCoverUrl ?? null, galleryProgress: row.galleryProgress }))
   const clear = () => { const next = new URLSearchParams(location.search); next.delete('status'); navigate({ pathname: '/series', search: next.toString() ? `?${next}` : '' }, { replace: true }) }
   const shell: ConvexBooksShellData = { itemCount: page.status === 'Exhausted' ? page.results.length : null, categoryCounts: page.status === 'Exhausted' ? { series: page.results.length } : {}, onAdd: () => setMode('provider'), onSearch: () => setMode('find'), findLabel: 'Find in series', addLabel: 'Search TVmaze', manualLabel: 'Add manually', onManualAdd: () => setMode('manual') }
   return <>
     <Layout convexBooks={shell} overrideContent={<div className="flex h-full min-h-0 flex-1 flex-col min-w-0">
       <div className="flex flex-wrap items-center gap-2 px-3 pt-2 md:px-5" aria-label="Series actions"><div className="ml-auto flex flex-wrap gap-2"><button type="button" className="cmd-detail-disclosure" onClick={() => setMode('find')}>Find in series</button><button type="button" className="cmd-detail-disclosure" onClick={() => setMode('provider')}>Search TVmaze</button><button type="button" className="cmd-detail-disclosure" onClick={() => setMode('manual')}>Add manually</button></div></div>
-      <GalleryResultsView items={cards} isLoading={page.status === 'LoadingFirstPage'} isFetching={page.status === 'LoadingMore'} error={null} viewMode={viewMode} selectedItemId={selectedItemId} activeCategory="series" showFilteredEmpty={Boolean(filter) && (page.status === 'LoadingFirstPage' || page.results.length > 0)} imgErrors={imageErrors} onOpen={item => { setSelectedItemId(item.id); navigate(`/series/${item.id}${location.search}`) }} onImgError={itemId => setImageErrors(current => new Set(current).add(itemId))} onRetry={() => {}} onAdd={() => setMode('manual')} onClearFilter={clear} />
+      <GalleryResultsView items={cards} isLoading={page.status === 'LoadingFirstPage' || (Boolean(gallery.status) && hasItems === undefined)} isFetching={page.status === 'LoadingMore'} error={null} viewMode={viewMode} selectedItemId={selectedItemId} activeCategory="series" showFilteredEmpty={Boolean(gallery.status) && hasItems === true} imgErrors={imageErrors} onOpen={item => { setSelectedItemId(item.id); navigate(`/series/${item.id}${location.search}`) }} onImgError={itemId => setImageErrors(current => new Set(current).add(itemId))} onRetry={() => {}} onAdd={() => setMode('manual')} onClearFilter={clear} />
       {page.status === 'CanLoadMore' && <button type="button" className="cmd-detail-disclosure mx-auto my-3" onClick={() => page.loadMore(50)}>Load more series</button>}
     </div>} detailContent={id ? <SeriesDetailRoute key={id} id={id} /> : undefined} />
     {mode && <SeriesEntryDialog key={location.key} open mode={mode} onClose={() => setMode(null)} onManualEntry={() => setMode('manual')} onCreated={created => { setMode(null); setSelectedItemId(created); navigate(`/series/${created}${location.search}`) }} />}

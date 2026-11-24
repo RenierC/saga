@@ -73,7 +73,7 @@ export const setArtwork = mutation({
     if ((item.coverRevision ?? 0) !== args.expectedRevision) throw new Error("Artwork changed; reload before saving");
     if (args.choice.kind !== "removed") throw new Error("Use the managed artwork replacement action");
     await ctx.db.patch(args.id, {
-      coverRevision: args.expectedRevision + 1, customCoverJob: undefined,
+      coverRevision: args.expectedRevision + 1, customCoverJob: undefined, galleryUpdatedAtV1: Date.now(),
       customCover: undefined, coverMode: "removed", remoteCoverUrl: undefined,
     });
     if (item.customCover) await releaseOwned(ctx, args.id, [item.customCover.detailId, item.customCover.galleryId]);
@@ -149,7 +149,7 @@ export const finishCustomCover = internalMutation({
     }
     const previous = item.customCover;
     await ctx.db.patch(args.id, {
-      customCover: { detailId: args.detailId, galleryId: args.galleryId },
+      customCover: { detailId: args.detailId, galleryId: args.galleryId }, galleryUpdatedAtV1: Date.now(),
       coverMode: job.kind ? "provider" : "custom",
       remoteCoverUrl: job.kind === "remote" ? job.url : undefined,
       customCoverJob: undefined,

@@ -1,5 +1,6 @@
+import { titleSortKeyV1 } from "./titleSort";
 import { v } from "convex/values";
-import { internalMutation, internalQuery, query } from "./_generated/server";
+import { internalMutation, internalQuery, mutation, query } from "./_generated/server";
 import { requireLocalLibrary } from "./policy";
 import { paginationOptsValidator } from "convex/server";
 
@@ -11,6 +12,17 @@ export const categoryCountPage = query({
     if (paginationOpts.numItems < 1 || paginationOpts.numItems > 200) throw new Error('Invalid count page size.');
     const page = await ctx.db.query('items').withIndex('by_category', q => q.eq('category', category)).paginate(paginationOpts);
     return { ...page, page: [page.page.length] };
+  },
+});
+
+export const resolveSelection = query({
+  args: { id: v.string(), category: v.union(v.literal('anime'), v.literal('books')) },
+  handler: async (ctx, { id, category }) => {
+    await requireLocalLibrary(ctx);
+    const normalized = ctx.db.normalizeId('items', id);
+    if (!normalized) return null;
+    const item = await ctx.db.get(normalized);
+    return item?.category === category ? normalized : null;
   },
 });
 
@@ -32,4 +44,25 @@ export const libraryMode = internalQuery({
   args: {},
   returns: v.union(v.literal("demo"), v.literal("personal"), v.null()),
   handler: async ctx => (await ctx.db.query("libraryRuntime").first())?.mode ?? null,
+});
+
+// Bounded and idempotent: keyed writes remove each processed item from this index range.
+export const titleSortReady = query({ args: {}, handler: async ctx => {
+  await requireLocalLibrary(ctx);
+  return !(await ctx.db.query("items").withIndex("by_title_sort_v1", q => q.eq("titleSortV1", undefined)).first()) && !(await ctx.db.query("items").withIndex("by_rating_sort_v1", q => q.eq("ratingSortV1", undefined)).first());
+} });
+export const reconcileTitleSort = mutation({ args: {}, handler: async ctx => {
+  await requireLocalLibrary(ctx);
+  const missingTitle = await ctx.db.query("items").withIndex("by_title_sort_v1", q => q.eq("titleSortV1", undefined)).take(100);
+  const batch = missingTitle.length ? missingTitle : await ctx.db.query("items").withIndex("by_rating_sort_v1", q => q.eq("ratingSortV1", undefined)).take(100);
+  for (const item of batch) await ctx.db.patch(item._id, { titleSortV1: titleSortKeyV1(item.title), ratingSortV1: item.rating ?? 0, galleryUpdatedAtV1: item.galleryUpdatedAtV1 ?? item._creationTime });
+  return batch.length;
+} });
+
+export const categoryHasItems = query({
+  args: { category: v.union(v.literal('anime'), v.literal('movies'), v.literal('series'), v.literal('books'), v.literal('games')) },
+  handler: async (ctx, {category}) => {
+    await requireLocalLibrary(ctx);
+    return Boolean(await ctx.db.query('items').withIndex('by_category', q => q.eq('category', category)).first());
+  },
 });

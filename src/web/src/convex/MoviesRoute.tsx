@@ -1,6 +1,7 @@
+import { useGalleryParams } from './galleryParams'
 import { useLibraryNavigate } from './useLibraryNavigate'
 import { useEffect, useMemo, useState } from 'react'
-import { usePaginatedQuery } from 'convex/react'
+import { usePaginatedQuery, useQuery } from 'convex/react'
 import { useLocation, useParams } from 'react-router-dom'
 import { api } from '../../../../convex/_generated/api'
 import { type ConvexBooksShellData } from '@/components/Layout'
@@ -14,9 +15,12 @@ import { MovieDetailRoute } from './MovieDetailRoute'
 const validStatuses = ['watchlist', 'in_progress', 'completed', 'dropped', 'paused']
 
 export function MoviesRoute() {
-  const page = usePaginatedQuery(api.movies.list, {}, { initialNumItems: 50 })
-  const rows = page.results
+
   const location = useLocation()
+  const gallery = useGalleryParams()
+  const movieYear = new URLSearchParams(location.search).get('year') ?? ''
+  const page = usePaginatedQuery(api.movies.list, { ...gallery, ...(new URLSearchParams(location.search).get('sort') === 'year' ? { sort: 'year' as const } : {}), ...(movieYear ? { year: Number(movieYear) } : {}) }, { initialNumItems: 50 })
+  const rows = page.results
   const navigate = useLibraryNavigate()
   const { id } = useParams<{ id: string }>()
   const { selectedItemId, setSelectedItemId, viewMode } = useHub()
@@ -26,16 +30,10 @@ export function MoviesRoute() {
   const params = useMemo(() => new URLSearchParams(location.search), [location.search])
   const status = params.get('status') ?? ''
   const year = params.get('year') ?? ''
-  const sort = params.get('sort') ?? 'createdAt'
   useEffect(() => { setSelectedItemId(id ?? null) }, [id, setSelectedItemId])
 
   const matchingStatus = validStatuses.includes(status)
-  const filtered = rows.filter(row => (!matchingStatus || row.status === status) && (!year || String(row.details?.year ?? '') === year))
-  const ordered = [...filtered].sort((a, b) => sort === 'title' ? a.title.localeCompare(b.title)
-    : sort === 'rating' ? (b.rating ?? 0) - (a.rating ?? 0)
-      : sort === 'year' ? ((b.details?.year ?? 0) - (a.details?.year ?? 0))
-        : 0)
-  const items: GalleryCardItem[] = ordered.map(movie => ({ id: movie._id, category: 'movies', title: movie.title, year: movie.details?.year ?? null, status: movie.status, rating: movie.rating ?? null, coverImage: movie.galleryCoverUrl ?? null }))
+  const items: GalleryCardItem[] = rows.map(movie => ({ id: movie._id, category: 'movies', title: movie.title, year: movie.details?.year ?? null, status: movie.status, rating: movie.rating ?? null, coverImage: movie.galleryCoverUrl ?? null }))
   const shell: ConvexBooksShellData = {
     itemCount: page.status === 'Exhausted' ? rows.length : null,
     // Other categories are deliberately absent; movie totals stay unknown until pagination is exhausted.
@@ -54,7 +52,8 @@ export function MoviesRoute() {
     navigate({ pathname: '/movies', search: next.toString() ? `?${next}` : '' }, { replace: true })
   }
   const hasFilter = matchingStatus || Boolean(year)
-  const loading = page.status === 'LoadingFirstPage'
+  const hasItems = useQuery(api.runtime.categoryHasItems, hasFilter ? {category:'movies'} : 'skip')
+  const loading = (hasFilter && hasItems === undefined) || page.status === 'LoadingFirstPage'
   return <>
     <Layout convexBooks={shell}
       overrideContent={<div className="flex h-full min-h-0 flex-1 flex-col min-w-0">
@@ -65,7 +64,7 @@ export function MoviesRoute() {
           <div className="ml-auto flex gap-2"><button type="button" className="cmd-detail-disclosure" onClick={() => setEntryMode('find')}>Find in movies</button><button type="button" className="cmd-detail-disclosure" onClick={() => setEntryMode('provider')}>Add from Cinemeta</button><button type="button" className="cmd-detail-disclosure" onClick={() => setEntryMode('manual')}>Add manually</button></div>
         </div>
         <GalleryResultsView items={items} isLoading={loading} isFetching={page.status === 'LoadingMore'} error={null} viewMode={viewMode}
-          selectedItemId={selectedItemId} activeCategory="movies" showFilteredEmpty={hasFilter && (loading || rows.length > 0)} imgErrors={imgErrors}
+          selectedItemId={selectedItemId} activeCategory="movies" showFilteredEmpty={hasFilter && hasItems === true} imgErrors={imgErrors}
           onOpen={item => { capture(item.id); setSelectedItemId(item.id); navigate(`/movies/${item.id}${location.search}`) }}
           onImgError={itemId => setImgErrors(current => new Set(current).add(itemId))} onRetry={() => {}}
           onAdd={() => setEntryMode('manual')} onClearFilter={clearFilters} />

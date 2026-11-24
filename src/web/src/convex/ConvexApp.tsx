@@ -1,3 +1,10 @@
+import { SafeSelection } from './SafeSelection'
+import { useQuery } from 'convex/react'
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { useGalleryParams } from './galleryParams'
+import { usePaginatedQuery } from 'convex/react'
+import { api } from '../../../../convex/_generated/api'
 import { useLibraryNavigate } from './useLibraryNavigate'
 import { useEffect, useMemo, useState } from 'react'
 import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom'
@@ -20,7 +27,12 @@ import { SeriesRoute } from './SeriesRoutes'
 import { ConvexReactClient } from 'convex/react'
 import { useLibrarySession } from '@/lib/LibrarySession'
 
-function BooksGallery({ books, loading, onAdd, onLoadMore }: { books: ReturnType<typeof useBooksPort>['books']; loading: boolean; onAdd: () => void; onLoadMore?: () => void }) {
+type BooksPage = ReturnType<typeof usePaginatedQuery<typeof api.books.list>>
+
+function BooksGallery({ onAdd, page }: { onAdd: () => void; page: BooksPage }) {
+  const books = page.results
+  const loading = page.status === 'LoadingFirstPage'
+  const onLoadMore = page.status === 'CanLoadMore' ? () => page.loadMore(50) : undefined
   const location = useLocation()
   const navigate = useLibraryNavigate()
   const [searchParams] = useSearchParamsCompat()
@@ -28,20 +40,14 @@ function BooksGallery({ books, loading, onAdd, onLoadMore }: { books: ReturnType
   const { capture } = useGalleryContinuity()
   const [imgErrors, setImgErrors] = useState<Set<string>>(new Set())
   const statusFilter = searchParams.get('status') ?? ''
-  const sortBy = searchParams.get('sort') ?? 'createdAt'
   const allBooks = books ?? []
-  const filtered = statusFilter && ['watchlist', 'in_progress', 'completed', 'dropped', 'paused'].includes(statusFilter)
-    ? allBooks.filter(book => book.status === statusFilter) : allBooks
-  const categoryFiltered = allBooks
-  const sorted = useMemo(() => [...filtered].sort((a, b) => sortBy === 'title'
-    ? a.title.localeCompare(b.title)
-    : sortBy === 'rating' ? (b.rating ?? 0) - (a.rating ?? 0) : b._creationTime - a._creationTime), [filtered, sortBy])
-  const visible = useMemo(() => sorted.map(mapBookToGallery), [sorted])
+  const visible = useMemo(() => allBooks.map(mapBookToGallery), [allBooks])
   useEffect(() => { setItemCount(books?.length ?? null) }, [books?.length, setItemCount])
   const hasStatusFilter = ['watchlist', 'in_progress', 'completed', 'dropped', 'paused'].includes(statusFilter)
-  const showFilteredEmpty = hasStatusFilter && (loading || categoryFiltered.length > 0)
+  const hasItems = useQuery(api.runtime.categoryHasItems, hasStatusFilter ? {category:'books'} : 'skip')
+  const showFilteredEmpty = hasStatusFilter && hasItems === true
   return <div className="flex h-full min-h-0 flex-1 flex-col min-w-0">
-    <GalleryResultsView items={visible} isLoading={loading} isFetching={false} error={null} viewMode={viewMode}
+    <GalleryResultsView items={visible} isLoading={loading || (hasStatusFilter && hasItems === undefined)} isFetching={false} error={null} viewMode={viewMode}
       selectedItemId={selectedItemId} activeCategory="books" showFilteredEmpty={showFilteredEmpty} imgErrors={imgErrors}
       onOpen={item => { capture(item.id); setSelectedItemId(item.id); navigate(`/books/${item.id}${location.search}`) }}
       onImgError={id => setImgErrors(current => new Set(current).add(id))} onRetry={() => {}}
@@ -55,25 +61,31 @@ function useSearchParamsCompat() {
   return [useMemo(() => new URLSearchParams(location.search), [location.search])] as const
 }
 
-function BooksRoute() {
+export function BooksRoute() {
+  const gallery = useGalleryParams()
+  const page = usePaginatedQuery(api.books.list, gallery, { initialNumItems: 50 })
   const { id } = useParams<{ id: string }>()
   const location = useLocation()
   const navigate = useLibraryNavigate()
   const port = useBooksPort()
   const { setSelectedItemId } = useHub()
-  const [entry, setEntry] = useState<'manual' | 'provider' | null>(null)
+  const [entry, setEntry] = useState<'manual' | 'provider' | 'find' | null>(null)
+  const [findText, setFindText] = useState('')
+  const matches = useQuery(api.books.find, entry === 'find' && findText.trim() ? { text: findText.trim() } : 'skip')
   useEffect(() => { setSelectedItemId(id ?? null) }, [id, setSelectedItemId])
   const shell: ConvexBooksShellData = {
     itemCount: port.books?.length ?? 0,
     categoryCounts: { books: port.books?.length ?? 0, anime: 0, movies: 0, series: 0, games: 0 },
-    onAdd: () => setEntry('manual'),
-    onSearch: () => setEntry('provider'),
+    onAdd: () => setEntry('provider'), addLabel: 'Search Open Library',
+    onSearch: () => setEntry('find'), findLabel: 'Find in books',
+    onManualAdd: () => setEntry('manual'), manualLabel: 'Add manually',
   }
   return <>
     <Layout convexBooks={shell}
-      overrideContent={<BooksGallery books={port.books} loading={port.loading} onAdd={() => setEntry('manual')} onLoadMore={port.loadMore} />}
-      detailContent={id ? <BooksDetailRoute key={id} id={id} /> : undefined} />
-    <BookEntryDialog open={entry !== null} mode={entry ?? 'manual'} onClose={() => setEntry(null)} onManualEntry={() => setEntry('manual')} onCreated={createdId => { setEntry(null); setSelectedItemId(createdId); navigate(bookDetailPath(createdId, location.search)) }} />
+      overrideContent={<BooksGallery page={page} onAdd={() => setEntry('manual')} />}
+      detailContent={id ? <SafeSelection key={id} id={id} category="books"><BooksDetailRoute id={id} /></SafeSelection> : undefined} />
+    <Dialog open={entry === 'find'} onOpenChange={open => { if (!open) { setEntry(null); setFindText('') } }}><DialogContent variant="drawer" aria-describedby={undefined} className="saga-metadata-drawer overflow-hidden bg-sidebar p-0 text-foreground"><header className="saga-drawer-head"><DialogTitle>Find in your books</DialogTitle></header><div className="saga-drawer-body"><label htmlFor="books-find">Find a title or author in your library</label><Input id="books-find" maxLength={120} value={findText} onChange={event => setFindText(event.target.value)} autoFocus />{matches?.map(row => <button key={row.id} type="button" className="w-full rounded-md border border-border p-3 text-left" onClick={() => { setEntry(null); setFindText(''); setSelectedItemId(row.id); navigate(bookDetailPath(row.id, location.search)) }}><strong>{row.title}</strong>{row.author && <span className="ml-2 text-xs text-muted-foreground">{row.author}</span>}</button>)}{matches?.length === 0 && findText.trim() && <p role="status">No matching books. You can add one manually.</p>}</div></DialogContent></Dialog>
+    <BookEntryDialog open={entry === 'manual' || entry === 'provider'} mode={entry === 'provider' ? 'provider' : 'manual'} onClose={() => setEntry(null)} onManualEntry={() => setEntry('manual')} onCreated={createdId => { setEntry(null); setSelectedItemId(createdId); navigate(bookDetailPath(createdId, location.search)) }} />
   </>
 }
 
@@ -126,5 +138,5 @@ export function ConvexApp() {
   if (endpoint !== expected) return <div className="p-6 text-sm text-muted-foreground" role="alert">Saga needs both guarded local libraries. Start the local Saga launcher.</div>
   let client = clients.get(library)
   if (!client) { client = new ConvexReactClient(endpoint); clients.set(library, client) }
-  return <ConvexClientGate client={client}><HubProvider><CommandPaletteProvider><ConvexRoutes /></CommandPaletteProvider></HubProvider></ConvexClientGate>
+  return <ConvexClientGate key={library} client={client}><HubProvider><CommandPaletteProvider><ConvexRoutes /></CommandPaletteProvider></HubProvider></ConvexClientGate>
 }

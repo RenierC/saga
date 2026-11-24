@@ -1,3 +1,6 @@
+import { titleSortKeyV1, withoutGallerySortFields } from "./titleSort";
+import { frontier } from "./episodicRanges";
+import { galleryPage, gallerySort, galleryStatus } from "./galleryQuery";
 import { v } from "convex/values";
 import { paginationOptsValidator } from "convex/server";
 import { internalMutation, mutation, query } from "./_generated/server";
@@ -13,17 +16,19 @@ export { tracking, command } from "./animeTracking";
 async function coverUrls(ctx: QueryCtx, item: Extract<Doc<"items">, { category: "anime" }>) {
   const detail = item.coverMode === "removed" ? null : item.customCover ? await ctx.storage.getUrl(item.customCover.detailId) : item.coverMode === "provider" ? item.remoteCoverUrl ?? item.providerPosterUrl ?? null : null;
   const gallery = item.coverMode !== "removed" && item.customCover ? await ctx.storage.getUrl(item.customCover.galleryId) : detail;
-  const { customCover: _custom, customCoverJob: _job, ...rest } = item;
+  const { customCover: _custom, customCoverJob: _job, ...rest } = withoutGallerySortFields(item);
   return { ...rest, details: item.details ?? {}, detailsRevision: item.detailsRevision ?? 0, coverRevision: item.coverRevision ?? 0, coverUrl: detail, galleryCoverUrl: gallery };
 }
-export const list = query({ args: { paginationOpts: paginationOptsValidator }, handler: async (ctx, { paginationOpts }) => {
+export const list = query({ args: { paginationOpts: paginationOptsValidator, status: galleryStatus, sort: gallerySort }, handler: async (ctx, { paginationOpts, status, sort }) => {
   await requireLocalLibrary(ctx);
   if (!Number.isSafeInteger(paginationOpts.numItems) || paginationOpts.numItems < 1 || paginationOpts.numItems > 100) throw new Error("Gallery page size must be 1–100");
-  const page = await ctx.db.query("items").withIndex("by_category", q => q.eq("category", "anime")).order("desc").paginate(paginationOpts);
+  const page = await galleryPage(ctx, "anime", paginationOpts, status, sort);
   return { ...page, page: await Promise.all(page.page.map(async row => {
     if (row.category !== "anime") throw new Error("Category index returned a different item");
     const cover = await coverUrls(ctx, row);
-    return { _id: row._id, _creationTime: row._creationTime, category: row.category, title: row.title, year: row.year, totalEpisodes: row.totalEpisodes, status: row.status, rating: row.rating, galleryCoverUrl: cover.galleryCoverUrl };
+    const tracking = await ctx.db.query("animeTracking").withIndex("by_item", q => q.eq("itemId", row._id)).unique();
+    const episode = frontier(tracking?.marks ?? []);
+    return { ...(tracking ? { galleryProgress: { category: "anime" as const, currentEpisode: episode, totalEpisodes: row.totalEpisodes } } : {}), _id: row._id, _creationTime: row._creationTime, category: row.category, title: row.title, year: row.year, totalEpisodes: row.totalEpisodes, status: row.status, rating: row.rating, galleryCoverUrl: cover.galleryCoverUrl };
   })) };
 } });
 
@@ -38,7 +43,7 @@ export const search = query({ args: { text: v.string() }, handler: async (ctx, {
   const term = text.trim();
   if (term.length > 120) throw new Error("Search text must be 120 characters or fewer");
   const rows = term ? await ctx.db.query("items").withSearchIndex("search_title", q => q.search("title", term).eq("category", "anime")).take(50) : [];
-  return rows.filter((row): row is Extract<Doc<"items">, { category: "anime" }> => row.category === "anime");
+  return rows.filter((row): row is Extract<Doc<"items">, { category: "anime" }> => row.category === "anime").map(withoutGallerySortFields);
 } });
 
 export const providerMatches = query({ args: { ids: v.array(v.string()) }, handler: async (ctx, { ids }) => {
@@ -85,7 +90,7 @@ export const updatePersonal = mutation({ args: { id: v.id("items"), intentId: v.
   if (change.field === "rating" && change.value !== null && (!Number.isInteger(change.value) || change.value < 0 || change.value > 10)) throw new Error("Rating must be from 0 to 10");
   if (change.field === "note" && change.value.length > 20_000) throw new Error("Personal note is too long");
   if (current !== change.value) {
-    await ctx.db.patch(id, { [change.field]: change.value });
+    await ctx.db.patch(id, { [change.field]: change.value, galleryUpdatedAtV1: Date.now(), ...(change.field === "rating" ? { ratingSortV1: change.value ?? 0 } : {}) });
     const meaning = change.field === "status" ? "status_changed" : change.field === "rating" ? change.value === null ? "rating_cleared" : "rating_changed" : change.field === "revisit" ? "revisit_changed" : !current && change.value ? "note_added" : current && !change.value ? "note_removed" : "note_edited";
     const payload = change.field === "status" ? { from: String(current), to: change.value } : change.field === "rating" ? { rating: change.value } : change.field === "revisit" ? { prevRevisit: change.expected, revisit: change.value } : { contentLength: change.value.length };
     await ctx.db.insert("activity", { itemId: id, category: "anime", meaning, payload, occurredAt: null });
@@ -116,7 +121,7 @@ export const editDetails = mutation({ args: { id: v.id("items"), intentId: v.str
   const previousDetails = { ...(item.details ?? {}), providerCleared: item.details?.providerCleared ?? [] };
   const changed = title !== item.title || (args.year !== undefined && (args.year !== item.year || (item.yearCleared ?? false) !== (args.year === null))) || (args.totalEpisodes !== undefined && args.totalEpisodes !== item.totalEpisodes) || JSON.stringify(details) !== JSON.stringify(previousDetails);
   if (changed) {
-    await ctx.db.patch(args.id, { title, searchText: title, ...(args.year !== undefined ? { year: args.year, yearCleared: args.year === null } : {}), ...(args.totalEpisodes !== undefined ? { totalEpisodes: args.totalEpisodes } : {}), details, detailsRevision: (item.detailsRevision ?? 0) + 1 });
+    await ctx.db.patch(args.id, { title, titleSortV1: titleSortKeyV1(title), galleryUpdatedAtV1: Date.now(), searchText: title, ...(args.year !== undefined ? { year: args.year, yearCleared: args.year === null } : {}), ...(args.totalEpisodes !== undefined ? { totalEpisodes: args.totalEpisodes } : {}), details, detailsRevision: (item.detailsRevision ?? 0) + 1 });
     await ctx.db.insert("activity", { itemId: args.id, category: "anime", meaning: "details_edited", payload: { detailsEdited: true }, occurredAt: null });
   }
   await ctx.db.insert("itemIntents", { intentId: args.intentId, fingerprint, category: "anime", itemId: args.id, deleted: false });
@@ -158,7 +163,7 @@ export const create = mutation({
       }
     }
     const sourceKey = source.id ? `${source.provider}:${source.id}` : undefined;
-    const id = await ctx.db.insert("items", { category: "anime", title, searchText: title, year: args.year, totalEpisodes: args.totalEpisodes, status: "watchlist", rating: null, consumptionCount: null, revisit: null, note: "", source, sourceKey, ...(provider ? { details: { description: provider.details.description, animeType: provider.details.animeType, airingStatus: provider.details.airingStatus, descriptionChecked: true }, providerPosterUrl: provider.posterUrl, coverMode: "provider" as const } : {}) });
+    const id = await ctx.db.insert("items", { category: "anime", title, titleSortV1: titleSortKeyV1(title), galleryUpdatedAtV1: Date.now(), searchText: title, year: args.year, totalEpisodes: args.totalEpisodes, status: "watchlist", rating: null, ratingSortV1: 0, consumptionCount: null, revisit: null, note: "", source, sourceKey, ...(provider ? { details: { description: provider.details.description, animeType: provider.details.animeType, airingStatus: provider.details.airingStatus, descriptionChecked: true }, providerPosterUrl: provider.posterUrl, coverMode: "provider" as const } : {}) });
     await ctx.db.insert("activity", { itemId: id, category: "anime", meaning: "item_added", payload: {}, occurredAt: null });
     if (source.id) await ctx.db.insert("providerRecords", { category: "anime", provider: source.provider, providerId: source.id, itemId: id });
     await ctx.db.insert("itemIntents", { intentId: args.intentId, fingerprint, category: "anime", itemId: id, deleted: false });
