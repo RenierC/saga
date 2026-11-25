@@ -3,6 +3,7 @@ import { internalMutation, mutation } from "./_generated/server";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 import { requireLocalLibrary } from "./policy";
+import { safeUrl } from "./coverUrl";
 
 const idValidator = v.id("items");
 const remoteChoice = v.union(
@@ -121,7 +122,7 @@ export const beginRemoteCover = internalMutation({
     } else {
       url = args.choice.url;
     }
-    if (url.length > 2000) throw new Error("Artwork URL is too long");
+    safeUrl(url);
     const revision = (item.coverRevision ?? 0) + 1;
     await ctx.db.patch(args.id, { coverRevision: revision, customCoverJob: { revision, startedAt: Date.now(), intentId: args.intentId, fingerprint: args.fingerprint, kind: args.choice.kind, url } });
     return { revision, replay: false, url };

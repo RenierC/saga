@@ -129,13 +129,13 @@ export const editDetails = mutation({ args: { id: v.id("items"), intentId: v.str
 } });
 
 export const create = mutation({
-  args: { title: v.string(), year: v.union(v.number(), v.null()), totalEpisodes: v.union(v.number(), v.null()), intentId: v.string(), source: v.optional(v.object({ provider: v.string(), id: v.string(), summary: v.string() })), provider: v.optional(v.object({ id: v.string(), canonicalUrl: v.string(), posterUrl: v.optional(v.string()), details: v.object({ description: v.union(v.string(), v.null()), totalEpisodes: v.union(v.number(), v.null()), animeType: v.union(v.string(), v.null()), airingStatus: v.union(v.string(), v.null()) }) })) },
+  args: { title: v.string(), year: v.union(v.number(), v.null()), totalEpisodes: v.union(v.number(), v.null()), intentId: v.string(), status: v.optional(statusValidator), note: v.optional(v.string()), source: v.optional(v.object({ provider: v.string(), id: v.string(), summary: v.string() })), provider: v.optional(v.object({ id: v.string(), canonicalUrl: v.string(), posterUrl: v.optional(v.string()), details: v.object({ description: v.union(v.string(), v.null()), totalEpisodes: v.union(v.number(), v.null()), animeType: v.union(v.string(), v.null()), airingStatus: v.union(v.string(), v.null()) }) })) },
   returns: v.object({ id: v.id("items"), created: v.boolean() }),
   handler: async (ctx, args) => {
     await requireLocalLibrary(ctx);
     const title = args.title.trim();
     if (!title || title.length > 500 || (args.year !== null && (!Number.isInteger(args.year) || args.year < 1 || args.year > 9999)) ||
-      (args.totalEpisodes !== null && (!Number.isInteger(args.totalEpisodes) || args.totalEpisodes < 0 || args.totalEpisodes > MAX_EPISODES)) || !args.intentId.trim() || args.intentId.length > 200) throw new Error("Invalid anime details");
+      (args.totalEpisodes !== null && (!Number.isInteger(args.totalEpisodes) || args.totalEpisodes < 0 || args.totalEpisodes > MAX_EPISODES)) || (args.note?.length ?? 0) > 20_000 || !args.intentId.trim() || args.intentId.length > 200) throw new Error("Invalid anime details");
     const provider = args.provider;
     if (provider) {
       let posterValid = true;
@@ -145,7 +145,7 @@ export const create = mutation({
     const source = provider ? { provider: "kitsu", id: provider.id, summary: provider.details.description ?? "", canonicalUrl: provider.canonicalUrl, ...(provider.posterUrl ? { coverId: provider.posterUrl } : {}) } : args.source ?? { provider: "manual", id: "", summary: "" };
     if (!source.provider.trim() || source.provider.length > 80 || source.id.length > 500 || source.summary.length > 10_000 ||
       (source.provider === "manual" && source.id) || (source.provider !== "manual" && !source.id)) throw new Error("Invalid anime source identity");
-    const fingerprint = JSON.stringify({ category: "anime", title, year: args.year, totalEpisodes: args.totalEpisodes, source, ...(provider ? { provider } : {}) });
+    const fingerprint = JSON.stringify({ category: "anime", title, year: args.year, totalEpisodes: args.totalEpisodes, source, ...(provider ? { provider } : {}), ...(args.status && args.status !== 'watchlist' ? { status: args.status } : {}), ...(args.note ? { note: args.note } : {}) });
     const receipt = await ctx.db.query("itemIntents").withIndex("by_intent", q => q.eq("intentId", args.intentId)).unique();
     if (receipt) {
       if (receipt.category !== "anime" || receipt.fingerprint !== fingerprint) throw new Error("Intent ID was already used for a different submission");
@@ -163,7 +163,7 @@ export const create = mutation({
       }
     }
     const sourceKey = source.id ? `${source.provider}:${source.id}` : undefined;
-    const id = await ctx.db.insert("items", { category: "anime", title, titleSortV1: titleSortKeyV1(title), galleryUpdatedAtV1: Date.now(), searchText: title, year: args.year, totalEpisodes: args.totalEpisodes, status: "watchlist", rating: null, ratingSortV1: 0, consumptionCount: null, revisit: null, note: "", source, sourceKey, ...(provider ? { details: { description: provider.details.description, animeType: provider.details.animeType, airingStatus: provider.details.airingStatus, descriptionChecked: true }, providerPosterUrl: provider.posterUrl, coverMode: "provider" as const } : {}) });
+    const id = await ctx.db.insert("items", { category: "anime", title, titleSortV1: titleSortKeyV1(title), galleryUpdatedAtV1: Date.now(), searchText: title, year: args.year, totalEpisodes: args.totalEpisodes, status: args.status ?? "watchlist", rating: null, ratingSortV1: 0, consumptionCount: null, revisit: null, note: args.note ?? "", source, sourceKey, ...(provider ? { details: { description: provider.details.description, animeType: provider.details.animeType, airingStatus: provider.details.airingStatus, descriptionChecked: true }, providerPosterUrl: provider.posterUrl, coverMode: "provider" as const } : {}) });
     await ctx.db.insert("activity", { itemId: id, category: "anime", meaning: "item_added", payload: {}, occurredAt: null });
     if (source.id) await ctx.db.insert("providerRecords", { category: "anime", provider: source.provider, providerId: source.id, itemId: id });
     await ctx.db.insert("itemIntents", { intentId: args.intentId, fingerprint, category: "anime", itemId: id, deleted: false });

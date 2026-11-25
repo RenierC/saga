@@ -258,3 +258,57 @@ test('public detail and search projections omit internal gallery keys while reta
     expect(row.detail).toMatchObject({source:{provider:'manual'},detailsRevision:0,coverRevision:0})
   }
 })
+
+test('palette scopes indexed search before merging and projects only display fields', async () => {
+  const t = convexTest(schema, modules)
+  await t.mutation(internal.runtime.setLibraryMode, { mode: 'personal' })
+  await t.run(async ctx => {
+    const common = { status: 'watchlist' as const, rating: null, consumptionCount: null, revisit: null, note: 'private note', source: null }
+    for (let i = 0; i < 55; i++) await ctx.db.insert('items', { ...common, category: 'movies', title: `Shared movie ${i}` })
+    await ctx.db.insert('items', { ...common, category: 'books', title: 'Shared book', author: 'Author' })
+    await ctx.db.insert('items', { ...common, category: 'games', title: 'Shared game', year: 2020, coverMode: 'removed', providerPosterUrl: 'https://example.test/removed.jpg' })
+  })
+  const result = await t.query(api.runtime.paletteLibrary, { text: 'Shared', categories: ['books', 'games'] })
+  expect(result.map(row => row.category).sort()).toEqual(['books', 'games'])
+  expect(result.every(row => !('note' in row) && !('source' in row))).toBe(true)
+  expect(result.find(row => row.category === 'games')?.coverImage).toBeNull()
+  expect((await t.query(api.runtime.paletteLibrary, { text: '', categories: [] })).length).toBe(10)
+  await expect(t.query(api.runtime.paletteLibrary, { text: 'x'.repeat(121), categories: [] })).rejects.toThrow('Invalid palette search')
+})
+
+test('palette provider contracts preserve exact source and deduplicate repeated intents', async () => {
+  const t = convexTest(schema, modules)
+  await t.mutation(internal.runtime.setLibraryMode, { mode: 'personal' })
+  const book = { title:'Fiction Book', author:'Author', retryKey:'palette-book', source:{provider:'openlibrary',id:'/works/OL1W',summary:'Provider book text',canonicalUrl:'https://openlibrary.org/works/OL1W'} }
+  const anime = {title:'Fiction Anime',year:2020,totalEpisodes:12,intentId:'palette-anime',provider:{id:'12',canonicalUrl:'https://kitsu.io/anime/12',details:{description:'Provider anime text',totalEpisodes:12,animeType:null,airingStatus:null}}}
+  const movie = {title:'Fiction Movie',year:2020,intentId:'palette-movie',provider:{id:'tt1234567'}}
+  const series = {title:'Fiction Series',year:2020,intentId:'palette-series',provider:{id:'123',canonicalUrl:'https://www.tvmaze.com/shows/123/fiction',details:{totalSeasons:null,totalEpisodes:null,network:null,showStatus:null,officialSite:null,tvmazeRating:null,description:'Provider series text',genres:[]}}}
+  const game = {title:'Fiction Game',year:2020,intentId:'palette-game',provider:{id:'456',canonicalUrl:'https://store.steampowered.com/app/456/',platform:null,description:'Provider game text',genres:[]}}
+  const a = await t.mutation(api.books.create, book); const ar = await t.mutation(api.books.create, book)
+  const b = await t.mutation(api.anime.create, anime); const br = await t.mutation(api.anime.create, anime)
+  const c = await t.mutation(api.movies.create, movie); const cr = await t.mutation(api.movies.create, movie)
+  const d = await t.mutation(api.series.create, series); const dr = await t.mutation(api.series.create, series)
+  const e = await t.mutation(api.games.create, game); const er = await t.mutation(api.games.create, game)
+  for (const [first, retry] of [[a,ar],[b,br],[c,cr],[d,dr],[e,er]]) { expect(retry.id).toBe(first.id); expect(retry.created).toBe(false) }
+  await t.run(async ctx => {
+    const rows = await Promise.all([a,b,c,d,e].map(row => ctx.db.get(row.id)))
+    expect(rows.map(row => row?.source?.id)).toEqual(['/works/OL1W','12','tt1234567','123','456'])
+    expect(rows.map(row => row?.note)).toEqual(['','','','',''])
+    expect(rows.map(row => row?.source?.summary)).toEqual(['Provider book text','Provider anime text','','Provider series text','Provider game text'])
+  })
+})
+
+test('manual books and anime atomically retain personal fields and replay the same intent', async () => {
+  const t = convexTest(schema, modules)
+  await t.mutation(internal.runtime.setLibraryMode, { mode: 'personal' })
+  const bookArgs = { title: 'Manual book', author: '', publishedYear: 2021, status: 'completed' as const, note: 'Book note', retryKey: 'manual-book-personal', source: { provider: 'manual', id: '', summary: '' } }
+  const animeArgs = { title: 'Manual anime', year: 2022, totalEpisodes: null, status: 'paused' as const, note: 'Anime note', intentId: 'manual-anime-personal' }
+  const book = await t.mutation(api.books.create, bookArgs)
+  const anime = await t.mutation(api.anime.create, animeArgs)
+  expect((await t.mutation(api.books.create, bookArgs)).id).toBe(book.id)
+  expect((await t.mutation(api.anime.create, animeArgs)).id).toBe(anime.id)
+  expect(await t.query(api.books.get, { id: book.id })).toMatchObject({ publishedYear: 2021, status: 'completed', note: 'Book note' })
+  expect(await t.query(api.anime.get, { id: anime.id })).toMatchObject({ year: 2022, status: 'paused', note: 'Anime note' })
+  await expect(t.mutation(api.books.create, { ...bookArgs, note: 'Changed' })).rejects.toThrow('different submission')
+  await expect(t.mutation(api.anime.create, { ...animeArgs, note: 'Changed' })).rejects.toThrow('different submission')
+})

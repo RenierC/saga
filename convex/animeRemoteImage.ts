@@ -5,6 +5,7 @@ import { request } from "node:https";
 import { BlockList, isIP } from "node:net";
 import sharp from "sharp";
 import { COVER_LIMITS } from "./coverImage";
+import { safeUrl } from "./coverUrl";
 
 const MAX_DOWNLOAD = 8 * 1024 * 1024;
 const TIMEOUT_MS = 8_000;
@@ -35,15 +36,6 @@ type Dependencies = {
   download: (url: URL, address: Address) => Promise<Uint8Array>;
 };
 
-function safeUrl(input: string): URL {
-  if (input.length > 2000) throw new Error("Artwork URL is too long");
-  let url: URL;
-  try { url = new URL(input); } catch { throw new Error("Artwork URL is invalid"); }
-  if (url.protocol !== "https:" || url.username || url.password || (url.port && url.port !== "443") || url.hash) {
-    throw new Error("Artwork URL must be a public HTTPS image on port 443");
-  }
-  return url;
-}
 
 async function timeout<T>(promise: Promise<T>): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;

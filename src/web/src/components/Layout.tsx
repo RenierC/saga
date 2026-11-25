@@ -89,7 +89,7 @@ function AppShell({ overrideContent, detailContent, convexBooks }: { overrideCon
         {convexBooks ? <SidebarPresentation
           variant="desktop" collapsed={effectiveCollapsed}
           pathname={location.pathname} counts={convexBooks.categoryCounts} showLaunchers={convexBooks.enableEntry !== false}
-          searchLabel={convexBooks.findLabel ?? (activeCat === 'movies' ? 'Find in your movies' : 'Search Open Library')} onSearch={() => convexBooks.onSearch()} onAdd={() => convexBooks.onAdd()}
+          searchLabel="Search your library" onSearch={element => openCmdK({ mode: 'default', returnFocusTo: element })} onAdd={element => openCmdK({ mode: 'add', addCategory: getCategoryMeta(activeCat)?.key, returnFocusTo: element })}
           onToggle={() => { if (narrowDesktop) setNarrowOverride(!effectiveCollapsed); else setSidebarCollapsed(!effectiveCollapsed) }}
         /> : <SidebarContent
           variant="desktop"
@@ -143,6 +143,8 @@ function AppShell({ overrideContent, detailContent, convexBooks }: { overrideCon
         {convexBooks && convexBooks.enableEntry !== false && isGalleryRoute && !mobileNavOpen && !filtersOpen && (
           <div className="md:hidden fixed bottom-6 right-6 z-40 flex flex-col items-end gap-3">
             {mobileFabOpen && <><div className="fixed inset-0 bg-background/60" onClick={() => setMobileFabOpen(false)} /><div className="relative flex flex-col gap-2">
+              <button className="cmd-fab-menu-item" onClick={() => { setMobileFabOpen(false); openCmdK({ mode: 'default', returnFocusTo: fabRef.current ?? undefined }) }}><Search size={14} /> Search library</button>
+              <button className="cmd-fab-menu-item" onClick={() => { setMobileFabOpen(false); openCmdK({ mode: 'add', addCategory: getCategoryMeta(activeCat)?.key, returnFocusTo: fabRef.current ?? undefined }) }}><Plus size={14} /> Quick add</button>
               <button className="cmd-fab-menu-item" onClick={() => { setMobileFabOpen(false); convexBooks.onSearch() }}><Search size={14} /> {convexBooks.findLabel ?? (activeCat === 'movies' ? 'Find in your movies' : 'Search Open Library')}</button>
               <button className="cmd-fab-menu-item" onClick={() => { setMobileFabOpen(false); convexBooks.onAdd() }}><Plus size={14} /> {convexBooks.addLabel ?? (activeCat === 'movies' ? 'Add from Cinemeta' : 'Add title')}</button>
               {convexBooks.onManualAdd && <button className="cmd-fab-menu-item" onClick={() => { setMobileFabOpen(false); convexBooks.onManualAdd?.() }}><Plus size={14} /> {convexBooks.manualLabel ?? 'Add manually'}</button>}

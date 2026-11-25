@@ -137,3 +137,65 @@ test("reconciliation deletes only old orphan JPEGs and retains referenced and fr
   expect(await t.run(async ctx => Boolean(await ctx.db.system.get(fresh)))).toBe(true);
   expect(await t.run(async ctx => await ctx.db.get(seeded.id))).toMatchObject({ coverStorageId: seeded.referenced });
 });
+
+test("book cover intent reconciles completion, rejects conflicts and protects newer artwork", async () => {
+  const t = convexTest(schema, modules);
+  const id = await newBook(t);
+  const args = { id, intentId: "palette-cover-intent", fingerprint: "immutable payload", expectedRevision: 0 };
+  const first = await t.mutation(internal.books.beginIntentCover, args);
+  await expect(t.mutation(internal.books.beginIntentCover, args)).rejects.toThrow("still processing");
+  await expect(t.mutation(internal.books.beginIntentCover, { ...args, fingerprint: "different" })).rejects.toThrow("different submission");
+  await t.mutation(internal.books.failCustomCover, { id, revision: first.revision });
+  const retry = await t.mutation(internal.books.beginIntentCover, args);
+  expect(retry.revision).toBe(first.revision + 1);
+  const assets = await t.run(async ctx => ({ detailId: await ctx.storage.store(new Blob(["detail"], { type: "image/jpeg" })), galleryId: await ctx.storage.store(new Blob(["gallery"], { type: "image/jpeg" })) }));
+  expect(await t.mutation(internal.books.finishCustomCover, { id, revision: retry.revision, intentId: args.intentId, ...assets })).toBe(true);
+  expect(await t.mutation(internal.books.beginIntentCover, args)).toEqual({ revision: retry.revision, replay: true });
+  expect((await t.run(ctx => ctx.db.get(id)))?.customCover).toEqual(assets);
+  await t.mutation(api.books.removeCover, { id });
+  expect(await t.mutation(internal.books.beginIntentCover, args)).toEqual({ revision: retry.revision, replay: true });
+  expect((await t.run(ctx => ctx.db.get(id)))?.coverMode).toBe("removed");
+
+  const secondId = await newBook(t);
+  const stale = { ...args, id: secondId, intentId: "stale-cover-intent" };
+  const held = await t.mutation(internal.books.beginIntentCover, stale);
+  await t.mutation(api.books.removeCover, { id: secondId });
+  expect(await t.mutation(internal.books.finishCustomCover, { id: secondId, revision: held.revision, intentId: stale.intentId, ...assets })).toBe(false);
+  await expect(t.mutation(internal.books.beginIntentCover, stale)).rejects.toThrow("Artwork changed");
+});
+
+test("expired book intent can retry only while its revision remains current", async () => {
+  vi.useFakeTimers({ now: fakeEpoch });
+  const t = convexTest(schema, modules);
+  const id = await newBook(t);
+  const args = { id, intentId: "expired-intent", fingerprint: "same bytes", expectedRevision: 0 };
+  const first = await t.mutation(internal.books.beginIntentCover, args);
+  vi.advanceTimersByTime(5 * 60_000 + 1);
+  await t.finishInProgressScheduledFunctions();
+  const retry = await t.mutation(internal.books.beginIntentCover, args);
+  expect(retry.revision).toBe(first.revision + 2);
+  await t.mutation(internal.books.failCustomCover, { id, revision: retry.revision });
+  await t.mutation(api.books.removeCover, { id });
+  await expect(t.mutation(internal.books.beginIntentCover, args)).rejects.toThrow("Artwork changed");
+});
+
+test("public book and anime cover handlers reject definitive invalid input before changing artwork", async () => {
+  const t = convexTest(schema, modules);
+  const book = await newBook(t);
+  const anime = (await t.mutation(api.anime.create, { title: "Input bounds", year: null, totalEpisodes: null, intentId: "bounds-anime" })).id;
+  const before = async (id: typeof book) => t.run(async ctx => ({ item: await ctx.db.get(id), bookIntents: await ctx.db.query("bookCoverIntents").collect(), intents: await ctx.db.query("itemIntents").collect() }));
+  const bookBefore = await before(book);
+  for (const jpeg of [new Uint8Array(0).buffer, new Uint8Array(700 * 1024 + 1).buffer]) {
+    await expect(t.action(api.bookCovers.saveCustomIntent, { id: book, intentId: "invalid-book", expectedRevision: 0, jpeg })).rejects.toThrow();
+    expect(await before(book)).toEqual(bookBefore);
+  }
+  for (const url of ['x'.repeat(2001), 'bad url', 'http://example.test/a', 'https://user:pass@example.test/a', 'https://example.test:444/a', 'https://example.test/a#fragment']) {
+    await expect(t.action(api.bookCovers.saveRemoteIntent, { id: book, intentId: "invalid-remote", expectedRevision: 0, url })).rejects.toThrow();
+    expect(await before(book)).toEqual(bookBefore);
+  }
+  const animeBefore = await before(anime);
+  await expect(t.action(api.animeCovers.saveCustom, { id: anime, intentId: "invalid-anime", expectedRevision: 0, jpeg: new Uint8Array(700 * 1024 + 1).buffer })).rejects.toThrow();
+  expect(await before(anime)).toEqual(animeBefore);
+  await expect(t.action(api.animeCovers.replaceRemote, { id: anime, intentId: "invalid-anime-url", expectedRevision: 0, choice: { kind: 'remote', url: 'http://example.test/a' } })).rejects.toThrow();
+  expect(await before(anime)).toEqual(animeBefore);
+});

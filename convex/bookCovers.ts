@@ -4,8 +4,10 @@ import { v } from 'convex/values'
 import { action } from './_generated/server'
 import type { ActionCtx } from './_generated/server'
 import { internal } from './_generated/api'
-import { normalizeJpegCover } from './coverImage'
+import { normalizeJpegCover, validateCoverInputLength } from './coverImage'
+import { safeUrl } from './coverUrl'
 import { fetchOpenLibraryCover } from './providerCover'
+import { fetchRemoteImage, normalizeRemoteImage } from './animeRemoteImage'
 import type { Id } from './_generated/dataModel'
 import { requireLocalAction } from './policy'
 
@@ -55,6 +57,7 @@ export const saveCustom = action({
   args: { id: v.id('items'), bytes: v.bytes() }, returns: v.null(),
   handler: async (ctx, { id, bytes }) => {
     await requireLocalAction(ctx)
+    validateCoverInputLength(bytes.byteLength)
     const revision = await ctx.runMutation(internal.books.beginCustomCover, { id })
     if (revision === null) throw new Error('Book no longer exists or another artwork upload is already in progress.')
     let stored: { detailId: Id<'_storage'>; galleryId: Id<'_storage'> } | undefined
@@ -69,6 +72,49 @@ export const saveCustom = action({
       await ctx.runMutation(internal.books.failCustomCover, { id, revision }).catch(() => undefined)
       throw error
     }
+  },
+})
+
+async function saveIntentCover(ctx: ActionCtx, args: { id: Id<'items'>; intentId: string; expectedRevision: number; fingerprint: string }, make: () => Promise<{ detail: Uint8Array; gallery: Uint8Array }>): Promise<null> {
+  const job = await ctx.runMutation(internal.books.beginIntentCover, args)
+  if (job.replay) return null
+  let stored: { detailId: Id<'_storage'>; galleryId: Id<'_storage'> } | undefined
+  try {
+    const renditions = await make()
+    stored = await storeRenditions(ctx, { detail: { bytes: renditions.detail, width: 0, height: 0 }, gallery: { bytes: renditions.gallery, width: 0, height: 0 } })
+    const attached = await ctx.runMutation(internal.books.finishCustomCover, { id: args.id, revision: job.revision, intentId: args.intentId, ...stored })
+    if (!attached) throw new Error('Artwork changed while this cover was processing.')
+    return null
+  } catch (error) {
+    if (stored) await ctx.runMutation(internal.books.cleanupCoverAssets, { ids: [stored.detailId, stored.galleryId] }).catch(() => undefined)
+    await ctx.runMutation(internal.books.failCustomCover, { id: args.id, revision: job.revision }).catch(() => undefined)
+    throw error
+  }
+}
+
+export const saveCustomIntent = action({
+  args: { id: v.id('items'), intentId: v.string(), expectedRevision: v.number(), jpeg: v.bytes() }, returns: v.null(),
+  handler: async (ctx, args): Promise<null> => {
+    await requireLocalAction(ctx)
+    validateCoverInputLength(args.jpeg.byteLength)
+    const bytes = new Uint8Array(args.jpeg)
+    const hash = await crypto.subtle.digest('SHA-256', bytes)
+    const digest = Array.from(new Uint8Array(hash)).map(byte => byte.toString(16).padStart(2, '0')).join('')
+    const fingerprint = JSON.stringify({ kind: 'custom', id: args.id, expectedRevision: args.expectedRevision, digest })
+    return await saveIntentCover(ctx, { id: args.id, intentId: args.intentId, expectedRevision: args.expectedRevision, fingerprint }, async () => {
+      const result = normalizeJpegCover(bytes)
+      return { detail: result.detail.bytes, gallery: result.gallery.bytes }
+    })
+  },
+})
+
+export const saveRemoteIntent = action({
+  args: { id: v.id('items'), intentId: v.string(), expectedRevision: v.number(), url: v.string() }, returns: v.null(),
+  handler: async (ctx, args): Promise<null> => {
+    await requireLocalAction(ctx)
+    safeUrl(args.url)
+    const fingerprint = JSON.stringify({ kind: 'remote', id: args.id, expectedRevision: args.expectedRevision, url: args.url })
+    return await saveIntentCover(ctx, { id: args.id, intentId: args.intentId, expectedRevision: args.expectedRevision, fingerprint }, async () => normalizeRemoteImage(await fetchRemoteImage(args.url)))
   },
 })
 

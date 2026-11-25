@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useAction, useMutation, useQuery } from 'convex/react'
 import { api } from '../../../../convex/_generated/api'
 import { Button } from '@/components/ui/button'
@@ -13,15 +13,17 @@ export function GamesEntryDialog({ open, mode, onClose, onManualEntry, onCreated
   const matches = useQuery(api.games.providerMatches, { ids: results.map(row => row.id) })
   const localMatches = useQuery(api.games.search, mode === 'find' && find.trim() ? { text: find.trim() } : 'skip')
   const search = useAction(api.gameProvider.search); const create = useMutation(api.games.create)
+  useLayoutEffect(() => () => { sequence.current++ }, [open, mode])
   useEffect(() => { setFind(''); setQuery(''); setResults([]); setState('idle'); setError(''); setTitle(''); setYear(''); setNote(''); setBusy(false); sequence.current++ }, [open, mode])
   const runSearch = async () => { const q = query.trim(); if (!q || busy) return; const token = ++sequence.current; setState('loading'); setError(''); try { const rows = await search({ text: q }); if (sequence.current === token) { setResults(rows); setState('success') } } catch { if (sequence.current === token) { setResults([]); setState('error'); setError('Steam search could not complete. You can retry or add the game manually.') } } }
   const add = async (row: Row) => {
     const match = matches?.find(result => result.id === row.id); if (match) { onCreated(String(match.itemId)); return }
     let intentId = intents.current.get(row.id); if (!intentId) { intentId = crypto.randomUUID(); intents.current.set(row.id, intentId) }
-    setBusy(true); setError(''); try { const created = await create({ intentId, title: row.title, year: row.year, status: 'watchlist', provider: { id: row.id, canonicalUrl: row.canonicalUrl, ...(row.posterUrl ? { posterUrl: row.posterUrl } : {}), platform: row.platform, description: row.description, genres: row.genres } }); onCreated(String(created.id)) } catch { setError('Could not add the selected Steam game. Retry the same selection or enter it manually.') } finally { setBusy(false) }
+    const owner = sequence.current
+    setBusy(true); setError(''); try { const created = await create({ intentId, title: row.title, year: row.year, status: 'watchlist', provider: { id: row.id, canonicalUrl: row.canonicalUrl, ...(row.posterUrl ? { posterUrl: row.posterUrl } : {}), platform: row.platform, description: row.description, genres: row.genres } }); if (owner === sequence.current) onCreated(String(created.id)) } catch { if (owner === sequence.current) setError('Could not add the selected Steam game. Retry the same selection or enter it manually.') } finally { if (owner === sequence.current) setBusy(false) }
   }
   const submitManual = async () => { const name = title.trim(); if (!name) { setError('Title is required.'); return } if (year && (!/^\d{4}$/.test(year) || Number(year)<1800 || Number(year)>2100)) { setError('Enter a year from 1800 to 2100.'); return }
-    const key = JSON.stringify([name,year,note.trim()]); if (manualIntent.current?.key !== key) manualIntent.current = { key, id: crypto.randomUUID() }; setBusy(true); setError(''); try { const created = await create({ intentId: manualIntent.current.id, title: name, ...(year ? { year: Number(year) } : {}), status: 'watchlist', ...(note.trim() ? { note: note.trim() } : {}) }); onCreated(String(created.id)) } catch { setError('Could not add the game. Check the details and retry.') } finally { setBusy(false) }
+    const key = JSON.stringify([name,year,note.trim()]); if (manualIntent.current?.key !== key) manualIntent.current = { key, id: crypto.randomUUID() }; const owner = sequence.current; setBusy(true); setError(''); try { const created = await create({ intentId: manualIntent.current.id, title: name, ...(year ? { year: Number(year) } : {}), status: 'watchlist', ...(note.trim() ? { note: note.trim() } : {}) }); if (owner === sequence.current) onCreated(String(created.id)) } catch { if (owner === sequence.current) setError('Could not add the game. Check the details and retry.') } finally { if (owner === sequence.current) setBusy(false) }
   }
   const close = () => { if (!busy) { sequence.current++; onClose() } }
   return <Dialog open={open} onOpenChange={next => !next && close()}><DialogContent variant="drawer" aria-describedby={undefined} className="saga-metadata-drawer overflow-hidden bg-sidebar p-0 text-foreground">

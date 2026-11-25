@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
 import { CommandPaletteProvider, useCommandPalette } from './useCommandPalette'
-import { CommandPalette } from './CommandPalette'
+import { CommandPalette, CommandPaletteView } from './CommandPalette'
 
 const mocks = vi.hoisted(() => ({
   mutateAsync: vi.fn(), resolveExternal: vi.fn(), navigate: vi.fn(), selected: vi.fn(), layout: vi.fn(), search: vi.fn(), allItems: [] as any[],
@@ -53,6 +53,21 @@ beforeEach(() => {
 })
 
 describe('CommandPalette Search and Add flows', () => {
+  it('opens and selects a library result through injected runtime hooks', async () => {
+    const runtime = {
+      useNavigate: () => mocks.navigate,
+      useAllItems: () => ({ data: [] }),
+      useSearch: (query: string) => ({ data: query ? [{ id: 'runtime-id', category: 'books' as const, title: 'Runtime result' }] : [] }),
+      useCreateItem: () => ({ mutateAsync: mocks.mutateAsync }),
+      useSagaApi: () => ({ resolveExternal: mocks.resolveExternal }),
+    }
+    render(<MemoryRouter><CommandPaletteProvider><Controls /><CommandPaletteView hooks={runtime} Form={() => null} /></CommandPaletteProvider></MemoryRouter>)
+    fireEvent.click(screen.getByText('Open search'))
+    fireEvent.change(titleInput(), { target: { value: 'Runtime' } })
+    fireEvent.keyDown(titleInput(), { key: 'Enter' })
+    await waitFor(() => expect(mocks.navigate).toHaveBeenCalledWith('/books/runtime-id'))
+    expect(mocks.selected).toHaveBeenCalledWith('runtime-id')
+  })
   it('uses a desktop category context without changing the remembered default', () => {
     localStorage.setItem('saga.palette.addCategory', 'games')
     renderPalette()

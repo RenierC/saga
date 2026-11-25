@@ -11,12 +11,12 @@
  * already added an item.
  */
 
-import type { Item } from '@/lib/queryhooks'
 import type { ResolverHit } from './primitives'
+import type { RecentLibraryItem } from './data'
 
 export interface LibraryMatch {
   /** The library item that matched. */
-  item: Item
+  item: RecentLibraryItem
 }
 
 function normalize(s: string): string {
@@ -30,8 +30,8 @@ function normalize(s: string): string {
  * do, the first one is shown — the badge says "In your library" without
  * disambiguating which.
  */
-export function buildLibraryLookup(items: Item[]): Map<string, Item> {
-  const map = new Map<string, Item>()
+export function buildLibraryLookup(items: RecentLibraryItem[]): Map<string, RecentLibraryItem> {
+  const map = new Map<string, RecentLibraryItem>()
   for (const item of items) {
     const key = `${item.category}:${normalize(item.title)}`
     if (!map.has(key)) map.set(key, item)
@@ -45,8 +45,8 @@ export function buildLibraryLookup(items: Item[]): Map<string, Item> {
  */
 export function findLibraryMatch(
   hit: ResolverHit,
-  lookup: Map<string, Item>,
-): Item | null {
+  lookup: Map<string, RecentLibraryItem>,
+): RecentLibraryItem | null {
   const key = `${hit.category}:${normalize(hit.title)}`
   return lookup.get(key) ?? null
 }

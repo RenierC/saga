@@ -5,7 +5,8 @@ import { action } from "./_generated/server";
 import type { ActionCtx } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 import { internal } from "./_generated/api";
-import { normalizeJpegCover } from "./coverImage";
+import { normalizeJpegCover, validateCoverInputLength } from "./coverImage";
+import { safeUrl } from "./coverUrl";
 import { fetchRemoteImage, normalizeRemoteImage } from "./animeRemoteImage";
 import { requireLocalAction } from "./policy";
 
@@ -49,6 +50,7 @@ export const saveCustom = action({
   handler: async (ctx, args): Promise<null> => {
     await requireLocalAction(ctx);
     if (!args.intentId.trim() || args.intentId.length > 200) throw new Error("Invalid artwork intent");
+    validateCoverInputLength(args.jpeg.byteLength);
     const input = new Uint8Array(args.jpeg);
     const hash = await crypto.subtle.digest("SHA-256", input);
     const digest = Array.from(new Uint8Array(hash)).map(byte => byte.toString(16).padStart(2, "0")).join("");
@@ -70,6 +72,7 @@ export const replaceRemote = action({
   handler: async (ctx, args): Promise<null> => {
     await requireLocalAction(ctx);
     if (!args.intentId.trim() || args.intentId.length > 200) throw new Error("Invalid artwork intent");
+    if (args.choice.kind === "remote") safeUrl(args.choice.url);
     const fingerprint = JSON.stringify({ action: "replaceRemote", id: args.id, expectedRevision: args.expectedRevision, choice: args.choice });
     const job: CoverJob & { url: string | null } = await ctx.runMutation(internal.animeArtwork.beginRemoteCover, { ...args, fingerprint });
     return await finish(ctx, args.id, args.intentId, fingerprint, job, async () => {

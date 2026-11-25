@@ -48,8 +48,12 @@ function encode(rgba: Uint8Array, width: number, height: number, maximum: number
   return { bytes: new Uint8Array(encoded), width, height }
 }
 
+export function validateCoverInputLength(length: number, maxInputBytes = COVER_LIMITS.inputBytes) {
+  if (length === 0 || length > maxInputBytes) throw new Error(`Cover input must be non-empty and no larger than ${Math.floor(maxInputBytes / 1024)} KiB.`)
+}
+
 export function normalizeJpegCover(input: Uint8Array, maxInputBytes = COVER_LIMITS.inputBytes): ManagedCover {
-  if (input.byteLength === 0 || input.byteLength > maxInputBytes) throw new Error(`Cover input must be non-empty and no larger than ${Math.floor(maxInputBytes / 1024)} KiB.`)
+  validateCoverInputLength(input.byteLength, maxInputBytes)
   let decoded: { width: number; height: number; data: Uint8Array }
   try {
     decoded = jpeg.decode(input, { useTArray: true, maxResolutionInMP: 20, maxMemoryUsageInMB: 112 })

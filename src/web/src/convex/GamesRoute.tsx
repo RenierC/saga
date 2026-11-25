@@ -32,6 +32,6 @@ export function GamesRoute() {
         onOpen={item => { capture(item.id); setSelectedItemId(item.id); navigate(`/games/${item.id}${location.search}`) }} onImgError={itemId => setErrors(current => new Set(current).add(itemId))} onRetry={() => {}} onAdd={() => setMode('manual')} onClearFilter={clear} />
       {page.status === 'CanLoadMore' && <button type="button" className="cmd-detail-disclosure mx-auto my-3" onClick={() => page.loadMore(50)}>Load more games</button>}
     </div>} detailContent={id ? <GameDetailRoute key={id} id={id} /> : undefined} />
-    <GamesEntryDialog open={mode !== null} mode={mode ?? 'find'} onClose={() => setMode(null)} onManualEntry={() => setMode('manual')} onCreated={gameId => { setMode(null); setSelectedItemId(gameId); navigate(`/games/${gameId}${location.search}`) }} />
+    <GamesEntryDialog key={location.key} open={mode !== null} mode={mode ?? 'find'} onClose={() => setMode(null)} onManualEntry={() => setMode('manual')} onCreated={gameId => { setMode(null); setSelectedItemId(gameId); navigate(`/games/${gameId}${location.search}`) }} />
   </>
 }

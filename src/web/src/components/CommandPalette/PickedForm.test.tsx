@@ -4,12 +4,13 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { toast } from 'sonner'
-import { PickedForm } from './PickedForm'
+import { PickedForm, PickedFormView } from './PickedForm'
 import type { PickedItem } from './primitives'
+import { validatePaletteManual } from '@/convex/usePaletteManual'
 
 const mocks = vi.hoisted(() => ({ mutateAsync: vi.fn(), navigate: vi.fn() }))
 vi.mock('@/lib/queryhooks', () => ({ useCreateItem: () => ({ mutateAsync: mocks.mutateAsync }) }))
-vi.mock('@/components/LocalCoverInput', () => ({ LocalCoverInput: ({ onChange, onProcessing }: { onChange: (url: string | null, bytes: { mimeType: 'image/webp'; dataBase64: string } | undefined) => void; onProcessing?: (processing: boolean) => void }) => <><button type="button" onClick={() => onChange(null, { mimeType: 'image/webp', dataBase64: 'ZGF0YQ==' })}>Choose local bytes</button><button type="button" onClick={() => onChange('https://covers.test/new.webp', undefined)}>Use remote URL</button><button type="button" onClick={() => onProcessing?.(true)}>Start cover processing</button><button type="button" onClick={() => onProcessing?.(false)}>Finish cover processing</button></> }))
+vi.mock('@/components/LocalCoverInput', () => ({ LocalCoverInput: ({ onChange, onProcessing }: { onChange: (url: string | null, bytes: { mimeType: 'image/webp'; dataBase64: string } | undefined) => void; onProcessing?: (processing: boolean) => void }) => <><button type="button" onClick={() => onChange(null, { mimeType: 'image/webp', dataBase64: 'ZGF0YQ==' })}>Choose local bytes</button><button type="button" onClick={() => onChange('https://covers.test/new.webp', undefined)}>Use remote URL</button><button type="button" onClick={() => onChange("not a url", undefined)}>Use malformed URL</button><button type="button" onClick={() => onChange("http://example.test/a", undefined)}>Use HTTP URL</button><button type="button" onClick={() => onProcessing?.(true)}>Start cover processing</button><button type="button" onClick={() => onProcessing?.(false)}>Finish cover processing</button></> }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 vi.mock('react-router-dom', async importOriginal => {
   const actual = await importOriginal<typeof import('react-router-dom')>()
@@ -40,6 +41,39 @@ beforeEach(() => {
 })
 
 describe('PickedForm manual entry', () => {
+  it.each(['Use malformed URL', 'Use HTTP URL'])('allows correction after %s without a write', async (choice) => {
+    const user = userEvent.setup()
+    const create = vi.fn().mockResolvedValue(success)
+    render(<MemoryRouter><PickedFormView picked={null} manual onSubmit={vi.fn()} onCancel={vi.fn()} create={create} preflight={validatePaletteManual} /></MemoryRouter>)
+    await user.type(screen.getByLabelText(/Title/), 'Correctable cover')
+    await user.click(screen.getByRole('button', { name: choice }))
+    fireEvent.submit(screen.getByLabelText(/Title/).closest('form')!)
+    expect(await screen.findByRole('alert')).toBeVisible()
+    expect(create).not.toHaveBeenCalled()
+    expect(screen.getByLabelText(/Title/)).toBeEnabled()
+    await user.click(screen.getByRole('button', { name: 'Use remote URL' }))
+    await user.click(screen.getByRole('button', { name: 'Add to library' }))
+    await waitFor(() => expect(create).toHaveBeenCalledOnce())
+    expect(create.mock.calls[0][0].coverImage).toBe('https://covers.test/new.webp')
+  })
+
+  it('passes the same complete manual operation to an injected runtime on retry', async () => {
+    const user = userEvent.setup()
+    const create = vi.fn().mockRejectedValueOnce(new Error('controlled failure')).mockResolvedValueOnce(success)
+    render(<MemoryRouter><PickedFormView picked={null} manual onSubmit={vi.fn()} onCancel={vi.fn()} create={create} /></MemoryRouter>)
+    await user.type(screen.getByLabelText(/Title/), 'Runtime-bound title')
+    await user.type(screen.getByLabelText(/Year/), '2021')
+    await user.type(screen.getByLabelText(/Notes/), 'Personal note')
+    await user.click(screen.getByRole('button', { name: 'Use remote URL' }))
+    await user.click(screen.getByRole('button', { name: 'Add to library' }))
+    await screen.findByRole('alert')
+    expect(screen.getByLabelText(/Title/)).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: 'Retry' }))
+    await waitFor(() => expect(create).toHaveBeenCalledTimes(2))
+    expect(create.mock.calls[0][0]).toEqual(create.mock.calls[1][0])
+    expect(create.mock.calls[0][0]).toMatchObject({ title: 'Runtime-bound title', year: 2021, status: 'watchlist', notes: 'Personal note', coverImage: 'https://covers.test/new.webp' })
+    expect(mocks.mutateAsync).not.toHaveBeenCalled()
+  })
   it('remains submit-capable after React Strict Mode effect replay', async () => {
     const user = userEvent.setup()
     const { onSubmit } = renderForm({}, true)

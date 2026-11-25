@@ -21,14 +21,14 @@ import { useHub } from '@/lib/HubContext'
 import type { Mode, PickedItem, ResolverHit, CategoryKey } from './primitives'
 import { getCategoryLabel, PRIMARY_CATEGORIES } from '@/lib/categories'
 import { useSagaApi } from '@/lib/libraryRuntime'
-import { buildBody, selectRecentLibraryItems } from './data'
+import { buildBody, selectRecentLibraryItems, type RecentLibraryItem } from './data'
 import { buildLibraryLookup, findLibraryMatch } from './libraryMatch'
 import {
   EmptyHint,
   InputRow,
   ResultRow,
 } from './primitives-ui'
-import { PickedForm } from './PickedForm'
+import { PickedForm, type PickedFormProps } from './PickedForm'
 import { CategoryChips } from './CategoryChips'
 import { ArrowLeft } from 'lucide-react'
 import { Kbd, platformModifier } from '@/components/ui/shortcut-tooltip'
@@ -43,13 +43,27 @@ function readRememberedAddCategory(): CategoryKey {
   } catch { return 'movies' }
 }
 
+export type PaletteHooks = {
+  useNavigate: typeof useNavigate
+  useAllItems: () => { data?: RecentLibraryItem[] }
+  useSearch: (query: string, category?: CategoryKey, categories?: CategoryKey[]) => { data?: ResolverHit[] }
+  useCreateItem: () => { mutateAsync: (payload: import('@/lib/sagaApi').CreateItemRequest & { submissionToken: string }) => Promise<{ item: { id: string } }> }
+  useSagaApi: () => Pick<ReturnType<typeof useSagaApi>, 'resolveExternal'>
+}
+
+const legacyHooks: PaletteHooks = { useNavigate, useAllItems, useSearch, useCreateItem, useSagaApi }
+
 export function CommandPalette() {
+  return <CommandPaletteView hooks={legacyHooks} Form={PickedForm} />
+}
+
+export function CommandPaletteView({ hooks, Form, findMatch = findLibraryMatch }: { hooks: PaletteHooks; Form: React.ComponentType<PickedFormProps>; findMatch?: typeof findLibraryMatch }) {
   const { isOpen, initialMode, initialQuery, initialRevision, initialAddCategory, closeCmdK, restoreFocus } = useCommandPalette()
-  const navigate = useNavigate()
-  const api = useSagaApi()
+  const navigate = hooks.useNavigate()
+  const api = hooks.useSagaApi()
   const location = useLocation()
   const { setSelectedItemId, setDetailLayout } = useHub()
-  const createItem = useCreateItem()
+  const createItem = hooks.useCreateItem()
   type QuickOperation = {
     token: string
     payload: import('@/lib/sagaApi').CreateItemRequest & { submissionToken: string }
@@ -87,7 +101,7 @@ export function CommandPalette() {
   const abortRef = useRef<AbortController | null>(null)
 
   // ─── Library cache for "in your library" matching ───────────────
-  const allItems = useAllItems()
+  const allItems = hooks.useAllItems()
   const libraryLookup = useMemo(
     () => buildLibraryLookup(allItems.data ?? []),
     [allItems.data],
@@ -131,7 +145,7 @@ export function CommandPalette() {
 
   // Search is an explicit shell mode; library search state is independent of Add.
   const libraryQuery = mode === 'default' ? searchQuery : ''
-  const search = useSearch(libraryQuery, undefined, searchCategories.length ? searchCategories : undefined)
+  const search = hooks.useSearch(libraryQuery, undefined, searchCategories.length ? searchCategories : undefined)
 
   // ─── Resolver search (add mode) ────────────────────────────────
   useEffect(() => {
@@ -329,7 +343,7 @@ export function CommandPalette() {
   const handleResultActivate = useCallback(
     async (hit: ResolverHit, action: 'open' | 'add') => {
       if (action === 'add') {
-        const existing = findLibraryMatch(hit, libraryLookup)
+        const existing = findMatch(hit, libraryLookup)
         if (existing) {
           openLibraryItem(existing.id, existing.category)
           return
@@ -369,7 +383,7 @@ export function CommandPalette() {
         navigate(hit.jumpTarget)
       }
     },
-    [closeCmdK, createItem, libraryLookup, location.search, navigate, openLibraryItem, runQuickOperation],
+    [closeCmdK, createItem, findMatch, libraryLookup, location.search, navigate, openLibraryItem, runQuickOperation],
   )
 
   // ─── Keyboard ───────────────────────────────────────────────────
@@ -455,7 +469,7 @@ export function CommandPalette() {
 
         {mode === 'add' && !manual && !picked && <CategoryChips mode="provider" value={pendingCategories} onChange={categories => { if (categories[0]) handleCategoryToggle(categories[0]) }} />}
 
-        {picked && <PickedForm picked={picked} onSubmit={(itemId, _category) => { setSelectedItemId(itemId); setManual(false); setPicked(null); closeCmdK(); queueMicrotask(() => setDetailLayout('focus')) }} onCancel={() => setPicked(null)} onEscape={closeCmdK} />}
+        {picked && <Form picked={picked} onSubmit={(itemId, _category) => { setSelectedItemId(itemId); setManual(false); setPicked(null); closeCmdK(); queueMicrotask(() => setDetailLayout('focus')) }} onCancel={() => setPicked(null)} onEscape={closeCmdK} />}
         {!picked && <>
           {mode === 'default' && <CategoryChips mode="search" value={searchCategories} onChange={setSearchCategories} />}
           <div id={mode === 'default' ? 'palette-panel-search' : manual ? undefined : 'palette-panel-add'} className="cmd-body" role="tabpanel" aria-labelledby={mode === 'default' ? 'palette-tab-search' : 'palette-tab-add'} ref={bodyRef as React.RefObject<HTMLDivElement>} hidden={mode === 'add' && (manual || Boolean(picked) || quietAddIdle)}>
@@ -464,7 +478,7 @@ export function CommandPalette() {
               body.map((entry, i) => {
                 const sel = i === selectedIndex
                 if (entry.kind === 'row') {
-                  const libMatch = findLibraryMatch(entry.hit, libraryLookup)
+                  const libMatch = findMatch(entry.hit, libraryLookup)
                   return (
                     <ResultRow
                       key={i}
@@ -492,7 +506,7 @@ export function CommandPalette() {
               {pendingCategories.length === 1 && addQuery.trim().length >= 2 && body.map((entry, i) => {
                 const sel = i === selectedIndex
                 if (entry.kind === 'row') {
-                  const libMatch = findLibraryMatch(entry.hit, libraryLookup)
+                  const libMatch = findMatch(entry.hit, libraryLookup)
                   return (
                     <ResultRow
                       key={i}
@@ -514,7 +528,7 @@ export function CommandPalette() {
           </div>
         </>}
         <div id={mode === 'add' && manual ? 'palette-panel-add' : undefined} role="tabpanel" aria-labelledby="palette-tab-add" className="manual-form-panel" hidden={mode !== 'add' || !manual || Boolean(picked)}>
-          {manualStarted && <PickedForm picked={null} manual initialManualTitle={addQuery.trim()} initialManualCategory={pendingCategories[0] ?? 'movies'} onSubmit={itemId => { setSelectedItemId(itemId); setManual(false); closeCmdK(); queueMicrotask(() => setDetailLayout('focus')) }} onCancel={() => setManual(false)} onEscape={closeCmdK} onCategoryChange={handleCategoryToggle} />}
+          {isOpen && manualStarted && <Form picked={null} manual initialManualTitle={addQuery.trim()} initialManualCategory={pendingCategories[0] ?? 'movies'} onSubmit={itemId => { setSelectedItemId(itemId); setManual(false); closeCmdK(); queueMicrotask(() => setDetailLayout('focus')) }} onCancel={() => setManual(false)} onEscape={closeCmdK} onCategoryChange={handleCategoryToggle} />}
         </div>
 
         <div className="cmd-dialog-footer"><span className="kbd-row">{footerHint}</span><span className="kbd-row"><Kbd>Esc</Kbd> close palette</span></div>

@@ -136,6 +136,10 @@ async function expireCoverJobIfStale(ctx: MutationCtx, id: import("./_generated/
   const book = await getOptionalBook(ctx, id);
   if (!book?.coverJob || book.coverJob.revision !== revision || book.coverJob.expiresAt > Date.now()) return false;
   const state = recoveredCoverState(book);
+  if (book.coverJob.intentId) {
+    const intent = await ctx.db.query("bookCoverIntents").withIndex("by_intent", q => q.eq("intentId", book.coverJob!.intentId!)).unique();
+    if (intent?.state === "running" && intent.revision === revision) await ctx.db.patch("bookCoverIntents", intent._id, { state: "failed", revision: revision + 1 });
+  }
   await ctx.db.patch("items", id, { coverJob: undefined, coverRevision: revision + 1, coverState: state, coverPreviousState: undefined });
   return true;
 }
@@ -187,6 +191,8 @@ async function createBook(ctx: MutationCtx, args: {
   totalPages?: number;
   publishedYear?: number;
   description?: string;
+  status?: 'watchlist' | 'in_progress' | 'completed' | 'paused' | 'dropped';
+  note?: string;
   retryKey: string;
   source: { provider: string; id: string; summary: string; canonicalUrl?: string; coverId?: string };
 }, failAfterInsert = false) {
@@ -199,7 +205,7 @@ async function createBook(ctx: MutationCtx, args: {
   if (args.publishedYear !== undefined && (!Number.isInteger(args.publishedYear) || args.publishedYear < 1 || args.publishedYear > 9999)) {
     throw new Error("Publication year must be a whole year between 1 and 9999");
   }
-  if (args.author.length > 500 || (args.description?.length ?? 0) > 10_000 ||
+  if (args.author.length > 500 || (args.description?.length ?? 0) > 10_000 || (args.note?.length ?? 0) > 20_000 ||
     args.source.provider.length > 80 || args.source.id.length > 500 || args.source.summary.length > 10_000 ||
     (args.source.canonicalUrl !== undefined && (args.source.canonicalUrl.length > 2_000 || !args.source.canonicalUrl.startsWith("https://openlibrary.org/works/")))) {
     throw new Error("Book reference metadata is invalid or too long");
@@ -207,7 +213,7 @@ async function createBook(ctx: MutationCtx, args: {
   if ((args.source.provider === "manual" && (args.source.id || args.source.canonicalUrl || args.source.coverId)) ||
     (args.source.provider === "openlibrary" && (!/^\/works\/OL\d+W$/.test(args.source.id) || (args.source.canonicalUrl !== undefined && args.source.canonicalUrl !== `https://openlibrary.org${args.source.id}`))) ||
     (args.source.provider !== "manual" && args.source.provider !== "openlibrary") || args.retryKey === "demo-moon-sail-v1") throw new Error("Invalid book source identity");
-  const fingerprint = JSON.stringify({ category: "books", title: args.title.trim(), author: args.author.trim(), totalPages: args.totalPages ?? null, publishedYear: args.publishedYear ?? null, description: args.description ?? null, source: args.source });
+  const fingerprint = JSON.stringify({ category: "books", title: args.title.trim(), author: args.author.trim(), totalPages: args.totalPages ?? null, publishedYear: args.publishedYear ?? null, description: args.description ?? null, source: args.source, ...(args.status && args.status !== 'watchlist' ? { status: args.status } : {}), ...(args.note ? { note: args.note } : {}) });
   const existing = await findRetry(ctx, args.retryKey);
   if (existing) {
     if (existing.category !== "books" || existing.fingerprint !== fingerprint) throw new Error("Intent ID was already used for a different submission");
@@ -235,16 +241,16 @@ async function createBook(ctx: MutationCtx, args: {
     publishedYear: args.publishedYear,
     totalPages: args.totalPages,
     description: args.description,
-    status: "watchlist",
+    status: args.status ?? "watchlist",
     rating: null,
     consumptionCount: null,
     revisit: null,
-    note: "",
+    note: args.note ?? "",
     source: args.source,
     ...(args.source.provider === "openlibrary" ? { coverMode: "provider" as const, coverState: args.source.coverId ? "none" as const : "absent" as const, providerCoverRetries: 0 } : {}),
   });
   if (failAfterInsert) throw new Error("Injected test failure after book insert");
-  await appendEvent(ctx, bookId, "created", "Book added", { status: "watchlist" });
+  await appendEvent(ctx, bookId, "created", "Book added", { status: args.status ?? "watchlist" });
   if (sourceKey) await ctx.db.insert("providerRecords", { category: "books", provider: args.source.provider, providerId: args.source.id, itemId: bookId });
   await ctx.db.insert("itemIntents", { intentId: args.retryKey, fingerprint, category: "books", itemId: bookId, deleted: false });
   return { id: bookId, created: true };
@@ -319,6 +325,8 @@ export const create = mutation({
     totalPages: v.optional(v.number()),
     publishedYear: v.optional(v.number()),
     description: v.optional(v.string()),
+    status: v.optional(statusValidator),
+    note: v.optional(v.string()),
     retryKey: v.string(),
     source: sourceValidator,
   },
@@ -561,6 +569,36 @@ export const removeCover = mutation({
   },
 });
 
+// Palette uploads use a durable intent alongside the existing leased cover job.
+export const beginIntentCover = internalMutation({
+  args: { id: v.id("items"), intentId: v.string(), fingerprint: v.string(), expectedRevision: v.number() },
+  returns: v.object({ revision: v.number(), replay: v.boolean() }),
+  handler: async (ctx, args) => {
+    if (!args.intentId.trim() || args.intentId.length > 200) throw new Error("Invalid artwork intent");
+    const prior = await ctx.db.query("bookCoverIntents").withIndex("by_intent", q => q.eq("intentId", args.intentId)).unique();
+    if (prior && (prior.itemId !== args.id || prior.fingerprint !== args.fingerprint)) throw new Error("Artwork intent was used for a different submission");
+    let book = await getBook(ctx, args.id);
+    if (!book) throw new Error("Book no longer exists");
+    if (prior?.state === "done") return { revision: prior.revision, replay: true };
+    if (book.coverJob && book.coverJob.expiresAt <= Date.now()) {
+      await expireCoverJobIfStale(ctx, args.id, book.coverJob.revision);
+      book = await getBook(ctx, args.id);
+      if (!book) throw new Error("Book no longer exists");
+    }
+    const currentIntent = prior ? await ctx.db.get(prior._id) : null;
+    if (book.coverJob) throw new Error("Another artwork change is still processing. Wait briefly and retry.");
+    if (currentIntent ? currentIntent.state !== "failed" || (book.coverRevision ?? 0) !== currentIntent.revision : (book.coverRevision ?? 0) !== args.expectedRevision) throw new Error("Artwork changed; reload before saving");
+    const revision = (book.coverRevision ?? 0) + 1;
+    const priorState = book.coverState ?? (book.customCover || book.coverStorageId || book.providerCover ? "ready" : "none");
+    const expiresAt = Date.now() + COVER_JOB_LEASE_MS;
+    if (currentIntent) await ctx.db.patch("bookCoverIntents", currentIntent._id, { revision, state: "running" });
+    else await ctx.db.insert("bookCoverIntents", { intentId: args.intentId, itemId: args.id, fingerprint: args.fingerprint, revision, state: "running" });
+    await ctx.db.patch("items", args.id, { coverRevision: revision, coverState: "custom_loading", coverPreviousState: priorState, coverJob: { kind: "custom", revision, startedAt: Date.now(), expiresAt, previousMode: book.coverMode, previousState: priorState, intentId: args.intentId } });
+    await scheduleCoverExpiry(ctx, args.id, revision);
+    return { revision, replay: false };
+  },
+});
+
 export const beginCustomCover = internalMutation({
   args: { id: v.id("items") }, returns: v.union(v.number(), v.null()),
   handler: async (ctx, { id }) => {
@@ -580,11 +618,13 @@ export const beginCustomCover = internalMutation({
 });
 
 export const finishCustomCover = internalMutation({
-  args: { id: v.id("items"), revision: v.number(), detailId: v.id("_storage"), galleryId: v.id("_storage") },
+  args: { id: v.id("items"), revision: v.number(), detailId: v.id("_storage"), galleryId: v.id("_storage"), intentId: v.optional(v.string()) },
   returns: v.boolean(),
-  handler: async (ctx, { id, revision, detailId, galleryId }) => {
+  handler: async (ctx, { id, revision, detailId, galleryId, intentId }) => {
     const book = await getOptionalBook(ctx, id);
-    if (!book || book.coverRevision !== revision || book.coverJob?.kind !== "custom" || !isCurrentCoverJob(book.coverJob, revision, Date.now())) return false;
+    if (!book || book.coverRevision !== revision || book.coverJob?.kind !== "custom" || book.coverJob.intentId !== intentId || !isCurrentCoverJob(book.coverJob, revision, Date.now())) return false;
+    const intent = intentId ? await ctx.db.query("bookCoverIntents").withIndex("by_intent", q => q.eq("intentId", intentId)).unique() : null;
+    if (intentId && (!intent || intent.itemId !== id || intent.revision !== revision || intent.state !== "running")) return false;
     if (detailId === galleryId) throw new Error("Cover renditions must be separate assets.");
     for (const storageId of [detailId, galleryId]) {
       const file = await ctx.db.system.get(storageId);
@@ -594,6 +634,7 @@ export const finishCustomCover = internalMutation({
     const previousLegacy = book.coverStorageId;
     await ctx.db.patch("items", id, { galleryUpdatedAtV1: Date.now(), customCover: { detailId, galleryId }, coverStorageId: undefined, coverMode: "custom", coverState: "ready", coverPreviousState: undefined, coverJob: undefined });
     await syncCoverReferences(ctx, id);
+    if (intent) await ctx.db.patch("bookCoverIntents", intent._id, { state: "done" });
     await deleteCoverIfUnreferenced(ctx, previousCustom?.detailId);
     await deleteCoverIfUnreferenced(ctx, previousCustom?.galleryId);
     await deleteCoverIfUnreferenced(ctx, previousLegacy);
@@ -606,6 +647,10 @@ export const failCustomCover = internalMutation({
   handler: async (ctx, { id, revision }) => {
     const book = await getOptionalBook(ctx, id);
     if (book?.coverRevision === revision && book.coverJob?.kind === "custom" && book.coverJob.expiresAt > Date.now()) {
+      if (book.coverJob.intentId) {
+        const intent = await ctx.db.query("bookCoverIntents").withIndex("by_intent", q => q.eq("intentId", book.coverJob!.intentId!)).unique();
+        if (intent?.revision === revision && intent.state === "running") await ctx.db.patch("bookCoverIntents", intent._id, { state: "failed" });
+      }
       const restoredState = book.coverMode === "removed" ? "none"
         : book.customCover || book.coverStorageId || book.providerCover ? "ready"
           : book.coverPreviousState === "loading" || book.coverPreviousState === "custom_loading" ? "failed"
