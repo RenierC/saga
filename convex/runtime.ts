@@ -1,6 +1,7 @@
 import { titleSortKeyV1 } from "./titleSort";
 import { v } from "convex/values";
-import { internalMutation, internalQuery, mutation, query } from "./_generated/server";
+import { internalQuery, query } from "./_generated/server";
+import { internalMutation, mutation } from "./activityOverviewWrites";
 import { requireLocalLibrary } from "./policy";
 import { paginationOptsValidator } from "convex/server";
 

@@ -8,6 +8,8 @@
  * @module
  */
 
+import type * as activityOverview from "../activityOverview.js";
+import type * as activityOverviewWrites from "../activityOverviewWrites.js";
 import type * as anime from "../anime.js";
 import type * as animeArtwork from "../animeArtwork.js";
 import type * as animeCovers from "../animeCovers.js";
@@ -19,8 +21,10 @@ import type * as bookCovers from "../bookCovers.js";
 import type * as books from "../books.js";
 import type * as coverImage from "../coverImage.js";
 import type * as coverLifecycle from "../coverLifecycle.js";
+import type * as coverUrl from "../coverUrl.js";
 import type * as crons from "../crons.js";
 import type * as episodicRanges from "../episodicRanges.js";
+import type * as galleryQuery from "../galleryQuery.js";
 import type * as gameCovers from "../gameCovers.js";
 import type * as gameProvider from "../gameProvider.js";
 import type * as games from "../games.js";
@@ -35,6 +39,7 @@ import type * as series from "../series.js";
 import type * as seriesCovers from "../seriesCovers.js";
 import type * as seriesProvider from "../seriesProvider.js";
 import type * as seriesTracking from "../seriesTracking.js";
+import type * as titleSort from "../titleSort.js";
 
 import type {
   ApiFromModules,
@@ -43,6 +48,8 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  activityOverview: typeof activityOverview;
+  activityOverviewWrites: typeof activityOverviewWrites;
   anime: typeof anime;
   animeArtwork: typeof animeArtwork;
   animeCovers: typeof animeCovers;
@@ -54,8 +61,10 @@ declare const fullApi: ApiFromModules<{
   books: typeof books;
   coverImage: typeof coverImage;
   coverLifecycle: typeof coverLifecycle;
+  coverUrl: typeof coverUrl;
   crons: typeof crons;
   episodicRanges: typeof episodicRanges;
+  galleryQuery: typeof galleryQuery;
   gameCovers: typeof gameCovers;
   gameProvider: typeof gameProvider;
   games: typeof games;
@@ -70,6 +79,7 @@ declare const fullApi: ApiFromModules<{
   seriesCovers: typeof seriesCovers;
   seriesProvider: typeof seriesProvider;
   seriesTracking: typeof seriesTracking;
+  titleSort: typeof titleSort;
 }>;
 
 /**

@@ -24,6 +24,7 @@ import { AnimeRoute } from './AnimeRoutes'
 import { MoviesRoute } from './MoviesRoute'
 import { GamesRoute } from './GamesRoute'
 import { SeriesRoute } from './SeriesRoutes'
+import { ActivityOverviewRoute } from './ActivityOverviewRoute'
 import { ConvexReactClient } from 'convex/react'
 import { useLibrarySession } from '@/lib/LibrarySession'
 import { ConvexPalette } from './ConvexPalette'
@@ -120,7 +121,7 @@ function ConvexRoutes() {
     <Route path="/games/:id" element={<GamesRoute />} />
     <Route path="/series" element={<SeriesRoute />} />
     <Route path="/series/:id" element={<SeriesRoute />} />
-    <Route path="/activity" element={<BoundedRoute kind="activity" />} />
+    <Route path="/activity" element={<ActivityOverviewRoute />} />
     <Route path="/settings" element={<BoundedRoute kind="settings" />} />
     <Route path="/settings/*" element={<BoundedRoute kind="settings" />} />
     <Route path="/:category" element={<BoundedRoute kind="category" />} />
