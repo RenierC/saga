@@ -17,7 +17,7 @@ describe('palette manual category writes', () => {
     const { result } = renderHook(() => usePaletteManual())
     for (const category of ['books', 'anime', 'movies', 'series', 'games'] as const) {
       await result.current({ category, title: 'Title', year: 2022, status: 'completed', notes: 'Personal note', submissionToken: category })
-      expect(calls.get(`${category}:create`)).toHaveBeenCalledWith(expect.objectContaining({ title: 'Title', status: 'completed', note: 'Personal note' }))
+      expect(calls.get(`${category}:create`)).toHaveBeenCalledWith(expect.objectContaining({ title: 'Title', status: 'completed', note: 'Personal note', expectedGeneration: 0 }))
     }
     calls.get('movies:setArtwork')!.mockRejectedValueOnce(new Error('controlled cover failure'))
     const payload = { category: 'movies' as const, title: 'Artwork', year: 2021, status: 'paused' as const, notes: 'Mine', coverImage: 'https://example.test/cover.jpg', submissionToken: 'cover-retry' }

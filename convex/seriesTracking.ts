@@ -42,7 +42,7 @@ export const tracking = query({ args: { id: v.id("items"), browseSeason: v.optio
     marks: active?.marks ?? [], browsedMarks: browsed?.marks ?? [], browsedSeasonKey,
     watchedCount: countRanges(active?.marks ?? []), frontier: frontier(active?.marks ?? []), legacyPosition: null,
     completionCount, explicitCompletionCount: state?.explicitCompletionCount ?? 0, latestCompletionActionId: state?.latestCompletionActionId ?? null,
-    actions: actions.reverse().map(a => ({ id: String(a._id), actionId: a.actionId, type: a.type, revision: a.revision, recordedAt: new Date(a._creationTime).toISOString(), occurredAt: a.occurredAt, payload: a.payload, reversesActionId: a.reversesActionId })) };
+    actions: actions.reverse().map(a => ({ id: String(a._id), actionId: a.actionId, type: a.type, revision: a.revision, recordedAt: new Date(a.recordedAt ?? a._creationTime).toISOString(), occurredAt: a.occurredAt, payload: a.payload, reversesActionId: a.reversesActionId })) };
 } });
 
 export const runsFor = query({ args: { id: v.id("items"), paginationOpts: paginationOptsValidator }, handler: async (ctx, { id, paginationOpts }) => {

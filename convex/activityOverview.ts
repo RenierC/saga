@@ -297,7 +297,7 @@ async function processEvent(ctx: MutationCtx, j: Job, e: Doc<"activity">) {
       .withIndex("by_job_item_action", q => q.eq("jobId", j._id).eq("itemId", item._id).eq("actionId", p.actionId)).first();
     if (action && !action.eventId) return;
   }
-  const at = new Date(e._creationTime).toISOString();
+  const at = new Date(e.recordedAt ?? e._creationTime).toISOString();
   let kind = "",
     description = "",
     scope: "activity" | "additions" = "activity",
@@ -863,7 +863,7 @@ export const work = internalMutation({
             reversesActionId: a.reversesActionId,
             ...(a.eventId ? { eventId: a.eventId } : {}),
             payload: a.payload,
-            recordedAt: new Date(a._creationTime).toISOString(),
+            recordedAt: new Date(a.recordedAt ?? a._creationTime).toISOString(),
           });
         }
         await ctx.db.patch(

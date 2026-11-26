@@ -47,6 +47,21 @@ export const libraryMode = internalQuery({
   handler: async ctx => (await ctx.db.query("libraryRuntime").first())?.mode ?? null,
 });
 
+// Public and secret-free: callers bind creates to this deployment-local
+// generation while restore administration remains internal-only.
+export const lifecycle = query({
+  args: {},
+  returns: v.object({ generation: v.number(), status: v.string(), busy: v.boolean() }),
+  handler: async ctx => {
+    const library = await ctx.db.query("libraryRuntime").first();
+    if (!library || (library.mode !== "demo" && library.mode !== "personal")) throw new Error("Saga library policy is not configured; this deployment is unavailable.");
+    const operation = await ctx.db.query("demoRestoreControl").first();
+    const status = operation?.status ?? "ready";
+    const busy = status === "capturing" || status === "restoring" || (status === "failed" && operation?.baselineGeneration !== undefined);
+    return { generation: library.restoreGeneration ?? 0, status, busy };
+  },
+});
+
 // Bounded and idempotent: keyed writes remove each processed item from this index range.
 export const titleSortReady = query({ args: {}, handler: async ctx => {
   await requireLocalLibrary(ctx);
@@ -84,7 +99,7 @@ export const paletteLibrary = query({
         ? await ctx.db.query('items').withSearchIndex('search_title', q => q.search('title', term).eq('category', category)).take(50)
         : await ctx.db.query('items').withIndex('by_category', q => q.eq('category', category)).order('desc').take(10)
       return Promise.all(rows.map(async item => ({
-        id: item._id, category: item.category, title: item.title, created: item._creationTime,
+        id: item._id, category: item.category, title: item.title, created: item.originalCreationTime ?? item._creationTime,
         year: item.category === 'books' ? item.publishedYear ?? null : item.category === 'movies' ? item.details?.year ?? null : item.year ?? null,
         status: item.status, rating: item.rating,
         coverImage: item.coverMode === 'removed' ? null : item.category === 'books'

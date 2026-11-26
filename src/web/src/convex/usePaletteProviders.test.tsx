@@ -3,6 +3,7 @@ import { getFunctionName } from 'convex/server'
 import { describe, expect, it, vi } from 'vitest'
 import { usePaletteProviders } from './usePaletteProviders'
 import type { ProviderSelection } from './paletteProviders'
+import { RestoreLifecycleProvider } from './restoreLifecycle'
 
 const calls = vi.hoisted(() => new Map<string, ReturnType<typeof vi.fn>>())
 const queryResults = vi.hoisted(() => new Map<string, unknown[]>())
@@ -31,12 +32,29 @@ describe('generated provider palette adapter', () => {
       expect(mutation.mock.calls[0]).toEqual(mutation.mock.calls[1])
       const args = mutation.mock.calls[0][0]
       expect(args.intentId ?? args.retryKey).toBe('retry-token')
+      expect(args.expectedGeneration).toBe(0)
       expect((args.provider ?? args.source).id).toBe(selected.row.id)
       expect(args.note).toBeUndefined()
     }
     expect(calls.get('books:create')!.mock.calls[0][0].source.summary).toBe('Book summary')
     expect(calls.get('games:create')!.mock.calls[0][0].provider.description).toBe('Game summary')
   })
+
+  it('preserves the old generation in a queued provider create callback after the lifecycle epoch changes', async () => {
+    calls.clear()
+    for (const name of ['books:create', 'anime:create', 'movies:create', 'series:create', 'games:create', 'bookCovers:loadProvider']) calls.set(name, vi.fn().mockResolvedValue({ id: 'saved', created: false }))
+    let generation = 4
+    const wrapper = ({ children }: { children: React.ReactNode }) => <RestoreLifecycleProvider value={{ generation, status: 'ready', isBusy: false }}>{children}</RestoreLifecycleProvider>
+    const { result, rerender } = renderHook(() => usePaletteProviders(rows), { wrapper })
+    const queuedCreate = result.current.create
+    generation = 5
+    rerender()
+    await queuedCreate(rows[0], 'old-intent')
+    await result.current.create(rows[0], 'new-intent')
+    const args = calls.get('books:create')!.mock.calls.map(([payload]) => payload)
+    expect(args.map(payload => payload.expectedGeneration)).toEqual([4, 5])
+  })
+
   it('routes search to the selected category and preserves empty results and failures', async () => {
     calls.clear()
     const names = ['books:providerSearch', 'animeProvider:search', 'movieProvider:search', 'seriesProvider:search', 'gameProvider:search']

@@ -2,8 +2,10 @@ import { useAction, useMutation, useQuery } from 'convex/react'
 import { api } from '../../../../convex/_generated/api'
 import type { CategoryKey } from '@/lib/categories'
 import type { ProviderSelection } from './paletteProviders'
+import { useExpectedGeneration, withExpectedGeneration } from './restoreLifecycle'
 
 export function usePaletteProviders(selections: ProviderSelection[]) {
+  const expectedGeneration = useExpectedGeneration()
   const bookSearch = useAction(api.books.providerSearch)
   const animeSearch = useAction(api.animeProvider.search)
   const movieSearch = useAction(api.movieProvider.search)
@@ -34,14 +36,14 @@ export function usePaletteProviders(selections: ProviderSelection[]) {
     switch (selection.category) {
       case 'books': {
         const row = selection.row
-        const result = await bookCreate({ title: row.title, author: row.author, ...(row.publishedYear === undefined ? {} : { publishedYear: row.publishedYear }), retryKey: intentId, source: { provider: row.provider, id: row.id, summary: row.summary, canonicalUrl: row.canonicalUrl, ...(row.coverId ? { coverId: row.coverId } : {}) } })
+        const result = await bookCreate(withExpectedGeneration({ title: row.title, author: row.author, ...(row.publishedYear === undefined ? {} : { publishedYear: row.publishedYear }), retryKey: intentId, source: { provider: row.provider, id: row.id, summary: row.summary, canonicalUrl: row.canonicalUrl, ...(row.coverId ? { coverId: row.coverId } : {}) } }, expectedGeneration))
         if (result.created) void bookCover({ id: result.id, retry: false }).catch(() => undefined)
         return result
       }
-      case 'anime': { const row = selection.row; return animeCreate({ intentId, title: row.title, year: row.year, totalEpisodes: row.details.totalEpisodes, provider: { id: row.id, canonicalUrl: row.canonicalUrl, ...(row.posterUrl ? { posterUrl: row.posterUrl } : {}), details: row.details } }) }
-      case 'movies': { const row = selection.row; return movieCreate({ intentId, title: row.title, ...(row.year == null ? {} : { year: row.year }), provider: { id: row.id, ...(row.posterUrl ? { posterUrl: row.posterUrl } : {}) } }) }
-      case 'series': { const row = selection.row; return seriesCreate({ intentId, title: row.title, year: row.year, provider: { id: row.id, canonicalUrl: row.canonicalUrl, ...(row.posterUrl ? { posterUrl: row.posterUrl } : {}), details: row.details } }) }
-      case 'games': { const row = selection.row; return gameCreate({ intentId, title: row.title, year: row.year, provider: { id: row.id, canonicalUrl: row.canonicalUrl, ...(row.posterUrl ? { posterUrl: row.posterUrl } : {}), platform: row.platform, description: row.description, genres: row.genres } }) }
+      case 'anime': { const row = selection.row; return animeCreate(withExpectedGeneration({ intentId, title: row.title, year: row.year, totalEpisodes: row.details.totalEpisodes, provider: { id: row.id, canonicalUrl: row.canonicalUrl, ...(row.posterUrl ? { posterUrl: row.posterUrl } : {}), details: row.details } }, expectedGeneration)) }
+      case 'movies': { const row = selection.row; return movieCreate(withExpectedGeneration({ intentId, title: row.title, ...(row.year == null ? {} : { year: row.year }), provider: { id: row.id, ...(row.posterUrl ? { posterUrl: row.posterUrl } : {}) } }, expectedGeneration)) }
+      case 'series': { const row = selection.row; return seriesCreate(withExpectedGeneration({ intentId, title: row.title, year: row.year, provider: { id: row.id, canonicalUrl: row.canonicalUrl, ...(row.posterUrl ? { posterUrl: row.posterUrl } : {}), details: row.details } }, expectedGeneration)) }
+      case 'games': { const row = selection.row; return gameCreate(withExpectedGeneration({ intentId, title: row.title, year: row.year, provider: { id: row.id, canonicalUrl: row.canonicalUrl, ...(row.posterUrl ? { posterUrl: row.posterUrl } : {}), platform: row.platform, description: row.description, genres: row.genres } }, expectedGeneration)) }
     }
   }
   function match(selection: ProviderSelection) {

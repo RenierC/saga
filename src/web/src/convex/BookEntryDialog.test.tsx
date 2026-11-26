@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { BookEntryDialog } from './BookEntryDialog'
 
@@ -27,6 +27,26 @@ describe('BookEntryDialog Open Library flow', () => {
     vi.resetAllMocks()
     matchQuery.mockReturnValue([])
     port.create.mockResolvedValue({ id: 'items:created', created: true })
+  })
+
+  it.each(['manual', 'provider'] as const)('does not navigate from a delayed %s create after restore unmounts its owner', async mode => {
+    let finish!: (value: { id: string; created: boolean }) => void
+    port.create.mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+    port.searchProvider.mockResolvedValueOnce([result])
+    const onCreated = vi.fn()
+    const { unmount } = render(<BookEntryDialog open mode={mode} onClose={vi.fn()} onCreated={onCreated} onManualEntry={vi.fn()} />)
+    if (mode === 'manual') {
+      fireEvent.change(screen.getByRole('textbox', { name: 'Title' }), { target: { value: 'Delayed book' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Add book' }))
+    } else {
+      fireEvent.change(screen.getByRole('textbox', { name: 'Search title or author' }), { target: { value: result.title } })
+      fireEvent.click(screen.getByRole('button', { name: 'Search' }))
+      fireEvent.click(await screen.findByRole('button', { name: /The Left Hand of Darkness/ }))
+    }
+    await waitFor(() => expect(port.create).toHaveBeenCalledOnce())
+    unmount()
+    await act(async () => { finish({ id: 'old-generation-item', created: true }) })
+    expect(onCreated).not.toHaveBeenCalled()
   })
 
   it('does not show an empty outcome before a successful search completes and resets it when query changes', async () => {

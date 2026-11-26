@@ -9,6 +9,7 @@ import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { requireLocalLibrary } from "./policy";
+import { isDemoBaselineAssetPinned } from "./demoRestoreAssets";
 
 const MAX_EPISODES = 10_000;
 
@@ -18,7 +19,7 @@ async function coverUrls(ctx: QueryCtx, item: Extract<Doc<"items">, { category: 
   const detail = item.coverMode === "removed" ? null : item.customCover ? await ctx.storage.getUrl(item.customCover.detailId) : item.coverMode === "provider" ? item.remoteCoverUrl ?? item.providerPosterUrl ?? null : null;
   const gallery = item.coverMode !== "removed" && item.customCover ? await ctx.storage.getUrl(item.customCover.galleryId) : detail;
   const { customCover: _custom, customCoverJob: _job, ...rest } = withoutGallerySortFields(item);
-  return { ...rest, details: item.details ?? {}, detailsRevision: item.detailsRevision ?? 0, coverRevision: item.coverRevision ?? 0, coverUrl: detail, galleryCoverUrl: gallery };
+  return { ...rest, _creationTime: item.originalCreationTime ?? item._creationTime, details: item.details ?? {}, detailsRevision: item.detailsRevision ?? 0, coverRevision: item.coverRevision ?? 0, coverUrl: detail, galleryCoverUrl: gallery };
 }
 export const list = query({ args: { paginationOpts: paginationOptsValidator, status: galleryStatus, sort: gallerySort }, handler: async (ctx, { paginationOpts, status, sort }) => {
   await requireLocalLibrary(ctx);
@@ -29,7 +30,7 @@ export const list = query({ args: { paginationOpts: paginationOptsValidator, sta
     const cover = await coverUrls(ctx, row);
     const tracking = await ctx.db.query("animeTracking").withIndex("by_item", q => q.eq("itemId", row._id)).unique();
     const episode = frontier(tracking?.marks ?? []);
-    return { ...(tracking ? { galleryProgress: { category: "anime" as const, currentEpisode: episode, totalEpisodes: row.totalEpisodes } } : {}), _id: row._id, _creationTime: row._creationTime, category: row.category, title: row.title, year: row.year, totalEpisodes: row.totalEpisodes, status: row.status, rating: row.rating, galleryCoverUrl: cover.galleryCoverUrl };
+    return { ...(tracking ? { galleryProgress: { category: "anime" as const, currentEpisode: episode, totalEpisodes: row.totalEpisodes } } : {}), _id: row._id, _creationTime: row.originalCreationTime ?? row._creationTime, category: row.category, title: row.title, year: row.year, totalEpisodes: row.totalEpisodes, status: row.status, rating: row.rating, galleryCoverUrl: cover.galleryCoverUrl };
   })) };
 } });
 
@@ -130,7 +131,7 @@ export const editDetails = mutation({ args: { id: v.id("items"), intentId: v.str
 } });
 
 export const create = mutation({
-  args: { title: v.string(), year: v.union(v.number(), v.null()), totalEpisodes: v.union(v.number(), v.null()), intentId: v.string(), status: v.optional(statusValidator), note: v.optional(v.string()), source: v.optional(v.object({ provider: v.string(), id: v.string(), summary: v.string() })), provider: v.optional(v.object({ id: v.string(), canonicalUrl: v.string(), posterUrl: v.optional(v.string()), details: v.object({ description: v.union(v.string(), v.null()), totalEpisodes: v.union(v.number(), v.null()), animeType: v.union(v.string(), v.null()), airingStatus: v.union(v.string(), v.null()) }) })) },
+  args: { title: v.string(), expectedGeneration: v.optional(v.number()), year: v.union(v.number(), v.null()), totalEpisodes: v.union(v.number(), v.null()), intentId: v.string(), status: v.optional(statusValidator), note: v.optional(v.string()), source: v.optional(v.object({ provider: v.string(), id: v.string(), summary: v.string() })), provider: v.optional(v.object({ id: v.string(), canonicalUrl: v.string(), posterUrl: v.optional(v.string()), details: v.object({ description: v.union(v.string(), v.null()), totalEpisodes: v.union(v.number(), v.null()), animeType: v.union(v.string(), v.null()), airingStatus: v.union(v.string(), v.null()) }) })) },
   returns: v.object({ id: v.id("items"), created: v.boolean() }),
   handler: async (ctx, args) => {
     await requireLocalLibrary(ctx);
@@ -188,7 +189,8 @@ export const activityFor = query({ args: { id: v.id("items"), paginationOpts: pa
   const item = await ctx.db.get(id);
   if (item?.category !== "anime") return { page: [], isDone: true, continueCursor: "" };
   if (!Number.isSafeInteger(paginationOpts.numItems) || paginationOpts.numItems < 1 || paginationOpts.numItems > 100) throw new Error("History page size must be 1–100");
-  return await ctx.db.query("activity").withIndex("by_item_recorded", q => q.eq("itemId", id)).order("desc").paginate({ ...paginationOpts, maximumBytesRead: 2_000_000 });
+  const page = await ctx.db.query("activity").withIndex("by_item_recorded", q => q.eq("itemId", id)).order("desc").paginate({ ...paginationOpts, maximumBytesRead: 2_000_000 });
+  return { ...page, page: page.page.map(row => ({ ...row, _creationTime: row.recordedAt ?? row._creationTime })) };
 } });
 
 export const remove = mutation({ args: { id: v.id("items") }, handler: async (ctx, { id }) => {
@@ -204,7 +206,7 @@ export const remove = mutation({ args: { id: v.id("items") }, handler: async (ct
   if (state) await ctx.db.delete(state._id);
   await ctx.db.delete(id);
   for (const storageId of new Set([...refs.map(row => row.storageId), item.customCover?.detailId, item.customCover?.galleryId].filter((value): value is Id<"_storage"> => Boolean(value)))) {
-    if (!(await ctx.db.query("coverReferences").withIndex("by_storage", q => q.eq("storageId", storageId)).first()) && await ctx.db.system.get(storageId)) await ctx.storage.delete(storageId);
+    if (!(await ctx.db.query("coverReferences").withIndex("by_storage", q => q.eq("storageId", storageId)).first()) && !(await isDemoBaselineAssetPinned(ctx, storageId)) && await ctx.db.system.get(storageId)) await ctx.storage.delete(storageId);
   }
   await ctx.scheduler.runAfter(0, internal.anime.cleanupDeletedAnime, { id });
   return null;

@@ -23,6 +23,8 @@ import type * as coverImage from "../coverImage.js";
 import type * as coverLifecycle from "../coverLifecycle.js";
 import type * as coverUrl from "../coverUrl.js";
 import type * as crons from "../crons.js";
+import type * as demoRestore from "../demoRestore.js";
+import type * as demoRestoreAssets from "../demoRestoreAssets.js";
 import type * as episodicRanges from "../episodicRanges.js";
 import type * as galleryQuery from "../galleryQuery.js";
 import type * as gameCovers from "../gameCovers.js";
@@ -63,6 +65,8 @@ declare const fullApi: ApiFromModules<{
   coverLifecycle: typeof coverLifecycle;
   coverUrl: typeof coverUrl;
   crons: typeof crons;
+  demoRestore: typeof demoRestore;
+  demoRestoreAssets: typeof demoRestoreAssets;
   episodicRanges: typeof episodicRanges;
   galleryQuery: typeof galleryQuery;
   gameCovers: typeof gameCovers;

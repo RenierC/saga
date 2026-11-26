@@ -31,7 +31,7 @@ export const tracking = query({ args: { id: v.id("items") }, handler: async (ctx
     marks, watchedCount: countRanges(marks), frontier: frontier(marks), legacyPosition: null,
     completionCount: baseline === null ? null : baseline + explicit, explicitCompletionCount: explicit,
     latestCompletionActionId: state?.latestCompletionActionId ?? null,
-    actions: actions.reverse().map(a => ({ id: String(a._id), actionId: a.actionId, type: a.type, revision: a.revision, recordedAt: new Date(a._creationTime).toISOString(), occurredAt: a.occurredAt, payload: a.payload, reversesActionId: a.reversesActionId })) };
+    actions: actions.reverse().map(a => ({ id: String(a._id), actionId: a.actionId, type: a.type, revision: a.revision, recordedAt: new Date(a.recordedAt ?? a._creationTime).toISOString(), occurredAt: a.occurredAt, payload: a.payload, reversesActionId: a.reversesActionId })) };
 } });
 
 export const command = mutation({ args: { id: v.id("items"), command: commandValidator }, returns: v.object({ revision: v.number(), replayed: v.boolean() }), handler: async (ctx, { id, command }) => {

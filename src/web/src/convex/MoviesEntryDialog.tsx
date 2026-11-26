@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { api } from '../../../../convex/_generated/api'
 import type { Id } from '../../../../convex/_generated/dataModel'
 import { normalizeBookCover } from './normalizeBookCover'
+import { useExpectedGeneration, withExpectedGeneration } from './restoreLifecycle'
 
 export type MovieStatus = 'watchlist' | 'in_progress' | 'completed' | 'dropped' | 'paused'
 type Mode = 'find' | 'provider' | 'manual'
@@ -20,6 +21,7 @@ const statuses: Array<{ value: MovieStatus; label: string }> = [
 ]
 
 export function MoviesEntryDialog({ mode, open, onClose, onManualEntry, onCreated }: Props) {
+  const expectedGeneration = useExpectedGeneration()
   const [findText, setFindText] = useState('')
   const [providerText, setProviderText] = useState('')
   const [manualTitle, setManualTitle] = useState('')
@@ -87,7 +89,7 @@ export function MoviesEntryDialog({ mode, open, onClose, onManualEntry, onCreate
     const currentLocation = locationAtRender.current
     ownerAtSubmit.current = { locationKey: currentLocation.key, pathname: currentLocation.pathname, search: currentLocation.search, hash: currentLocation.hash, sequence: sequence.current }
     try {
-      const result = await create({ ...input, intentId })
+      const result = await create(withExpectedGeneration({ ...input, intentId }, expectedGeneration))
       if (!mounted.current) return
       if (result.created || (mode === 'manual' && (coverUrl.trim() || coverFile))) {
         if ((coverUrl.trim() || coverFile) && mode === 'manual') {

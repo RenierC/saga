@@ -8,6 +8,7 @@ import type { MutationCtx, QueryCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internal } from "./_generated/api";
 import { requireLocalLibrary } from "./policy";
+import { isDemoBaselineAssetPinned } from "./demoRestoreAssets";
 
 const status = v.union(v.literal("watchlist"), v.literal("in_progress"), v.literal("completed"), v.literal("dropped"), v.literal("paused"));
 
@@ -48,12 +49,12 @@ async function releaseCustomCover(ctx: MutationCtx, itemId: Id<"items">, cover: 
   for (const storageId of [cover.detailId, cover.galleryId]) {
     for (const ref of await ctx.db.query("coverReferences").withIndex("by_storage", q => q.eq("storageId", storageId)).take(100)) if (ref.itemId === itemId) await ctx.db.delete(ref._id);
     const remaining = await ctx.db.query("coverReferences").withIndex("by_storage", q => q.eq("storageId", storageId)).first();
-    if (!remaining && await ctx.db.system.get(storageId)) await ctx.storage.delete(storageId);
+    if (!remaining && !(await isDemoBaselineAssetPinned(ctx, storageId)) && await ctx.db.system.get(storageId)) await ctx.storage.delete(storageId);
   }
 }
 function publicMovie(item: Movie) {
   const { customCoverJob: _job, customCover: _custom, ...rest } = withoutGallerySortFields(item);
-  return { ...rest, details: item.details ?? {}, detailsRevision: item.detailsRevision ?? 0, coverRevision: item.coverRevision ?? 0, galleryCoverUrl: undefined as string | null | undefined, coverUrl: undefined as string | null | undefined };
+  return { ...rest, _creationTime: item.originalCreationTime ?? item._creationTime, details: item.details ?? {}, detailsRevision: item.detailsRevision ?? 0, coverRevision: item.coverRevision ?? 0, galleryCoverUrl: undefined as string | null | undefined, coverUrl: undefined as string | null | undefined };
 }
 async function withCoverUrls(ctx: QueryCtx, item: Movie) {
   const detail = item.coverMode === "custom" && item.customCover ? await ctx.storage.getUrl(item.customCover.detailId)
@@ -63,7 +64,7 @@ async function withCoverUrls(ctx: QueryCtx, item: Movie) {
 }
 async function galleryMovie(ctx: QueryCtx, item: Movie) {
   const art = await withCoverUrls(ctx, item);
-  return { _id: art._id, _creationTime: art._creationTime, title: art.title, details: { year: item.details?.year }, status: art.status, rating: art.rating, coverUrl: art.coverUrl, galleryCoverUrl: art.galleryCoverUrl, consumptionCount: art.consumptionCount };
+  return { _id: art._id, _creationTime: item.originalCreationTime ?? art._creationTime, title: art.title, details: { year: item.details?.year }, status: art.status, rating: art.rating, coverUrl: art.coverUrl, galleryCoverUrl: art.galleryCoverUrl, consumptionCount: art.consumptionCount };
 }
 function validHttpsUrl(value: string) { try { const url = new URL(value); return url.protocol === "https:" && value.length <= 2000; } catch { return false; } }
 function validateDetails(details: Record<string, unknown>) {
@@ -119,7 +120,7 @@ export const providerMatches = query({
   },
 });
 export const create = mutation({
-  args: { intentId: intentText, title: v.string(), year: v.optional(v.number()), status: v.optional(status), note: v.optional(v.string()), provider: v.optional(v.object({ id: v.string(), posterUrl: v.optional(v.string()) })) },
+  args: { intentId: intentText, expectedGeneration: v.optional(v.number()), title: v.string(), year: v.optional(v.number()), status: v.optional(status), note: v.optional(v.string()), provider: v.optional(v.object({ id: v.string(), posterUrl: v.optional(v.string()) })) },
   returns: v.object({ id: movieId, created: v.boolean() }),
   handler: async (ctx, args) => {
     await requireLocalLibrary(ctx);
@@ -224,7 +225,8 @@ export const activityFor = query({
     const item = await getMovie(ctx, id);
     if (!item) return { page: [], isDone: true, continueCursor: "" };
     if (!Number.isSafeInteger(paginationOpts.numItems) || paginationOpts.numItems < 1 || paginationOpts.numItems > 100) throw new Error("History page size must be 1–100");
-    return await ctx.db.query("activity").withIndex("by_item_recorded", q => q.eq("itemId", id)).order("desc").paginate(paginationOpts);
+    const page = await ctx.db.query("activity").withIndex("by_item_recorded", q => q.eq("itemId", id)).order("desc").paginate(paginationOpts);
+    return { ...page, page: page.page.map(row => ({ ...row, _creationTime: row.recordedAt ?? row._creationTime })) };
   },
 });
 export const remove = mutation({
@@ -247,9 +249,9 @@ export const remove = mutation({
     for (const ref of covers) await ctx.db.delete(ref._id);
     await ctx.db.delete("items", id);
     for (const ref of covers) {
-      if (!(await ctx.db.query("coverReferences").withIndex("by_storage", q => q.eq("storageId", ref.storageId)).first()) && await ctx.db.system.get(ref.storageId)) await ctx.storage.delete(ref.storageId);
+      if (!(await ctx.db.query("coverReferences").withIndex("by_storage", q => q.eq("storageId", ref.storageId)).first()) && !(await isDemoBaselineAssetPinned(ctx, ref.storageId)) && await ctx.db.system.get(ref.storageId)) await ctx.storage.delete(ref.storageId);
     }
-    for (const coverId of [item.customCover?.detailId, item.customCover?.galleryId]) if (coverId && !(await ctx.db.query("coverReferences").withIndex("by_storage", q => q.eq("storageId", coverId)).first()) && await ctx.db.system.get(coverId)) await ctx.storage.delete(coverId);
+    for (const coverId of [item.customCover?.detailId, item.customCover?.galleryId]) if (coverId && !(await ctx.db.query("coverReferences").withIndex("by_storage", q => q.eq("storageId", coverId)).first()) && !(await isDemoBaselineAssetPinned(ctx, coverId)) && await ctx.db.system.get(coverId)) await ctx.storage.delete(coverId);
     await ctx.db.insert("itemIntents", { intentId, fingerprint, category: "movies", itemId: id, deleted: true });
     await ctx.scheduler.runAfter(0, internal.movies.cleanupDeleted, { id });
     return null;

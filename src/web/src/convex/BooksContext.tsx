@@ -4,6 +4,7 @@ import type { FunctionReturnType } from 'convex/server'
 import { api } from '../../../..//convex/_generated/api'
 import type { Id } from '../../../../convex/_generated/dataModel'
 import { normalizeBookCover } from './normalizeBookCover'
+import { useExpectedGeneration, withExpectedGeneration } from './restoreLifecycle'
 
 export type ConvexBook = FunctionReturnType<typeof api.books.list>['page'][number]
 
@@ -32,6 +33,7 @@ type BooksPort = {
 const BooksContext = createContext<BooksPort | null>(null)
 
 export function BooksPortProvider({ children }: { children: ReactNode }) {
+  const expectedGeneration = useExpectedGeneration()
   const booksPage = usePaginatedQuery(api.books.list, {}, { initialNumItems: 50 })
   const books = booksPage.results
   const createMutation = useMutation(api.books.create)
@@ -56,7 +58,7 @@ export function BooksPortProvider({ children }: { children: ReactNode }) {
     loadMore: booksPage.status === 'CanLoadMore' ? () => booksPage.loadMore(50) : undefined,
     error: null,
     create: async input => {
-      const result = await createMutation(input)
+      const result = await createMutation(withExpectedGeneration(input, expectedGeneration))
       if (result.created && input.source.provider === 'openlibrary') void loadProviderCoverAction({ id: result.id, retry: false }).catch(() => undefined)
       return result
     },
@@ -78,7 +80,7 @@ export function BooksPortProvider({ children }: { children: ReactNode }) {
     loadProviderCover: input => loadProviderCoverAction(input),
     resetDemo: () => resetMutation({ confirmation: 'RESET_FICTIONAL_BOOKS_DEMO' }),
     searchProvider: input => providerSearch(input),
-  }), [books, booksPage.status, booksPage.loadMore, createMutation, saveDetailsMutation, savePageMutation, saveStatusMutation, saveRatingMutation, saveRevisitMutation, saveNoteMutation, saveCountMutation, logReadMutation, removeMutation, removeCoverMutation, saveCoverAction, loadProviderCoverAction, restoreProviderCoverAction, resetMutation, providerSearch])
+  }), [books, booksPage.status, booksPage.loadMore, createMutation, saveDetailsMutation, savePageMutation, saveStatusMutation, saveRatingMutation, saveRevisitMutation, saveNoteMutation, saveCountMutation, logReadMutation, removeMutation, removeCoverMutation, saveCoverAction, loadProviderCoverAction, restoreProviderCoverAction, resetMutation, providerSearch, expectedGeneration])
   return <BooksContext.Provider value={value}>{children}</BooksContext.Provider>
 }
 

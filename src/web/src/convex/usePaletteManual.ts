@@ -4,6 +4,7 @@ import { api } from '../../../../convex/_generated/api'
 import type { Id } from '../../../../convex/_generated/dataModel'
 import type { CreateItemRequest } from '@/lib/sagaApi'
 import { normalizeBookCover } from './normalizeBookCover'
+import { useExpectedGeneration, withExpectedGeneration } from './restoreLifecycle'
 
 type Payload = CreateItemRequest & { submissionToken: string }
 type Progress = { id?: Id<'items'>; covered: boolean; jpeg?: ArrayBuffer }
@@ -21,6 +22,7 @@ export function validatePaletteManual(payload: CreateItemRequest) {
 }
 
 export function usePaletteManual() {
+  const expectedGeneration = useExpectedGeneration()
   const createBook = useMutation(api.books.create)
   const createAnime = useMutation(api.anime.create)
   const createMovie = useMutation(api.movies.create)
@@ -49,11 +51,11 @@ export function usePaletteManual() {
     if (!operation.id) {
       const fields = { title: payload.title, status, note }
       switch (payload.category) {
-        case 'books': operation.id = (await createBook({ ...fields, author: '', ...(payload.year == null ? {} : { publishedYear: payload.year }), retryKey: token, source: { provider: 'manual', id: '', summary: '' } })).id; break
-        case 'anime': operation.id = (await createAnime({ ...fields, year: payload.year ?? null, totalEpisodes: null, intentId: token })).id; break
-        case 'movies': operation.id = (await createMovie({ ...fields, ...(payload.year == null ? {} : { year: payload.year }), intentId: token })).id; break
-        case 'series': operation.id = (await createSeries({ ...fields, ...(payload.year === undefined ? {} : { year: payload.year }), intentId: token })).id; break
-        case 'games': operation.id = (await createGame({ ...fields, ...(payload.year === undefined ? {} : { year: payload.year }), intentId: token })).id; break
+        case 'books': operation.id = (await createBook(withExpectedGeneration({ ...fields, author: '', ...(payload.year == null ? {} : { publishedYear: payload.year }), retryKey: token, source: { provider: 'manual', id: '', summary: '' } }, expectedGeneration))).id; break
+        case 'anime': operation.id = (await createAnime(withExpectedGeneration({ ...fields, year: payload.year ?? null, totalEpisodes: null, intentId: token }, expectedGeneration))).id; break
+        case 'movies': operation.id = (await createMovie(withExpectedGeneration({ ...fields, ...(payload.year == null ? {} : { year: payload.year }), intentId: token }, expectedGeneration))).id; break
+        case 'series': operation.id = (await createSeries(withExpectedGeneration({ ...fields, ...(payload.year === undefined ? {} : { year: payload.year }), intentId: token }, expectedGeneration))).id; break
+        case 'games': operation.id = (await createGame(withExpectedGeneration({ ...fields, ...(payload.year === undefined ? {} : { year: payload.year }), intentId: token }, expectedGeneration))).id; break
       }
     }
     const id = operation.id

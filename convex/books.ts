@@ -2,7 +2,7 @@ import { titleSortKeyV1 } from "./titleSort";
 import { galleryPage, gallerySort, galleryStatus } from "./galleryQuery";
 import { v } from "convex/values";
 import { paginationOptsValidator } from "convex/server";
-import { query, action } from "./_generated/server";
+import { query, action, internalMutation as baseInternalMutation } from "./_generated/server";
 import { internalMutation, mutation } from "./activityOverviewWrites";
 import { internal } from "./_generated/api";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
@@ -11,6 +11,7 @@ import { searchOpenLibrary } from "./openLibrary";
 import { mayRetryProviderCover } from "./providerCover";
 import { isCurrentCoverJob, isOldBooksCoverCandidate, recoverCoverState } from "./coverLifecycle";
 import { requireLocalAction, requireLocalLibrary } from "./policy";
+import { isDemoBaselineAssetPinned } from "./demoRestoreAssets";
 
 const sourceValidator = v.object({
   provider: v.string(),
@@ -89,8 +90,8 @@ async function coverUrls(ctx: QueryCtx, book: BookDoc) {
 }
 
 function publicBook(book: BookDoc) {
-  const { titleSortV1: _titleSort, ratingSortV1: _ratingSort, galleryUpdatedAtV1: _updatedAt, coverRevision: _revision, coverPreviousState: _previousState, coverJob: _job, providerCoverRetries: _retries, customCover: _custom, providerCover: _provider, ...fields } = book;
-  return fields;
+  const { titleSortV1: _titleSort, ratingSortV1: _ratingSort, galleryUpdatedAtV1: _updatedAt, coverRevision: _revision, coverPreviousState: _previousState, coverJob: _job, providerCoverRetries: _retries, customCover: _custom, providerCover: _provider, originalCreationTime, _creationTime, ...fields } = book;
+  return { ...fields, _creationTime: originalCreationTime ?? _creationTime };
 }
 
 function providerRetryAvailable(book: BookDoc) {
@@ -110,7 +111,7 @@ type CoverStorageId = import("./_generated/dataModel").Id<"_storage">;
 async function deleteCoverIfUnreferenced(ctx: MutationCtx, storageId: CoverStorageId | undefined) {
   if (!storageId) return;
   const reference = await ctx.db.query("coverReferences").withIndex("by_storage", q => q.eq("storageId", storageId)).first();
-  if (!reference && await ctx.db.system.get(storageId)) await ctx.storage.delete(storageId);
+  if (!reference && !(await isDemoBaselineAssetPinned(ctx, storageId)) && await ctx.db.system.get(storageId)) await ctx.storage.delete(storageId);
 }
 
 function bookCoverIds(book: BookDoc) {
@@ -149,7 +150,10 @@ async function scheduleCoverExpiry(ctx: MutationCtx, id: import("./_generated/da
   await ctx.scheduler.runAt(Date.now() + COVER_JOB_LEASE_MS, internal.books.expireCoverJob, { id, revision });
 }
 
-export const cleanupCoverAssets = internalMutation({
+// Trusted orphan finalizer for stored-but-unaccepted provider bytes. It is
+// intentionally available during restore; references and baseline pins are
+// still checked transactionally before deleting any object.
+export const cleanupCoverAssets = baseInternalMutation({
   args: { ids: v.array(v.id("_storage")) }, returns: v.null(),
   handler: async (ctx, { ids }) => {
     await requireLocalLibrary(ctx);
@@ -174,7 +178,7 @@ export const reconcileCoverStorage = internalMutation({
       if (!isOldBooksCoverCandidate(file, Date.now(), ORPHAN_MIN_AGE_MS)) continue;
       const id = file._id as CoverStorageId;
       const referenced = await ctx.db.query("coverReferences").withIndex("by_storage", q => q.eq("storageId", id)).first();
-      if (!referenced) { await ctx.storage.delete(id); deleted++; }
+      if (!referenced && !(await isDemoBaselineAssetPinned(ctx, id))) { await ctx.storage.delete(id); deleted++; }
     }
     if (!page.isDone) await ctx.scheduler.runAfter(0, internal.books.reconcileCoverStorage, { cursor: page.continueCursor });
     return { scanned: page.page.length, deleted, isDone: page.isDone };
@@ -322,6 +326,7 @@ export const get = query({
 export const create = mutation({
   args: {
     title: v.string(),
+    expectedGeneration: v.optional(v.number()),
     author: v.string(),
     totalPages: v.optional(v.number()),
     publishedYear: v.optional(v.number()),
@@ -798,6 +803,8 @@ export const resetDemo = mutation({
     await requireLocalLibrary(ctx);
     const runtime = await ctx.db.query("libraryRuntime").first();
     if (runtime?.mode !== "demo") throw new Error("Demo reset is unavailable for this library.");
+    const restore = await ctx.db.query("demoRestoreControl").first();
+    if (restore?.baselineGeneration !== undefined) throw new Error("The legacy Books-only reset is disabled after the full demo restore baseline is captured.");
     if (runtime.fixtureItemId) {
       const old = await ctx.db.get(runtime.fixtureItemId);
       if (old?.category === "books") {
@@ -811,6 +818,7 @@ export const resetDemo = mutation({
     const id = await ctx.db.insert("items", {
       category: "books",
       title: "Moon-Sail Chronicles",
+      originalCreationTime: Date.now(),
       titleSortV1: titleSortKeyV1("Moon-Sail Chronicles"),
       galleryUpdatedAtV1: Date.now(), ratingSortV1: 0,
       author: "Iris Quill",
@@ -841,7 +849,8 @@ export const activityFor = query({
     const item = await ctx.db.get(id);
     if (item?.category !== "books") return { page: [], isDone: true, continueCursor: "" };
     if (!Number.isSafeInteger(paginationOpts.numItems) || paginationOpts.numItems < 1 || paginationOpts.numItems > 100) throw new Error("History page size must be 1–100");
-    return await ctx.db.query("activity").withIndex("by_item_recorded", q => q.eq("itemId", id)).order("desc").paginate(paginationOpts);
+    const page = await ctx.db.query("activity").withIndex("by_item_recorded", q => q.eq("itemId", id)).order("desc").paginate(paginationOpts);
+    return { ...page, page: page.page.map(row => ({ ...row, _creationTime: row.recordedAt ?? row._creationTime })) };
   },
 });
 

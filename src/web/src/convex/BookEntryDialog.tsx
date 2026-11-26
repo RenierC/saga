@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
@@ -27,6 +27,11 @@ export function BookEntryDialog({ open, mode, onClose, onCreated, onManualEntry 
   const searchSequence = useRef(0)
   const searchQueue = useRef(Promise.resolve())
   const lastSearchStart = useRef(0)
+  const mounted = useRef(true)
+  useEffect(() => {
+    mounted.current = true
+    return () => { mounted.current = false; searchSequence.current++ }
+  }, [])
 
   const close = () => {
     if (createPending || manualPending) return
@@ -40,11 +45,12 @@ export function BookEntryDialog({ open, mode, onClose, onCreated, onManualEntry 
     setManualPending(true); setError('')
     try {
       const result = await port.create({ title: title.trim(), author: author.trim(), ...(pages ? { totalPages: Number(pages) } : {}), retryKey: retryKey.current, source: { provider: 'manual', id: '', summary: '' } })
+      if (!mounted.current) return
       retryKey.current = null
       onCreated(result.id)
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not add this book. Retry to try again.')
-    } finally { setManualPending(false) }
+      if (mounted.current) setError(cause instanceof Error ? cause.message : 'Could not add this book. Retry to try again.')
+    } finally { if (mounted.current) setManualPending(false) }
   }
 
   const search = async () => {
@@ -90,11 +96,12 @@ export function BookEntryDialog({ open, mode, onClose, onCreated, onManualEntry 
         retryKey: intentId,
         source: { provider: result.provider, id: result.id, summary: result.summary, canonicalUrl: result.canonicalUrl, ...(result.coverId ? { coverId: result.coverId } : {}) },
       })
+      if (!mounted.current) return
       providerIntentIds.current.delete(providerRecord)
       onCreated(created.id)
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not add this result. Try again.')
-    } finally { setCreatePending(false) }
+      if (mounted.current) setError(cause instanceof Error ? cause.message : 'Could not add this result. Try again.')
+    } finally { if (mounted.current) setCreatePending(false) }
   }
 
   return <Dialog open={open} onOpenChange={next => !next && close()}>

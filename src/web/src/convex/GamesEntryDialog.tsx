@@ -4,10 +4,12 @@ import { api } from '../../../../convex/_generated/api'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
+import { useExpectedGeneration, withExpectedGeneration } from './restoreLifecycle'
 
 type Mode = 'find' | 'provider' | 'manual'
 type Row = { id: string; title: string; year: number | null; canonicalUrl: string; posterUrl?: string; platform: string | null; description: string | null; genres: string[] }
 export function GamesEntryDialog({ open, mode, onClose, onManualEntry, onCreated }: { open: boolean; mode: Mode; onClose: () => void; onManualEntry: () => void; onCreated: (id: string) => void }) {
+  const expectedGeneration = useExpectedGeneration()
   const [find, setFind] = useState(''); const [query, setQuery] = useState(''); const [results, setResults] = useState<Row[]>([]); const [state, setState] = useState<'idle'|'loading'|'success'|'error'>('idle'); const [error, setError] = useState('')
   const [title, setTitle] = useState(''); const [year, setYear] = useState(''); const [note, setNote] = useState(''); const [busy, setBusy] = useState(false); const sequence = useRef(0); const intents = useRef(new Map<string,string>()); const manualIntent = useRef<{key:string; id:string}|null>(null)
   const matches = useQuery(api.games.providerMatches, { ids: results.map(row => row.id) })
@@ -20,10 +22,10 @@ export function GamesEntryDialog({ open, mode, onClose, onManualEntry, onCreated
     const match = matches?.find(result => result.id === row.id); if (match) { onCreated(String(match.itemId)); return }
     let intentId = intents.current.get(row.id); if (!intentId) { intentId = crypto.randomUUID(); intents.current.set(row.id, intentId) }
     const owner = sequence.current
-    setBusy(true); setError(''); try { const created = await create({ intentId, title: row.title, year: row.year, status: 'watchlist', provider: { id: row.id, canonicalUrl: row.canonicalUrl, ...(row.posterUrl ? { posterUrl: row.posterUrl } : {}), platform: row.platform, description: row.description, genres: row.genres } }); if (owner === sequence.current) onCreated(String(created.id)) } catch { if (owner === sequence.current) setError('Could not add the selected Steam game. Retry the same selection or enter it manually.') } finally { if (owner === sequence.current) setBusy(false) }
+    setBusy(true); setError(''); try { const created = await create(withExpectedGeneration({ intentId, title: row.title, year: row.year, status: 'watchlist', provider: { id: row.id, canonicalUrl: row.canonicalUrl, ...(row.posterUrl ? { posterUrl: row.posterUrl } : {}), platform: row.platform, description: row.description, genres: row.genres } }, expectedGeneration)); if (owner === sequence.current) onCreated(String(created.id)) } catch { if (owner === sequence.current) setError('Could not add the selected Steam game. Retry the same selection or enter it manually.') } finally { if (owner === sequence.current) setBusy(false) }
   }
   const submitManual = async () => { const name = title.trim(); if (!name) { setError('Title is required.'); return } if (year && (!/^\d{4}$/.test(year) || Number(year)<1800 || Number(year)>2100)) { setError('Enter a year from 1800 to 2100.'); return }
-    const key = JSON.stringify([name,year,note.trim()]); if (manualIntent.current?.key !== key) manualIntent.current = { key, id: crypto.randomUUID() }; const owner = sequence.current; setBusy(true); setError(''); try { const created = await create({ intentId: manualIntent.current.id, title: name, ...(year ? { year: Number(year) } : {}), status: 'watchlist', ...(note.trim() ? { note: note.trim() } : {}) }); if (owner === sequence.current) onCreated(String(created.id)) } catch { if (owner === sequence.current) setError('Could not add the game. Check the details and retry.') } finally { if (owner === sequence.current) setBusy(false) }
+    const key = JSON.stringify([name,year,note.trim()]); if (manualIntent.current?.key !== key) manualIntent.current = { key, id: crypto.randomUUID() }; const owner = sequence.current; setBusy(true); setError(''); try { const created = await create(withExpectedGeneration({ intentId: manualIntent.current.id, title: name, ...(year ? { year: Number(year) } : {}), status: 'watchlist', ...(note.trim() ? { note: note.trim() } : {}) }, expectedGeneration)); if (owner === sequence.current) onCreated(String(created.id)) } catch { if (owner === sequence.current) setError('Could not add the game. Check the details and retry.') } finally { if (owner === sequence.current) setBusy(false) }
   }
   const close = () => { if (!busy) { sequence.current++; onClose() } }
   return <Dialog open={open} onOpenChange={next => !next && close()}><DialogContent variant="drawer" aria-describedby={undefined} className="saga-metadata-drawer overflow-hidden bg-sidebar p-0 text-foreground">

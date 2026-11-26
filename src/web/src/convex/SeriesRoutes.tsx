@@ -22,6 +22,7 @@ import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
+import { useExpectedGeneration, withExpectedGeneration } from './restoreLifecycle'
 import { ChevronDown, RotateCcw } from 'lucide-react'
 import { normalizeBookCover } from './normalizeBookCover'
 
@@ -59,6 +60,7 @@ export function SeriesRoute() {
 }
 
 export function SeriesEntryDialog({ open, mode, onClose, onManualEntry, onCreated }: { open: boolean; mode: EntryMode; onClose: () => void; onManualEntry: () => void; onCreated: (id: string) => void }) {
+  const expectedGeneration = useExpectedGeneration()
   const [find, setFind] = useState(''); const [query, setQuery] = useState(''); const [results, setResults] = useState<ProviderRow[]>([]); const [searchState, setSearchState] = useState<'idle'|'loading'|'success'|'error'>('idle'); const [error, setError] = useState('')
   const [title, setTitle] = useState(''); const [year, setYear] = useState(''); const [note, setNote] = useState(''); const [busy, setBusy] = useState(false)
   const sequence = useRef(0); const intents = useRef(new Map<string,string>()); const manualIntent = useRef<{key:string;id:string}|null>(null)
@@ -72,13 +74,13 @@ export function SeriesEntryDialog({ open, mode, onClose, onManualEntry, onCreate
     const owner = sequence.current
     const match = matches?.find(result => result.id === row.id); if (match) { onCreated(String(match.itemId)); return }
     const intentId = intents.current.get(row.id) ?? crypto.randomUUID(); intents.current.set(row.id, intentId); setBusy(true); setError('')
-    try { const created = await create({ intentId, title: row.title, year: row.year, status: 'watchlist', provider: { id: row.id, canonicalUrl: row.canonicalUrl, ...(row.posterUrl ? { posterUrl: row.posterUrl } : {}), details: row.details } }); if (sequence.current === owner) onCreated(String(created.id)) }
+    try { const created = await create(withExpectedGeneration({ intentId, title: row.title, year: row.year, status: 'watchlist', provider: { id: row.id, canonicalUrl: row.canonicalUrl, ...(row.posterUrl ? { posterUrl: row.posterUrl } : {}), details: row.details } }, expectedGeneration)); if (sequence.current === owner) onCreated(String(created.id)) }
     catch { if (sequence.current === owner) setError('Could not add the selected series. Retry the same selection or enter it manually.') } finally { if (sequence.current === owner) setBusy(false) }
   }
   const addManual = async () => { const name = title.trim(); if (!name) { setError('Title is required.'); return } if (year && (!/^\d{4}$/.test(year) || Number(year)<1800 || Number(year)>2100)) { setError('Enter a year from 1800 to 2100.'); return }
     const key = JSON.stringify([name,year,note.trim()]); if (manualIntent.current?.key !== key) manualIntent.current = { key, id: crypto.randomUUID() }; setBusy(true); setError('')
     const owner = sequence.current
-    try { const created = await create({ intentId: manualIntent.current.id, title: name, ...(year ? { year: Number(year) } : {}), status: 'watchlist', ...(note.trim() ? { note: note.trim() } : {}) }); if (sequence.current === owner) onCreated(String(created.id)) }
+    try { const created = await create(withExpectedGeneration({ intentId: manualIntent.current.id, title: name, ...(year ? { year: Number(year) } : {}), status: 'watchlist', ...(note.trim() ? { note: note.trim() } : {}) }, expectedGeneration)); if (sequence.current === owner) onCreated(String(created.id)) }
     catch { if (sequence.current === owner) setError('Could not add the series. Check the details and retry.') } finally { if (sequence.current === owner) setBusy(false) }
   }
   const close = () => { if (!busy) { sequence.current++; onClose() } }
