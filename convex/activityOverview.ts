@@ -66,8 +66,22 @@ function bounds(from?: string, to?: string) {
     throw new Error("Invalid Activity period");
   return { from: new Date(from).toISOString(), to: new Date(to).toISOString() };
 }
-function key(category: string | undefined, from?: string, to?: string) {
-  return JSON.stringify({ category: category ?? null, ...bounds(from, to) });
+function key(category: string | undefined, from?: string, to?: string, categories?: string[]) {
+  const period = bounds(from, to);
+  return categories === undefined
+    ? JSON.stringify({ category: category ?? null, ...period })
+    : JSON.stringify({ category: category ?? null, categories, ...period });
+}
+const CATEGORY_ORDER = ["anime", "movies", "series", "books", "games"] as const;
+function canonicalCategories(input: readonly (typeof CATEGORY_ORDER)[number][] | undefined, selected?: (typeof CATEGORY_ORDER)[number]) {
+  if (input === undefined) return undefined;
+  if (input.length < 1 || input.length > CATEGORY_ORDER.length || new Set(input).size !== input.length)
+    throw new Error("Activity categories must be a nonempty unique subset");
+  if (selected && !input.includes(selected)) throw new Error("Selected Activity category is not visible");
+  return CATEGORY_ORDER.filter((candidate) => input.includes(candidate));
+}
+function inCategoryScope(j: Job, category: Doc<"items">["category"]) {
+  return j.category ? j.category === category : j.categories === undefined || j.categories.includes(category);
 }
 function inPeriod(at: string, j: Job) {
   return j.from === null || (at >= j.from && at < j.to!);
@@ -178,6 +192,7 @@ async function titleRow(
   return row!;
 }
 async function addEligible(ctx: MutationCtx, j: Job, item: Doc<"items">) {
+  if (!inCategoryScope(j, item.category)) return;
   const row = await ctx.db
     .query("activityOverviewTitles")
     .withIndex("by_job_item_scope", (q) =>
@@ -215,7 +230,7 @@ async function addRecord(
   scope: "activity" | "additions",
   qualify = false,
 ) {
-  if (!inPeriod(r.recordedAt, j)) return;
+  if (!inCategoryScope(j, item.category) || !inPeriod(r.recordedAt, j)) return;
   const addition = scope === "additions",
     sortKey = `${r.recordedAt}|${r.id}`;
   const prior = await ctx.db
@@ -270,7 +285,7 @@ async function addRecord(
   if (qualify && scope === "activity") await addEligible(ctx, j, item);
 }
 async function processEvent(ctx: MutationCtx, j: Job, e: Doc<"activity">) {
-  if (j.category && e.category !== j.category) return;
+  if (!inCategoryScope(j, e.category)) return;
   const item = await ctx.db.get(e.itemId);
   if (!item || item.category !== e.category) return;
   const p = obj(e.payload);
@@ -459,6 +474,7 @@ async function applyRanges(
 export const start = mutation({
   args: {
     category: v.optional(category),
+    categories: v.optional(v.array(category)),
     from: v.optional(v.string()),
     to: v.optional(v.string()),
   },
@@ -469,8 +485,9 @@ export const start = mutation({
   }),
   handler: async (ctx, a) => {
     await requireLocalLibrary(ctx);
-    const b = bounds(a.from, a.to),
-      k = key(a.category, a.from, a.to),
+    const scopedCategories = canonicalCategories(a.categories, a.category),
+      b = bounds(a.from, a.to),
+      k = key(a.category, a.from, a.to, scopedCategories),
       rev = await currentRevision(ctx),
       old = await ctx.db
         .query("activityOverviewJobs")
@@ -496,6 +513,7 @@ export const start = mutation({
       key: k,
       revision: rev,
       category: a.category ?? null,
+      ...(scopedCategories === undefined ? {} : { categories: scopedCategories }),
       from: b.from,
       to: b.to,
       status: "preparing",
@@ -638,22 +656,22 @@ export const titleRecords = query({
     if (!Number.isSafeInteger(n) || n < 1 || n > 50)
       throw new Error("History page size must be 1–50");
     const cursorScope = `records:${a.itemId}:${a.scope}`;
+    const scopedRows = await ctx.db
+      .query("activityOverviewTitles")
+      .withIndex("by_job_item_scope", (x) => x.eq("jobId", j._id).eq("itemId", a.itemId))
+      .take(2);
+    if (!scopedRows.some((row) => a.scope === "all" || row.scope === a.scope))
+      return { status: "ready" as const, itemId: a.itemId, total: 0, hasMore: false, cursor: null, records: [] };
     const addition = a.scope === "additions";
     const q = (a.scope === "all"
       ? ctx.db.query("activityOverviewRecords").withIndex("by_job_item_all_sort", x => x.eq("jobId", j._id).eq("itemId", a.itemId))
       : ctx.db.query("activityOverviewRecords").withIndex("by_job_item_sort", x => x.eq("jobId", j._id).eq("itemId", a.itemId).eq("addition", addition)))
       .order("desc");
     const p = await q.paginate({ numItems: n, cursor: readCursor(a.cursor, j._id, cursorScope) });
-    const ts = await ctx.db
-      .query("activityOverviewTitles")
-      .withIndex("by_job_item_scope", (x) =>
-        x.eq("jobId", j._id).eq("itemId", a.itemId),
-      )
-      .take(2);
     const total =
       a.scope === "all"
-        ? ts.reduce((s, x) => s + x.recordCount, 0)
-        : (ts.find((x) => x.scope === a.scope)?.recordCount ?? 0);
+        ? scopedRows.reduce((s, x) => s + x.recordCount, 0)
+        : (scopedRows.find((x) => x.scope === a.scope)?.recordCount ?? 0);
     return {
       status: "ready" as const,
       itemId: a.itemId,
@@ -828,7 +846,7 @@ export const work = internalMutation({
         const item = (await ctx.db.get(a.itemId as Id<"items">)) as Doc<"items"> | null;
           if (
             !item ||
-            (j.category && item.category !== j.category) ||
+            !inCategoryScope(j, item.category) ||
             !["anime", "series"].includes(item.category)
           )
             continue;
@@ -1049,7 +1067,7 @@ export const work = internalMutation({
       if (j.phase === "events") {
         const cats: Doc<"items">["category"][] = j.category
             ? [j.category]
-            : ["anime", "movies", "series", "books", "games"],
+            : j.categories ?? [...CATEGORY_ORDER],
           cat = cats[j.phaseIndex];
         if (!cat) {
           await ctx.db.patch(jobId, { phase: "genres", phaseCursor: null, phaseIndex: 0 });

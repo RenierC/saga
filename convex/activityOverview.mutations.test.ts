@@ -74,6 +74,45 @@ test("wrapper recognizes watched-table replace and avoids no-op revision bumps",
   expect(await revision(t)).toBe(2);
 });
 
+test("Activity visibility jobs aggregate only the bounded category subset and isolate follow-up pages", async () => {
+  vi.useFakeTimers();
+  try {
+    const t = convexTest(schema, modules);
+    await t.mutation(internal.runtime.setLibraryMode, { mode: "demo" });
+    const { id: animeId } = await t.mutation(api.anime.create, { title: "Visible anime", year: 2024, totalEpisodes: 2, intentId: "scope-anime" });
+    await t.run(ctx => ctx.db.patch(animeId, { details: { genres: ["Animation"] }, rating: 0 }));
+    await t.mutation(api.animeTracking.command, { id: animeId, command: { type: "log_completion", actionId: "scope-anime-completion", expectedRevision: 0 } });
+    const { id: bookId } = await t.mutation(api.books.create, { title: "Hidden book", author: "Test", retryKey: "scope-book", source: { provider: "manual", id: "", summary: "" } });
+    await t.run(ctx => ctx.db.patch(bookId, { genres: ["Literature"], consumptionCount: 0 }));
+    await t.mutation(api.books.logRead, { id: bookId, intentId: "scope-book-read" });
+
+    const scoped = await t.mutation((api as any).activityOverview.start, { categories: ["anime"] });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    const overview: any = await t.query((api as any).activityOverview.overview, { jobId: scoped.jobId, page: "journal" });
+    expect(overview).toMatchObject({ status: "ready", totals: { completionLogs: 1, additions: 1 }, appreciation: { ratedCount: 1, unratedCount: 0, meanRating: 0 }, genreCoverage: { eligibleTitleCount: 1, missingGenreTitleCount: 0 } });
+    expect(overview.page.total).toBe(1);
+    expect(overview.page.items.map((item: any) => item.category)).toEqual(["anime"]);
+    const additions: any = await t.query((api as any).activityOverview.overview, { jobId: scoped.jobId, page: "additions" });
+    expect(additions.page).toMatchObject({ total: 1, items: [{ category: "anime" }] });
+    const genres: any = await t.query((api as any).activityOverview.overview, { jobId: scoped.jobId, page: "genres" });
+    expect(genres.page.items).toMatchObject([{ genre: "Animation", titleCount: 1, appreciation: { ratedCount: 1, unratedCount: 0, meanRating: 0 } }]);
+    const hiddenRecords: any = await t.query((api as any).activityOverview.titleRecords, { jobId: scoped.jobId, itemId: bookId, scope: "all" });
+    expect(hiddenRecords).toMatchObject({ total: 0, records: [], hasMore: false });
+    const hiddenGenreTitles: any = await t.query((api as any).activityOverview.genreTitles, { jobId: scoped.jobId, genreKey: "literature" });
+    expect(hiddenGenreTitles).toMatchObject({ titleCount: 0, titles: [] });
+
+    const sameScope = await t.mutation((api as any).activityOverview.start, { categories: ["anime"] });
+    expect(sameScope.jobId).toBe(scoped.jobId);
+    const reordered = await t.mutation((api as any).activityOverview.start, { categories: ["books", "anime"] });
+    const canonical = await t.mutation((api as any).activityOverview.start, { categories: ["anime", "books"] });
+    expect(canonical.jobId).toBe(reordered.jobId);
+    await expect(t.mutation((api as any).activityOverview.start, { category: "books", categories: ["anime"] })).rejects.toThrow("not visible");
+    await expect(t.mutation((api as any).activityOverview.start, { categories: ["anime", "anime"] })).rejects.toThrow("unique subset");
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 test("Activity build publishes reconciled retained marks, recorded-time totals, and cursor pages", async () => {
   vi.useFakeTimers();
   try {

@@ -4,6 +4,7 @@ import { PRIMARY_CATEGORIES, type CategoryKey } from '@/lib/categories'
 import { useAllItems } from '@/lib/queryhooks'
 import { useCommandPalette } from '@/components/CommandPalette/useCommandPalette'
 import { Kbd, ShortcutTooltip, platformModifier } from '@/components/ui/shortcut-tooltip'
+import { useCategoryPreferences } from '@/lib/CategoryPreferences'
 
 const icons = { anime: Sparkles, movies: Film, books: BookOpen, series: Clapperboard, games: Gamepad2 }
 
@@ -20,8 +21,9 @@ interface SidebarPresentationProps {
 }
 
 export function SidebarPresentation({ variant, collapsed = false, counts, pathname, onToggle, onSearch, onAdd, searchLabel = 'Search your library', showLaunchers = true }: SidebarPresentationProps) {
+  const { categoryOrder, isVisible } = useCategoryPreferences()
   const closeOnMobile = variant === 'mobile' ? onToggle : undefined
-  const links = PRIMARY_CATEGORIES.map(cat => ({ ...cat, Icon: icons[cat.key], href: `/${cat.key}`, count: counts[cat.key] }))
+  const links = categoryOrder.filter(isVisible).map(key => PRIMARY_CATEGORIES.find(cat => cat.key === key)!).map(cat => ({ ...cat, Icon: icons[cat.key], href: `/${cat.key}`, count: counts[cat.key] }))
   const row = (href: string, label: string, Icon: typeof Film, active: boolean, count?: number) => (
     <Link key={href} to={href} onClick={closeOnMobile} className={`cmd-sidebar-link ${active ? 'active' : ''}`} aria-current={active ? 'page' : undefined} aria-label={collapsed ? label : undefined}>
       <span className="cat-icon"><Icon size={16} aria-hidden="true" /></span>

@@ -20,6 +20,7 @@ export interface PickedFormProps {
   onCancel: () => void
   onEscape?: () => void
   onCategoryChange?: (category: CategoryKey) => void
+  allowedCategories?: CategoryKey[]
   idPrefix?: string
 }
 const newToken = () => crypto.randomUUID()
@@ -30,7 +31,7 @@ export function PickedForm(props: PickedFormProps) {
   return <PickedFormView {...props} create={createItem.mutateAsync} />
 }
 
-export function PickedFormView({ picked, manual = false, initialManualTitle = '', initialManualCategory = 'movies', onSubmit, onCancel, onEscape, onCategoryChange, idPrefix = manual ? 'manual' : 'picked', create, preflight, navigateOwned, isCurrent = () => true }: PickedFormProps & { create: (payload: CreateItemRequest & { submissionToken: string }) => Promise<{ item: { id: string } }>; preflight?: (payload: CreateItemRequest) => void; navigateOwned?: NavigateFunction; isCurrent?: () => boolean }) {
+export function PickedFormView({ picked, manual = false, initialManualTitle = '', initialManualCategory = 'movies', onSubmit, onCancel, onEscape, onCategoryChange, allowedCategories, idPrefix = manual ? 'manual' : 'picked', create, preflight, navigateOwned, isCurrent = () => true }: PickedFormProps & { create: (payload: CreateItemRequest & { submissionToken: string }) => Promise<{ item: { id: string } }>; preflight?: (payload: CreateItemRequest) => void; navigateOwned?: NavigateFunction; isCurrent?: () => boolean }) {
   const titleId = `${idPrefix}-title`; const yearId = `${idPrefix}-year`
   const defaultNavigate = useNavigate(); const navigate = navigateOwned ?? defaultNavigate; const location = useLocation()
   const manualCategory = (picked?.category ?? initialManualCategory) as CategoryKey
@@ -41,6 +42,13 @@ export function PickedFormView({ picked, manual = false, initialManualTitle = ''
   useEffect(() => {
     if (manual && !picked && !operationRef.current) setCategory(initialManualCategory)
   }, [manual, picked, initialManualCategory])
+  useEffect(() => {
+    if (manual && !picked && allowedCategories?.length && !allowedCategories.includes(category) && !operationRef.current) {
+      const next = allowedCategories.includes(initialManualCategory) ? initialManualCategory : allowedCategories[0]
+      setCategory(next)
+      onCategoryChange?.(next)
+    }
+  }, [manual, picked, allowedCategories, category, initialManualCategory, onCategoryChange])
   useEffect(() => {
     if (manual && !picked && !manualTitleEditedRef.current && !operationRef.current) setTitle(initialManualTitle)
   }, [manual, picked, initialManualTitle])
@@ -65,6 +73,7 @@ export function PickedFormView({ picked, manual = false, initialManualTitle = ''
     const cleanTitle = title.trim()
     if (!cleanTitle) { setError('Title is required'); return }
     if (!PRIMARY_CATEGORIES.some(c => c.key === category)) { setError('Choose a category'); return }
+    if (!operationRef.current && allowedCategories && !allowedCategories.includes(category)) { setError('That category is hidden. Choose a visible category.'); return }
     const parsedYear = year.trim() ? Number(year) : undefined
     if (parsedYear !== undefined && (!Number.isInteger(parsedYear) || parsedYear < 1800 || parsedYear > 2100)) { setError('Enter a year between 1800 and 2100'); return }
     setError(null)
@@ -104,7 +113,7 @@ export function PickedFormView({ picked, manual = false, initialManualTitle = ''
     }
   }}>
     {picked && <div className="add-form-picked"><div className="picked-info"><div className="add-form-picked-label">Selected · {catLabel}</div><div className="add-form-picked-title">{picked.title}</div>{picked.source && <div className="add-form-picked-sub">{picked.source}</div>}</div></div>}
-    {manual && <CategoryChips mode="manual" value={[category]} disabled={locked || submitting} onChange={categories => {
+    {manual && <CategoryChips mode="manual" categories={allowedCategories} value={[category]} disabled={locked || submitting} onChange={categories => {
       const nextCategory = categories[0]
       if (nextCategory && !operationRef.current) { setCategory(nextCategory); onCategoryChange?.(nextCategory) }
     }} />}

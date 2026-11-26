@@ -1,18 +1,28 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
 import { CommandPaletteProvider } from '@/components/CommandPalette/useCommandPalette'
 import { ConvexPalette } from './ConvexPalette'
+import { CategoryPreferencesProvider } from '@/lib/CategoryPreferences'
 
-const state = vi.hoisted(() => ({ navigate: vi.fn(), selected: vi.fn(), search: vi.fn().mockResolvedValue([]), create: vi.fn(), match: vi.fn() }))
-vi.mock('convex/react', () => ({ useQuery: () => [{ id: 'saved-id', category: 'books', title: 'Stored book', created: 1, year: null, status: 'watchlist', rating: null, coverImage: null }] }))
+const state = vi.hoisted(() => ({ navigate: vi.fn(), selected: vi.fn(), search: vi.fn().mockResolvedValue([]), create: vi.fn(), match: vi.fn(), query: vi.fn() }))
+vi.mock('convex/react', () => ({ useQuery: (_ref: unknown, args: unknown) => { state.query(args); return [{ id: 'saved-id', category: 'books', title: 'Stored book', created: 1, year: null, status: 'watchlist', rating: null, coverImage: null }] } }))
 vi.mock('./usePaletteProviders', () => ({ usePaletteProviders: () => ({ search: state.search, create: state.create, match: state.match }) }))
 vi.mock('./useLibraryNavigate', () => ({ useLibraryNavigate: () => state.navigate }))
 vi.mock('./usePaletteManual', () => ({ usePaletteManual: () => vi.fn(), validatePaletteManual: vi.fn() }))
 vi.mock('@/lib/HubContext', () => ({ useHub: () => ({ setSelectedItemId: state.selected, setDetailLayout: vi.fn() }) }))
 vi.mock('@/components/ui/command', () => ({ CommandDialog: ({ children, open }: { children: React.ReactNode; open: boolean }) => open ? <div>{children}</div> : null }))
 
+beforeEach(() => { localStorage.clear(); state.query.mockClear() })
+
 describe('Convex palette binding', () => {
+  it('queries library caches with only currently visible categories', async () => {
+    localStorage.setItem('saga-category-preferences', JSON.stringify({ version: 1, categoryOrder: ['books', 'movies', 'anime', 'series', 'games'], visibleCategories: ['books'] }))
+    render(<MemoryRouter><CategoryPreferencesProvider><CommandPaletteProvider><ConvexPalette /></CommandPaletteProvider></CategoryPreferencesProvider></MemoryRouter>)
+    await waitFor(() => expect(state.query).toHaveBeenCalledWith({ text: '', categories: ['books'] }))
+    expect(state.query).not.toHaveBeenCalledWith(expect.objectContaining({ categories: [] }))
+  })
+
   it('opens with the keyboard and navigates to a scoped library result', async () => {
     render(<MemoryRouter><CommandPaletteProvider><ConvexPalette /></CommandPaletteProvider></MemoryRouter>)
     fireEvent.keyDown(window, { key: 'k', ctrlKey: true })

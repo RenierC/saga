@@ -34,12 +34,24 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     return DEFAULT_THEME
   })
 
-  // Sync data-theme attribute whenever theme changes
+  // Keep the document selector in sync after initial load and cross-tab changes.
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme)
   }, [theme])
 
+  useEffect(() => {
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== STORAGE_KEY) return
+      const value = event.newValue
+      if (value === 'tokyo-night' || value === 'catppuccin') setThemeState(value)
+      else setThemeState(DEFAULT_THEME)
+    }
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
+  }, [])
+
   const setTheme = useCallback((name: ThemeName) => {
+    document.documentElement.setAttribute('data-theme', name)
     try { localStorage.setItem(STORAGE_KEY, name) } catch { /* theme remains active for this tab */ }
     setThemeState(name)
   }, [])

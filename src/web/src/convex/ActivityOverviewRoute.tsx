@@ -4,6 +4,8 @@ import type { FunctionReturnType } from 'convex/server'
 import type { Id } from '../../../../convex/_generated/dataModel'
 import { api } from '../../../../convex/_generated/api'
 import { useLibrarySession } from '@/lib/LibrarySession'
+import { useCategoryPreferences } from '@/lib/CategoryPreferences'
+import type { CategoryKey } from '@/lib/categories'
 import { useBooksPort } from './BooksContext'
 import { ConvexLayout as Layout } from './ConvexLayout'
 import type { ConvexBooksShellData } from '@/components/Layout'
@@ -21,14 +23,18 @@ type CursorResponse<T> = ReadyPage<T> | Preparing
 type CursorCache<T> = { key: string; pages: Array<ReadyPage<T>>; seen: Set<string> }
 type CursorBinding = { job: Job | null; status?: JobStatus; ready: boolean; key: string; enabled: boolean; starting: boolean; startFailed: boolean; onRetry: () => void }
 
-function filterKey(library: string, filters: ActivityOverviewFilters) {
-  return JSON.stringify([library, filters.category ?? null, filters.from ?? null, filters.to ?? null])
+const CATEGORY_SCOPE_ORDER: CategoryKey[] = ['anime', 'movies', 'series', 'books', 'games']
+function filterKey(library: string, filters: ActivityOverviewFilters, categories: CategoryKey[]) {
+  const scope = CATEGORY_SCOPE_ORDER.filter(category => categories.includes(category))
+  return JSON.stringify([library, filters.category ?? null, filters.from ?? null, filters.to ?? null, scope])
 }
 
-function useJob(filters: ActivityOverviewFilters): CursorBinding {
+function useJob(filters: ActivityOverviewFilters, visibleCategories: CategoryKey[]): CursorBinding {
   const session = useLibrarySession()
   const start = useMutation(api.activityOverview.start)
-  const key = filterKey(session.library, filters)
+  const key = filterKey(session.library, filters, visibleCategories)
+  const categories = useMemo(() => CATEGORY_SCOPE_ORDER.filter(category => visibleCategories.includes(category)), [key])
+  const requestArgs = useMemo(() => ({ categories, ...(filters.category ? { category: filters.category } : {}), ...(filters.from ? { from: filters.from } : {}), ...(filters.to ? { to: filters.to } : {}) }), [key, categories])
   const generation = useRef(0)
   const [attempt, setAttempt] = useState(0)
   const [job, setJob] = useState<Job | null>(null)
@@ -41,7 +47,7 @@ function useJob(filters: ActivityOverviewFilters): CursorBinding {
     setStartingKey(key)
     setStartFailed(false)
     if (!session.isCurrent()) { setStartingKey(null); return }
-    void start({ ...(filters.category ? { category: filters.category } : {}), ...(filters.from ? { from: filters.from } : {}), ...(filters.to ? { to: filters.to } : {}) })
+    void start(requestArgs)
       .then((result: StartedJob) => {
         if (active && generation.current === owner && session.isCurrent()) setJob({ ...result, key })
       })
@@ -52,7 +58,7 @@ function useJob(filters: ActivityOverviewFilters): CursorBinding {
         if (active && generation.current === owner && session.isCurrent()) setStartingKey(null)
       })
     return () => { active = false; if (generation.current === owner) generation.current++ }
-  }, [key, attempt, session, start, filters])
+  }, [key, attempt, session, start, requestArgs])
   const currentJob = job?.key === key && session.isCurrent() ? job : null
   const status = useQuery(api.activityOverview.status, currentJob ? { jobId: currentJob.jobId } : 'skip') as JobStatus | undefined
   useEffect(() => {
@@ -179,16 +185,23 @@ class ActivityQueryBoundary extends Component<{ children: ReactNode }, { error: 
   }
 }
 
-function ActivityOverviewRouteContent({ selection, onSelectionChange }: { selection: ActivityFilterSelection; onSelectionChange: (selection: ActivityFilterSelection) => void }) {
-  const filters = useMemo<ActivityOverviewFilters>(() => ({ ...periodBounds(selection.mode, selection.dateKey), ...(selection.category === 'all' ? {} : { category: selection.category }) }), [selection])
-  const binding = useJob(filters)
+function ActivityOverviewRouteContent({ selection, onSelectionChange, visibleCategories }: { selection: ActivityFilterSelection; onSelectionChange: (selection: ActivityFilterSelection) => void; visibleCategories: CategoryKey[] }) {
+  const safeSelection = useMemo(() => selection.category === 'all' || visibleCategories.includes(selection.category as CategoryKey)
+    ? selection
+    : { ...selection, category: 'all' as const }, [selection, visibleCategories])
+  useEffect(() => {
+    if (safeSelection.category !== selection.category) onSelectionChange(safeSelection)
+  }, [safeSelection, selection.category, onSelectionChange])
+  const filters = useMemo<ActivityOverviewFilters>(() => ({ ...periodBounds(safeSelection.mode, safeSelection.dateKey), ...(safeSelection.category === 'all' ? {} : { category: safeSelection.category }) }), [safeSelection])
+  const binding = useJob(filters, visibleCategories)
   const adapter = useConvexActivityAdapter(binding)
-  return <ActivityOverviewContent adapter={adapter} selection={selection} onSelectionChange={onSelectionChange} />
+  return <ActivityOverviewContent adapter={adapter} selection={safeSelection} onSelectionChange={onSelectionChange} visibleCategories={visibleCategories} />
 }
 
 export function ActivityOverviewRoute() {
   const port = useBooksPort()
+  const { visibleCategories } = useCategoryPreferences()
   const [selection, setSelection] = useState<ActivityFilterSelection>(() => ({ mode: 'month', dateKey: localKey(new Date()), category: 'all' }))
   const shell: ConvexBooksShellData = { itemCount: port.books?.length ?? 0, categoryCounts: { books: port.books?.length ?? 0, anime: 0, movies: 0, series: 0, games: 0 }, onAdd: () => {}, onSearch: () => {}, enableEntry: false }
-  return <Layout convexBooks={shell} overrideContent={<ActivityQueryBoundary><ActivityOverviewRouteContent selection={selection} onSelectionChange={setSelection} /></ActivityQueryBoundary>} />
+  return <Layout convexBooks={shell} overrideContent={<ActivityQueryBoundary><ActivityOverviewRouteContent selection={selection} onSelectionChange={setSelection} visibleCategories={visibleCategories} /></ActivityQueryBoundary>} />
 }

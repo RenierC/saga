@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { createLibraryRuntime, LibraryRuntimeProvider } from '@/lib/libraryRuntime'
-import { ActivityOverviewContent, ActivityOverviewPage, type ActivityOverviewDataAdapter, type ActivityOverviewQueryState } from './ActivityOverviewPage'
+import { ActivityOverviewContent, ActivityOverviewPage, type ActivityOverviewDataAdapter, type ActivityOverviewQueryState, type ActivityOverviewFilters } from './ActivityOverviewPage'
 import { ActivityOverviewTitleRecordsSchema, type ActivityOverview } from '@saga/shared/types'
 
 const identity = { itemId: 'one', title: 'A title', category: 'books' as const, coverImage: null, rating: 0, recordsEndpoint: '/ignored' }
@@ -146,6 +146,23 @@ describe('Activity injected data adapter', () => {
     fireEvent.click(await within(additions).findByRole('button', { name: 'Show records for A title' }))
     await waitFor(() => expect(adapter.useRecords).toHaveBeenCalledWith('one', expect.objectContaining({ category: 'books' }), 'additions'))
     expect(adapter.useAdditions).toHaveBeenCalledWith(expect.objectContaining({ category: 'books' }), true)
+  })
+
+  it('filters category controls to the visible subset and resets a hidden selected category to All', async () => {
+    const state = <T,>(page: T): ActivityOverviewQueryState<T> => ({ pages: [page], isPending: false, isError: false, isFetchNextPageError: false, hasNextPage: false, isFetchingNextPage: false, fetchNextPage: vi.fn(), refetch: vi.fn() })
+    const useOverview = vi.fn((_filters: ActivityOverviewFilters) => state(overview as ActivityOverview))
+    const adapter: ActivityOverviewDataAdapter = {
+      useOverview,
+      useAdditions: vi.fn(() => state(overview.additions)),
+      useGenreHeaders: vi.fn((_filters, enabled, headers = []) => state(enabled ? headers : [])),
+      useGenreTitles: vi.fn((genre, _filters, enabled) => state(enabled ? genre.titles ?? [] : [])),
+      useRecords: vi.fn(() => state(ActivityOverviewTitleRecordsSchema.parse({ itemId: 'one', total: 0, offset: 0, limit: 25, hasMore: false, records: [] }))),
+    }
+    render(<MemoryRouter><ActivityOverviewContent adapter={adapter} selection={{ mode: 'all', dateKey: '2026-11-01', category: 'books' }} visibleCategories={['anime']} /></MemoryRouter>)
+    expect(screen.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Anime' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Books' })).not.toBeInTheDocument()
+    await waitFor(() => expect(useOverview.mock.calls[useOverview.mock.calls.length - 1]?.[0]).not.toHaveProperty('category'))
   })
 
   it('dispatches paginated genre-header and supporting-title controls to the supplied adapter', async () => {

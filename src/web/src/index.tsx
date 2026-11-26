@@ -6,6 +6,7 @@ import { ErrorBoundary } from './components/ErrorBoundary.tsx'
 import { BrowserRouter } from 'react-router-dom'
 import { ThemeProvider } from './lib/ThemeContext'
 import { LibrarySessionGate } from './lib/LibrarySession'
+import { CategoryPreferencesProvider } from './lib/CategoryPreferences'
 
 const experimentalBooks = import.meta.env.VITE_SAGA_BOOKS_CONVEX === 'true'
 const AppView = lazy(() => experimentalBooks
@@ -17,7 +18,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
     <ErrorBoundary>
       <ThemeProvider>
         <BrowserRouter>
-          <LibrarySessionGate convex={experimentalBooks}><Suspense fallback={<div className="p-4 text-sm text-muted-foreground">Loading Saga…</div>}><AppView /></Suspense></LibrarySessionGate>
+          {experimentalBooks ? <CategoryPreferencesProvider><LibrarySessionGate convex={experimentalBooks}><Suspense fallback={<div className="p-4 text-sm text-muted-foreground">Loading Saga…</div>}><AppView /></Suspense></LibrarySessionGate></CategoryPreferencesProvider> : <LibrarySessionGate convex={experimentalBooks}><Suspense fallback={<div className="p-4 text-sm text-muted-foreground">Loading Saga…</div>}><AppView /></Suspense></LibrarySessionGate>}
         </BrowserRouter>
       </ThemeProvider>
     </ErrorBoundary>

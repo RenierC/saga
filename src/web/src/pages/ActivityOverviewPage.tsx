@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { ChevronRight, Film } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { getCategoryLabel } from '@/lib/categories'
+import { getCategoryLabel, type CategoryKey } from '@/lib/categories'
 import { useLibraryRuntime } from '@/lib/libraryRuntime'
 import type { ActivityOverview, ActivityOverviewQuery } from '@saga/shared/types'
 import { PeriodPicker } from '@/components/activityOverview/PeriodPicker'
@@ -132,13 +132,14 @@ function Additions({ filters, count, adapter }: { filters: ActivityOverviewFilte
   </section>
 }
 
-export function ActivityOverviewContent({ adapter, selection, onSelectionChange }: { adapter: ActivityOverviewDataAdapter; selection?: ActivityFilterSelection; onSelectionChange?: (selection: ActivityFilterSelection) => void }) {
+export function ActivityOverviewContent({ adapter, selection, onSelectionChange, visibleCategories = categories }: { adapter: ActivityOverviewDataAdapter; selection?: ActivityFilterSelection; onSelectionChange?: (selection: ActivityFilterSelection) => void; visibleCategories?: readonly CategoryKey[] }) {
   const [localMode, setLocalMode] = useState<PeriodMode>('month')
   const [localDateKey, setLocalDateKey] = useState(() => localKey(new Date()))
   const [localCategory, setLocalCategory] = useState<(typeof categories)[number] | 'all'>('all')
   const mode = selection?.mode ?? localMode
   const dateKey = selection?.dateKey ?? localDateKey
-  const category = selection?.category ?? localCategory
+  const selectedCategory = selection?.category ?? localCategory
+  const category = selectedCategory === 'all' || visibleCategories.includes(selectedCategory) ? selectedCategory : 'all'
   const changeSelection = (change: Partial<ActivityFilterSelection>) => {
     const next = { mode, dateKey, category, ...change }
     if (selection && onSelectionChange) onSelectionChange(next)
@@ -157,7 +158,7 @@ export function ActivityOverviewContent({ adapter, selection, onSelectionChange 
   return <div className="activity-scroll"><main className="activity-page">
     <header className="activity-header"><h1>Activity</h1></header>
     <div className="activity-filters"><div className="activity-period"><div className="activity-modes" role="group" aria-label="Period">{modes.map(option => <button key={option.key} aria-pressed={mode === option.key} onClick={() => changeSelection({ mode: option.key })}>{option.label}</button>)}</div><PeriodPicker mode={mode} dateKey={dateKey} onChange={value => changeSelection({ dateKey: value })} /></div>
-      <div className="activity-categories"><div role="group" aria-label="Media category"><button aria-pressed={category === 'all'} onClick={() => changeSelection({ category: 'all' })}>All</button>{categories.map(key => <button key={key} aria-pressed={category === key} onClick={() => changeSelection({ category: key })}>{getCategoryLabel(key)}</button>)}</div></div></div>
+      <div className="activity-categories"><div role="group" aria-label="Media category"><button aria-pressed={category === 'all'} onClick={() => changeSelection({ category: 'all' })}>All</button>{categories.filter(key => visibleCategories.includes(key)).map(key => <button key={key} aria-pressed={category === key} onClick={() => changeSelection({ category: key })}>{getCategoryLabel(key)}</button>)}</div></div></div>
     <a className="activity-jump" href="#genre-breakdown">Jump to genres ↓</a>
     {query.isPreparing || query.isPending ? <p className="activity-message">{query.isPreparing ? 'Preparing activity…' : 'Loading activity…'}</p> : query.isError && !overview ? <p className="activity-message" role="alert">{query.errorMessage ?? 'Could not load activity.'} <button className="activity-link" onClick={query.refetch}>Retry</button></p> : overview && <>
       <div className="activity-totals"><span><strong>{overview.totals.episodeMarksAdded}</strong> retained episode marks</span><span><strong>{overview.totals.completionLogs}</strong> completion logs</span><span><strong>{overview.totals.completedStatusRecords}</strong> Completed status changes</span><span><strong>{overview.totals.progressRecords}</strong> progress changes</span></div>

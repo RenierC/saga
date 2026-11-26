@@ -6,13 +6,12 @@ import { useGalleryParams } from './galleryParams'
 import { usePaginatedQuery } from 'convex/react'
 import { api } from '../../../../convex/_generated/api'
 import { useLibraryNavigate } from './useLibraryNavigate'
-import { useEffect, useMemo, useState } from 'react'
-import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { Link, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import { ConvexClientGate } from './ConvexClientGate'
 import { useBooksPort } from './BooksContext'
 import { BookEntryDialog } from './BookEntryDialog'
 import { BooksDetailRoute } from './BooksDetailRoute'
-import { type ConvexBooksShellData } from '@/components/Layout'
 import { ConvexLayout as Layout } from './ConvexLayout'
 import { HubProvider, useHub } from '@/lib/HubContext'
 import { CommandPaletteProvider } from '@/components/CommandPalette/useCommandPalette'
@@ -28,6 +27,10 @@ import { ActivityOverviewRoute } from './ActivityOverviewRoute'
 import { ConvexReactClient } from 'convex/react'
 import { useLibrarySession } from '@/lib/LibrarySession'
 import { ConvexPalette } from './ConvexPalette'
+import { SettingsRoute } from './SettingsRoute'
+import { useCategoryPreferences } from '@/lib/CategoryPreferences'
+import { getCategoryLabel, PRIMARY_CATEGORIES } from '@/lib/categories'
+import { Layout as AppLayout, type ConvexBooksShellData } from '@/components/Layout'
 
 type BooksPage = ReturnType<typeof usePaginatedQuery<typeof api.books.list>>
 
@@ -91,42 +94,44 @@ export function BooksRoute() {
   </>
 }
 
-function BoundedContent({ title }: { title: string }) {
-  return <div className="flex h-full min-h-0 items-center justify-center p-6 text-center"><section className="max-w-md space-y-3"><h1 className="text-lg font-semibold">{title}</h1><p className="text-sm text-muted-foreground">This feature is not connected yet.</p><a className="text-sm text-primary underline" href="/books">Return to Books</a></section></div>
+export function FirstVisibleCategory() {
+  const { visibleCategories } = useCategoryPreferences()
+  return <Navigate to={`/${visibleCategories[0] ?? PRIMARY_CATEGORIES[0].key}`} replace />
 }
 
-function SettingsContent() {
-  return <div className="flex h-full min-h-0 items-center justify-center p-6 text-center"><section className="max-w-md space-y-3"><h1 className="text-lg font-semibold">Settings</h1><p className="text-sm text-muted-foreground">Library settings and demo reset are not available yet.</p></section></div>
-}
-
-function BoundedRoute({ kind }: { kind: 'activity' | 'settings' | 'category' | 'detail' }) {
-  const port = useBooksPort()
-  const { category } = useParams<{ category: string }>()
+export function CategoryVisibilityGuard({ children }: { children: ReactNode }) {
+  const { isVisible } = useCategoryPreferences()
   const { pathname } = useLocation()
-  const content = kind === 'settings' ? <SettingsContent /> : <BoundedContent title={kind === 'activity' || pathname === '/activity' ? 'Activity is not connected here' : category === 'books' ? 'Book is not available' : 'Category is not connected here'} />
-  const shell: ConvexBooksShellData = { itemCount: port.books?.length ?? 0, categoryCounts: { books: port.books?.length ?? 0, anime: 0, movies: 0, series: 0, games: 0 }, onAdd: () => {}, onSearch: () => {}, enableEntry: false }
-  return <Layout convexBooks={shell} overrideContent={content} detailContent={content} />
+  const category = pathname.split('/').filter(Boolean)[0]
+  if (PRIMARY_CATEGORIES.some(value => value.key === category) && !isVisible(category)) {
+    const shell: ConvexBooksShellData = { itemCount: null, categoryCounts: {}, onAdd: () => {}, onSearch: () => {}, enableEntry: false }
+    const content = <div className="flex h-full min-h-0 items-center justify-center p-6 text-center"><section className="max-w-md space-y-3"><h1 className="text-lg font-semibold">This item’s category is hidden</h1><p>Show {getCategoryLabel(category)} in Settings to view this item again.</p><Link className="text-sm text-primary underline" to="/settings#visible-categories">Manage visible categories</Link></section></div>
+    return <AppLayout convexBooks={shell} overrideContent={content} detailContent={content} />
+  }
+  return children
 }
+
+function CategoryRoute({ children }: { children: ReactNode }) { return <CategoryVisibilityGuard>{children}</CategoryVisibilityGuard> }
 
 function ConvexRoutes() {
   return <Routes>
-    <Route path="/" element={<Navigate to="/books" replace />} />
-    <Route path="/books" element={<BooksRoute />} />
-    <Route path="/books/:id" element={<BooksRoute />} />
-    <Route path="/anime" element={<AnimeRoute />} />
-    <Route path="/anime/:id" element={<AnimeRoute />} />
-    <Route path="/movies" element={<MoviesRoute />} />
-    <Route path="/movies/:id" element={<MoviesRoute />} />
-    <Route path="/games" element={<GamesRoute />} />
-    <Route path="/games/:id" element={<GamesRoute />} />
-    <Route path="/series" element={<SeriesRoute />} />
-    <Route path="/series/:id" element={<SeriesRoute />} />
+    <Route path="/" element={<FirstVisibleCategory />} />
+    <Route path="/books" element={<CategoryRoute><BooksRoute /></CategoryRoute>} />
+    <Route path="/books/:id" element={<CategoryRoute><BooksRoute /></CategoryRoute>} />
+    <Route path="/anime" element={<CategoryRoute><AnimeRoute /></CategoryRoute>} />
+    <Route path="/anime/:id" element={<CategoryRoute><AnimeRoute /></CategoryRoute>} />
+    <Route path="/movies" element={<CategoryRoute><MoviesRoute /></CategoryRoute>} />
+    <Route path="/movies/:id" element={<CategoryRoute><MoviesRoute /></CategoryRoute>} />
+    <Route path="/games" element={<CategoryRoute><GamesRoute /></CategoryRoute>} />
+    <Route path="/games/:id" element={<CategoryRoute><GamesRoute /></CategoryRoute>} />
+    <Route path="/series" element={<CategoryRoute><SeriesRoute /></CategoryRoute>} />
+    <Route path="/series/:id" element={<CategoryRoute><SeriesRoute /></CategoryRoute>} />
     <Route path="/activity" element={<ActivityOverviewRoute />} />
-    <Route path="/settings" element={<BoundedRoute kind="settings" />} />
-    <Route path="/settings/*" element={<BoundedRoute kind="settings" />} />
-    <Route path="/:category" element={<BoundedRoute kind="category" />} />
-    <Route path="/:category/:id" element={<BoundedRoute kind="detail" />} />
-    <Route path="*" element={<Navigate to="/books" replace />} />
+    <Route path="/settings" element={<SettingsRoute />} />
+    <Route path="/settings/*" element={<SettingsRoute />} />
+    <Route path="/:category" element={<FirstVisibleCategory />} />
+    <Route path="/:category/:id" element={<FirstVisibleCategory />} />
+    <Route path="*" element={<FirstVisibleCategory />} />
   </Routes>
 }
 

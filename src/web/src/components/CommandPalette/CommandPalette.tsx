@@ -45,7 +45,7 @@ function readRememberedAddCategory(): CategoryKey {
 
 export type PaletteHooks = {
   useNavigate: typeof useNavigate
-  useAllItems: () => { data?: RecentLibraryItem[] }
+  useAllItems: (categories?: CategoryKey[]) => { data?: RecentLibraryItem[] }
   useSearch: (query: string, category?: CategoryKey, categories?: CategoryKey[]) => { data?: ResolverHit[] }
   useCreateItem: () => { mutateAsync: (payload: import('@/lib/sagaApi').CreateItemRequest & { submissionToken: string }) => Promise<{ item: { id: string } }> }
   useSagaApi: () => Pick<ReturnType<typeof useSagaApi>, 'resolveExternal'>
@@ -57,7 +57,10 @@ export function CommandPalette() {
   return <CommandPaletteView hooks={legacyHooks} Form={PickedForm} />
 }
 
-export function CommandPaletteView({ hooks, Form, findMatch = findLibraryMatch }: { hooks: PaletteHooks; Form: React.ComponentType<PickedFormProps>; findMatch?: typeof findLibraryMatch }) {
+export function CommandPaletteView({ hooks, Form, findMatch = findLibraryMatch, allowedCategories }: { hooks: PaletteHooks; Form: React.ComponentType<PickedFormProps>; findMatch?: typeof findLibraryMatch; allowedCategories?: CategoryKey[] }) {
+  const visibleCategories = useMemo(() => allowedCategories ?? PRIMARY_CATEGORIES.map(category => category.key), [allowedCategories])
+  const visibleSet = useMemo(() => new Set(visibleCategories), [visibleCategories])
+  const firstVisible = visibleCategories[0] ?? 'movies'
   const { isOpen, initialMode, initialQuery, initialRevision, initialAddCategory, closeCmdK, restoreFocus } = useCommandPalette()
   const navigate = hooks.useNavigate()
   const api = hooks.useSagaApi()
@@ -87,8 +90,8 @@ export function CommandPaletteView({ hooks, Form, findMatch = findLibraryMatch }
   const [pendingCategories, setPendingCategories] = useState<CategoryKey[]>(() => {
     try {
       const saved = localStorage.getItem('saga.palette.addCategory')
-      return PRIMARY_CATEGORIES.some(category => category.key === saved) ? [saved as CategoryKey] : ['movies']
-    } catch { return ['movies'] }
+      return PRIMARY_CATEGORIES.some(category => category.key === saved) && visibleSet.has(saved as CategoryKey) ? [saved as CategoryKey] : [firstVisible]
+    } catch { return [firstVisible] }
   })
   const [searchCategories, setSearchCategories] = useState<CategoryKey[]>([])
   const [isSearching, setIsSearching] = useState(false)
@@ -101,10 +104,11 @@ export function CommandPaletteView({ hooks, Form, findMatch = findLibraryMatch }
   const abortRef = useRef<AbortController | null>(null)
 
   // ─── Library cache for "in your library" matching ───────────────
-  const allItems = hooks.useAllItems()
+  const allItems = hooks.useAllItems(allowedCategories ? visibleCategories : undefined)
+  const visibleItems = useMemo(() => (allItems.data ?? []).filter(item => visibleSet.has(item.category as CategoryKey)), [allItems.data, visibleSet])
   const libraryLookup = useMemo(
-    () => buildLibraryLookup(allItems.data ?? []),
-    [allItems.data],
+    () => buildLibraryLookup(visibleItems),
+    [visibleItems],
   )
 
   // ─── Sync props → state when the dialog opens ───────────────────
@@ -126,7 +130,8 @@ export function CommandPaletteView({ hooks, Form, findMatch = findLibraryMatch }
         setSearchQuery(initialMode === 'add' ? '' : initialQuery)
         setAddQuery(initialMode === 'add' && initialQuery.startsWith('+') ? initialQuery.slice(1).trimStart() : '')
         setResolverHits([])
-        setPendingCategories([initialAddCategory ?? readRememberedAddCategory()])
+        const remembered = initialAddCategory ?? readRememberedAddCategory()
+        setPendingCategories([visibleSet.has(remembered) ? remembered : firstVisible])
         setSearchCategories([])
         setPicked(null)
       } else {
@@ -140,12 +145,26 @@ export function CommandPaletteView({ hooks, Form, findMatch = findLibraryMatch }
     }
   }, [isOpen, initialMode, initialQuery, initialRevision, initialAddCategory])
 
+  useEffect(() => {
+    setPendingCategories(current => {
+      const retained = current.filter(category => visibleSet.has(category))
+      return retained.length ? retained : [firstVisible]
+    })
+    setSearchCategories(current => current.filter(category => visibleSet.has(category)))
+    setResolverHits(current => current.filter(hit => visibleSet.has(hit.category as CategoryKey)))
+    setPicked(current => current && !visibleSet.has(current.category as CategoryKey) ? null : current)
+  }, [visibleSet, firstVisible])
+
   const rest = mode === 'add' ? addQuery : searchQuery
   const visible = rest
 
   // Search is an explicit shell mode; library search state is independent of Add.
   const libraryQuery = mode === 'default' ? searchQuery : ''
-  const search = hooks.useSearch(libraryQuery, undefined, searchCategories.length ? searchCategories : undefined)
+  const retainedSearchCategories = searchCategories.filter(category => visibleSet.has(category))
+  const effectiveSearchCategories = allowedCategories
+    ? (retainedSearchCategories.length ? retainedSearchCategories : visibleCategories)
+    : (searchCategories.length ? searchCategories : undefined)
+  const search = hooks.useSearch(libraryQuery, undefined, effectiveSearchCategories)
 
   // ─── Resolver search (add mode) ────────────────────────────────
   useEffect(() => {
@@ -189,7 +208,7 @@ export function CommandPaletteView({ hooks, Form, findMatch = findLibraryMatch }
             }))
           : [{ result: await api.resolveExternal({ q: qWithoutScope }, ac.signal), outcomes: [] as ResolveResponse['outcomes'] }]
         if (ac.signal.aborted) return
-        const allHits: ResolverHit[] = requested.flatMap(r => r.result?.results ?? []).map(h => ({
+        const allHits: ResolverHit[] = requested.flatMap(r => r.result?.results ?? []).filter(h => visibleSet.has(h.category as CategoryKey)).map(h => ({
           id: `${h.source || 'unknown'}:${h.externalId || h.title}`,
           category: h.category,
           title: h.title,
@@ -219,12 +238,12 @@ export function CommandPaletteView({ hooks, Form, findMatch = findLibraryMatch }
       clearTimeout(debounceRef.current!)
       ac.abort()
     }
-  }, [isOpen, mode, rest, pendingCategories, manual, api.resolveExternal])
+  }, [isOpen, mode, rest, pendingCategories, manual, api.resolveExternal, visibleSet])
 
   // ─── Library hits (default mode) ────────────────────────────────
   const libraryHits: ResolverHit[] = useMemo(() => {
     if (mode !== 'default') return []
-    const items = search.data
+    const items = search.data?.filter(item => !allowedCategories || visibleSet.has(item.category as CategoryKey))
     if (!items?.length) return []
     return items.map(it => ({
       id: it.id,
@@ -237,11 +256,11 @@ export function CommandPaletteView({ hooks, Form, findMatch = findLibraryMatch }
       status: it.status ?? '',
       jumpTarget: `/${it.category}/${it.id}`,
     }))
-  }, [mode, search.data])
+  }, [mode, search.data, allowedCategories, visibleSet])
 
   const recentHits = useMemo(
-    () => selectRecentLibraryItems(allItems.data ?? [], searchCategories),
-    [allItems.data, searchCategories],
+    () => selectRecentLibraryItems(visibleItems, effectiveSearchCategories ?? []),
+    [visibleItems, effectiveSearchCategories],
   )
 
   // ─── Build body ─────────────────────────────────────────────────
@@ -251,9 +270,9 @@ export function CommandPaletteView({ hooks, Form, findMatch = findLibraryMatch }
       query: mode === 'add' ? addQuery : searchQuery,
       libraryHits,
       recentHits,
-      resolverHits,
+      resolverHits: resolverHits.filter(hit => visibleSet.has(hit.category as CategoryKey)),
     }),
-    [mode, searchQuery, addQuery, libraryHits, recentHits, resolverHits],
+    [mode, searchQuery, addQuery, libraryHits, recentHits, resolverHits, visibleSet],
   )
 
   // ─── Selectable entries for keyboard nav ────────────────────────
@@ -274,9 +293,10 @@ export function CommandPaletteView({ hooks, Form, findMatch = findLibraryMatch }
   // ─── Handlers ───────────────────────────────────────────────────
 
   const handleCategoryToggle = useCallback((cat: CategoryKey) => {
+    if (!visibleSet.has(cat)) return
     setPendingCategories([cat])
     try { localStorage.setItem('saga.palette.addCategory', cat) } catch { /* preference is optional */ }
-  }, [])
+  }, [visibleSet])
   const handleModeTabKeyDown = useCallback((event: React.KeyboardEvent<HTMLDivElement>) => {
     if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
     event.preventDefault(); event.stopPropagation()
@@ -342,6 +362,7 @@ export function CommandPaletteView({ hooks, Form, findMatch = findLibraryMatch }
 
   const handleResultActivate = useCallback(
     async (hit: ResolverHit, action: 'open' | 'add') => {
+      if (!visibleSet.has(hit.category as CategoryKey)) return
       if (action === 'add') {
         const existing = findMatch(hit, libraryLookup)
         if (existing) {
@@ -383,7 +404,7 @@ export function CommandPaletteView({ hooks, Form, findMatch = findLibraryMatch }
         navigate(hit.jumpTarget)
       }
     },
-    [closeCmdK, createItem, findMatch, libraryLookup, location.search, navigate, openLibraryItem, runQuickOperation],
+    [closeCmdK, createItem, findMatch, libraryLookup, location.search, navigate, openLibraryItem, runQuickOperation, visibleSet],
   )
 
   // ─── Keyboard ───────────────────────────────────────────────────
@@ -467,11 +488,11 @@ export function CommandPaletteView({ hooks, Form, findMatch = findLibraryMatch }
           {mode === 'add' && <button type="button" className="add-manually" onClick={() => { setManualStarted(true); setManual(true) }}>＋ <span>Add manually</span></button>}
         </div>}
 
-        {mode === 'add' && !manual && !picked && <CategoryChips mode="provider" value={pendingCategories} onChange={categories => { if (categories[0]) handleCategoryToggle(categories[0]) }} />}
+        {mode === 'add' && !manual && !picked && <CategoryChips mode="provider" categories={visibleCategories} value={pendingCategories} onChange={categories => { if (categories[0]) handleCategoryToggle(categories[0]) }} />}
 
-        {picked && <Form picked={picked} onSubmit={(itemId, _category) => { setSelectedItemId(itemId); setManual(false); setPicked(null); closeCmdK(); queueMicrotask(() => setDetailLayout('focus')) }} onCancel={() => setPicked(null)} onEscape={closeCmdK} />}
+        {picked && visibleSet.has(picked.category as CategoryKey) && <Form picked={picked} onSubmit={(itemId, _category) => { setSelectedItemId(itemId); setManual(false); setPicked(null); closeCmdK(); queueMicrotask(() => setDetailLayout('focus')) }} onCancel={() => setPicked(null)} onEscape={closeCmdK} />}
         {!picked && <>
-          {mode === 'default' && <CategoryChips mode="search" value={searchCategories} onChange={setSearchCategories} />}
+          {mode === 'default' && <CategoryChips mode="search" categories={visibleCategories} value={searchCategories} onChange={categories => setSearchCategories(categories.filter(category => visibleSet.has(category)))} />}
           <div id={mode === 'default' ? 'palette-panel-search' : manual ? undefined : 'palette-panel-add'} className="cmd-body" role="tabpanel" aria-labelledby={mode === 'default' ? 'palette-tab-search' : 'palette-tab-add'} ref={bodyRef as React.RefObject<HTMLDivElement>} hidden={mode === 'add' && (manual || Boolean(picked) || quietAddIdle)}>
             {isSearching && <div className="cmd-spinner-row"><svg className="cmd-spinner-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg></div>}
             {mode === 'default' ? (
@@ -528,7 +549,7 @@ export function CommandPaletteView({ hooks, Form, findMatch = findLibraryMatch }
           </div>
         </>}
         <div id={mode === 'add' && manual ? 'palette-panel-add' : undefined} role="tabpanel" aria-labelledby="palette-tab-add" className="manual-form-panel" hidden={mode !== 'add' || !manual || Boolean(picked)}>
-          {isOpen && manualStarted && <Form picked={null} manual initialManualTitle={addQuery.trim()} initialManualCategory={pendingCategories[0] ?? 'movies'} onSubmit={itemId => { setSelectedItemId(itemId); setManual(false); closeCmdK(); queueMicrotask(() => setDetailLayout('focus')) }} onCancel={() => setManual(false)} onEscape={closeCmdK} onCategoryChange={handleCategoryToggle} />}
+          {isOpen && manualStarted && <Form picked={null} manual allowedCategories={allowedCategories ? visibleCategories : undefined} initialManualTitle={addQuery.trim()} initialManualCategory={pendingCategories[0] ?? firstVisible} onSubmit={itemId => { setSelectedItemId(itemId); setManual(false); closeCmdK(); queueMicrotask(() => setDetailLayout('focus')) }} onCancel={() => setManual(false)} onEscape={closeCmdK} onCategoryChange={handleCategoryToggle} />}
         </div>
 
         <div className="cmd-dialog-footer"><span className="kbd-row">{footerHint}</span><span className="kbd-row"><Kbd>Esc</Kbd> close palette</span></div>

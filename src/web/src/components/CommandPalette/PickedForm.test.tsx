@@ -74,6 +74,19 @@ describe('PickedForm manual entry', () => {
     expect(create.mock.calls[0][0]).toMatchObject({ title: 'Runtime-bound title', year: 2021, status: 'watchlist', notes: 'Personal note', coverImage: 'https://covers.test/new.webp' })
     expect(mocks.mutateAsync).not.toHaveBeenCalled()
   })
+  it('moves a manual draft off a category as soon as it becomes hidden', async () => {
+    const create = vi.fn().mockResolvedValue(success)
+    const props = { picked: null, manual: true, initialManualCategory: 'movies' as const, allowedCategories: ['movies', 'books'] as ('movies' | 'books')[], onSubmit: vi.fn(), onCancel: vi.fn(), create }
+    const view = render(<MemoryRouter><PickedFormView {...props} /></MemoryRouter>)
+    await userEvent.setup().type(screen.getByLabelText(/Title/), 'Visible draft')
+    view.rerender(<MemoryRouter><PickedFormView {...props} allowedCategories={['books']} /></MemoryRouter>)
+    await waitFor(() => expect(screen.getByRole('radio', { name: 'Books' })).toHaveAttribute('aria-checked', 'true'))
+    expect(screen.queryByRole('radio', { name: 'Movies' })).not.toBeInTheDocument()
+    await userEvent.setup().click(screen.getByRole('button', { name: /Add/ }))
+    await waitFor(() => expect(create).toHaveBeenCalledOnce())
+    expect(create.mock.calls[0][0].category).toBe('books')
+  })
+
   it('remains submit-capable after React Strict Mode effect replay', async () => {
     const user = userEvent.setup()
     const { onSubmit } = renderForm({}, true)

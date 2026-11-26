@@ -1,7 +1,8 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
 import { CommandPaletteProvider, useCommandPalette } from './useCommandPalette'
+import { PickedForm } from './PickedForm'
 import { CommandPalette, CommandPaletteView } from './CommandPalette'
 
 const mocks = vi.hoisted(() => ({
@@ -19,7 +20,7 @@ vi.mock('react-router-dom', async importOriginal => {
   return { ...actual, useNavigate: () => mocks.navigate }
 })
 vi.mock('./PickedForm', () => ({ PickedForm: (props: any) => (
-  <div data-testid="picked-form" data-manual={String(props.manual)} data-title={props.initialManualTitle} data-category={props.initialManualCategory ?? ''}>
+  <div data-testid="picked-form" data-manual={String(props.manual)} data-title={props.initialManualTitle} data-category={props.initialManualCategory ?? ''} data-allowed-categories={props.allowedCategories?.join(',') ?? ''}>
     <button onClick={() => props.onCancel()}>Cancel form</button>
     <button onClick={() => props.onCategoryChange?.('books')}>Set form category</button>
   </div>
@@ -53,6 +54,63 @@ beforeEach(() => {
 })
 
 describe('CommandPalette Search and Add flows', () => {
+  it('never sends an empty category scope while a selected search category becomes hidden', () => {
+    const scopes: string[][] = []
+    const runtime = {
+      useNavigate: () => mocks.navigate,
+      useAllItems: () => ({ data: [] }),
+      useSearch: (_query: string, _category?: any, categories?: any[]) => { scopes.push(categories ?? []); return { data: [] } },
+      useCreateItem: () => ({ mutateAsync: mocks.mutateAsync }),
+      useSagaApi: () => ({ resolveExternal: mocks.resolveExternal }),
+    }
+    const tree = (categories: ('movies' | 'books')[]) => <MemoryRouter><CommandPaletteProvider><Controls /><CommandPaletteView hooks={runtime} Form={PickedForm} allowedCategories={categories} /></CommandPaletteProvider></MemoryRouter>
+    const view = render(tree(['movies', 'books']))
+    fireEvent.click(screen.getByText('Open search'))
+    fireEvent.click(within(screen.getByRole('group', { name: 'Filter library categories' })).getByRole('button', { name: 'Movies' }))
+    scopes.length = 0
+    view.rerender(tree(['books']))
+    expect(scopes.length).toBeGreaterThan(0)
+    expect(scopes.every(scope => scope.length === 1 && scope[0] === 'books')).toBe(true)
+  })
+
+  it('limits Search/Add/manual category controls and requests to visible categories in supplied order', async () => {
+    const runtime = {
+      useNavigate: () => mocks.navigate,
+      useAllItems: (categories?: string[]) => { expect(categories).toEqual(['books', 'movies']); return { data: [{ id: 'hidden', category: 'games' as const, title: 'Hidden game', createdAt: '', status: 'watchlist', rating: null }] } },
+      useSearch: (query: string, _category?: any, categories?: any[]) => { mocks.search(query, categories); return { data: [{ id: 'hidden', category: 'games' as const, title: 'Hidden game' }] } },
+      useCreateItem: () => ({ mutateAsync: mocks.mutateAsync }),
+      useSagaApi: () => ({ resolveExternal: mocks.resolveExternal }),
+    }
+    render(<MemoryRouter><CommandPaletteProvider><Controls /><CommandPaletteView hooks={runtime} Form={PickedForm} allowedCategories={['books', 'movies']} /></CommandPaletteProvider></MemoryRouter>)
+    fireEvent.click(screen.getByText('Open search'))
+    const filters = screen.getByRole('group', { name: 'Filter library categories' })
+    expect(within(filters).getAllByRole('button').map(button => button.textContent)).toEqual(['All', 'Books', 'Movies'])
+    fireEvent.change(titleInput(), { target: { value: 'hidden' } })
+    expect(mocks.search).toHaveBeenLastCalledWith('hidden', ['books', 'movies'])
+    expect(screen.queryByText('Hidden game')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('tab', { name: 'Add' }))
+    const providerChoices = screen.getByRole('radiogroup', { name: 'Choose one category' })
+    expect(within(providerChoices).getAllByRole('radio').map(button => button.textContent)).toEqual(['Books', 'Movies'])
+    fireEvent.click(screen.getByRole('button', { name: /Add manually/ }))
+    expect(screen.getByTestId('picked-form')).toHaveAttribute('data-allowed-categories', 'books,movies')
+  })
+
+  it('discards and refuses activation of a provider result when its category is hidden', async () => {
+    const tree = (categories: ('anime' | 'movies' | 'series' | 'books' | 'games')[]) => <MemoryRouter><CommandPaletteProvider><Controls /><CommandPaletteView hooks={{
+      useNavigate: () => mocks.navigate, useAllItems: () => ({ data: [] }), useSearch: () => ({ data: [] }),
+      useCreateItem: () => ({ mutateAsync: mocks.mutateAsync }), useSagaApi: () => ({ resolveExternal: mocks.resolveExternal }),
+    }} Form={() => null} allowedCategories={categories} /></CommandPaletteProvider></MemoryRouter>
+    mocks.resolveExternal.mockResolvedValue(response([hit]))
+    const view = render(tree(['movies', 'books']))
+    fireEvent.click(screen.getByText('Open add'))
+    fireEvent.change(titleInput(), { target: { value: 'dune' } })
+    await screen.findByText('Dune')
+    view.rerender(tree(['books']))
+    expect(screen.queryByText('Dune')).not.toBeInTheDocument()
+    expect(screen.queryByRole('radio', { name: 'Movies' })).not.toBeInTheDocument()
+    expect(mocks.mutateAsync).not.toHaveBeenCalled()
+  })
+
   it('opens and selects a library result through injected runtime hooks', async () => {
     const runtime = {
       useNavigate: () => mocks.navigate,

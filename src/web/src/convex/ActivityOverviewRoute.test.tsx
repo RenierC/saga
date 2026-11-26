@@ -4,18 +4,19 @@ import { MemoryRouter } from 'react-router-dom'
 
 const mocks = vi.hoisted(() => ({
   refs: { start: 'activity.start', status: 'activity.status', overview: 'activity.overview', titleRecords: 'activity.titleRecords', genreTitles: 'activity.genreTitles' },
-  start: vi.fn(), useQuery: vi.fn(), useLibraryRuntime: vi.fn(), session: { library: 'demo', isCurrent: () => true },
+  start: vi.fn(), useQuery: vi.fn(), useLibraryRuntime: vi.fn(), session: { library: 'demo', isCurrent: () => true }, visibleCategories: ['anime', 'movies', 'series', 'books', 'games'],
 }))
 vi.mock('../../../../convex/_generated/api', () => ({ api: { activityOverview: mocks.refs } }))
 vi.mock('convex/react', () => ({ useMutation: () => mocks.start, useQuery: mocks.useQuery }))
 vi.mock('@/lib/LibrarySession', () => ({ useLibrarySession: () => mocks.session }))
+vi.mock('@/lib/CategoryPreferences', () => ({ useCategoryPreferences: () => ({ visibleCategories: mocks.visibleCategories }) }))
 vi.mock('@/lib/libraryRuntime', () => ({ useLibraryRuntime: mocks.useLibraryRuntime }))
 vi.mock('./BooksContext', () => ({ useBooksPort: () => ({ books: [] }) }))
 vi.mock('./ConvexLayout', () => ({ ConvexLayout: ({ overrideContent }: { overrideContent: unknown }) => overrideContent }))
 
 import { ActivityOverviewRoute } from './ActivityOverviewRoute'
 
-afterEach(() => { cleanup(); vi.clearAllMocks() })
+afterEach(() => { cleanup(); vi.clearAllMocks(); mocks.visibleCategories = ['anime', 'movies', 'series', 'books', 'games'] })
 
 function envelope(page: string, items: unknown[], total = items.length) {
   return {
@@ -64,10 +65,34 @@ describe('Convex Activity route', () => {
     expect(screen.getByRole('link', { name: 'View title' })).toHaveAttribute('href', '/books/item-1')
     fireEvent.click(screen.getByRole('button', { name: /Drama/ }))
     expect(await screen.findByText('Genre book')).toBeInTheDocument()
-    expect(mocks.start).toHaveBeenCalledWith({ from: expect.any(String), to: expect.any(String) })
+    expect(mocks.start).toHaveBeenCalledWith({ categories: ['anime', 'movies', 'series', 'books', 'games'], from: expect.any(String), to: expect.any(String) })
     fireEvent.click(screen.getByRole('button', { name: 'Books' }))
-    await waitFor(() => expect(mocks.start).toHaveBeenLastCalledWith({ category: 'books', from: expect.any(String), to: expect.any(String) }))
+    await waitFor(() => expect(mocks.start).toHaveBeenLastCalledWith({ categories: ['anime', 'movies', 'series', 'books', 'games'], category: 'books', from: expect.any(String), to: expect.any(String) }))
     expect(mocks.useLibraryRuntime).not.toHaveBeenCalled()
+  })
+
+  it('removes hidden categories and masks the previous complete result while a narrower job starts', async () => {
+    queryFixtures()
+    mocks.start.mockResolvedValueOnce({ jobId: 'job-initial', revision: 4, status: 'ready' })
+      .mockImplementationOnce(() => new Promise(() => {}))
+    const view = render(<MemoryRouter><ActivityOverviewRoute /></MemoryRouter>)
+    expect(await screen.findByText('Saved title')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Books' }))
+    await waitFor(() => expect(mocks.start).toHaveBeenLastCalledWith({ categories: ['anime', 'movies', 'series', 'books', 'games'], category: 'books', from: expect.any(String), to: expect.any(String) }))
+
+    mocks.visibleCategories = ['anime', 'movies', 'series', 'games']
+    view.rerender(<MemoryRouter><ActivityOverviewRoute /></MemoryRouter>)
+    await waitFor(() => expect(mocks.start).toHaveBeenLastCalledWith({ categories: ['anime', 'movies', 'series', 'games'], from: expect.any(String), to: expect.any(String) }))
+    expect(screen.queryByRole('button', { name: 'Books' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByText('Saved title')).not.toBeInTheDocument()
+    expect(screen.queryByText('4')).not.toBeInTheDocument()
+    expect(screen.getByText('Loading activity…')).toBeInTheDocument()
+
+    mocks.visibleCategories = ['anime', 'movies', 'series', 'books', 'games']
+    view.rerender(<MemoryRouter><ActivityOverviewRoute /></MemoryRouter>)
+    await waitFor(() => expect(mocks.start).toHaveBeenLastCalledWith({ categories: ['anime', 'movies', 'series', 'books', 'games'], from: expect.any(String), to: expect.any(String) }))
+    expect(screen.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('clears stale accumulated pages and starts a current job when status.current becomes false', async () => {

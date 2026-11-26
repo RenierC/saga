@@ -10,6 +10,7 @@ import { providerHit, type ProviderSelection } from './paletteProviders'
 import type { RecentLibraryItem } from '@/components/CommandPalette/data'
 import { usePaletteManual, validatePaletteManual } from './usePaletteManual'
 import { useOptionalLibrarySession } from '@/lib/LibrarySession'
+import { useCategoryPreferences } from '@/lib/CategoryPreferences'
 
 const ManualContext = createContext<ReturnType<typeof usePaletteManual> | null>(null)
 function ConvexPaletteForm(props: PickedFormProps) {
@@ -25,6 +26,9 @@ function sourceOf(selection: ProviderSelection) {
 }
 
 export function ConvexPalette() {
+  const { visibleCategories } = useCategoryPreferences()
+  const visibleCategoriesRef = useRef(visibleCategories)
+  visibleCategoriesRef.current = visibleCategories
   useCommandPaletteShortcuts()
   useHubOpenAddBridge()
   const [selections, setSelections] = useState<ProviderSelection[]>([])
@@ -36,8 +40,10 @@ export function ConvexPalette() {
   const hooks = useMemo<PaletteHooks>(() => {
     const resolveExternal: ReturnType<PaletteHooks['useSagaApi']>['resolveExternal'] = async ({ q, category }, signal) => {
       if (!category) throw new Error('Choose a category')
+      if (!visibleCategoriesRef.current.includes(category)) throw new Error('That category is hidden')
       const selected = await current.current.search(category, q)
       if (signal?.aborted) throw new DOMException('Aborted', 'AbortError')
+      if (!visibleCategoriesRef.current.includes(category)) throw new Error('That category is hidden')
       rows.current = selected
       setSelections(selected)
       return { results: selected.map(selection => {
@@ -48,8 +54,8 @@ export function ConvexPalette() {
     }
     return {
     useNavigate: useLibraryNavigate,
-    useAllItems: () => {
-      const result = useQuery(api.runtime.paletteLibrary, { text: '', categories: [] })
+    useAllItems: (categories) => {
+      const result = useQuery(api.runtime.paletteLibrary, { text: '', categories: categories ?? [] })
       return { data: result?.map(row => ({ ...row, id: String(row.id), createdAt: new Date(row.created).toISOString() })) }
     },
     useSearch: (text, _category, categories) => {
@@ -62,16 +68,17 @@ export function ConvexPalette() {
       return { mutateAsync: async payload => {
       const selection = selectedRows.find(row => row.category === payload.category && row.row.id === payload.providerIdentity?.externalId && sourceOf(row) === payload.providerIdentity.source)
       if (!selection) throw new Error('The selected provider result is no longer available. Search again.')
+      if (!visibleCategoriesRef.current.includes(selection.category)) throw new Error('That category is hidden. Search again after showing it.')
       const result = await current.current.create(selection, payload.submissionToken)
       return { item: { id: String(result.id) } }
       } }
     },
     }
-  }, [])
+  }, [visibleCategories])
   const findMatch = (hit: { category: string; source?: string; externalId?: string | null }): RecentLibraryItem | null => {
-    const selection = rows.current.find(row => row.category === hit.category && row.row.id === hit.externalId && sourceOf(row) === hit.source)
+    const selection = visibleCategories.includes(hit.category as typeof visibleCategories[number]) && rows.current.find(row => row.category === hit.category && row.row.id === hit.externalId && sourceOf(row) === hit.source)
     const id = selection && providers.match(selection)
     return id && selection ? { ...providerHit(selection), id: String(id), createdAt: '' } : null
   }
-  return <ManualContext.Provider value={createManual}><CommandPaletteView hooks={hooks} Form={ConvexPaletteForm} findMatch={findMatch} /></ManualContext.Provider>
+  return <ManualContext.Provider value={createManual}><CommandPaletteView hooks={hooks} Form={ConvexPaletteForm} findMatch={findMatch} allowedCategories={visibleCategories} /></ManualContext.Provider>
 }

@@ -84,7 +84,7 @@ export default defineSchema({
   libraryRuntime: defineTable({ mode: v.union(v.literal("demo"), v.literal("personal")), fixtureItemId: v.optional(v.id("items")) }),
   activityOverviewControl: defineTable({ revision: v.number() }),
   activityOverviewJobs: defineTable({
-    key: v.string(), revision: v.number(), category: v.union(activityCategory, v.null()), from: v.union(v.string(), v.null()), to: v.union(v.string(), v.null()),
+    key: v.string(), revision: v.number(), category: v.union(activityCategory, v.null()), categories: v.optional(v.array(activityCategory)), from: v.union(v.string(), v.null()), to: v.union(v.string(), v.null()),
     status: v.union(v.literal("preparing"), v.literal("ready"), v.literal("retryable_error")), phase: v.string(),
     itemCursor: v.union(v.string(), v.null()), currentItemId: v.optional(v.id("items")), activityCursor: v.optional(v.union(v.string(), v.null())), actionCursor: v.optional(v.union(v.string(), v.null())),
     phaseCursor: v.optional(v.union(v.string(), v.null())), phaseIndex: v.number(), actionReplayCursor: v.optional(v.union(v.string(), v.null())), pendingActionId: v.optional(v.string()), actionRangeIndex: v.optional(v.number()), actionEpisode: v.optional(v.number()), actionOperation: v.optional(v.string()),

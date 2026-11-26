@@ -10,6 +10,18 @@ function Controlled({ mode, initial = [], disabled = false, onChange }: { mode: 
 }
 
 describe('CategoryChips', () => {
+  it('renders only allowed categories in preference order and skips hidden choices by keyboard', () => {
+    const onChange = vi.fn()
+    render(<CategoryChips mode="manual" categories={['books', 'movies']} value={['movies']} onChange={onChange} />)
+    const group = screen.getByRole('radiogroup', { name: 'Category' })
+    const radios = within(group).getAllByRole('radio')
+    expect(radios.map(radio => radio.textContent?.trim())).toEqual(['📚Books', '🎬Movies'])
+    radios[1].focus()
+    fireEvent.keyDown(radios[1], { key: 'ArrowRight' })
+    expect(onChange).toHaveBeenLastCalledWith(['books'])
+    expect(screen.queryByRole('radio', { name: 'Anime' })).not.toBeInTheDocument()
+  })
+
   it('supports multi-category OR selection and All reset for library search', async () => {
     const user = userEvent.setup()
     const onChange = vi.fn()
