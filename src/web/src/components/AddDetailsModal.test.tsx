@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { useState } from 'react'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { AddDetailsModal } from './AddDetailsModal'
@@ -106,6 +107,26 @@ describe('metadata drawer', () => {
     await user.click(screen.getByRole('button', { name: 'Save changes' }))
     expect(screen.getByRole('alert')).toHaveTextContent('cannot be cleared')
     expect(mocks.save).not.toHaveBeenCalled()
+  })
+  it('opens total pages from the contextual shortcut, focuses the field, and restores opener focus', async () => {
+    const user = userEvent.setup()
+    const saveReferences = vi.fn().mockResolvedValue(undefined)
+    function FocusHarness() {
+      const [open, setOpen] = useState(false)
+      return <><button type="button" onClick={() => setOpen(true)}>Set total pages</button>{open && <AddDetailsModalView
+        {...base} category="books" focusField="totalPages" existingDetails={{ totalPages: 240 }}
+        saveReferences={saveReferences} updateItem={vi.fn().mockResolvedValue(undefined)} onClose={() => setOpen(false)} />}</>
+    }
+    render(<FocusHarness />)
+    const opener = screen.getByRole('button', { name: 'Set total pages' })
+    await user.click(opener)
+    const totalPages = await screen.findByLabelText('Total pages')
+    await waitFor(() => expect(totalPages).toHaveFocus())
+    await user.clear(totalPages)
+    await user.type(totalPages, '300')
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(saveReferences).toHaveBeenCalledWith({ itemId: 'one', category: 'books', details: { totalPages: 300 } }))
+    await waitFor(() => expect(opener).toHaveFocus())
   })
   it('validates title and years before any mutations', async () => {
     const user = userEvent.setup(); render(<AddDetailsModal {...base} />)

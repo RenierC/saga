@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import type { CSSProperties } from 'react'
 import type { GameDetails } from '@saga/shared/types/domain'
 import { useGameTrackingUpdate } from '@/lib/queryhooks'
 
@@ -24,11 +25,15 @@ export function GameTrackingFieldView({ itemId, details, save }: { itemId: strin
   const [playedOn, setPlayedOn] = useState<string | null>(details.playedOn ?? null)
   const [playedOnError, setPlayedOnError] = useState('')
   const [pickerOpen, setPickerOpen] = useState(false)
+  const [pickerPlacement, setPickerPlacement] = useState<'above' | 'below'>('below')
+  const [pickerAvailableHeight, setPickerAvailableHeight] = useState(384)
   const [filter, setFilter] = useState('')
   const [customDraft, setCustomDraft] = useState('')
   const [custom, setCustom] = useState(false)
   const hoursRef = useRef<HTMLInputElement>(null)
   const pickerButtonRef = useRef<HTMLButtonElement>(null)
+  const pickerRef = useRef<HTMLDivElement>(null)
+  const pickerMenuRef = useRef<HTMLDivElement>(null)
   const pickerInputRef = useRef<HTMLInputElement>(null)
   const activeItemId = useRef(itemId)
   const lastPlaytime = useRef<number | null>(details.playtime ?? null)
@@ -91,6 +96,46 @@ export function GameTrackingFieldView({ itemId, details, save }: { itemId: strin
 
   useEffect(() => { if (hoursEditing) hoursRef.current?.focus() }, [hoursEditing])
   useEffect(() => { if (pickerOpen && custom) pickerInputRef.current?.focus() }, [pickerOpen, custom])
+  useEffect(() => {
+    if (!pickerOpen) return
+    const dismissOutside = (event: PointerEvent) => {
+      if (event.target instanceof Node && !pickerRef.current?.contains(event.target)) {
+        setPickerOpen(false); setCustom(false); setFilter(''); setCustomDraft('')
+      }
+    }
+    document.addEventListener('pointerdown', dismissOutside, true)
+    return () => document.removeEventListener('pointerdown', dismissOutside, true)
+  }, [pickerOpen])
+  useLayoutEffect(() => {
+    if (!pickerOpen || !pickerMenuRef.current || !pickerButtonRef.current) return
+    const placeMenu = () => {
+      const trigger = pickerButtonRef.current?.getBoundingClientRect()
+      if (!trigger) return
+      const gutter = 12
+      let clipTop = 0
+      let clipBottom = window.innerHeight
+      for (let ancestor = pickerRef.current?.parentElement; ancestor; ancestor = ancestor.parentElement) {
+        const overflow = getComputedStyle(ancestor).overflowY
+        if (overflow === 'auto' || overflow === 'scroll' || overflow === 'hidden' || overflow === 'clip') {
+          const bounds = ancestor.getBoundingClientRect()
+          clipTop = Math.max(clipTop, bounds.top)
+          clipBottom = Math.min(clipBottom, bounds.bottom)
+        }
+      }
+      const below = Math.max(0, clipBottom - trigger.bottom - gutter)
+      const above = Math.max(0, trigger.top - clipTop - gutter)
+      const placement = below >= above ? 'below' : 'above'
+      setPickerPlacement(placement)
+      setPickerAvailableHeight(Math.max(1, Math.max(below, above)))
+    }
+    placeMenu()
+    window.addEventListener('resize', placeMenu)
+    window.addEventListener('scroll', placeMenu, true)
+    return () => {
+      window.removeEventListener('resize', placeMenu)
+      window.removeEventListener('scroll', placeMenu, true)
+    }
+  }, [pickerOpen, custom, filter])
 
   const cancelHours = () => {
     hoursGeneration.current += 1
@@ -191,9 +236,13 @@ export function GameTrackingFieldView({ itemId, details, save }: { itemId: strin
       </div> : <button type="button" className="cmd-game-edit-value" onClick={() => { skipHoursBlur.current = false; setHoursEditing(true); setHoursDraft(hoursText(savedHours)); setHoursError('') }}>{savedHours == null ? 'Add hours' : `${savedHours} h`} <span aria-hidden="true">✎</span></button>}
     </div>
     <div className="cmd-game-tracking-row"><span className="cmd-detail-field-label">Played on</span>
-      <div className="cmd-game-picker">
-        <button ref={pickerButtonRef} type="button" className="cmd-game-edit-value" aria-expanded={pickerOpen} aria-haspopup="listbox" onClick={() => { setPickerOpen(true); setFilter(''); setCustomDraft('') }}>{playedOn ?? 'Not set'} <span aria-hidden="true">⌄</span></button>
-        {pickerOpen && <div className="cmd-game-picker-menu" onKeyDown={event => { if (event.key === 'Escape') { event.preventDefault(); closePicker() } }}>
+      <div ref={pickerRef} className="cmd-game-picker" onBlur={event => {
+        if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) {
+          setPickerOpen(false); setCustom(false); setFilter(''); setCustomDraft('')
+        }
+      }}>
+        <button ref={pickerButtonRef} type="button" className="cmd-game-edit-value" aria-expanded={pickerOpen} aria-haspopup="listbox" onClick={() => { setPickerOpen(true); setFilter(''); setCustomDraft('') }}>{playedOn ?? 'Not set'} <span className={`cmd-game-picker-chevron${pickerOpen ? ' is-open' : ''}`} aria-hidden="true">⌄</span></button>
+        {pickerOpen && <div ref={pickerMenuRef} className={`cmd-game-picker-menu is-${pickerPlacement}`} style={{ '--cmd-game-picker-available-height': `${pickerAvailableHeight}px` } as CSSProperties} onKeyDown={event => { if (event.key === 'Escape') { event.preventDefault(); closePicker() } }}>
           <input aria-label="Search played on" placeholder="Search or choose…" value={filter} onChange={event => { setFilter(event.target.value); setCustom(false) }} onClick={() => { setPickerOpen(true); setCustom(false) }} />
           <div role="listbox" aria-label="Played on options">{options.map(option => <button type="button" role="option" aria-selected={playedOn === option} key={option} onClick={() => void choose(option)}>{option}</button>)}</div>
           <button type="button" onClick={() => { setCustom(true); setCustomDraft(playedOn && !PLAYED_ON_PRESETS.includes(playedOn) ? playedOn : ''); setFilter('') }}>Custom…</button>

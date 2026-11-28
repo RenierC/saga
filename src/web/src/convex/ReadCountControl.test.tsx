@@ -24,6 +24,7 @@ describe('ReadCountControl', () => {
     rerender(<ReadCountControl itemId="book" count={0} onSave={vi.fn()} onLogRead={onLogRead} />)
     expect(screen.getByText('No reads logged')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Log read/ })).toBeEnabled()
+    expect(screen.getByRole('button', { name: /^\+ Log read$/ })).toHaveClass('cmd-detail-completion-log')
     expect(onLogRead).not.toHaveBeenCalled()
   })
 

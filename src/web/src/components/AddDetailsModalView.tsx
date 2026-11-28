@@ -28,6 +28,7 @@ export interface AddDetailsModalProps {
   itemTitle: string
   itemYear?: number | null
   category: Category
+  focusField?: 'totalPages'
   existingDetails?: Record<string, unknown>
   itemTags: string[]
   coverImage: string | null
@@ -45,7 +46,7 @@ type SaveOperations =
   | { saveReferences: (input: ReferenceSaveInput) => Promise<unknown>; updateItem: (input: ItemSaveInput) => Promise<unknown>; saveTogether?: never }
   | { saveTogether: (input: ItemSaveInput & { details: Record<string, unknown> }) => Promise<unknown>; saveReferences?: never; updateItem?: never }
 
-export function AddDetailsModalView({ itemId, itemTitle, itemYear, category, existingDetails = {}, itemTags, coverImage, onChangeCover, onClose, onSave, onItemSave, onDelete, saveReferences, updateItem, saveTogether }: AddDetailsModalProps & SaveOperations) {
+export function AddDetailsModalView({ itemId, itemTitle, itemYear, category, focusField, existingDetails = {}, itemTags, coverImage, onChangeCover, onClose, onSave, onItemSave, onDelete, saveReferences, updateItem, saveTogether }: AddDetailsModalProps & SaveOperations) {
   const descriptionKey = category === 'movies' ? 'plot' : 'description'
   const fields = category === 'movies' && saveTogether ? fieldsByCategory.movies.filter(field => field.key !== 'year') : fieldsByCategory[category]
   const [title, setTitle] = React.useState(itemTitle)
@@ -63,8 +64,11 @@ export function AddDetailsModalView({ itemId, itemTitle, itemYear, category, exi
   const busy = saving || deleting
   const decisionCancelRef = React.useRef<HTMLButtonElement>(null)
   const removeRef = React.useRef<HTMLButtonElement>(null)
+  const focusFieldRef = React.useRef<HTMLInputElement>(null)
   const opener = React.useRef(document.activeElement instanceof HTMLElement ? document.activeElement : null)
   React.useEffect(() => { if (decision) decisionCancelRef.current?.focus() }, [decision])
+  React.useEffect(() => { if (focusField) setExpanded(true) }, [focusField])
+  React.useEffect(() => { if (expanded && focusField) focusFieldRef.current?.focus() }, [expanded, focusField])
 
   function requestExit(target: 'close' | 'artwork') {
     if (busy) return
@@ -134,7 +138,7 @@ export function AddDetailsModalView({ itemId, itemTitle, itemYear, category, exi
   function fieldControl(field: Field) {
     return <div className="saga-drawer-field" key={field.key}>
       <label htmlFor={`edit-details-${field.key}`}>{field.label}</label>
-      <Input id={`edit-details-${field.key}`} type={field.type || 'text'} value={values[field.key]} placeholder={field.placeholder} onChange={e => setValues(v => ({ ...v, [field.key]: e.target.value }))} />
+      <Input ref={field.key === focusField ? focusFieldRef : undefined} id={`edit-details-${field.key}`} type={field.type || 'text'} value={values[field.key]} placeholder={field.placeholder} onChange={e => setValues(v => ({ ...v, [field.key]: e.target.value }))} />
     </div>
   }
   return <Dialog open onOpenChange={open => { if (!open) requestExit('close') }}>

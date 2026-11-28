@@ -1,10 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
-export function BookProgressPresentation({ itemId, page, totalPages, onSave }: {
+export function BookProgressPresentation({ itemId, page, totalPages, onSave, onEditTotalPages }: {
   itemId: string
   page: number | undefined
   totalPages: number | undefined
   onSave: (page: number, expectedPage: number | null) => Promise<unknown>
+  onEditTotalPages?: () => void
 }) {
   const inputRef = useRef<HTMLInputElement>(null)
   const valueRef = useRef<HTMLButtonElement>(null)
@@ -118,5 +119,6 @@ export function BookProgressPresentation({ itemId, page, totalPages, onSave }: {
     </div> : <button ref={valueRef} className="cmd-book-page-value" type="button" onClick={() => { skipBlurSave.current = false; editingBase.current = savedPage ?? null; setEditing(true) }} aria-label={`Edit current page, ${displayPage}${totalPages === undefined ? '' : ` of ${totalPages}`}`}>
       {displayPage}{totalPages === undefined ? '' : ` / ${totalPages}`} <span aria-hidden="true">✎</span>
     </button>}
+    {onEditTotalPages && <button type="button" className="cmd-book-total-pages" onClick={onEditTotalPages}>{totalPages === undefined ? 'Set total pages' : 'Edit total'}</button>}
   </div>
 }

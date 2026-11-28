@@ -2,6 +2,7 @@ import { lstat, mkdir, readdir, readFile, realpath, symlink, writeFile } from 'n
 import { isAbsolute, relative, resolve, sep } from 'node:path';
 import { spawn } from 'node:child_process';
 import { assertPortsFree, libraryPorts, localCliEnv, resolvePatchedConvexCli } from './convex-runtime';
+import { parseResumeConfig } from './convex-resume-preflight';
 
 const root = await realpath('.');
 const envPath = resolve('.env.local');
@@ -47,6 +48,7 @@ if (resume) {
 } else if ((await readdir(stateDirectory)).length || (await readdir(cacheHome)).length) {
   throw new Error('Refusing to initialize nonempty directories; use --resume only for matching Saga state.');
 }
+const resumeConfig = resume ? parseResumeConfig(await readFile(statePath, 'utf8'), ports) : undefined;
 const cliPath = resolvePatchedConvexCli(root);
 await assertPortsFree(ports);
 if (!resume) await writeFile(marker, identity, { flag: 'wx', mode: 0o600 });
@@ -56,8 +58,7 @@ await mkdir('.convex', { mode: 0o700 });
 await mkdir(projectStateParent, { mode: 0o700 });
 await symlink(stateDirectory, projectDeploymentState, 'dir');
 if (resume) {
-  const config = JSON.parse(await readFile(statePath, 'utf8'));
-  if (!/^anonymous-[\w-]+$/.test(config.deploymentName) || config.ports?.cloud !== ports.cloud || config.ports?.site !== ports.site) throw new Error('Refusing to attach unexpected deployment state.');
+  const config = resumeConfig!;
   await writeFile(envPath, `CONVEX_DEPLOYMENT=anonymous:${config.deploymentName}\nVITE_CONVEX_URL=http://127.0.0.1:${ports.cloud}\nVITE_CONVEX_SITE_URL=http://127.0.0.1:${ports.site}\n`, { flag: 'wx', mode: 0o600 });
   console.log('PASS attached existing Saga Convex state without copying data.');
   process.exit(0);

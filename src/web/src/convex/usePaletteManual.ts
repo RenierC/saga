@@ -2,7 +2,7 @@ import { useAction, useMutation } from 'convex/react'
 import { useRef } from 'react'
 import { api } from '../../../../convex/_generated/api'
 import type { Id } from '../../../../convex/_generated/dataModel'
-import type { CreateItemRequest } from '@/lib/sagaApi'
+import type { CreateItemRequest } from '@saga/shared/types/api'
 import { normalizeBookCover } from './normalizeBookCover'
 import { useExpectedGeneration, withExpectedGeneration } from './restoreLifecycle'
 

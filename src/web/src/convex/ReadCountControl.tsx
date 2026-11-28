@@ -91,7 +91,7 @@ export function ReadCountControl({ itemId, count, onSave, onLogRead }: {
   }
   return <div className="cmd-detail-history" aria-label="Total times">
     <button type="button" className="cmd-detail-count-value" aria-label="Correct completion count" disabled={pendingLogs > 0} onClick={() => { version.current++; editingBase.current = count; setDraft(count == null ? '' : String(count)); draftVersion.current++; setError(''); setEditing(true) }}>{label} <Pencil size={13} aria-hidden="true" /></button>
-    <button type="button" disabled={count == null || editing || retryingLog.current} onClick={() => void logRead()}><span>+</span> {logError ? 'Retry log read' : 'Log read'}</button>
+    <button type="button" className="cmd-detail-completion-log" disabled={count == null || editing || retryingLog.current} onClick={() => void logRead()}><span>+</span> {logError ? 'Retry log read' : 'Log read'}</button>
     {editing && <form className="cmd-detail-count-editor" noValidate onSubmit={event => void save(event)}>
       <label className="sr-only" htmlFor={`book-count-${itemId}`}>Total times read</label>
       <input id={`book-count-${itemId}`} type="number" min="0" step="1" value={draft} onChange={event => { setDraft(event.target.value); draftVersion.current++; setError('') }} aria-invalid={Boolean(error)} />

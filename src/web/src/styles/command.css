@@ -586,23 +586,34 @@ html[data-theme="command"],
 .cmd-anime-progress-position { color: var(--foreground); font-size: 0.875rem; font-variant-numeric: tabular-nums; }
 .cmd-anime-progress-compact > .cmd-progress-guide { grid-column: 2 / -1; width: min(100%, 24rem); }
 .cmd-anime-manual { display: flex; align-items: center; gap: 0.75rem; color: var(--muted-foreground); font-size: 0.75rem; }
-.cmd-book-page-row { display: flex; align-items: center; gap: 0.75rem; min-height: 2rem; }
+.cmd-book-page-row { display: flex; align-items: center; flex-wrap: wrap; gap: 0.4rem; min-height: 2rem; padding-inline: 0.5rem; }
+.cmd-book-page-row > .cmd-detail-field-label { min-width: 0; }
 .cmd-book-page-value, .cmd-game-edit-value { width: fit-content; min-height: 2rem; padding: 0.3rem 0.55rem; border: 1px solid var(--input); border-radius: var(--radius); background: transparent; color: var(--foreground); font-size: 0.875rem; font-variant-numeric: tabular-nums; }
 .cmd-book-page-value span, .cmd-game-edit-value span { margin-left: 0.35rem; color: var(--muted-foreground); }
 .cmd-book-page-editor, .cmd-game-hours-editor { display: flex; align-items: center; flex-wrap: wrap; gap: 0.4rem; }
+.cmd-book-page-editor { gap: 0.25rem; }
 .cmd-book-page-editor input, .cmd-game-hours-editor input, .cmd-game-custom input, .cmd-game-picker-menu > input { width: 5.5rem; min-height: 2rem; padding: 0.3rem 0.5rem; border: 1px solid var(--input); border-radius: var(--radius); background: var(--background); color: var(--foreground); font-variant-numeric: tabular-nums; }
 .cmd-game-hours-editor input { width: 6.5rem; }
 .cmd-book-page-editor button, .cmd-game-hours-editor button, .cmd-game-custom button, .cmd-game-picker-menu > button { min-height: 2rem; padding: 0.3rem 0.55rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--secondary); color: var(--foreground); font-size: 0.75rem; }
 .cmd-book-page-editor [role="alert"], .cmd-game-hours-editor [role="alert"] { flex-basis: 100%; color: var(--destructive); font-size: 0.75rem; }
+.cmd-book-total-pages { min-height: 2rem; padding: 0 0.2rem; border: 0; background: transparent; color: var(--primary); font-size: 0.75rem; text-decoration: underline; text-underline-offset: 3px; }
+.cmd-book-total-pages:hover { color: var(--foreground); }
+.cmd-book-total-pages:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 .cmd-game-tracking { display: grid; gap: 0.45rem; }
 .cmd-game-tracking-row { display: grid; grid-template-columns: 6.75rem minmax(0, 1fr); align-items: center; gap: 0.75rem; min-height: 2rem; }
 .cmd-game-picker { position: relative; width: fit-content; max-width: 100%; }
 .cmd-game-picker-error { display: block; max-width: 18rem; padding-top: 0.25rem; color: var(--destructive); font-size: 0.75rem; }
-.cmd-game-picker-menu { position: absolute; z-index: 20; top: calc(100% + 0.25rem); left: 0; display: grid; gap: 0.35rem; width: min(18rem, calc(100vw - 3rem)); max-height: min(24rem, calc(100vh - 2rem)); overflow: auto; padding: 0.5rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--popover); color: var(--popover-foreground); box-shadow: 0 8px 28px color-mix(in oklch, var(--foreground) 16%, transparent); }
+.cmd-game-picker-menu { position: absolute; z-index: 20; top: calc(100% + 0.25rem); left: 0; display: grid; gap: 0.35rem; width: min(18rem, calc(100vw - 3rem)); max-height: min(24rem, var(--cmd-game-picker-available-height, calc(100vh - 2rem))); overflow: auto; scrollbar-gutter: stable; padding: 0.5rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--popover); color: var(--popover-foreground); font-size: 0.8125rem; box-shadow: 0 8px 28px color-mix(in oklch, var(--foreground) 16%, transparent); }
+.cmd-game-picker-menu.is-above { top: auto; bottom: calc(100% + 0.25rem); }
 .cmd-game-picker-menu > input { width: 100%; }
-.cmd-game-picker-menu [role="listbox"] { display: grid; max-height: 10rem; overflow: auto; }
+.cmd-game-picker-menu [role="listbox"] { display: grid; max-height: 10rem; overflow-y: auto; scrollbar-gutter: stable; }
+.cmd-game-picker-menu button { font-size: 0.8125rem; line-height: 1.35; transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease; }
 .cmd-game-picker-menu [role="option"] { padding: 0.45rem; border: 0; border-radius: calc(var(--radius) - 2px); background: transparent; color: inherit; text-align: left; }
-.cmd-game-picker-menu [role="option"]:hover, .cmd-game-picker-menu [aria-selected="true"] { background: var(--secondary); }
+.cmd-game-picker-menu [role="option"]:hover, .cmd-game-picker-menu [role="option"]:focus-visible, .cmd-game-picker-menu [aria-selected="true"] { background: color-mix(in oklch, var(--primary) 18%, var(--secondary)); }
+.cmd-game-picker-menu > button:hover, .cmd-game-custom button:hover { border-color: color-mix(in oklch, var(--primary) 55%, var(--border)); background: color-mix(in oklch, var(--primary) 16%, var(--secondary)); }
+.cmd-game-picker-menu button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.cmd-game-picker-chevron { display: inline-block; transition: transform 150ms ease; }
+.cmd-game-picker-chevron.is-open { transform: rotate(180deg); }
 .cmd-game-custom { display: flex; align-items: center; gap: 0.35rem; width: 100%; }
 .cmd-game-custom input { flex: 1 1 auto; width: auto; min-width: 0; }
 .cmd-game-custom button { flex: 0 0 auto; }
@@ -2686,17 +2697,23 @@ html[data-theme="command"] {
 .library-search-categories, .add-search-categories { padding: .3rem .9rem .65rem; border: 0; background: transparent; flex: 0 0 auto; }
 .library-search-categories button, .add-search-categories button { min-height: 1.8rem; padding: .25rem .55rem; background: color-mix(in oklch, var(--foreground) 10%, var(--secondary)); border-radius: .45rem; font-size: .72rem; }
 .cmd-body { max-height: min(55dvh, calc(90dvh - 12rem), calc(4 * (var(--palette-cover-height) + .9rem + 2px) + 1.2rem + 1px)); flex: 0 1 auto; min-height: 2rem; overflow-y: auto; overflow-x: hidden; scrollbar-width: auto; scrollbar-color: color-mix(in oklch, var(--foreground) 34%, var(--background)) transparent; border-top: 1px solid var(--border); padding: .35rem .45rem .85rem; scroll-padding-block: .5rem; }
-.cmd-body::-webkit-scrollbar, .manual-form-panel::-webkit-scrollbar { width: 14px; }
-.cmd-body::-webkit-scrollbar-thumb, .manual-form-panel::-webkit-scrollbar-thumb { background: color-mix(in oklch, var(--foreground) 34%, var(--background)); border-radius: 7px; }
-.cmd-body::-webkit-scrollbar-thumb:hover, .manual-form-panel::-webkit-scrollbar-thumb:hover { background: color-mix(in oklch, var(--foreground) 48%, var(--background)); }
+/* Keep the palette recipe separate from the compact picker scrollbar. */
+:is(.cmd-body, .manual-form-panel)::-webkit-scrollbar { width: 14px; }
+:is(.cmd-body, .manual-form-panel)::-webkit-scrollbar-thumb { background: color-mix(in oklch, var(--foreground) 34%, var(--background)); border-radius: 7px; }
+:is(.cmd-body, .manual-form-panel)::-webkit-scrollbar-thumb:hover { background: color-mix(in oklch, var(--foreground) 48%, var(--background)); }
 .manual-form-panel { scrollbar-width: auto; scrollbar-color: color-mix(in oklch, var(--foreground) 34%, var(--background)) transparent; }
+:is(.cmd-game-picker-menu, .cmd-game-picker-menu [role="listbox"]) { scrollbar-width: thin; scrollbar-color: var(--muted-foreground) transparent; }
+:is(.cmd-game-picker-menu, .cmd-game-picker-menu [role="listbox"])::-webkit-scrollbar { width: 6px; }
+:is(.cmd-game-picker-menu, .cmd-game-picker-menu [role="listbox"])::-webkit-scrollbar-thumb { background: var(--muted-foreground); border-radius: 3px; }
 
 /* In Chromium, a non-auto standard scrollbar-color can suppress legacy
    ::-webkit-scrollbar sizing. Keep Firefox's themed-color fallback above;
-   where the WebKit pseudo API exists, let the scoped 14px semantic thumb win. */
+   where the WebKit pseudo API exists, use each surface's explicit thumb sizing. */
 @supports selector(::-webkit-scrollbar) {
   .cmd-body,
-  .manual-form-panel {
+  .manual-form-panel,
+  .cmd-game-picker-menu,
+  .cmd-game-picker-menu [role="listbox"] {
     scrollbar-width: auto;
     scrollbar-color: auto;
     scrollbar-gutter: stable;
@@ -3002,4 +3019,5 @@ html[data-theme="command"] {
 }
 @media (prefers-reduced-motion: reduce) {
   .cmd-tracker *, .cmd-detail-hero-controls * { transition-duration: 0s; scroll-behavior: auto; }
+  .cmd-game-picker-menu button, .cmd-game-picker-chevron { transition-duration: 0s; }
 }

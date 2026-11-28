@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { OPEN_LIBRARY_RESULT_LIMIT, searchOpenLibrary } from "../convex/openLibrary";
+import { OPEN_LIBRARY_RESULT_LIMIT, resolveOpenLibraryIsbn, searchOpenLibrary, type OpenLibraryEdition } from "../convex/openLibrary";
 import { CINEMETA_RESULT_LIMIT, createCinemetaProvider } from "../convex/movieProvider";
 
 const work = {
@@ -103,6 +103,205 @@ describe("Open Library search adapter used by the Convex action", () => {
     let called = false;
     await expect(searchOpenLibrary({ query: "x".repeat(121) }, async () => { called = true; return response({ docs: [] }); })).rejects.toThrow("120 characters");
     expect(called).toBe(false);
+  });
+});
+
+const editionUrl = "https://openlibrary.org/books/OL42M.json";
+const edition = {
+  key: "/books/OL42M",
+  title: "Fixture Edition",
+  isbn_10: ["0306406152"],
+  isbn_13: ["9780306406157"],
+  works: [{ key: "/works/OL99W" }],
+  number_of_pages: 241,
+  publish_date: "2001",
+  publishers: ["Example Press"],
+  languages: [{ key: "/languages/eng" }],
+  description: { value: "Fictionalized edition fixture." },
+  covers: [12345],
+};
+
+function redirect(location: string, status = 302) {
+  return new Response(null, { status, headers: { Location: location } });
+}
+
+describe("Open Library exact ISBN edition adapter", () => {
+  test("converges ISBN10 and equivalent ISBN13 on a verified canonical edition", async () => {
+    const requests: string[] = [];
+    let timeoutMs = 0;
+    AbortSignal.timeout = milliseconds => { timeoutMs = milliseconds; return originalTimeout(milliseconds); };
+    restoreTimeout = () => { AbortSignal.timeout = originalTimeout; };
+    const fetcher = async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input); requests.push(url);
+      expect(init?.redirect).toBe("manual");
+      expect(init?.signal).toBeInstanceOf(AbortSignal);
+      if (url === "https://openlibrary.org/isbn/0306406152.json") return redirect("/books/OL42M.json");
+      if (url === "https://openlibrary.org/isbn/9780306406157.json") return redirect(editionUrl);
+      if (url === editionUrl) return response(edition);
+      throw new Error(`unexpected URL ${url}`);
+    };
+    const by10 = await resolveOpenLibraryIsbn("0306406152", fetcher);
+    const by13 = await resolveOpenLibraryIsbn("978-0-306-40615-7", fetcher);
+    expect(by10).toEqual(by13);
+    expect(by10).toEqual<OpenLibraryEdition>({
+      provider: "openlibrary", id: "/books/OL42M", canonicalUrl: "https://openlibrary.org/books/OL42M",
+      isbn: "9780306406157", workId: "/works/OL99W", title: "Fixture Edition", pages: 241,
+      publicationDate: "2001", publisher: "Example Press", languages: ["eng"], description: "Fictionalized edition fixture.",
+      coverId: 12345, providerNotes: null,
+    });
+    expect(requests).toEqual([
+      "https://openlibrary.org/isbn/0306406152.json", editionUrl,
+      "https://openlibrary.org/isbn/9780306406157.json", editionUrl,
+    ]);
+    expect(timeoutMs).toBe(5_000);
+  });
+
+  test("accepts terminal X and validates checksum/format before any I/O", async () => {
+    const xIsbn = "080442957X";
+    const xIsbn13 = "9780804429573";
+    const xEdition = await resolveOpenLibraryIsbn(xIsbn, async input => {
+      if (String(input).includes("/isbn/")) return redirect("/books/OL43M.json");
+      return response({ ...edition, key: "/books/OL43M", isbn_10: [xIsbn], isbn_13: [xIsbn13] });
+    });
+    expect(xEdition.isbn).toBe(xIsbn13);
+    let calls = 0;
+    for (const bad of ["0306406153", "9780306406158", "4006381333931", "0-306-40615-3", "9780306406157x", "978--0306406157"]) {
+      await expect(resolveOpenLibraryIsbn(bad, async () => { calls++; throw new Error("unexpected fetch"); })).rejects.toThrow(/valid ISBN/);
+    }
+    expect(calls).toBe(0);
+  });
+
+  test("does not infer ISBN10 identity for 979 ISBN13 and preserves distinct editions of a shared work", async () => {
+    const isbn979 = "9791090636071";
+    let calls = 0;
+    const result = await resolveOpenLibraryIsbn(isbn979, async input => {
+      calls++;
+      if (String(input) === `https://openlibrary.org/isbn/${isbn979}.json`) return redirect("/books/OL44M.json");
+      if (String(input) === "https://openlibrary.org/books/OL44M.json") return response({ ...edition, key: "/books/OL44M", isbn_13: [isbn979], isbn_10: [], works: [{ key: "/works/OL99W" }] });
+      throw new Error("unexpected URL");
+    });
+    expect(result.id).toBe("/books/OL44M");
+    expect(result.isbn).toBe(isbn979);
+    expect(result.workId).toBe("/works/OL99W");
+    expect(calls).toBe(2);
+  });
+
+  test("keeps unknown and ambiguous work links and missing pages truthful", async () => {
+    for (const works of [undefined, [], [{ key: "/works/OL99W" }, { key: "/works/OL100W" }], [{ key: "/works/OL99W" }, { key: "/works/OL100W" }, { key: "/works/OL99W" }]]) {
+      const body = { ...edition, isbn_10: ["0306406152"], isbn_13: ["9780306406157"], number_of_pages: null, works };
+      const result = await resolveOpenLibraryIsbn("0306406152", async input => String(input).includes("/isbn/") ? redirect(editionUrl) : response(body));
+      expect(result.pages).toBeUndefined();
+      expect(result.workId).toBeUndefined();
+    }
+    const unknownOptionals = { ...edition, number_of_pages: undefined, description: null, covers: null, publishers: null, languages: null, works: [{ key: "/works/OL99W" }] };
+    const result = await resolveOpenLibraryIsbn("0306406152", async input => String(input).includes("/isbn/") ? redirect(editionUrl) : response(unknownOptionals));
+    expect(result).not.toHaveProperty("pages");
+    expect(result.description).toBeNull();
+    expect(result).not.toHaveProperty("coverId");
+    expect(result).not.toHaveProperty("publisher");
+    expect(result).not.toHaveProperty("languages");
+  });
+
+  test("rejects wrong identity, malformed pages, conflicting works, and unsafe redirects", async () => {
+    for (const body of [
+      { ...edition, key: "/books/OL45M" },
+      { ...edition, isbn_10: ["0000000000"], isbn_13: [] },
+      { ...edition, number_of_pages: 0 },
+      { ...edition, number_of_pages: "241" },
+    ]) {
+      await expect(resolveOpenLibraryIsbn("0306406152", async input => String(input).includes("/isbn/") ? redirect(editionUrl) : response(body))).rejects.toThrow();
+    }
+    for (const body of [
+      { ...edition, isbn_10: ["9780306406157"], isbn_13: [] },
+      { ...edition, isbn_10: [], isbn_13: ["0306406152"] },
+    ]) {
+      await expect(resolveOpenLibraryIsbn("0306406152", async input => String(input).includes("/isbn/") ? redirect(editionUrl) : response(body))).rejects.toThrow(/isbn_10|isbn_13|ISBN/i);
+    }
+    for (const location of [
+
+      "http://openlibrary.org/books/OL42M.json", "https://evil.example/books/OL42M.json",
+      "https://openlibrary.org:443/books/OL42M.json", "https://user@openlibrary.org/books/OL42M.json",
+      "https://openlibrary.org/books/OL42M.json?x=1", "https://openlibrary.org/books/OL42M.json#frag",
+      "https://openlibrary.org/books/OL42M.json/extra", "/works/OL99W.json",
+      "https://openlibrary.org\\\\books\\\\OL42M.json", "/books/OL%34%32M.json", "/books/OL42M.json\u0001",
+    ]) {
+      await expect(resolveOpenLibraryIsbn("0306406152", async () => redirect(location))).rejects.toThrow();
+    }
+    let explicitDefaultPortCalls = 0;
+    await expect(resolveOpenLibraryIsbn("0306406152", async () => {
+      explicitDefaultPortCalls++;
+      return redirect("https://openlibrary.org:443/books/OL42M.json");
+    })).rejects.toThrow();
+    expect(explicitDefaultPortCalls).toBe(1);
+    let redirectCount = 0;
+    await expect(resolveOpenLibraryIsbn("0306406152", async input => {
+      if (String(input).includes("/isbn/")) return redirect("/books/OL42M.json");
+      redirectCount++;
+      return redirect("/books/OL43M.json");
+    })).rejects.toThrow(/different edition/);
+    expect(redirectCount).toBe(1);
+  });
+
+  test("rejects literal default HTTPS port before a second fetch", async () => {
+    let calls = 0;
+    await expect(resolveOpenLibraryIsbn("0306406152", async () => {
+      calls++;
+      return redirect("https://openlibrary.org:443/books/OL42M.json");
+    })).rejects.toThrow();
+    expect(calls).toBe(1);
+  });
+
+  test("rejects raw redirect paths that normalize into an edition route before another fetch", async () => {
+    const locations = [
+      "https://openlibrary.org/books/./OL42M.json",
+      "https://openlibrary.org/unexpected/../books/OL42M.json",
+      "//openlibrary.org/books/../books/OL42M.json",
+    ];
+    const outcomes: Array<{ resolved: boolean; calls: number }> = [];
+    for (const location of locations) {
+      let calls = 0;
+      let resolved = false;
+      try {
+        await resolveOpenLibraryIsbn("0306406152", async input => {
+          calls++;
+          if (String(input) === "https://openlibrary.org/isbn/0306406152.json") return redirect(location);
+          return response(edition);
+        });
+        resolved = true;
+      } catch { /* unsafe locations should be rejected */ }
+      outcomes.push({ resolved, calls });
+    }
+    expect(outcomes).toEqual(locations.map(() => ({ resolved: false, calls: 1 })));
+  });
+
+  test("accepts canonical absolute, protocol-relative and root-relative edition redirects", async () => {
+    for (const location of [
+      "https://openlibrary.org/books/OL42M.json",
+      "//openlibrary.org/books/OL42M.json",
+      "/books/OL42M.json",
+    ]) {
+      const requests: string[] = [];
+      const result = await resolveOpenLibraryIsbn("0306406152", async input => {
+        requests.push(String(input));
+        return String(input) === "https://openlibrary.org/isbn/0306406152.json" ? redirect(location) : response(edition);
+      });
+      expect(result.id).toBe("/books/OL42M");
+      expect(requests).toEqual(["https://openlibrary.org/isbn/0306406152.json", editionUrl]);
+    }
+  });
+
+  test("bounds redirects, response bytes, and distinguishes not-found from retryable failures", async () => {
+    await expect(resolveOpenLibraryIsbn("0306406152", async () => response({}, 404))).rejects.toMatchObject({ kind: "notfound" });
+    for (const status of [406, 429, 500]) {
+      await expect(resolveOpenLibraryIsbn("0306406152", async () => response({}, status))).rejects.toMatchObject({ kind: "retryable" });
+    }
+    await expect(resolveOpenLibraryIsbn("0306406152", async () => { throw new TypeError("offline"); })).rejects.toMatchObject({ kind: "retryable" });
+    await expect(resolveOpenLibraryIsbn("0306406152", async () => { throw new DOMException("timeout", "TimeoutError"); })).rejects.toMatchObject({ kind: "retryable" });
+    await expect(resolveOpenLibraryIsbn("0306406152", async input => String(input).includes("/isbn/") ? redirect(editionUrl) : new Response("not json"))).rejects.toThrow(/JSON|invalid/);
+    await expect(resolveOpenLibraryIsbn("0306406152", async input => String(input).includes("/isbn/") ? redirect(editionUrl) : new Response("x".repeat(1_000_001)))).rejects.toThrow(/size limit/);
+    let calls = 0;
+    await expect(resolveOpenLibraryIsbn("0306406152", async () => { calls++; return redirect("/books/OL42M.json"); })).rejects.toThrow(/redirect/i);
+    expect(calls).toBeLessThanOrEqual(3);
   });
 });
 

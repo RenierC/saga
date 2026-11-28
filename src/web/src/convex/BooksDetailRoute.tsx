@@ -39,6 +39,7 @@ export function BooksDetailRoute({ id }: { id: string }) {
   const [coverOpen, setCoverOpen] = useState(false)
   const [coverLightboxOpen, setCoverLightboxOpen] = useState(false)
   const [detailsOpen, setDetailsOpen] = useState(false)
+  const [detailsFocusField, setDetailsFocusField] = useState<'totalPages' | undefined>()
   const coverButtonRef = useRef<HTMLButtonElement | null>(null)
   const detailsBaseRevision = useRef(0)
   const activeOwner = useRef(id)
@@ -66,11 +67,16 @@ export function BooksDetailRoute({ id }: { id: string }) {
     publisher: book.publisher, isbn: book.isbn, edition: book.edition, language: book.language,
     description: book.description, genres: book.genres ?? [],
   }
+  const openDetails = (focusField?: 'totalPages') => {
+    detailsBaseRevision.current = book.detailsRevision ?? 0
+    setDetailsFocusField(focusField)
+    setDetailsOpen(true)
+  }
   const overlays = <>
     <ArtLightbox src={item.coverImage} alt={item.title} open={coverLightboxOpen} onClose={() => setCoverLightboxOpen(false)} returnFocusRef={coverButtonRef} />
     <BooksCoverDialog id={id} open={coverOpen} coverImage={item.coverImage} coverMode={book.coverMode} coverState={book.coverState} providerCoverAvailable={book.providerCoverAvailable} providerRetryAvailable={book.providerRetryAvailable} hasProviderSource={details.source.provider === 'openlibrary'} onClose={() => setCoverOpen(false)} />
-    {detailsOpen && <AddDetailsModalView itemId={id} itemTitle={book.title} itemYear={book.publishedYear} category="books" existingDetails={existingDetails} itemTags={[]} coverImage={item.coverImage}
-      onChangeCover={() => { setDetailsOpen(false); setCoverOpen(true) }} onClose={() => { if (activeOwner.current === id) setDetailsOpen(false) }}
+    {detailsOpen && <AddDetailsModalView itemId={id} itemTitle={book.title} itemYear={book.publishedYear} category="books" focusField={detailsFocusField} existingDetails={existingDetails} itemTags={[]} coverImage={item.coverImage}
+      onChangeCover={() => { setDetailsOpen(false); setDetailsFocusField(undefined); setCoverOpen(true) }} onClose={() => { if (activeOwner.current === id) { setDetailsOpen(false); setDetailsFocusField(undefined) } }}
       onSave={() => {}} onItemSave={() => {}} onDelete={async () => { await port.remove({ id: book._id }); if (activeOwner.current === id) { setDetailsOpen(false); navigate(`/books${location.search}`, { replace: true }); setSelectedItemId(null); setDetailLayout('split') } }}
       saveReferences={async input => {
         const value = input.details as { author?: string; publishedYear?: number; totalPages?: number; publisher?: string; isbn?: string; edition?: string; language?: string; description?: string; genres?: string[] }
@@ -82,12 +88,12 @@ export function BooksDetailRoute({ id }: { id: string }) {
   const noteControl = <DetailNotesPresentation key={`convex:${id}`} itemId={id} ownerKey={`convex:${id}`} value={book.note} valueUpdatedAt={null} saveMode="explicit"
     send={async input => { await port.saveNote({ id: book._id, note: input.notes, expectedNote: input.expectedNotes ?? book.note }); return {} }} />
 
-  return <DetailPageFrame onBack={back} onEdit={() => { detailsBaseRevision.current = book.detailsRevision ?? 0; setDetailsOpen(true) }} overlays={overlays}>
+  return <DetailPageFrame onBack={back} onEdit={() => openDetails()} overlays={overlays}>
     <BookDetailPresentation item={item} details={details} providerHref={details.source.canonicalUrl} providerLabel={sourceLabel} coverButtonRef={coverButtonRef} coverFeedback
       onCoverClick={() => item.coverImage && setCoverLightboxOpen(true)} synopsisExpanded={synopsisExpanded} onSynopsisExpanded={setSynopsisExpanded}
       ratingControl={<StarRating className="cmd-detail-rating" value={book.rating} onChange={value => { void onRating(value) }} size="md" showValue />}
       statusControl={<StatusPopover value={book.status} onSelect={status => { void onStatus(status) }} />}
-      progressControl={<BookProgressPresentation itemId={id} page={book.page} totalPages={book.totalPages} onSave={(page, expectedPage) => port.savePage({ id: book._id, page, expectedPage })} />}
+      progressControl={<BookProgressPresentation itemId={id} page={book.page} totalPages={book.totalPages} onSave={(page, expectedPage) => port.savePage({ id: book._id, page, expectedPage })} onEditTotalPages={() => openDetails('totalPages')} />}
       countControl={countControl} notesControl={noteControl} revisitControl={revisitControl}
       historyControl={<BooksHistory id={id} />} />
   </DetailPageFrame>
