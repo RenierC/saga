@@ -5,6 +5,8 @@ test-results/
 /coverage/
 /docs/
 AGENTS.md
+CLAUDE.md
+/.claude/
 .env
 .env.*
 !.env.example
