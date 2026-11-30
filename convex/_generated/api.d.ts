@@ -40,6 +40,7 @@ import type * as series from "../series.js";
 import type * as seriesCovers from "../seriesCovers.js";
 import type * as seriesProvider from "../seriesProvider.js";
 import type * as seriesTracking from "../seriesTracking.js";
+import type * as startedProgress from "../startedProgress.js";
 import type * as titleSort from "../titleSort.js";
 
 import type {
@@ -81,6 +82,7 @@ declare const fullApi: ApiFromModules<{
   seriesCovers: typeof seriesCovers;
   seriesProvider: typeof seriesProvider;
   seriesTracking: typeof seriesTracking;
+  startedProgress: typeof startedProgress;
   titleSort: typeof titleSort;
 }>;
 

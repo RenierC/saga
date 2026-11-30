@@ -1,30 +1,19 @@
 # Saga
 
-Saga is a local media library for anime, movies, series, books, and games. It offers an isolated interactive example library and a separate personal library. This source tree is a work in progress, not a supported packaged release.
+Saga is a local media library for anime, movies, series, books, and games. This source tree is a work in progress, not a supported packaged release.
 
 ## Run locally
 
-The normal launcher is the guarded local Convex pair. The exercised platform is Linux x86_64 with Bun 1.4.3, Node.js 22.23.2, and npm available on `PATH`. First setup and the anonymous local backend download need network access. Node/npm are prerequisites for the current toolchain; a Node-free setup is not claimed. Do not use a runtime directory from another Saga installation.
-
-From the repository root:
+Linux x86_64 with Bun 1.4.3, Node.js and npm on `PATH` is the exercised setup. The first start downloads the anonymous local Convex backend, so it needs network access.
 
 ```sh
 bun install --frozen-lockfile
-mkdir -p "$HOME/.local/share"
-data_root=$(mktemp -d "$HOME/.local/share/saga-XXXXXX")
-chmod 700 "$data_root"
-data_root=$(realpath "$data_root")
-printf 'Keep this data root for restart: %s\n' "$data_root"
-SAGA_DATA_ROOT="$data_root" bun run dev
+bun dev
 ```
 
-Open <http://127.0.0.1:34391>. Save the printed absolute path; it is deliberately not discovered automatically. On a later start, use that same path: `SAGA_DATA_ROOT="/your/saved/saga-…" bun run dev`. Ctrl-C stops the launcher. The launcher binds its services to loopback and refuses occupied required ports rather than taking over another process.
+Open <http://127.0.0.1:34391>. `bun dev` runs one local Convex backend (`127.0.0.1:3220`) and the web app in place, both with hot reload; Ctrl-C stops both. It refuses to start if a Convex deployment or deploy key is set in your environment, or if a port is taken. Backend state lives in `.convex/` and the Convex CLI cache in `.saga-data/` (or `SAGA_DATA_ROOT`); both are gitignored. Delete `.convex/`, `.env.local` and `.saga-data/` for a fresh library. `SAGA_WEB_PORT` changes the web port.
 
-The pair uses web `127.0.0.1:34391`, demo Convex `127.0.0.1:3210` (HTTP) / `3211` (site), and personal Convex `127.0.0.1:3220` / `3221`. `SAGA_WEB_PORT` changes only the web port. All five ports must be free. On first initialization the demo seeds one fictional Book; this is not the older ten-item curated demo. The app has five-category browsing/search/manual entry, Activity, Settings and demo/personal switching. The first-use choice is remembered; open tabs can retain their current choice, while a fresh load reads the latest shared preference.
-
-No account, required credentials, `.env`, or secret-management service is needed. The default metadata providers are keyless; availability varies and manual entry is available. Provider search text goes to the chosen provider; remote artwork may contact its image host. Requests use your device's network connection, not a Saga proxy. This is not an offline mode. Personal notes and tracking are separate from provider text. Runtime state and caches live outside the source in separately owned per-library directories under the private data root. Local data is not encrypted by Saga.
-
-Settings does not provide a general reset, import, or backup. A confirmed operator-only demo restore requires a captured baseline and does not affect personal data; it is not a personal-library backup. If initial setup is interrupted, preserve the directory: the launcher may refuse partial/unknown state and will not automatically delete or repair it. For a genuinely new setup with no existing library to retain, retry only with a different new empty private root, leaving the old one untouched. Resume an initialized library with its same root; no automatic migration is promised.
+No account or credentials are needed. The default metadata providers are keyless and availability varies; manual entry always works. Provider search text goes to the chosen provider, and remote artwork contacts its image host. Local data is not encrypted by Saga.
 
 ## Legacy commands and build
 
