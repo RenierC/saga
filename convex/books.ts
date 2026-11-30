@@ -10,6 +10,7 @@ import type { Doc } from "./_generated/dataModel";
 import { searchOpenLibrary } from "./openLibrary";
 import { mayRetryProviderCover } from "./providerCover";
 import { isCurrentCoverJob, isOldBooksCoverCandidate, recoverCoverState } from "./coverLifecycle";
+import { safeUrl } from "./coverUrl";
 import { requireLocalAction, requireLocalLibrary } from "./policy";
 import { isDemoBaselineAssetPinned } from "./demoRestoreAssets";
 
@@ -81,6 +82,7 @@ async function coverUrls(ctx: QueryCtx, book: BookDoc) {
     coverUrl: await ctx.storage.getUrl(book.customCover.detailId),
     coverThumbUrl: await ctx.storage.getUrl(book.customCover.galleryId),
   };
+  if (book.coverMode === "provider" && book.remoteCoverUrl) return { coverUrl: book.remoteCoverUrl, coverThumbUrl: book.remoteCoverUrl };
   if (book.coverMode === "provider" && book.providerCover) return {
     coverUrl: await ctx.storage.getUrl(book.providerCover.detailId),
     coverThumbUrl: await ctx.storage.getUrl(book.providerCover.galleryId),
@@ -90,7 +92,7 @@ async function coverUrls(ctx: QueryCtx, book: BookDoc) {
 }
 
 function publicBook(book: BookDoc) {
-  const { titleSortV1: _titleSort, ratingSortV1: _ratingSort, galleryUpdatedAtV1: _updatedAt, coverRevision: _revision, coverPreviousState: _previousState, coverJob: _job, providerCoverRetries: _retries, customCover: _custom, providerCover: _provider, originalCreationTime, _creationTime, ...fields } = book;
+  const { titleSortV1: _titleSort, ratingSortV1: _ratingSort, galleryUpdatedAtV1: _updatedAt, coverRevision: _revision, coverPreviousState: _previousState, coverJob: _job, providerCoverRetries: _retries, customCover: _custom, providerCover: _provider, remoteCoverUrl: _remote, originalCreationTime, _creationTime, ...fields } = book;
   return { ...fields, _creationTime: originalCreationTime ?? _creationTime };
 }
 
@@ -569,7 +571,19 @@ export const removeCover = mutation({
   handler: async (ctx, { id }) => {
     const book = await getBook(ctx, id);
     if (!book) throw new Error("Book no longer exists");
-    await ctx.db.patch("items", id, { galleryUpdatedAtV1: Date.now(), coverStorageId: undefined, customCover: undefined, providerCover: undefined, coverMode: "removed", coverState: "none", coverPreviousState: undefined, coverJob: undefined, coverRevision: (book.coverRevision ?? 0) + 1 });
+    await ctx.db.patch("items", id, { galleryUpdatedAtV1: Date.now(), coverStorageId: undefined, customCover: undefined, providerCover: undefined, remoteCoverUrl: undefined, coverMode: "removed", coverState: "none", coverPreviousState: undefined, coverJob: undefined, coverRevision: (book.coverRevision ?? 0) + 1 });
+    await deleteBookCovers(ctx, book);
+    return null;
+  },
+});
+
+// A picked image URL is stored as-is; the browser loads it and falls back to the placeholder.
+export const setRemoteCover = mutation({
+  args: { id: v.id("items"), url: v.string() }, returns: v.null(),
+  handler: async (ctx, { id, url }) => {
+    const book = await getBook(ctx, id);
+    safeUrl(url);
+    await ctx.db.patch("items", id, { remoteCoverUrl: url, coverMode: "provider", coverState: "ready", coverStorageId: undefined, customCover: undefined, providerCover: undefined, coverPreviousState: undefined, coverJob: undefined, galleryUpdatedAtV1: Date.now(), coverRevision: (book.coverRevision ?? 0) + 1 });
     await deleteBookCovers(ctx, book);
     return null;
   },
@@ -638,7 +652,7 @@ export const finishCustomCover = internalMutation({
     }
     const previousCustom = book.customCover;
     const previousLegacy = book.coverStorageId;
-    await ctx.db.patch("items", id, { galleryUpdatedAtV1: Date.now(), customCover: { detailId, galleryId }, coverStorageId: undefined, coverMode: "custom", coverState: "ready", coverPreviousState: undefined, coverJob: undefined });
+    await ctx.db.patch("items", id, { galleryUpdatedAtV1: Date.now(), customCover: { detailId, galleryId }, coverStorageId: undefined, remoteCoverUrl: undefined, coverMode: "custom", coverState: "ready", coverPreviousState: undefined, coverJob: undefined });
     await syncCoverReferences(ctx, id);
     if (intent) await ctx.db.patch("bookCoverIntents", intent._id, { state: "done" });
     await deleteCoverIfUnreferenced(ctx, previousCustom?.detailId);
@@ -702,7 +716,7 @@ export const finishProviderCover = internalMutation({
     const previous = book.providerCover;
     const oldCustom = book.customCover;
     const oldLegacy = book.coverStorageId;
-    await ctx.db.patch("items", id, { ...(book.coverJob.kind === "restore" ? { galleryUpdatedAtV1: Date.now() } : {}), providerCover: { detailId, galleryId, coverId }, customCover: undefined, coverStorageId: undefined, coverMode: "provider", coverState: "ready", coverPreviousState: undefined, coverJob: undefined });
+    await ctx.db.patch("items", id, { ...(book.coverJob.kind === "restore" ? { galleryUpdatedAtV1: Date.now() } : {}), providerCover: { detailId, galleryId, coverId }, remoteCoverUrl: undefined, customCover: undefined, coverStorageId: undefined, coverMode: "provider", coverState: "ready", coverPreviousState: undefined, coverJob: undefined });
     await syncCoverReferences(ctx, id);
     await deleteCoverIfUnreferenced(ctx, oldCustom?.detailId);
     await deleteCoverIfUnreferenced(ctx, oldCustom?.galleryId);
@@ -747,7 +761,7 @@ export const beginProviderRestore = internalMutation({
     if (cachedPair && cachedIsUsable) {
       const oldCustom = current.customCover;
       const oldLegacy = current.coverStorageId;
-      await ctx.db.patch("items", id, { galleryUpdatedAtV1: Date.now(), customCover: undefined, coverStorageId: undefined, coverMode: "provider", coverState: "ready", coverPreviousState: undefined, coverJob: undefined, providerCoverRetries: 0, coverRevision: (current.coverRevision ?? 0) + 1 });
+      await ctx.db.patch("items", id, { galleryUpdatedAtV1: Date.now(), customCover: undefined, coverStorageId: undefined, remoteCoverUrl: undefined, coverMode: "provider", coverState: "ready", coverPreviousState: undefined, coverJob: undefined, providerCoverRetries: 0, coverRevision: (current.coverRevision ?? 0) + 1 });
       await syncCoverReferences(ctx, id);
       await deleteCoverIfUnreferenced(ctx, oldCustom?.detailId);
       await deleteCoverIfUnreferenced(ctx, oldCustom?.galleryId);

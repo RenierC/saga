@@ -1,7 +1,7 @@
 import { v } from "convex/values";
 import { internalMutation, mutation } from "./activityOverviewWrites";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
-import type { Id } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import { requireLocalLibrary } from "./policy";
 import { isDemoBaselineAssetPinned } from "./demoRestoreAssets";
 import { safeUrl } from "./coverUrl";
@@ -60,8 +60,7 @@ async function releaseOwned(ctx: MutationCtx, id: Id<"items">, ids: Id<"_storage
   await discardUnreferenced(ctx, ids);
 }
 
-// Only explicit removal is a synchronous change. Remote artwork must be fetched
-// and validated by the action before the last visible image is replaced.
+// Remote and provider artwork are plain URLs; custom uploads go through the cover action.
 export const setArtwork = mutation({
   args: {
     id: idValidator, intentId: v.string(), expectedRevision: v.number(),
@@ -73,11 +72,16 @@ export const setArtwork = mutation({
     const fingerprint = JSON.stringify({ action: "setArtwork", id: args.id, expectedRevision: args.expectedRevision, choice: args.choice });
     if (await prior(ctx, args.intentId, fingerprint, args.id)) return null;
     if ((item.coverRevision ?? 0) !== args.expectedRevision) throw new Error("Artwork changed; reload before saving");
-    if (args.choice.kind !== "removed") throw new Error("Use the managed artwork replacement action");
-    await ctx.db.patch(args.id, {
-      coverRevision: args.expectedRevision + 1, customCoverJob: undefined, galleryUpdatedAtV1: Date.now(),
-      customCover: undefined, coverMode: "removed", remoteCoverUrl: undefined,
-    });
+    const patch: Partial<Doc<"items">> = { coverRevision: args.expectedRevision + 1, customCoverJob: undefined, galleryUpdatedAtV1: Date.now(), customCover: undefined };
+    if (args.choice.kind === "removed") Object.assign(patch, { coverMode: "removed", remoteCoverUrl: undefined });
+    else if (args.choice.kind === "remote") {
+      safeUrl(args.choice.url);
+      Object.assign(patch, { coverMode: "provider", remoteCoverUrl: args.choice.url });
+    } else {
+      if (item.source?.provider !== "kitsu" || !item.source.id || !item.providerPosterUrl) throw new Error("No selected provider artwork is available");
+      Object.assign(patch, { coverMode: "provider", remoteCoverUrl: undefined });
+    }
+    await ctx.db.patch(args.id, patch);
     if (item.customCover) await releaseOwned(ctx, args.id, [item.customCover.detailId, item.customCover.galleryId]);
     await receipt(ctx, args.intentId, fingerprint, args.id);
     return null;
@@ -99,34 +103,6 @@ export const beginCustomCover = internalMutation({
     const revision = (item.coverRevision ?? 0) + 1;
     await ctx.db.patch(args.id, { coverRevision: revision, customCoverJob: { revision, startedAt: Date.now(), intentId: args.intentId, fingerprint: args.fingerprint } });
     return { revision, replay: false };
-  },
-});
-
-export const beginRemoteCover = internalMutation({
-  args: { id: idValidator, intentId: v.string(), expectedRevision: v.number(), fingerprint: v.string(), choice: remoteChoice },
-  returns: v.object({ revision: v.number(), replay: v.boolean(), url: v.union(v.string(), v.null()) }),
-  handler: async (ctx, args) => {
-    const item = await requiredAnime(ctx, args.id);
-    if (await prior(ctx, args.intentId, args.fingerprint, args.id)) return { revision: item.coverRevision ?? 0, replay: true, url: null };
-    const active = item.customCoverJob;
-    if (active?.intentId === args.intentId && active.fingerprint === args.fingerprint && active.revision === item.coverRevision && active.url) {
-      return { revision: active.revision, replay: false, url: active.url };
-    }
-    if (active?.intentId === args.intentId) throw new Error("Artwork changed; this intent no longer owns the pending revision");
-    if ((item.coverRevision ?? 0) !== args.expectedRevision) throw new Error("Artwork changed; reload before saving");
-    let url: string;
-    if (args.choice.kind === "provider") {
-      if (item.source?.provider !== "kitsu" || !item.source.id || !item.providerPosterUrl) throw new Error("No selected provider artwork is available");
-      const provider = await ctx.db.query("providerRecords").withIndex("by_exact_record", q => q.eq("category", "anime").eq("provider", "kitsu").eq("providerId", item.source!.id)).unique();
-      if (provider?.itemId !== args.id) throw new Error("Selected provider identity no longer belongs to this anime");
-      url = item.providerPosterUrl;
-    } else {
-      url = args.choice.url;
-    }
-    safeUrl(url);
-    const revision = (item.coverRevision ?? 0) + 1;
-    await ctx.db.patch(args.id, { coverRevision: revision, customCoverJob: { revision, startedAt: Date.now(), intentId: args.intentId, fingerprint: args.fingerprint, kind: args.choice.kind, url } });
-    return { revision, replay: false, url };
   },
 });
 
@@ -152,8 +128,7 @@ export const finishCustomCover = internalMutation({
     const previous = item.customCover;
     await ctx.db.patch(args.id, {
       customCover: { detailId: args.detailId, galleryId: args.galleryId }, galleryUpdatedAtV1: Date.now(),
-      coverMode: job.kind ? "provider" : "custom",
-      remoteCoverUrl: job.kind === "remote" ? job.url : undefined,
+      coverMode: "custom", remoteCoverUrl: undefined,
       customCoverJob: undefined,
     });
     await ctx.db.insert("coverReferences", { itemId: args.id, storageId: args.detailId });

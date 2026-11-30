@@ -99,3 +99,11 @@ test("demo reset uses its server pointer and cannot delete a public reserved-int
   expect((await t.query(api.books.get, { id: personal.id }))?.title).toBe("Keep");
   expect((await t.query(api.books.list, { paginationOpts: { numItems: 20, cursor: null } })).page).toHaveLength(2);
 });
+
+test("a picked cover URL is stored as-is, replaces uploaded covers and rejects unsafe URLs", async () => {
+  const t = await fixture();
+  const { id } = await t.mutation(api.books.create, { title: "URL cover", author: "A", retryKey: "url-cover", source: { provider: "manual", id: "", summary: "" } });
+  await t.mutation(api.books.setRemoteCover, { id, url: "https://example.test/c.jpg" });
+  expect(await t.query(api.books.get, { id })).toMatchObject({ coverMode: "provider", coverState: "ready", coverUrl: "https://example.test/c.jpg", coverThumbUrl: "https://example.test/c.jpg" });
+  await expect(t.mutation(api.books.setRemoteCover, { id, url: "http://example.test/c.jpg" })).rejects.toThrow();
+});

@@ -27,7 +27,7 @@
     "test:convex-series-provider": "bun test scripts/convex-series-provider.test.ts",
     "test:convex-cover": "bun test scripts/convex-cover.test.ts",
     "test:convex-lifecycle": "bun test scripts/convex-lifecycle.test.ts",
-    "test:convex-lifecycle-mutations": "bunx --bun vitest run --config convex/vitest.config.ts convex/coverLifecycle.mutations.test.ts convex/books.mutations.test.ts convex/anime.mutations.test.ts convex/animeTracking.mutations.test.ts convex/animeArtwork.mutations.test.ts convex/animeRemoteImage.mutations.test.ts convex/animeRemoteNetwork.mutations.test.ts convex/animeRemoteCover.mutations.test.ts convex/animeEnrichment.mutations.test.ts convex/movies.mutations.test.ts convex/games.mutations.test.ts convex/series.mutations.test.ts convex/seriesTracking.mutations.test.ts",
+    "test:convex-lifecycle-mutations": "bunx --bun vitest run --config convex/vitest.config.ts convex/coverLifecycle.mutations.test.ts convex/books.mutations.test.ts convex/anime.mutations.test.ts convex/animeTracking.mutations.test.ts convex/animeArtwork.mutations.test.ts convex/animeEnrichment.mutations.test.ts convex/movies.mutations.test.ts convex/games.mutations.test.ts convex/series.mutations.test.ts convex/seriesTracking.mutations.test.ts",
     "test:convex-runtime-mutations": "bunx --bun vitest run --config convex/vitest.config.ts convex/runtime.mutations.test.ts convex/counts.mutations.test.ts convex/gallery.mutations.test.ts convex/activityOverview.mutations.test.ts convex/activityOverview.repair.mutations.test.ts convex/activityOverview.genreBounds.mutations.test.ts",
     "test:convex-demo-restore": "bunx --bun vitest run --config convex/vitest.config.ts convex/demoRestore.mutations.test.ts convex/demoRestore.recovery.mutations.test.ts",
     "test:web": "bun run --cwd src/web test",
@@ -36,8 +36,6 @@
     "convex:initialize-local": "bun scripts/convex-initialize-local.ts",
     "convex:dev": "bun scripts/convex-local.ts dev",
     "convex:web": "bun scripts/convex-vite.ts",
-    "convex:web-pair": "bun --no-env-file scripts/convex-web-pair.ts",
-    "convex:local": "bun --no-env-file scripts/convex-pair.ts",
     "demo:status": "bun --no-env-file scripts/convex-demo.ts status",
     "demo:capture": "bun --no-env-file scripts/convex-demo.ts capture",
     "demo:reset": "bun --no-env-file scripts/convex-demo.ts reset",
@@ -55,8 +53,7 @@
     "@saga/shared": "workspace:*",
     "drizzle-orm": "^0.45.4",
     "jpeg-js": "0.4.4",
-    "nanoid": "^6.0.2",
-    "sharp": "0.34.5"
+    "nanoid": "^6.0.2"
   },
   "devDependencies": {
     "@playwright/test": "^1.64.1",

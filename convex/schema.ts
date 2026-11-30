@@ -76,6 +76,7 @@ const bookDetails = {
   coverState: v.optional(coverState), coverPreviousState: v.optional(coverState), providerCoverRetries: v.optional(v.number()),
   customCover: v.optional(v.object({ detailId: v.id("_storage"), galleryId: v.id("_storage") })),
   providerCover: v.optional(v.object({ detailId: v.id("_storage"), galleryId: v.id("_storage"), coverId: v.string() })),
+  remoteCoverUrl: v.optional(v.string()),
 };
 
 const activityCategory = v.union(v.literal("anime"), v.literal("movies"), v.literal("series"), v.literal("books"), v.literal("games"));
@@ -109,7 +110,7 @@ export default defineSchema({
       details: v.optional(animeDetails), detailsRevision: v.optional(v.number()), yearCleared: v.optional(v.boolean()),
       coverRevision: v.optional(v.number()), coverMode: v.optional(coverMode), providerPosterUrl: v.optional(v.string()), remoteCoverUrl: v.optional(v.string()),
       customCover: v.optional(v.object({ detailId: v.id("_storage"), galleryId: v.id("_storage") })),
-      customCoverJob: v.optional(v.object({ revision: v.number(), startedAt: v.number(), intentId: v.string(), fingerprint: v.string(), kind: v.optional(v.union(v.literal("remote"), v.literal("provider"))), url: v.optional(v.string()) })),
+      customCoverJob: v.optional(v.object({ revision: v.number(), startedAt: v.number(), intentId: v.string(), fingerprint: v.string() })),
     }),
     v.object({ ...commonItem, category: v.literal("movies"), ...movieFields }),
     v.object({ ...commonItem, category: v.literal("games"), year: v.union(v.number(), v.null()), ...gameFields }),

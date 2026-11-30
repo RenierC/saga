@@ -29,9 +29,9 @@ export function usePaletteManual() {
   const createSeries = useMutation(api.series.create)
   const createGame = useMutation(api.games.create)
   const bookCover = useAction(api.bookCovers.saveCustomIntent)
-  const bookRemote = useAction(api.bookCovers.saveRemoteIntent)
+  const bookRemote = useMutation(api.books.setRemoteCover)
   const animeCover = useAction(api.animeCovers.saveCustom)
-  const animeRemote = useAction(api.animeCovers.replaceRemote)
+  const animeRemote = useMutation(api.animeArtwork.setArtwork)
   const movieCover = useAction(api.movieCovers.saveCustom)
   const seriesCover = useAction(api.seriesCovers.saveCustom)
   const gameCover = useAction(api.gameCovers.saveCustom)
@@ -81,7 +81,7 @@ export function usePaletteManual() {
         } else if (remote) {
           const args = { id, intentId: `${token}:cover`, expectedRevision: 0, choice: { kind: 'remote' as const, url: remote } }
           switch (payload.category) {
-            case 'books': await bookRemote({ id, intentId: args.intentId, expectedRevision: args.expectedRevision, url: remote }); break
+            case 'books': await bookRemote({ id, url: remote }); break
             case 'anime': await animeRemote(args); break
             case 'movies': await movieRemote(args); break
             case 'series': await seriesRemote(args); break

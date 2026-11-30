@@ -3,8 +3,6 @@ import { useEffect, useRef, useState, lazy, Suspense, type ReactNode } from 'rea
 import { useCommandPalette } from '@/components/CommandPalette/useCommandPalette'
 import { Toaster } from '@/components/ui/sonner'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
-import { LibraryControl } from '@/components/LibraryControls'
-import { useOptionalLibrarySession } from '@/lib/LibrarySession'
 import { Plus, Search, SquareMousePointer, X } from 'lucide-react'
 import { useHub } from '@/lib/HubContext'
 import { SidebarContent, SidebarPresentation } from './Layout/SidebarContent'
@@ -37,8 +35,6 @@ function AppShell({ overrideContent, detailContent, convexBooks }: { overrideCon
   const fabRef = useRef<HTMLButtonElement>(null)
   const { sidebarCollapsed, setSidebarCollapsed, itemCount } = useHub()
   const { openCmdK, isOpen: paletteOpen } = useCommandPalette()
-  const librarySession = useOptionalLibrarySession()
-  const library = librarySession?.library
   const location = useLocation()
   const activeCat = location.pathname.split('/').filter(Boolean)[0] || 'movies'
   const { id: routeId } = useParams<{ category: string; id: string }>()
@@ -116,15 +112,6 @@ function AppShell({ overrideContent, detailContent, convexBooks }: { overrideCon
         </DialogContent>
       </Dialog>
       <div className="relative flex flex-col flex-1 min-w-0 overflow-hidden">
-        {library && (library === 'demo' || convexBooks) && (
-          <div className="cmd-demo-strip">
-            <strong aria-label={library === 'demo' ? 'Demo library' : 'Personal library'}>{library === 'demo' ? 'Demo library' : 'My library'}</strong>
-            {library === 'demo' && <span className="cmd-demo-description">You're editing example data.</span>}
-            {(convexBooks || !location.pathname.startsWith('/settings')) && (
-              <div className="ml-auto"><LibraryControl compactShell /></div>
-            )}
-          </div>
-        )}
         {convexBooks ? <TopFilterBarPresentation
           activeCategory={activeCat} collapsed={effectiveCollapsed} itemCount={convexBooks.itemCount}
           hidden={!isGalleryRoute} onMenuToggle={() => setMobileNavOpen(true)} menuRef={menuRef}

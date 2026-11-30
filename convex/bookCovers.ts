@@ -5,9 +5,7 @@ import { action } from './_generated/server'
 import type { ActionCtx } from './_generated/server'
 import { internal } from './_generated/api'
 import { normalizeJpegCover, validateCoverInputLength } from './coverImage'
-import { safeUrl } from './coverUrl'
 import { fetchOpenLibraryCover } from './providerCover'
-import { fetchRemoteImage, normalizeRemoteImage } from './animeRemoteImage'
 import type { Id } from './_generated/dataModel'
 import { requireLocalAction } from './policy'
 
@@ -105,16 +103,6 @@ export const saveCustomIntent = action({
       const result = normalizeJpegCover(bytes)
       return { detail: result.detail.bytes, gallery: result.gallery.bytes }
     })
-  },
-})
-
-export const saveRemoteIntent = action({
-  args: { id: v.id('items'), intentId: v.string(), expectedRevision: v.number(), url: v.string() }, returns: v.null(),
-  handler: async (ctx, args): Promise<null> => {
-    await requireLocalAction(ctx)
-    safeUrl(args.url)
-    const fingerprint = JSON.stringify({ kind: 'remote', id: args.id, expectedRevision: args.expectedRevision, url: args.url })
-    return await saveIntentCover(ctx, { id: args.id, intentId: args.intentId, expectedRevision: args.expectedRevision, fingerprint }, async () => normalizeRemoteImage(await fetchRemoteImage(args.url)))
   },
 })
 

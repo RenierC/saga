@@ -13,7 +13,7 @@ describe('palette manual category writes', () => {
   it('passes personal fields into each category and retries a failed artwork attachment without creating twice', async () => {
     calls.clear()
     for (const name of ['books:create', 'anime:create', 'movies:create', 'series:create', 'games:create']) calls.set(name, vi.fn().mockResolvedValue({ id: 'saved', created: true }))
-    for (const name of ['bookCovers:saveCustomIntent', 'bookCovers:saveRemoteIntent', 'animeCovers:saveCustom', 'animeCovers:replaceRemote', 'movieCovers:saveCustom', 'seriesCovers:saveCustom', 'gameCovers:saveCustom', 'movies:setArtwork', 'series:setArtwork', 'games:setArtwork']) calls.set(name, vi.fn().mockResolvedValue(null))
+    for (const name of ['bookCovers:saveCustomIntent', 'books:setRemoteCover', 'animeCovers:saveCustom', 'animeArtwork:setArtwork', 'movieCovers:saveCustom', 'seriesCovers:saveCustom', 'gameCovers:saveCustom', 'movies:setArtwork', 'series:setArtwork', 'games:setArtwork']) calls.set(name, vi.fn().mockResolvedValue(null))
     const { result } = renderHook(() => usePaletteManual())
     for (const category of ['books', 'anime', 'movies', 'series', 'games'] as const) {
       await result.current({ category, title: 'Title', year: 2022, status: 'completed', notes: 'Personal note', submissionToken: category })
@@ -26,16 +26,16 @@ describe('palette manual category writes', () => {
     expect(calls.get('movies:create')).toHaveBeenCalledTimes(2)
     expect(calls.get('movies:setArtwork')!.mock.calls[0]).toEqual(calls.get('movies:setArtwork')!.mock.calls[1])
     const bookPayload = { ...payload, category: 'books' as const, submissionToken: 'book-cover-retry' }
-    calls.get('bookCovers:saveRemoteIntent')!.mockRejectedValueOnce(new Error('controlled uncertain result'))
+    calls.get('books:setRemoteCover')!.mockRejectedValueOnce(new Error('controlled uncertain result'))
     await expect(result.current(bookPayload)).rejects.toThrow('Retry to finish')
     await expect(result.current(bookPayload)).resolves.toEqual({ item: { id: 'saved' } })
-    expect(calls.get('bookCovers:saveRemoteIntent')!.mock.calls[0]).toEqual(calls.get('bookCovers:saveRemoteIntent')!.mock.calls[1])
+    expect(calls.get('books:setRemoteCover')!.mock.calls[0]).toEqual(calls.get('books:setRemoteCover')!.mock.calls[1])
   })
 
   it.each(['books', 'anime', 'movies', 'series', 'games'] as const)('rejects %s URL-policy errors before writes and accepts a corrected draft', async category => {
     calls.clear()
     calls.set(`${category}:create`, vi.fn().mockResolvedValue({ id: 'saved', created: true }))
-    const coverAction = category === 'books' ? 'bookCovers:saveRemoteIntent' : category === 'anime' ? 'animeCovers:replaceRemote' : `${category}:setArtwork`
+    const coverAction = category === 'books' ? 'books:setRemoteCover' : category === 'anime' ? 'animeArtwork:setArtwork' : `${category}:setArtwork`
     calls.set(coverAction, vi.fn().mockResolvedValue(null))
     const { result } = renderHook(() => usePaletteManual())
     const payload = { category, title: 'Correctable cover', submissionToken: `preflight-${category}` }

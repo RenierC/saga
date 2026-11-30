@@ -2812,27 +2812,6 @@ html[data-theme="command"] {
 .cmd-sidebar-utility-nav {
   border-top: 1px solid var(--border);
 }
-.cmd-demo-strip {
-  display: flex;
-  align-items: center;
-  gap: .75rem;
-  min-height: 36px;
-  padding: .3rem 1.5rem;
-  background: color-mix(in oklch, var(--primary) 9%, var(--background));
-  border-bottom: 1px solid var(--border);
-  color: var(--muted-foreground);
-  font-size: .75rem;
-}
-.cmd-demo-strip strong {
-  color: var(--primary);
-  white-space: nowrap;
-}
-.cmd-demo-strip button {
-  height: auto;
-  min-height: 0;
-  padding: .15rem .4rem;
-  font-size: .75rem;
-}
 .cmd-shell-toolbar {
   flex-wrap: wrap;
   align-items: center;
@@ -2877,7 +2856,6 @@ html[data-theme="command"] {
   color: var(--foreground);
 }
 .cmd-shell-sheet-close:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
-.cmd-demo-switch-compact { display: none; }
 .cmd-shell-sheet-status {
   display: flex;
   flex-wrap: wrap;
@@ -2897,20 +2875,6 @@ html[data-theme="command"] {
 }
 .cmd-shell-sheet-status .cmd-topfilter-pill:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 @media (max-width: 767px) {
-  .cmd-demo-strip {
-    padding-inline: 1rem;
-    flex-wrap: nowrap;
-  }
-  .cmd-demo-description, .cmd-demo-switch-full { display: none; }
-  .cmd-demo-switch-compact { display: inline; }
-  .cmd-demo-strip .cmd-demo-switch {
-    border: 0;
-    background: transparent;
-    color: var(--primary);
-    padding: .35rem 0;
-    box-shadow: none;
-    white-space: nowrap;
-  }
   .cmd-overview {
     padding-bottom: 6rem;
   }

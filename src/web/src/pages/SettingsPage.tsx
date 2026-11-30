@@ -10,8 +10,6 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { useAllItems } from '@/lib/queryhooks'
 import { useTheme } from '@/lib/ThemeContext'
-import { LibraryControl, DemoResetControl } from '@/components/LibraryControls'
-import { useLibrarySession } from '@/lib/LibrarySession'
 
 // ── Theme definitions ────────────────────────────────────────────────────────
 // Each entry matches a data-theme attribute value; colors are read at runtime
@@ -270,17 +268,12 @@ export function ShortcutsSection() {
 
 // ── Page ─────────────────────────────────────────────────────────────────────
 export function SettingsPage() {
-  const { library } = useLibrarySession()
   return (
     <div className="flex flex-col gap-3 px-5 py-4 max-w-2xl">
       <header className="flex flex-col gap-1 mb-0">
         <h1 className="text-base font-semibold text-foreground">Settings</h1>
-        <p className="text-xs text-muted-foreground">Appearance, data, keyboard shortcuts, and library.</p>
+        <p className="text-xs text-muted-foreground">Appearance, data, and keyboard shortcuts.</p>
       </header>
-      <SectionCard title="Library">
-        <FieldRow label="Active library"><LibraryControl /></FieldRow>
-        {library === 'demo' && <FieldRow label="Demo data"><DemoResetControl /></FieldRow>}
-      </SectionCard>
       <ThemeSection />
       <DataSection />
       <ShortcutsSection />

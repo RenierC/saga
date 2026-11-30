@@ -44,3 +44,11 @@ test('overlapping identical custom attempts both succeed and only unused renditi
   expect(await t.run(async ctx => [Boolean(await ctx.db.system.get(attached.detailId)), Boolean(await ctx.db.system.get(attached.galleryId)), Boolean(await ctx.db.system.get(unused.detailId)), Boolean(await ctx.db.system.get(unused.galleryId))])).toEqual([true, true, false, false])
   await expect(t.mutation(artwork.finishCustomCover, { id, intentId: 'same', revision: retry.revision, fingerprint: 'different', ...attached })).rejects.toThrow('different submission')
 })
+
+test('a picked remote URL or the provider poster is stored as a plain URL and shown as the cover', async () => {
+  const { t, id } = await fixture()
+  await expect(t.mutation(artwork.setArtwork, { id, intentId: 'no-poster', expectedRevision: 0, choice: { kind: 'provider' } })).rejects.toThrow('provider artwork')
+  await t.mutation(artwork.setArtwork, { id, intentId: 'remote', expectedRevision: 0, choice: { kind: 'remote', url: 'https://example.test/a.jpg' } })
+  expect(await t.query(api.anime.get, { id })).toMatchObject({ coverUrl: 'https://example.test/a.jpg', coverRevision: 1 })
+  await expect(t.mutation(artwork.setArtwork, { id, intentId: 'http', expectedRevision: 1, choice: { kind: 'remote', url: 'http://example.test/a.jpg' } })).rejects.toThrow()
+})

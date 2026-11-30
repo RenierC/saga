@@ -25,7 +25,6 @@ import { GamesRoute } from './GamesRoute'
 import { SeriesRoute } from './SeriesRoutes'
 import { ActivityOverviewRoute } from './ActivityOverviewRoute'
 import { ConvexReactClient } from 'convex/react'
-import { useLibrarySession } from '@/lib/LibrarySession'
 import { ConvexPalette } from './ConvexPalette'
 import { SettingsRoute } from './SettingsRoute'
 import { useCategoryPreferences } from '@/lib/CategoryPreferences'
@@ -135,15 +134,12 @@ function ConvexRoutes() {
   </Routes>
 }
 
-// A tab owns one client per fixed library for its entire lifetime. Do not close a
-// client on switch: mutations and actions initiated there may still be in flight.
+// A tab owns one client for its entire lifetime.
 const clients = new Map<string, ConvexReactClient>()
 export function ConvexApp() {
-  const { library } = useLibrarySession()
-  const endpoint = library === 'demo' ? import.meta.env.VITE_SAGA_DEMO_URL : import.meta.env.VITE_SAGA_PERSONAL_URL
-  const expected = library === 'demo' ? 'http://127.0.0.1:3210' : 'http://127.0.0.1:3220'
-  if (endpoint !== expected) return <div className="p-6 text-sm text-muted-foreground" role="alert">Saga needs both guarded local libraries. Start the local Saga launcher.</div>
-  let client = clients.get(library)
-  if (!client) { client = new ConvexReactClient(endpoint); clients.set(library, client) }
-  return <ConvexClientGate key={library} client={client}><HubProvider><CommandPaletteProvider><ConvexRoutes /><ConvexPalette /></CommandPaletteProvider></HubProvider></ConvexClientGate>
+  const endpoint = import.meta.env.VITE_CONVEX_URL
+  if (endpoint !== 'http://127.0.0.1:3220') return <div className="p-6 text-sm text-muted-foreground" role="alert">Saga needs its local library. Start it with `bun run dev`.</div>
+  let client = clients.get(endpoint)
+  if (!client) { client = new ConvexReactClient(endpoint); clients.set(endpoint, client) }
+  return <ConvexClientGate client={client}><HubProvider><CommandPaletteProvider><ConvexRoutes /><ConvexPalette /></CommandPaletteProvider></HubProvider></ConvexClientGate>
 }

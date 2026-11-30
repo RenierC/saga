@@ -103,9 +103,8 @@ function AnimeHistory({ id }: { id: AnimeId }) {
 }
 
 function AnimeArtwork({ item, onClose }: { item: NonNullable<FunctionReturnType<typeof api.anime.get>>; onClose: () => void }) {
-  const removeArtwork = useMutation(api.animeArtwork.setArtwork)
+  const setArtwork = useMutation(api.animeArtwork.setArtwork)
   const saveCustom = useAction(api.animeCovers.saveCustom)
-  const replaceRemote = useAction(api.animeCovers.replaceRemote)
   const [url, setUrl] = useState('')
   const [file, setFile] = useState<File | null>(null)
   const [busy, setBusy] = useState(false)
@@ -131,8 +130,7 @@ function AnimeArtwork({ item, onClose }: { item: NonNullable<FunctionReturnType<
         await saveCustom({ id: item._id, intentId: attempt.id, expectedRevision: attempt.revision, jpeg: bytes })
       } else {
         const attempt = token(JSON.stringify(choice))
-        if (choice.kind === 'removed') await removeArtwork({ id: item._id, intentId: attempt.id, expectedRevision: attempt.revision, choice })
-        else await replaceRemote({ id: item._id, intentId: attempt.id, expectedRevision: attempt.revision, choice })
+        await setArtwork({ id: item._id, intentId: attempt.id, expectedRevision: attempt.revision, choice })
       }
       onClose()
     } catch {

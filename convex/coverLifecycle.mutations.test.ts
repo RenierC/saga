@@ -190,12 +190,12 @@ test("public book and anime cover handlers reject definitive invalid input befor
     expect(await before(book)).toEqual(bookBefore);
   }
   for (const url of ['x'.repeat(2001), 'bad url', 'http://example.test/a', 'https://user:pass@example.test/a', 'https://example.test:444/a', 'https://example.test/a#fragment']) {
-    await expect(t.action(api.bookCovers.saveRemoteIntent, { id: book, intentId: "invalid-remote", expectedRevision: 0, url })).rejects.toThrow();
+    await expect(t.mutation(api.books.setRemoteCover, { id: book, url })).rejects.toThrow();
     expect(await before(book)).toEqual(bookBefore);
   }
   const animeBefore = await before(anime);
   await expect(t.action(api.animeCovers.saveCustom, { id: anime, intentId: "invalid-anime", expectedRevision: 0, jpeg: new Uint8Array(700 * 1024 + 1).buffer })).rejects.toThrow();
   expect(await before(anime)).toEqual(animeBefore);
-  await expect(t.action(api.animeCovers.replaceRemote, { id: anime, intentId: "invalid-anime-url", expectedRevision: 0, choice: { kind: 'remote', url: 'http://example.test/a' } })).rejects.toThrow();
+  await expect(t.mutation(api.animeArtwork.setArtwork, { id: anime, intentId: "invalid-anime-url", expectedRevision: 0, choice: { kind: 'remote', url: 'http://example.test/a' } })).rejects.toThrow();
   expect(await before(anime)).toEqual(animeBefore);
 });
