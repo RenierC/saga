@@ -11,7 +11,7 @@
   ],
   "scripts": {
     "postinstall": "bun run --cwd src/api build:types",
-    "dev": "bun scripts/saga-dev.ts",
+    "dev": "bun --no-env-file scripts/saga-dev.ts",
     "dev:legacy": "bun scripts/dev.ts",
     "dev:api": "env -i PATH=\"$PATH\" HOME=\"$HOME\" TMPDIR=\"${TMPDIR:-/tmp}\" TERM=\"${TERM:-xterm}\" SAGA_DB_PATH=\"${SAGA_DB_PATH:-$PWD/test-results/saga-local.sqlite}\" SAGA_API_PORT=\"${SAGA_API_PORT:-34390}\" SAGA_WEB_ORIGINS=\"${SAGA_WEB_ORIGINS:-http://localhost:34391,http://127.0.0.1:34391}\" bun src/api/index.ts",
     "dev:web": "cd src/web && env -i PATH=\"$PATH\" HOME=\"$HOME\" TMPDIR=\"${TMPDIR:-/tmp}\" TERM=\"${TERM:-xterm}\" SAGA_API_PORT=\"${SAGA_API_PORT:-34390}\" SAGA_WEB_PORT=\"${SAGA_WEB_PORT:-34391}\" bunx --bun vite --host 127.0.0.1 --config ../../vite.config.ts",
