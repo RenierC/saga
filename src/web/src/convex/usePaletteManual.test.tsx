@@ -13,7 +13,7 @@ describe('palette manual category writes', () => {
   it('passes personal fields into each category and retries a failed artwork attachment without creating twice', async () => {
     calls.clear()
     for (const name of ['books:create', 'anime:create', 'movies:create', 'series:create', 'games:create']) calls.set(name, vi.fn().mockResolvedValue({ id: 'saved', created: true }))
-    for (const name of ['bookCovers:saveCustomIntent', 'books:setRemoteCover', 'animeCovers:saveCustom', 'animeArtwork:setArtwork', 'movieCovers:saveCustom', 'seriesCovers:saveCustom', 'gameCovers:saveCustom', 'movies:setArtwork', 'series:setArtwork', 'games:setArtwork']) calls.set(name, vi.fn().mockResolvedValue(null))
+    for (const name of ['books:setRemoteCover', 'animeArtwork:setArtwork', 'movies:setArtwork', 'series:setArtwork', 'games:setArtwork']) calls.set(name, vi.fn().mockResolvedValue(null))
     const { result } = renderHook(() => usePaletteManual())
     for (const category of ['books', 'anime', 'movies', 'series', 'games'] as const) {
       await result.current({ category, title: 'Title', year: 2022, status: 'completed', notes: 'Personal note', submissionToken: category })

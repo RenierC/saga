@@ -10,7 +10,6 @@ import { validatePaletteManual } from '@/convex/usePaletteManual'
 
 const mocks = vi.hoisted(() => ({ mutateAsync: vi.fn(), navigate: vi.fn() }))
 vi.mock('@/lib/queryhooks', () => ({ useCreateItem: () => ({ mutateAsync: mocks.mutateAsync }) }))
-vi.mock('@/components/LocalCoverInput', () => ({ LocalCoverInput: ({ onChange, onProcessing }: { onChange: (url: string | null, bytes: { mimeType: 'image/webp'; dataBase64: string } | undefined) => void; onProcessing?: (processing: boolean) => void }) => <><button type="button" onClick={() => onChange(null, { mimeType: 'image/webp', dataBase64: 'ZGF0YQ==' })}>Choose local bytes</button><button type="button" onClick={() => onChange('https://covers.test/new.webp', undefined)}>Use remote URL</button><button type="button" onClick={() => onChange("not a url", undefined)}>Use malformed URL</button><button type="button" onClick={() => onChange("http://example.test/a", undefined)}>Use HTTP URL</button><button type="button" onClick={() => onProcessing?.(true)}>Start cover processing</button><button type="button" onClick={() => onProcessing?.(false)}>Finish cover processing</button></> }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 vi.mock('react-router-dom', async importOriginal => {
   const actual = await importOriginal<typeof import('react-router-dom')>()
@@ -41,17 +40,17 @@ beforeEach(() => {
 })
 
 describe('PickedForm manual entry', () => {
-  it.each(['Use malformed URL', 'Use HTTP URL'])('allows correction after %s without a write', async (choice) => {
+  it.each(['not a url', 'http://example.test/a'])('allows correction after cover URL %s without a write', async (badUrl) => {
     const user = userEvent.setup()
     const create = vi.fn().mockResolvedValue(success)
     render(<MemoryRouter><PickedFormView picked={null} manual onSubmit={vi.fn()} onCancel={vi.fn()} create={create} preflight={validatePaletteManual} /></MemoryRouter>)
     await user.type(screen.getByLabelText(/Title/), 'Correctable cover')
-    await user.click(screen.getByRole('button', { name: choice }))
+    fireEvent.change(screen.getByLabelText(/Cover URL/), { target: { value: badUrl } })
     fireEvent.submit(screen.getByLabelText(/Title/).closest('form')!)
     expect(await screen.findByRole('alert')).toBeVisible()
     expect(create).not.toHaveBeenCalled()
     expect(screen.getByLabelText(/Title/)).toBeEnabled()
-    await user.click(screen.getByRole('button', { name: 'Use remote URL' }))
+    fireEvent.change(screen.getByLabelText(/Cover URL/), { target: { value: 'https://covers.test/new.webp' } })
     await user.click(screen.getByRole('button', { name: 'Add to library' }))
     await waitFor(() => expect(create).toHaveBeenCalledOnce())
     expect(create.mock.calls[0][0].coverImage).toBe('https://covers.test/new.webp')
@@ -64,7 +63,7 @@ describe('PickedForm manual entry', () => {
     await user.type(screen.getByLabelText(/Title/), 'Runtime-bound title')
     await user.type(screen.getByLabelText(/Year/), '2021')
     await user.type(screen.getByLabelText(/Notes/), 'Personal note')
-    await user.click(screen.getByRole('button', { name: 'Use remote URL' }))
+    fireEvent.change(screen.getByLabelText(/Cover URL/), { target: { value: 'https://covers.test/new.webp' } })
     await user.click(screen.getByRole('button', { name: 'Add to library' }))
     await screen.findByRole('alert')
     expect(screen.getByLabelText(/Title/)).toBeDisabled()
@@ -125,40 +124,6 @@ describe('PickedForm manual entry', () => {
     expect(screen.getByText('Selected · Books')).toBeInTheDocument()
   })
 
-  it('submits optimized local bytes as the exclusive cover representation', async () => {
-    const user = userEvent.setup()
-    renderForm()
-    await user.type(screen.getByLabelText(/Title/), 'Local art')
-    await user.click(screen.getByRole('button', { name: 'Choose local bytes' }))
-    await user.click(screen.getByRole('button', { name: /Add/ }))
-    await waitFor(() => expect(mocks.mutateAsync).toHaveBeenCalledOnce())
-    expect(mocks.mutateAsync.mock.calls[0][0]).toMatchObject({ localCover: { mimeType: 'image/webp', dataBase64: 'ZGF0YQ==' } })
-    expect(mocks.mutateAsync.mock.calls[0][0]).not.toHaveProperty('coverImage')
-  })
-
-  it('switching from local bytes to a remote URL clears local payload bytes', async () => {
-    const user = userEvent.setup()
-    renderForm()
-    await user.type(screen.getByLabelText(/Title/), 'Remote art')
-    await user.click(screen.getByRole('button', { name: 'Choose local bytes' }))
-    await user.click(screen.getByRole('button', { name: 'Use remote URL' }))
-    await user.click(screen.getByRole('button', { name: /Add/ }))
-    await waitFor(() => expect(mocks.mutateAsync).toHaveBeenCalledOnce())
-    expect(mocks.mutateAsync.mock.calls[0][0]).toMatchObject({ coverImage: 'https://covers.test/new.webp' })
-    expect(mocks.mutateAsync.mock.calls[0][0]).not.toHaveProperty('localCover')
-  })
-
-  it('disables save while client-side cover processing is unsettled', async () => {
-    const user = userEvent.setup()
-    renderForm()
-    await user.type(screen.getByLabelText(/Title/), 'Processing cover')
-    const add = screen.getByRole('button', { name: /Add/ })
-    await user.click(screen.getByRole('button', { name: 'Start cover processing' }))
-    expect(add).toBeDisabled()
-    await user.click(screen.getByRole('button', { name: 'Finish cover processing' }))
-    expect(add).toBeEnabled()
-  })
-
   it('blocks whitespace-only titles', async () => {
     const user = userEvent.setup()
     renderForm()
@@ -204,7 +169,7 @@ describe('PickedForm manual entry', () => {
     const category = screen.getByRole('radiogroup', { name: 'Category' })
     await user.type(title, 'Attempted item')
     await user.click(within(category).getByRole('radio', { name: /Series/ }))
-    await user.click(screen.getByRole('button', { name: 'Choose local bytes' }))
+    fireEvent.change(screen.getByLabelText(/Cover URL/), { target: { value: 'https://covers.test/new.webp' } })
     await user.click(screen.getByRole('button', { name: /Add/ }))
     await screen.findByRole('alert')
     expect(title).toBeDisabled()
@@ -216,8 +181,7 @@ describe('PickedForm manual entry', () => {
     const retry = mocks.mutateAsync.mock.calls[1][0]
     expect(retry).toEqual(first)
     expect(retry.submissionToken).toBe(first.submissionToken)
-    expect(retry).toMatchObject({ category: 'series', title: 'Attempted item', notes: '', localCover: { mimeType: 'image/webp', dataBase64: 'ZGF0YQ==' } })
-    expect(retry).not.toHaveProperty('coverImage')
+    expect(retry).toMatchObject({ category: 'series', title: 'Attempted item', notes: '', coverImage: 'https://covers.test/new.webp' })
     expect(retry).not.toHaveProperty('externalId')
     expect(retry).not.toHaveProperty('providerIdentity')
   })

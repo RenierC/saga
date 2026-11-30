@@ -1,4 +1,5 @@
 import { useLocation, useParams } from 'react-router-dom'
+import { PageLoading } from '@/components/PageLoading'
 import { useEffect, useRef, useState, lazy, Suspense, type ReactNode } from 'react'
 import { useCommandPalette } from '@/components/CommandPalette/useCommandPalette'
 import { Toaster } from '@/components/ui/sonner'
@@ -16,13 +17,6 @@ const ItemDetailPage = lazy(() => import('@/pages/ItemDetailPage').then(m => ({ 
 export interface ConvexBooksShellData {
   itemCount: number | null
   categoryCounts: Record<string, number | undefined>
-  onAdd: () => void
-  onSearch: () => void
-  enableEntry?: boolean
-  findLabel?: string
-  addLabel?: string
-  manualLabel?: string
-  onManualAdd?: () => void
 }
 
 function AppShell({ overrideContent, detailContent, convexBooks }: { overrideContent?: ReactNode; detailContent?: ReactNode; convexBooks?: ConvexBooksShellData }) {
@@ -84,7 +78,7 @@ function AppShell({ overrideContent, detailContent, convexBooks }: { overrideCon
       <aside className={`cmd-shell-sidebar hidden md:flex ${effectiveCollapsed ? 'rail' : ''}`}>
         {convexBooks ? <SidebarPresentation
           variant="desktop" collapsed={effectiveCollapsed}
-          pathname={location.pathname} counts={convexBooks.categoryCounts} showLaunchers={convexBooks.enableEntry !== false}
+          pathname={location.pathname} counts={convexBooks.categoryCounts}
           searchLabel="Search your library" onSearch={element => openCmdK({ mode: 'default', returnFocusTo: element })} onAdd={element => openCmdK({ mode: 'add', addCategory: getCategoryMeta(activeCat)?.key, returnFocusTo: element })}
           onToggle={() => { if (narrowDesktop) setNarrowOverride(!effectiveCollapsed); else setSidebarCollapsed(!effectiveCollapsed) }}
         /> : <SidebarContent
@@ -108,7 +102,7 @@ function AppShell({ overrideContent, detailContent, convexBooks }: { overrideCon
           }}
         >
           <DialogTitle className="sr-only">Navigation</DialogTitle>
-          {convexBooks ? <SidebarPresentation variant="mobile" pathname={location.pathname} counts={convexBooks.categoryCounts} showLaunchers={false} onToggle={() => setMobileNavOpen(false)} /> : <SidebarContent variant="mobile" onToggle={() => setMobileNavOpen(false)} />}
+          {convexBooks ? <SidebarPresentation variant="mobile" pathname={location.pathname} counts={convexBooks.categoryCounts} onToggle={() => setMobileNavOpen(false)} /> : <SidebarContent variant="mobile" onToggle={() => setMobileNavOpen(false)} />}
         </DialogContent>
       </Dialog>
       <div className="relative flex flex-col flex-1 min-w-0 overflow-hidden">
@@ -127,14 +121,11 @@ function AppShell({ overrideContent, detailContent, convexBooks }: { overrideCon
           filtersOpen={filtersOpen}
           setFiltersOpen={setFiltersOpen}
         />}
-        {convexBooks && convexBooks.enableEntry !== false && isGalleryRoute && !mobileNavOpen && !filtersOpen && (
+        {convexBooks && isGalleryRoute && !mobileNavOpen && !filtersOpen && (
           <div className="md:hidden fixed bottom-6 right-6 z-40 flex flex-col items-end gap-3">
             {mobileFabOpen && <><div className="fixed inset-0 bg-background/60" onClick={() => setMobileFabOpen(false)} /><div className="relative flex flex-col gap-2">
               <button className="cmd-fab-menu-item" onClick={() => { setMobileFabOpen(false); openCmdK({ mode: 'default', returnFocusTo: fabRef.current ?? undefined }) }}><Search size={14} /> Search library</button>
               <button className="cmd-fab-menu-item" onClick={() => { setMobileFabOpen(false); openCmdK({ mode: 'add', addCategory: getCategoryMeta(activeCat)?.key, returnFocusTo: fabRef.current ?? undefined }) }}><Plus size={14} /> Quick add</button>
-              <button className="cmd-fab-menu-item" onClick={() => { setMobileFabOpen(false); convexBooks.onSearch() }}><Search size={14} /> {convexBooks.findLabel ?? (activeCat === 'movies' ? 'Find in your movies' : 'Search Open Library')}</button>
-              <button className="cmd-fab-menu-item" onClick={() => { setMobileFabOpen(false); convexBooks.onAdd() }}><Plus size={14} /> {convexBooks.addLabel ?? (activeCat === 'movies' ? 'Add from Cinemeta' : 'Add title')}</button>
-              {convexBooks.onManualAdd && <button className="cmd-fab-menu-item" onClick={() => { setMobileFabOpen(false); convexBooks.onManualAdd?.() }}><Plus size={14} /> {convexBooks.manualLabel ?? 'Add manually'}</button>}
             </div></>}
             <button ref={fabRef} className="cmd-fab relative" onClick={() => setMobileFabOpen(v => !v)} aria-label={mobileFabOpen ? 'Close actions' : 'Open actions'} aria-expanded={mobileFabOpen}>{mobileFabOpen ? <X size={20} aria-hidden="true" /> : <SquareMousePointer size={20} aria-hidden="true" />}</button>
           </div>
@@ -180,13 +171,13 @@ function AppShell({ overrideContent, detailContent, convexBooks }: { overrideCon
         <div className="flex flex-1 min-h-0">
           {isDetailRoute ? (
             <div className="flex-1 min-w-0 overflow-y-auto">
-              <Suspense fallback={<div className="p-4">Loading…</div>}>
+              <Suspense fallback={<PageLoading label="Loading…" />}>
                 {detailContent ?? <ItemDetailPage />}
               </Suspense>
             </div>
           ) : (
             <div className="cmd-overview flex-1 min-w-0">
-              <Suspense fallback={<div className="p-4">Loading gallery…</div>}>
+              <Suspense fallback={<PageLoading label="Loading gallery…" />}>
                 {overrideContent ?? <HubPage />}
               </Suspense>
             </div>

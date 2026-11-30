@@ -78,8 +78,8 @@ export function AnimeProgressControls({ itemId, frontier, marks, totalEpisodes, 
     onManualAction(type, number)
     setEpisode('')
   }
-  return <div className="cmd-tracker">
-    {!movie && <><div className="cmd-tracker-readout">
+  return <>
+    {!movie && <div className="cmd-tracker"><div className="cmd-tracker-readout">
       <div><button type="button" className="cmd-tracker-position" aria-expanded={expanded} aria-controls={`anime-tracking-${itemId}`} onClick={() => setExpanded(value => !value)}>
         <span aria-live="polite">Episode {frontier}{totalEpisodes === null ? '' : ` of ${totalEpisodes}`}</span><ChevronDown size={13} />
       </button>{legacyPosition && <div className="cmd-tracker-secondary">Saved position{legacyPosition.season ? ` S${legacyPosition.season}` : ''}{legacyPosition.episode !== null ? ` · E${legacyPosition.episode}` : ''} (legacy)</div>}</div>
@@ -99,10 +99,10 @@ export function AnimeProgressControls({ itemId, frontier, marks, totalEpisodes, 
       <button type="button" disabled={pending || episodeDisabled || !validEpisode || !marks.includes(number)} onClick={() => submit('unmark')}>Unmark</button>
       <div className="cmd-tracker-episodes" aria-label="Watched episodes">{marks.map(mark => <span key={mark}>E{mark} ✓ </span>)}</div>
     </div>}
-    </>}<div ref={completionCluster} className="cmd-detail-history" aria-label="Total times" onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) dismissCompletion() }}>{countControl ?? <span className="cmd-detail-count-value" aria-label="Completion count">{countLabel}</span>}
+    </div>}<div ref={completionCluster} className="cmd-detail-history" aria-label="Total times" onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) dismissCompletion() }}>{countControl ?? <span className="cmd-detail-count-value" aria-label="Completion count">{countLabel}</span>}
       <button type="button" disabled={pending} className="cmd-detail-completion-log" onClick={onLogCompletion}><span aria-hidden="true">+</span> {movie ? 'Log watch' : 'Log completion'}</button>
       {latestCompletion && completionVisible && <button type="button" className="cmd-detail-completion-undo" aria-disabled={pending} aria-label="Undo completion" onClick={() => { if (!pending) onUndo(latestCompletion.actionId) }}><RotateCcw size={13} aria-hidden="true" />Undo</button>}
     </div>
     {error && <p role="alert">{error}{onRetry && <button type="button" onClick={onRetry}>Retry last action</button>}</p>}
-  </div>
+  </>
 }

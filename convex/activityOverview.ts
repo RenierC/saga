@@ -310,37 +310,37 @@ async function processEvent(ctx: MutationCtx, j: Job, e: Doc<"activity">) {
     kind = "progress";
     description =
       typeof p.currentPage === "number" && p.currentPage > 0
-        ? `Recorded page position: ${p.currentPage}`
-        : "Reading position recorded";
+        ? `Reached page ${p.currentPage}`
+        : "Reading progress saved";
     qualifies = typeof p.currentPage === "number" && p.currentPage > 0;
   } else if (e.meaning === "game_play_logged") {
     kind = "progress";
     description =
       typeof p.total === "number"
-        ? `Play logged · cumulative total ${p.total}`
-        : "Play recorded";
+        ? `Play logged · ${p.total} total`
+        : "Play logged";
   } else if (e.meaning === "read_logged" || e.meaning === "completion_logged") {
     kind = "completion";
     description = e.meaning === "read_logged" ? "Read logged" : "Watch logged";
     qualifies = true;
   } else if (e.meaning === "read_count_corrected" || e.meaning === "completion_count_corrected") {
     kind = "correction";
-    description = "Tracking corrected";
+    description = "Count corrected";
   } else if (e.meaning === "status_changed") {
     const to = typeof p.to === "string" ? p.to : "unknown";
     kind = "status";
-    description = `Status changed to ${to.replace(/_/g, " ")}`;
+    description = `Status changed to ${to === "in_progress" ? "active" : to.replace(/_/g, " ")}`;
     qualifies = to === "completed";
   } else if (["rating_changed", "rating_cleared"].includes(e.meaning)) {
     kind = "rating";
-    description = "Saved rating changed";
+    description = "Rating changed";
   } else if (
     ["note_added", "note_edited", "note_removed", "revisit_changed"].includes(
       e.meaning,
     )
   ) {
     kind = "reflection";
-    description = "Reflection changed";
+    description = "Notes or revisit changed";
   } else return;
   if (!inPeriod(at, j)) return;
   await addRecord(
@@ -1024,7 +1024,7 @@ export const work = internalMutation({
               id: a.actionId,
               recordedAt: a.recordedAt,
               kind: "correction",
-              description: "Tracking corrected",
+              description: "Count corrected",
               context: { value: ap.value },
             },
             "activity",

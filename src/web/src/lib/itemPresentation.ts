@@ -1,5 +1,5 @@
 export function formatStatusLabel(status: string) {
-  return status.replace(/_/g, ' ')
+  return status === 'in_progress' ? 'active' : status.replace(/_/g, ' ')
 }
 
 export function isAnimeMovieFormat(value: unknown) {

@@ -1,3 +1,4 @@
+import { formatStatusLabel } from '@/lib/itemPresentation'
 export type ActivityViewEvent = { id: string; itemId: string; eventType: string; eventTime: string; payload: Record<string, unknown> | null; source: string; sourceId: string | null; createdAt: string }
 
 const EVENT_LABELS: Record<string, string> = {
@@ -113,7 +114,7 @@ function formatPayload(eventType: string, payload: Record<string, unknown> | nul
     case 'read_logged': return typeof payload.detail === 'string' ? payload.detail : payload.total != null ? `Total ${payload.total}` : null
     case 'read_count_corrected':
     case 'count_corrected': return `${payload.from ?? 'unknown'} → ${payload.to ?? 'unknown'}`
-    case 'status_changed': return `${payload.from ?? '?'} → ${payload.to ?? '?'}`
+    case 'status_changed': return `${payload.from ? formatStatusLabel(String(payload.from)) : '?'} → ${payload.to ? formatStatusLabel(String(payload.to)) : '?'}`
     case 'revisit_changed': return `${payload.prevRevisit ?? 'unset'} → ${payload.revisit ?? 'unset'}`
     case 'tag_added': return `+${payload.tag}`
     case 'tag_removed': return `−${payload.tag}`

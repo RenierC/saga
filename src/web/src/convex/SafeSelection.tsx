@@ -1,4 +1,5 @@
 import { useQuery } from 'convex/react'
+import { PageLoading } from '@/components/PageLoading'
 import type { ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
 import { api } from '../../../../convex/_generated/api'
@@ -8,7 +9,7 @@ export function SafeSelection({ id, category, children }: { id: string; category
   const selected = useQuery(api.runtime.resolveSelection, { id, category })
   const navigate = useLibraryNavigate()
   const location = useLocation()
-  if (selected === undefined) return <div className="p-5" role="status">Loading item…</div>
+  if (selected === undefined) return <PageLoading label="Loading item…" />
   if (selected === null) return <div className="p-5" role="status">Item not found. <button type="button" className="underline" onClick={() => navigate(`/${category}${location.search}`)}>Return to gallery</button></div>
   return children
 }

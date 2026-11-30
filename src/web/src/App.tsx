@@ -3,6 +3,7 @@
  * but replaces the main content area with ActivityOverviewPage.
  */
 import { lazy, Suspense } from 'react'
+import { PageLoading } from '@/components/PageLoading'
 import { Routes, Route, Navigate, useParams } from 'react-router-dom'
 import { Layout } from './components/Layout'
 import { HubProvider, useHub } from '@/lib/HubContext'
@@ -98,7 +99,7 @@ function ActivityOverviewShell() {
       {/* Sidebar with activityOverview nav link */}
       <Layout
         overrideContent={
-          <Suspense fallback={<div className="flex items-center justify-center h-full text-muted-foreground text-sm">Loading Activity…</div>}>
+          <Suspense fallback={<PageLoading label="Loading Activity…" />}>
             <ActivityOverviewPage />
           </Suspense>
         }
@@ -121,7 +122,7 @@ function SettingsShell() {
     <>
       <Layout
         overrideContent={
-          <Suspense fallback={<div className="flex items-center justify-center h-full text-muted-foreground text-sm">Loading…</div>}>
+          <Suspense fallback={<PageLoading label="Loading…" />}>
             <SettingsPage />
           </Suspense>
         }

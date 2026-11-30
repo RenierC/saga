@@ -17,7 +17,8 @@ export function ShortcutTooltip({
   return (
     <Tooltip.Provider delayDuration={350} skipDelayDuration={150}>
       <Tooltip.Root>
-        <Tooltip.Trigger asChild>{children}</Tooltip.Trigger>
+        {/* Hover only: focus restored by the palette closing must not pop the tooltip. */}
+        <Tooltip.Trigger asChild onFocus={event => event.preventDefault()}>{children}</Tooltip.Trigger>
         <Tooltip.Content className="cmd-shortcut-tooltip" side="top" sideOffset={8}>
           <span>{label}</span>
           <span className="cmd-shortcut-tooltip-keys">{shortcut}</span>

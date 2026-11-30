@@ -17,10 +17,9 @@ interface SidebarPresentationProps {
   onSearch?: (element: HTMLButtonElement) => void
   onAdd?: (element: HTMLButtonElement) => void
   searchLabel?: string
-  showLaunchers?: boolean
 }
 
-export function SidebarPresentation({ variant, collapsed = false, counts, pathname, onToggle, onSearch, onAdd, searchLabel = 'Search your library', showLaunchers = true }: SidebarPresentationProps) {
+export function SidebarPresentation({ variant, collapsed = false, counts, pathname, onToggle, onSearch, onAdd, searchLabel = 'Search your library' }: SidebarPresentationProps) {
   const { categoryOrder, isVisible } = useCategoryPreferences()
   const closeOnMobile = variant === 'mobile' ? onToggle : undefined
   const links = categoryOrder.filter(isVisible).map(key => PRIMARY_CATEGORIES.find(cat => cat.key === key)!).map(cat => ({ ...cat, Icon: icons[cat.key], href: `/${cat.key}`, count: counts[cat.key] }))
@@ -39,7 +38,7 @@ export function SidebarPresentation({ variant, collapsed = false, counts, pathna
         {variant === 'mobile' ? <X size={16} /> : collapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
       </button>
     </div>
-    {variant === 'desktop' && showLaunchers && <div className="cmd-sidebar-launchers">
+    {variant === 'desktop' && <div className="cmd-sidebar-launchers">
       <ShortcutTooltip label={searchLabel} shortcut={<><Kbd>/</Kbd><span>or</span><Kbd>{platformModifier()}</Kbd><span>+</span><Kbd>K</Kbd></>}>
         <button type="button" className="cmd-sidebar-launcher" aria-label={searchLabel} onClick={e => onSearch?.(e.currentTarget)}><Search size={16} aria-hidden="true" /><span className="sidebar-label">Search</span></button>
       </ShortcutTooltip>

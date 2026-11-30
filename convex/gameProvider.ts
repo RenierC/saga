@@ -50,7 +50,7 @@ function normalizeGame(id: string, value: unknown): SteamResult | null {
 
 /** A real bounded Steam adapter with injected fetch for hermetic fixture tests. */
 export function createSteamProvider(fetcher: Fetcher = (url, init) => fetch(url, init)) {
-  return {
+  const provider = {
     async search(text: string): Promise<SteamResult[]> {
       const query = text.trim(); if (!query) return []; if (query.length > 120) throw new Error("Search text must be 120 characters or fewer");
       const payload = await json(fetcher, `${STORE}/api/storesearch/?${new URLSearchParams({ term: query, cc: "US", l: "english" })}`);
@@ -63,11 +63,16 @@ export function createSteamProvider(fetcher: Fetcher = (url, init) => fetch(url,
         if (!record(detail) || !record(detail[id]) || typeof detail[id].success !== "boolean") throw new Error("Steam returned invalid game details");
         if (detail[id].success) {
           if (confirmedNonGame(id, detail[id].data)) continue;
-          const game = normalizeGame(id, detail[id].data); if (!game) throw new Error("Steam game identity did not match the selected result"); results.push(game);
+          const game = normalizeGame(id, detail[id].data); if (!game) throw new Error("Steam game identity did not match the selected result");
+          results.push(game);
         }
         if (results.length >= 5) break;
       }
-      return results;
+      // Prefer Steam's vertical art so the gallery card fits; the wide header stays as the fallback.
+      return await Promise.all(results.map(async game => {
+        const portrait = await provider.fetchPortrait(game.id).catch(() => null);
+        return portrait ? { ...game, posterUrl: portrait.url } : game;
+      }));
     },
     async getById(rawId: string): Promise<SteamResult | null> {
       if (!APP_ID.test(rawId)) throw new Error("Invalid Steam app ID");
@@ -95,15 +100,16 @@ export function createSteamProvider(fetcher: Fetcher = (url, init) => fetch(url,
       return { url };
     },
   };
+  return provider;
 }
 
-const provider = createSteamProvider();
-export const search = action({ args: { text: v.string() }, handler: async (ctx, { text }) => { await requireLocalAction(ctx); try { return await provider.search(text); } catch (error) { throw new ConvexError(error instanceof Error ? error.message : "Steam search failed"); } } });
+const steam = createSteamProvider();
+export const search = action({ args: { text: v.string() }, handler: async (ctx, { text }) => { await requireLocalAction(ctx); try { return await steam.search(text); } catch (error) { throw new ConvexError(error instanceof Error ? error.message : "Steam search failed"); } } });
 export const enrich = action({ args: { id: v.id("items") }, handler: async (ctx, { id }) => {
   const target: { providerId: string; revision: number; coverRevision: number } | null = await ctx.runQuery(internal.games.enrichmentTarget, { id }); if (!target) return null;
-  let game: SteamResult | null; try { game = await provider.getById(target.providerId); } catch (error) { throw new ConvexError(error instanceof Error ? error.message : "Steam details failed"); }
+  let game: SteamResult | null; try { game = await steam.getById(target.providerId); } catch (error) { throw new ConvexError(error instanceof Error ? error.message : "Steam details failed"); }
   if (!game) return { absent: true };
   let portrait: { url: string } | null = null; let portraitChecked: boolean | undefined;
-  try { portrait = await provider.fetchPortrait(target.providerId); portraitChecked = true } catch { /* Keep absence unchecked so the same selected game can retry. */ }
+  try { portrait = await steam.fetchPortrait(target.providerId); portraitChecked = true } catch { /* Keep absence unchecked so the same selected game can retry. */ }
   await ctx.runMutation(internal.games.applyEnrichment, { id, providerId: target.providerId, revision: target.revision, coverRevision: target.coverRevision, details: { platform: game.platform, description: game.description, genres: game.genres, descriptionChecked: true, genresChecked: true, ...(portraitChecked === undefined ? {} : { steamPortraitChecked: true }) }, year: game.year, posterUrl: portrait?.url ?? game.posterUrl ?? null }); return { enriched: true, portrait: portrait ? "ready" : portraitChecked ? "absent" : "retryable_failure" };
 } });

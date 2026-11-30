@@ -5,7 +5,6 @@ import { toast } from 'sonner'
 import { PRIMARY_CATEGORIES, getCategoryLabel } from '@/lib/categories'
 import { useCreateItem } from '@/lib/queryhooks'
 import type { CreateItemRequest } from '@/lib/sagaApi'
-import { LocalCoverInput } from '@/components/LocalCoverInput'
 import type { PickedItem, CategoryKey } from './primitives'
 import { detailPath } from '@/lib/utils'
 import { CategoryChips } from './CategoryChips'
@@ -56,8 +55,6 @@ export function PickedFormView({ picked, manual = false, initialManualTitle = ''
   const [status, setStatus] = useState<CreateItemRequest['status']>('watchlist')
   const [notes, setNotes] = useState('')
   const [cover, setCover] = useState<string | null>(picked?.coverImage || null)
-  const [localCover, setLocalCover] = useState<CreateItemRequest['localCover']>(undefined)
-  const [coverProcessing, setCoverProcessing] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const inFlightRef = useRef(false); const retiredRef = useRef(false)
@@ -69,7 +66,7 @@ export function PickedFormView({ picked, manual = false, initialManualTitle = ''
 
   async function submit(event?: React.FormEvent) {
     event?.preventDefault()
-    if (inFlightRef.current || retiredRef.current || coverProcessing) return
+    if (inFlightRef.current || retiredRef.current) return
     const cleanTitle = title.trim()
     if (!cleanTitle) { setError('Title is required'); return }
     if (!PRIMARY_CATEGORIES.some(c => c.key === category)) { setError('Choose a category'); return }
@@ -80,7 +77,7 @@ export function PickedFormView({ picked, manual = false, initialManualTitle = ''
     if (!operationRef.current) {
       const payload: CreateItemRequest & { submissionToken: string } = {
         category: category as CreateItemRequest['category'], title: cleanTitle, status, notes,
-        ...(localCover !== undefined ? { localCover } : { coverImage: manual ? cover : cover?.trim() || null }),
+        coverImage: manual ? cover : cover?.trim() || null,
         ...(parsedYear != null ? { year: parsedYear } : {}),
         ...(picked?.source && picked.externalId ? { providerIdentity: {
           source: picked.source as NonNullable<CreateItemRequest['providerIdentity']>['source'], externalId: picked.externalId,
@@ -122,13 +119,13 @@ export function PickedFormView({ picked, manual = false, initialManualTitle = ''
         <div className="add-field"><label htmlFor={titleId}>Title <span aria-hidden="true">*</span></label><input id={titleId} value={title} onChange={event => { if (!operationRef.current) { manualTitleEditedRef.current = true; setTitle(event.target.value) } }} autoFocus required disabled={submitting || locked} /></div>
         {manual && <div className="manual-metadata-row"><div className="add-field"><label htmlFor={yearId}>Year <span>(optional)</span></label><input className="manual-year-input" id={yearId} type="number" min="1800" max="2100" value={year} onChange={event => { if (!operationRef.current) setYear(event.target.value) }} disabled={submitting || locked} /></div><div className="add-field"><label id="manual-status-label">Status</label><Select.Root value={status} onValueChange={value => { if (!operationRef.current) setStatus(value as CreateItemRequest['status']) }} disabled={submitting || locked}>
           <Select.Trigger id="manual-status" className="manual-status-trigger" aria-labelledby="manual-status-label"><Select.Value /><Select.Icon aria-hidden="true"><ChevronDown size={14} /></Select.Icon></Select.Trigger>
-          <Select.Portal><Select.Content className="manual-status-content" position="popper" sideOffset={4} onKeyDown={event => event.stopPropagation()} onEscapeKeyDown={event => { if (!onEscape) return; event.preventDefault(); onEscape() }}><Select.Viewport>{[['watchlist', 'Watchlist'], ['in_progress', 'In progress'], ['completed', 'Completed'], ['paused', 'Paused'], ['dropped', 'Dropped']].map(([value, label]) => <Select.Item className="manual-status-item" value={value} key={value}><Select.ItemText>{label}</Select.ItemText></Select.Item>)}</Select.Viewport></Select.Content></Select.Portal>
+          <Select.Portal><Select.Content className="manual-status-content" position="popper" sideOffset={4} onKeyDown={event => event.stopPropagation()} onEscapeKeyDown={event => { if (!onEscape) return; event.preventDefault(); onEscape() }}><Select.Viewport>{[['watchlist', 'Watchlist'], ['in_progress', 'Active'], ['completed', 'Completed'], ['paused', 'Paused'], ['dropped', 'Dropped']].map(([value, label]) => <Select.Item className="manual-status-item" value={value} key={value}><Select.ItemText>{label}</Select.ItemText></Select.Item>)}</Select.Viewport></Select.Content></Select.Portal>
         </Select.Root></div></div>}
         {manual && <div className="manual-notes-field"><label htmlFor={`${idPrefix}-notes`}>Notes <span>(optional)</span></label><textarea id={`${idPrefix}-notes`} value={notes} onChange={event => { if (!operationRef.current) setNotes(event.target.value) }} placeholder="Anything you'd like to remember…" disabled={submitting || locked} /></div>}
       </div>
-      {(manual || picked) && <LocalCoverInput value={cover} disabled={submitting || locked} presentation={manual ? 'prominent' : 'compact'} onProcessing={setCoverProcessing} onChange={(remoteUrl, bytes) => { if (!operationRef.current) { setCover(remoteUrl); setLocalCover(bytes) } }} />}
+      {(manual || picked) && <div className="add-field manual-cover-field"><label htmlFor={`${idPrefix}-cover`}>Cover URL <span>(optional)</span></label><input id={`${idPrefix}-cover`} type="url" placeholder="https://…" value={cover ?? ''} disabled={submitting || locked} onChange={event => { if (!operationRef.current) setCover(event.target.value || null) }} />{cover && <img className="manual-cover-preview" src={cover} alt="Cover preview" onError={event => { event.currentTarget.style.display = 'none' }} onLoad={event => { event.currentTarget.style.display = '' }} />}</div>}
     </div>
     {error && <p className="add-form-error" role="alert">{error}</p>}
-    <div className="add-footer"><button type="submit" className="add-submit" disabled={submitting || retiredRef.current || coverProcessing || !title.trim()}>{submitting ? 'Adding…' : error && operationRef.current ? 'Retry' : `Add ${picked ? `to ${catLabel}` : 'to library'}`}</button><button type="button" className="add-cancel" onClick={onCancel} disabled={submitting}>Cancel</button></div>
+    <div className="add-footer"><button type="submit" className="add-submit" disabled={submitting || retiredRef.current || !title.trim()}>{submitting ? 'Adding…' : error && operationRef.current ? 'Retry' : `Add ${picked ? `to ${catLabel}` : 'to library'}`}</button><button type="button" className="add-cancel" onClick={onCancel} disabled={submitting}>Cancel</button></div>
   </form>
 }

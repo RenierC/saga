@@ -31,6 +31,7 @@ vi.mock('convex/react', () => ({
     throw new Error(`Unexpected query ${name}`)
   },
 }))
+vi.mock('@/components/CommandPalette/useCommandPalette', () => ({ useCommandPalette: () => ({ openCmdK: vi.fn() }), CommandPaletteProvider: ({ children }: { children: ReactNode }) => <>{children}</> }))
 vi.mock('sonner', () => ({ toast: { error: vi.fn() } }))
 vi.mock('@/lib/HubContext', () => ({ useHub: () => ({ setSelectedItemId: mocks.select, selectedItemId: null, viewMode: 'grid' }) }))
 vi.mock('@/components/Layout', () => ({ Layout: ({ detailContent }: { detailContent: ReactNode }) => <>{detailContent}</> }))

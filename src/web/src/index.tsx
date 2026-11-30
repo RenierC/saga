@@ -1,4 +1,5 @@
 import React from 'react'
+import { PageLoading } from '@/components/PageLoading'
 import ReactDOM from 'react-dom/client'
 import { lazy, Suspense } from 'react'
 import './styles.css'
@@ -18,7 +19,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
     <ErrorBoundary>
       <ThemeProvider>
         <BrowserRouter>
-          {experimentalBooks ? <CategoryPreferencesProvider><LibrarySessionGate><Suspense fallback={<div className="p-4 text-sm text-muted-foreground">Loading Saga…</div>}><AppView /></Suspense></LibrarySessionGate></CategoryPreferencesProvider> : <LibrarySessionGate><Suspense fallback={<div className="p-4 text-sm text-muted-foreground">Loading Saga…</div>}><AppView /></Suspense></LibrarySessionGate>}
+          {experimentalBooks ? <CategoryPreferencesProvider><LibrarySessionGate><Suspense fallback={<PageLoading label="Loading Saga…" />}><AppView /></Suspense></LibrarySessionGate></CategoryPreferencesProvider> : <LibrarySessionGate><Suspense fallback={<PageLoading label="Loading Saga…" />}><AppView /></Suspense></LibrarySessionGate>}
         </BrowserRouter>
       </ThemeProvider>
     </ErrorBoundary>

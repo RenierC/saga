@@ -202,6 +202,6 @@ export function ActivityOverviewRoute() {
   const port = useBooksPort()
   const { visibleCategories } = useCategoryPreferences()
   const [selection, setSelection] = useState<ActivityFilterSelection>(() => ({ mode: 'month', dateKey: localKey(new Date()), category: 'all' }))
-  const shell: ConvexBooksShellData = { itemCount: port.books?.length ?? 0, categoryCounts: { books: port.books?.length ?? 0, anime: 0, movies: 0, series: 0, games: 0 }, onAdd: () => {}, onSearch: () => {}, enableEntry: false }
+  const shell: ConvexBooksShellData = { itemCount: port.books?.length ?? 0, categoryCounts: { books: port.books?.length ?? 0, anime: 0, movies: 0, series: 0, games: 0 } }
   return <Layout convexBooks={shell} overrideContent={<ActivityQueryBoundary><ActivityOverviewRouteContent selection={selection} onSelectionChange={setSelection} visibleCategories={visibleCategories} /></ActivityQueryBoundary>} />
 }

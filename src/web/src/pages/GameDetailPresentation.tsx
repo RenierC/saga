@@ -87,7 +87,7 @@ export function GameDetailPresentation({
       </details>
     </header>
     <section className="cmd-detail-personal" aria-label="Personal tracking">
-      {countControl}{trackingControl}{notesControl}{revisitControl}
+      {trackingControl}{countControl}{notesControl}{revisitControl}
     </section>
     <section className="cmd-detail-activity"><div className="cmd-detail-activity-scroll max-h-[320px] overflow-y-auto pt-2">{historyControl}</div></section>
   </>

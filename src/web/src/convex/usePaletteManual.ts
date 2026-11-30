@@ -1,13 +1,12 @@
-import { useAction, useMutation } from 'convex/react'
+import { useMutation } from 'convex/react'
 import { useRef } from 'react'
 import { api } from '../../../../convex/_generated/api'
 import type { Id } from '../../../../convex/_generated/dataModel'
 import type { CreateItemRequest } from '@saga/shared/types/api'
-import { normalizeBookCover } from './normalizeBookCover'
 import { useExpectedGeneration, withExpectedGeneration } from './restoreLifecycle'
 
 type Payload = CreateItemRequest & { submissionToken: string }
-type Progress = { id?: Id<'items'>; covered: boolean; jpeg?: ArrayBuffer }
+type Progress = { id?: Id<'items'>; covered: boolean }
 
 export function validatePaletteManual(payload: CreateItemRequest) {
   const remote = payload.coverImage?.trim() || null
@@ -28,13 +27,8 @@ export function usePaletteManual() {
   const createMovie = useMutation(api.movies.create)
   const createSeries = useMutation(api.series.create)
   const createGame = useMutation(api.games.create)
-  const bookCover = useAction(api.bookCovers.saveCustomIntent)
   const bookRemote = useMutation(api.books.setRemoteCover)
-  const animeCover = useAction(api.animeCovers.saveCustom)
   const animeRemote = useMutation(api.animeArtwork.setArtwork)
-  const movieCover = useAction(api.movieCovers.saveCustom)
-  const seriesCover = useAction(api.seriesCovers.saveCustom)
-  const gameCover = useAction(api.gameCovers.saveCustom)
   const movieRemote = useMutation(api.movies.setArtwork)
   const seriesRemote = useMutation(api.series.setArtwork)
   const gameRemote = useMutation(api.games.setArtwork)
@@ -60,33 +54,15 @@ export function usePaletteManual() {
     }
     const id = operation.id
     if (!id) throw new Error('Choose a supported category.')
-    if (!operation.covered && (payload.localCover || remote)) {
+    if (!operation.covered && remote) {
       try {
-        if (payload.localCover) {
-          if (!operation.jpeg) {
-            const decoded = atob(payload.localCover.dataBase64)
-            const bytes = Uint8Array.from(decoded, character => character.charCodeAt(0))
-            const file = new File([bytes], 'cover.webp', { type: payload.localCover.mimeType })
-            operation.jpeg = await (await normalizeBookCover(file)).arrayBuffer()
-          }
-          const jpeg = operation.jpeg
-          const args = { id, intentId: `${token}:cover`, expectedRevision: 0, jpeg }
-          switch (payload.category) {
-            case 'books': await bookCover(args); break
-            case 'anime': await animeCover(args); break
-            case 'movies': await movieCover(args); break
-            case 'series': await seriesCover(args); break
-            case 'games': await gameCover(args); break
-          }
-        } else if (remote) {
-          const args = { id, intentId: `${token}:cover`, expectedRevision: 0, choice: { kind: 'remote' as const, url: remote } }
-          switch (payload.category) {
-            case 'books': await bookRemote({ id, url: remote }); break
-            case 'anime': await animeRemote(args); break
-            case 'movies': await movieRemote(args); break
-            case 'series': await seriesRemote(args); break
-            case 'games': await gameRemote(args); break
-          }
+        const args = { id, intentId: `${token}:cover`, expectedRevision: 0, choice: { kind: 'remote' as const, url: remote } }
+        switch (payload.category) {
+          case 'books': await bookRemote({ id, url: remote }); break
+          case 'anime': await animeRemote(args); break
+          case 'movies': await movieRemote(args); break
+          case 'series': await seriesRemote(args); break
+          case 'games': await gameRemote(args); break
         }
         operation.covered = true
       } catch (cause) {

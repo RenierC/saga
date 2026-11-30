@@ -40,7 +40,7 @@ function SettingsContent() {
     const focusDirection = nextIndex === 0 ? 'down' : nextIndex === categoryOrder.length - 1 ? 'up' : direction
     requestAnimationFrame(() => rowRefs.current.get(category)?.querySelector<HTMLButtonElement>(`[aria-label="Move ${PRIMARY_CATEGORIES.find(value => value.key === category)?.label} ${focusDirection}"]`)?.focus())
   }
-  const shell: ConvexBooksShellData = { itemCount: null, categoryCounts: {}, onAdd: () => {}, onSearch: () => {}, enableEntry: false }
+  const shell: ConvexBooksShellData = { itemCount: null, categoryCounts: {} }
   return <Layout convexBooks={shell} overrideContent={<main className="saga-settings" aria-labelledby="settings-title">
     <header className="saga-settings-header"><div><p className="saga-settings-eyebrow">Preferences</p><h1 id="settings-title">Settings</h1><p>Make Saga feel like yours.</p></div></header>
     <section className="saga-settings-section" aria-labelledby="appearance-title">

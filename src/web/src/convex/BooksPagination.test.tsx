@@ -15,6 +15,7 @@ vi.mock('convex/react', () => ({
   },
   ConvexReactClient: class {},
 }))
+vi.mock('@/components/CommandPalette/useCommandPalette', () => ({ useCommandPalette: () => ({ openCmdK: vi.fn() }), CommandPaletteProvider: ({ children }: { children: ReactNode }) => <>{children}</> }))
 vi.mock('./BooksContext', () => ({useBooksPort:()=>({books:[]})}))
 vi.mock('@/lib/HubContext',()=>({useHub:()=>hub}))
 vi.mock('./ConvexLayout',()=>({ConvexLayout:({overrideContent,detailContent}:{overrideContent:ReactNode;detailContent:ReactNode})=>{
@@ -22,7 +23,6 @@ vi.mock('./ConvexLayout',()=>({ConvexLayout:({overrideContent,detailContent}:{ov
 }}))
 vi.mock('./BooksDetailRoute',()=>({BooksDetailRoute:()=> <div>Book detail</div>}))
 vi.mock('./SafeSelection',()=>({SafeSelection:({children}:{children:ReactNode})=><>{children}</>}))
-vi.mock('./BookEntryDialog',()=>({BookEntryDialog:()=>null}))
 
 function Back() { const navigate=useNavigate(); return <button onClick={()=>navigate(-1)}>Browser Back</button> }
 
