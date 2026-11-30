@@ -4,7 +4,7 @@ import { query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { internalMutation, mutation } from "./activityOverviewWrites";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
-import { activateIfQueued } from "./startedProgress";
+import { activateIfQueued, revertActivation } from "./startedProgress";
 import { requireLocalLibrary } from "./policy";
 import { compactEpisodes, countRanges, episodesIn, frontier, nextUnmarkedEpisode } from "./episodicRanges";
 
@@ -99,6 +99,7 @@ export const command = mutation({ args: { id: v.id("items"), command: commandVal
       for (const n of episodesIn(target.payload.additions ?? [])) if (!present.delete(n)) throw new Error("Episode marks changed after this action");
       for (const n of episodesIn(target.payload.removals ?? [])) { if (present.has(n)) throw new Error("Episode marks changed after this action"); present.add(n); }
       const marks = compactEpisodes(present); if (row) await ctx.db.patch(row._id, { marks }); else if (marks.length) await ctx.db.insert("seriesSeasonMarks", { itemId: id, runId, seasonKey: targetSeasonKey, marks });
+      if (target.payload.activated) await revertActivation(ctx, item, "series");
     } else if (target.type === "log_completion") {
       if (state?.latestCompletionActionId !== target.actionId) throw new Error("Only the latest completion can be undone");
       explicit = Math.max(0, explicit - 1);
@@ -127,7 +128,7 @@ export const command = mutation({ args: { id: v.id("items"), command: commandVal
   }
   const stateValue = { revision: nextRev, runSequence, runId: runId || null, activeSeasonKey, completionBaseline: baseline, explicitCompletionCount: explicit, latestCompletionActionId: latest, latestCountCorrectionActionId: latestCorrection };
   if (state) await ctx.db.patch(state._id, stateValue); else await ctx.db.insert("seriesTracking", { itemId: id, ...stateValue });
-  if (payload.additions?.length) await activateIfQueued(ctx, item, "series");
+  if (payload.additions?.length && await activateIfQueued(ctx, item, "series")) payload.activated = true;
   if (command.type === "log_completion" || command.type === "correct_count" || command.type === "undo" && (payload.targetType === "log_completion" || payload.targetType === "correct_count")) await ctx.db.patch("items", id, { consumptionCount: baseline === null ? null : baseline + explicit });
   const meaning = command.type === "log_completion" ? "completion_logged" : command.type === "correct_count" ? "completion_count_corrected" : command.type === "undo" ? "action_reversed" : command.type === "start_new_run" || command.type === "start_tracking" ? "viewing_run_started" : command.type === "activate_season" ? "series_season_activated" : command.type === "unmark" ? "episode_unmarked" : command.type === "mark_through" ? "episodes_marked_through" : "episode_marked";
   const eventId = await ctx.db.insert("activity", { itemId: id, category: "series", meaning, payload: { trackingAction: command.type, actionId: command.actionId, payload, occurredAt, reversesActionId: reverses }, occurredAt, ...(reverseEvent ? { reversesEventId: reverseEvent } : {}) });

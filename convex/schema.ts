@@ -12,7 +12,7 @@ const animeActionPayload = v.object({
   previousRunId: v.optional(v.string()), previousSeasonKey: v.optional(v.string()), previousBaseline: v.optional(v.union(v.number(), v.null())), completionBaseline: v.optional(v.union(v.number(), v.null())), value: v.optional(v.union(v.number(), v.null())), previousLatestCompletionActionId: v.optional(v.union(v.string(), v.null())), previousCountCorrectionActionId: v.optional(v.union(v.string(), v.null())),
   targetActionId: v.optional(v.string()), targetType: v.optional(v.string()),
   occurrence: v.optional(v.union(v.literal("unknown"), v.literal("just_finished"), v.literal("specified"))), completion: v.optional(v.boolean()), previousEndedAt: v.optional(v.union(v.string(), v.null())),
-  seasonKey: v.optional(v.string()), episode: v.optional(v.number()), additions: v.optional(v.array(episodeRange)), removals: v.optional(v.array(episodeRange)), watchedCount: v.optional(v.number()),
+  seasonKey: v.optional(v.string()), episode: v.optional(v.number()), additions: v.optional(v.array(episodeRange)), removals: v.optional(v.array(episodeRange)), watchedCount: v.optional(v.number()), activated: v.optional(v.boolean()),
 });
 const activityPayload = v.object({
   status: v.optional(v.string()), currentPage: v.optional(v.number()), totalPages: v.optional(v.union(v.number(), v.null())), detailsEdited: v.optional(v.boolean()),

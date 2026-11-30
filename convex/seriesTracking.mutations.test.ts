@@ -145,3 +145,10 @@ test("the first marked episode moves a queued series to Active, once", async () 
   await t.mutation(seriesApi.command, { id, command: cmd("mark_next", "second", 1, { season: 1 }) });
   expect((await t.run(ctx => ctx.db.get("items", id)))?.status).toBe("paused");
 });
+
+test("undoing the episode that activated a series puts it back on the watchlist", async () => {
+  const { t, id } = await fixture();
+  await t.mutation(seriesApi.command, { id, command: cmd("mark_next", "first", 0, { season: 1 }) });
+  await t.mutation(seriesApi.command, { id, command: cmd("undo", "undo-first", 1, { targetActionId: "first" }) });
+  expect((await t.run(ctx => ctx.db.get("items", id)))?.status).toBe("watchlist");
+});

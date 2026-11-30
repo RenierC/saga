@@ -3,7 +3,7 @@ import { query } from "./_generated/server";
 import { mutation } from "./activityOverviewWrites";
 import type { Doc, Id } from "./_generated/dataModel";
 import { requireLocalLibrary } from "./policy";
-import { activateIfQueued } from "./startedProgress";
+import { activateIfQueued, revertActivation } from "./startedProgress";
 import { compactEpisodes, countRanges, episodesIn, frontier } from "./episodicRanges";
 
 const sequence = "anime:main";
@@ -73,6 +73,7 @@ export const command = mutation({ args: { id: v.id("items"), command: commandVal
       if (target.revision !== rev || target.payload.runId !== runId) throw new Error("Tracking changed after this action; Undo was declined");
       for (const n of episodesIn(target.payload.additions ?? [])) if (!marks.delete(n)) throw new Error("Episode marks changed after this action");
       for (const n of episodesIn(target.payload.removals ?? [])) { if (marks.has(n)) throw new Error("Episode marks changed after this action"); marks.add(n); }
+      if (target.payload.activated) await revertActivation(ctx, item, "anime");
     } else if (target.type === "log_completion") {
       if (latest !== target.actionId) throw new Error("Only the latest completion can be undone"); explicit--; latest = target.payload.previousLatestCompletionActionId ?? null;
     } else if (target.type === "correct_count") {
@@ -94,7 +95,7 @@ export const command = mutation({ args: { id: v.id("items"), command: commandVal
   }
   const next = rev + 1; const value = { revision: next, runSequence, runId, startedAt, endedAt, activeSeasonKey: sequence, marks: compactEpisodes(marks), completionCount: explicit, completionBaseline: baseline, explicitCompletionCount: explicit, latestCompletionActionId: latest, latestCountCorrectionActionId: latestCorrection };
   if (state) await ctx.db.patch(state._id, value); else await ctx.db.insert("animeTracking", { itemId: id, ...value });
-  if (payload.additions?.length) await activateIfQueued(ctx, item, "anime");
+  if (payload.additions?.length && await activateIfQueued(ctx, item, "anime")) payload.activated = true;
   if (command.type === "log_completion" || command.type === "correct_count" || command.type === "undo" && (payload.targetType === "log_completion" || payload.targetType === "correct_count")) await ctx.db.patch("items", id, { consumptionCount: baseline === null ? null : baseline + explicit });
   const meaning = command.type === "log_completion" ? "completion_logged" : command.type === "correct_count" ? "completion_count_corrected" : command.type === "undo" ? "action_reversed" : command.type === "start_new_run" ? "viewing_run_started" : command.type === "unmark" ? "episode_unmarked" : command.type === "mark_through" ? "episodes_marked_through" : "episode_marked";
   const eventId = await ctx.db.insert("activity", { itemId: id, category: "anime", meaning, payload: { trackingAction: command.type, actionId: command.actionId, payload, occurredAt, reversesActionId: reverses }, occurredAt, ...(reverseEvent ? { reversesEventId: reverseEvent } : {}) });
