@@ -136,3 +136,12 @@ test("early Undo restores prior run and declines after intervening edits", async
   await t.mutation(seriesApi.command, { id, command: cmd("mark_next", "edit-new", 4) });
   await expect(t.mutation(seriesApi.command, { id, command: cmd("undo", "unsafe", 5, { targetActionId: "new-again" }) })).rejects.toThrow("changed");
 });
+
+test("the first marked episode moves a queued series to Active, once", async () => {
+  const { t, id } = await fixture();
+  await t.mutation(seriesApi.command, { id, command: cmd("mark_next", "first", 0, { season: 1 }) });
+  expect((await t.run(ctx => ctx.db.get("items", id)))?.status).toBe("in_progress");
+  await t.run(ctx => ctx.db.patch("items", id, { status: "paused" }));
+  await t.mutation(seriesApi.command, { id, command: cmd("mark_next", "second", 1, { season: 1 }) });
+  expect((await t.run(ctx => ctx.db.get("items", id)))?.status).toBe("paused");
+});

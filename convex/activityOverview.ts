@@ -319,9 +319,9 @@ async function processEvent(ctx: MutationCtx, j: Job, e: Doc<"activity">) {
       typeof p.total === "number"
         ? `Play logged · cumulative total ${p.total}`
         : "Play recorded";
-  } else if (e.meaning === "read_logged") {
+  } else if (e.meaning === "read_logged" || e.meaning === "completion_logged") {
     kind = "completion";
-    description = "Read logged";
+    description = e.meaning === "read_logged" ? "Read logged" : "Watch logged";
     qualifies = true;
   } else if (e.meaning === "read_count_corrected" || e.meaning === "completion_count_corrected") {
     kind = "correction";

@@ -8,7 +8,7 @@
  */
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import type { CategoryKey } from '@/lib/categories'
+import { PRIMARY_CATEGORIES, type CategoryKey } from '@/lib/categories'
 
 export type CmdMode = 'default' | 'add'
 
@@ -44,7 +44,7 @@ export function CommandPaletteProvider({ children }: { children: React.ReactNode
     const activeElement = opts?.returnFocusTo ?? document.activeElement
     restoreFocusRef.current = activeElement instanceof HTMLElement && activeElement !== document.body ? activeElement : null
     setInitialMode(opts?.mode ?? 'default')
-    setInitialAddCategory(opts?.addCategory)
+    setInitialAddCategory(opts?.addCategory ?? (opts?.mode === 'add' ? categoryOfRoute(window.location.pathname) : undefined))
     // Add mode keeps its visible shell selection; Search starts with its query field.
     let seed = opts?.query ?? ''
     if (!opts?.query && opts?.mode === 'add') seed = '+'
@@ -73,6 +73,12 @@ export function CommandPaletteProvider({ children }: { children: React.ReactNode
   )
 
   return <CmdPaletteContext.Provider value={value}>{children}</CmdPaletteContext.Provider>
+}
+
+/** Add opens on the category page you're on; elsewhere it falls back to the last pick. */
+function categoryOfRoute(pathname: string): CategoryKey | undefined {
+  const segment = pathname.split('/')[1]
+  return PRIMARY_CATEGORIES.find(category => category.key === segment)?.key
 }
 
 export function useCommandPalette(): CmdContextValue {

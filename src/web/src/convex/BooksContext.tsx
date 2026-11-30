@@ -59,7 +59,6 @@ export function BooksPortProvider({ children }: { children: ReactNode }) {
     error: null,
     create: async input => {
       const result = await createMutation(withExpectedGeneration(input, expectedGeneration))
-      if (result.created && input.source.provider === 'openlibrary') void loadProviderCoverAction({ id: result.id, retry: false }).catch(() => undefined)
       return result
     },
     saveDetails: input => saveDetailsMutation(input),

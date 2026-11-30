@@ -54,7 +54,7 @@ test("movie validation and legacy lifecycle history preserve explicit unknowns",
   expect(await t.query(movieApi.get, { id: String(id) })).toMatchObject({ details: { director: null }, detailsRevision: 1 });
 });
 
-test("movie lifecycle preserves unknowns, checks stale writes, and keeps count changes out of history", async () => {
+test("movie lifecycle preserves unknowns, checks stale writes, and records a logged watch in history", async () => {
   const t = await fixture();
   const { id } = await t.mutation(movieApi.create, { intentId: "lifecycle-create", title: "Lifecycle", provider: { id: "tt1234568" } });
   expect(await t.query(movieApi.get, { id: String(id) })).toMatchObject({ consumptionCount: 0, rating: null, revisit: null, details: {} });
@@ -73,7 +73,7 @@ test("movie lifecycle preserves unknowns, checks stale writes, and keeps count c
   const history = await t.query(movieApi.activityFor, { id, paginationOpts });
   expect(history.page.map((row: any) => row.meaning)).toEqual(expect.arrayContaining(["item_added", "details_edited", "rating_changed", "note_added", "revisit_changed", "status_changed"]));
   expect(history.page.find((row: any) => row.meaning === "status_changed").payload).toEqual({ from: "watchlist", to: "in_progress" });
-  expect(history.page.some((row: any) => row.meaning.includes("count") || row.meaning.includes("watch"))).toBe(false);
+  expect(history.page.filter((row: any) => row.meaning === "completion_logged")).toHaveLength(1);
   expect(history.page.every((row: any) => row.occurredAt === null)).toBe(true);
   await t.mutation(movieApi.updateCount, { id, intentId: "count-unknown", change: { kind: "correct", value: null, expected: 1 } });
   expect(await t.query(movieApi.get, { id: String(id) })).toMatchObject({ consumptionCount: null });

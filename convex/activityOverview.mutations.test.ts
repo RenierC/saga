@@ -118,7 +118,7 @@ test("Activity build publishes reconciled retained marks, recorded-time totals, 
   try {
     const t = convexTest(schema, modules);
     await t.mutation(internal.runtime.setLibraryMode, { mode: "demo" });
-    const { id } = await t.mutation(api.anime.create, { title: "Snapshot anime", year: 2024, totalEpisodes: 3, intentId: "activity-build-item" });
+    const { id } = await t.mutation(api.anime.create, { title: "Snapshot anime", status: "in_progress", year: 2024, totalEpisodes: 3, intentId: "activity-build-item" });
     await t.mutation(api.animeTracking.command, { id, command: { type: "mark_only", actionId: "activity-mark", expectedRevision: 0, seasonKey: "anime:main", episode: 1 } });
     await t.mutation(api.animeTracking.command, { id, command: { type: "log_completion", actionId: "activity-completion", expectedRevision: 1 } });
     const built = await t.mutation((api as any).activityOverview.start, { category: "anime" });
@@ -132,6 +132,22 @@ test("Activity build publishes reconciled retained marks, recorded-time totals, 
     expect(overview.page).toMatchObject({ kind: "journal", total: 1, hasMore: false });
     const history = await t.query((api as any).activityOverview.titleRecords, { jobId: built.jobId, itemId: id, scope: "activity" });
     expect(history.records.map((r: any) => r.kind)).toEqual(["progress", "completion"]);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("a logged movie watch counts as a completion in Activity", async () => {
+  vi.useFakeTimers();
+  try {
+    const t = convexTest(schema, modules);
+    await t.mutation(internal.runtime.setLibraryMode, { mode: "demo" });
+    const { id } = await t.mutation(api.movies.create, { title: "Watched movie", year: 2020, intentId: "movie-watch-item" });
+    await t.mutation(api.movies.updateCount, { id, intentId: "movie-watch-log", change: { kind: "increment" } });
+    const built = await t.mutation((api as any).activityOverview.start, { category: "movies" });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    const overview = await t.query((api as any).activityOverview.overview, { jobId: built.jobId, page: "journal" });
+    expect(overview.totals).toMatchObject({ completionLogs: 1 });
   } finally {
     vi.useRealTimers();
   }

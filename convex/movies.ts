@@ -41,7 +41,7 @@ async function priorIntent(ctx: MutationCtx, intentId: string, fingerprint: stri
 async function receipt(ctx: MutationCtx, intentId: string, fingerprint: string, id: Id<"items">) {
   await ctx.db.insert("itemIntents", { intentId, fingerprint, category: "movies", itemId: id, deleted: false });
 }
-async function event(ctx: MutationCtx, itemId: Id<"items">, meaning: "item_added" | "details_edited" | "status_changed" | "rating_changed" | "rating_cleared" | "revisit_changed" | "note_added" | "note_edited" | "note_removed", payload: Record<string, string | number | boolean | null> = {}) {
+async function event(ctx: MutationCtx, itemId: Id<"items">, meaning: "item_added" | "details_edited" | "status_changed" | "rating_changed" | "rating_cleared" | "revisit_changed" | "note_added" | "note_edited" | "note_removed" | "completion_logged" | "completion_count_corrected", payload: Record<string, string | number | boolean | null> = {}) {
   await ctx.db.insert("activity", { itemId, category: "movies", meaning, payload, occurredAt: null });
 }
 async function releaseCustomCover(ctx: MutationCtx, itemId: Id<"items">, cover: Movie["customCover"]) {
@@ -210,11 +210,13 @@ export const updateCount = mutation({
     }
     if (change.kind === "correct" && change.value === null) {
       await ctx.db.patch("items", id, { consumptionCount: null, galleryUpdatedAtV1: Date.now() });
+      await event(ctx, id, "completion_count_corrected");
       await receipt(ctx, intentId, fingerprint, id);
       return null;
     }
     if (!Number.isSafeInteger(next) || next < 0 || next > 10_000_000) throw new Error("Movie count is out of range");
     await ctx.db.patch("items", id, { consumptionCount: next, galleryUpdatedAtV1: Date.now() });
+    await event(ctx, id, change.kind === "increment" ? "completion_logged" : "completion_count_corrected");
     await receipt(ctx, intentId, fingerprint, id);
     return null;
   },

@@ -8,6 +8,7 @@ import type { MutationCtx, QueryCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internal } from "./_generated/api";
 import { requireLocalLibrary } from "./policy";
+import { activateIfQueued } from "./startedProgress";
 import { isDemoBaselineAssetPinned } from "./demoRestoreAssets";
 
 const status = v.union(v.literal("watchlist"), v.literal("in_progress"), v.literal("completed"), v.literal("dropped"), v.literal("paused"));
@@ -83,7 +84,7 @@ export const updateTracking = mutation({ args: { id: idValidator, intentId: inte
 export const logPlay = mutation({ args: { id: idValidator, intentId: intentValidator }, returns: v.null(), handler: async (ctx, { id, intentId }) => {
   const item = await requiredGame(ctx, id); const fingerprint = JSON.stringify({ action: "logPlay", id }); if (await prior(ctx, intentId, fingerprint, id)) return null;
   if (item.consumptionCount === null) throw new Error("Game play count is unknown; correct the total before logging a play"); if (!Number.isSafeInteger(item.consumptionCount + 1) || item.consumptionCount >= 10_000_000) throw new Error("Game play count is out of range");
-  await ctx.db.patch("items", id, { consumptionCount: item.consumptionCount + 1, galleryUpdatedAtV1: Date.now() }); await event(ctx, id, "game_play_logged", { total: item.consumptionCount + 1 }); await receipt(ctx, intentId, fingerprint, id); return null;
+  await ctx.db.patch("items", id, { consumptionCount: item.consumptionCount + 1, galleryUpdatedAtV1: Date.now() }); await event(ctx, id, "game_play_logged", { total: item.consumptionCount + 1 }); await activateIfQueued(ctx, item, "games"); await receipt(ctx, intentId, fingerprint, id); return null;
 } });
 export const correctCount = mutation({ args: { id: idValidator, intentId: intentValidator, value: v.union(v.number(), v.null()), expected: v.union(v.number(), v.null()) }, returns: v.null(), handler: async (ctx, args) => {
   const item = await requiredGame(ctx, args.id); const fingerprint = JSON.stringify({ action: "correctCount", id: args.id, value: args.value, expected: args.expected }); if (await prior(ctx, args.intentId, fingerprint, args.id)) return null;

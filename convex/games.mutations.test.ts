@@ -72,3 +72,9 @@ test("indexed Games Find reaches a selected record beyond the first gallery page
   const t=await fixture();for(let i=0;i<60;i++)await t.mutation(games.create,{intentId:`bulk-${i}`,title:i===0?"Far Hidden Quest":`Other title ${i}`});
   const result=await t.query(games.search,{text:"Far Hidden Quest"});expect(result).toHaveLength(1);expect(result[0].title).toBe("Far Hidden Quest");
 });
+
+test("the first logged play moves a queued game to Active",async()=>{
+  const t=await fixture(); const {id}=await t.mutation(games.create,{intentId:"first-play-create",title:"First play"});
+  await t.mutation(games.logPlay,{id,intentId:"first-play"});
+  expect((await t.run(ctx=>ctx.db.get("items",id)))?.status).toBe("in_progress");
+});

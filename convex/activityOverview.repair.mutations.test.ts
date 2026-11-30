@@ -39,7 +39,7 @@ test("episode action records preserve bounded anime and series context while rev
     await t.mutation(internal.runtime.setLibraryMode, { mode: "demo" });
     const anime = (await t.mutation(api.anime.create, { title: "Anime actions", year: 2025, totalEpisodes: 5, intentId: "activity-anime-actions" })).id;
     const series = (await t.mutation(api.series.create, { title: "Series actions", intentId: "activity-series-actions" })).id;
-    const reversed = (await t.mutation(api.series.create, { title: "Reversed series action", intentId: "activity-reversed-series" })).id;
+    const reversed = (await t.mutation(api.series.create, { title: "Reversed series action", status: "in_progress", intentId: "activity-reversed-series" })).id;
     await t.mutation(api.animeTracking.command, { id: anime, command: { type: "mark_through", actionId: "anime-through", expectedRevision: 0, episode: 3 } });
     await t.mutation(api.animeTracking.command, { id: anime, command: { type: "unmark", actionId: "anime-unmark", expectedRevision: 1, episode: 2 } });
     await t.mutation(api.seriesTracking.command, { id: series, command: { type: "mark_through", actionId: "series-through", expectedRevision: 0, season: 2, episode: 3 } });
@@ -75,7 +75,7 @@ test("scheduled large mark ranges stay paged and invalidation prevents stale pub
   try {
     const t = convexTest(schema, modules);
     await t.mutation(internal.runtime.setLibraryMode, { mode: "demo" });
-    const { id } = await t.mutation(api.anime.create, { title: "Long", year: 2024, totalEpisodes: 250, intentId: "long-history" });
+    const { id } = await t.mutation(api.anime.create, { title: "Long", status: "in_progress", year: 2024, totalEpisodes: 250, intentId: "long-history" });
     await t.mutation(api.animeTracking.command, { id, command: { type: "mark_through", actionId: "large", expectedRevision: 0, episode: 220 } });
     const stale = await t.mutation((api as any).activityOverview.start, {});
     await t.mutation((internal as any).activityOverview.work, { jobId: stale.jobId });

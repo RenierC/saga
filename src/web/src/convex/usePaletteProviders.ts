@@ -16,7 +16,6 @@ export function usePaletteProviders(selections: ProviderSelection[]) {
   const movieCreate = useMutation(api.movies.create)
   const seriesCreate = useMutation(api.series.create)
   const gameCreate = useMutation(api.games.create)
-  const bookCover = useAction(api.bookCovers.loadProvider)
   const books = useQuery(api.books.providerMatches, { records: selections.flatMap(s => s.category === 'books' ? [{ provider: s.row.provider, id: s.row.id }] : []) })
   const anime = useQuery(api.anime.providerMatches, { ids: selections.flatMap(s => s.category === 'anime' ? [s.row.id] : []) })
   const movies = useQuery(api.movies.providerMatches, { ids: selections.flatMap(s => s.category === 'movies' ? [s.row.id] : []) })
@@ -37,7 +36,6 @@ export function usePaletteProviders(selections: ProviderSelection[]) {
       case 'books': {
         const row = selection.row
         const result = await bookCreate(withExpectedGeneration({ title: row.title, author: row.author, ...(row.publishedYear === undefined ? {} : { publishedYear: row.publishedYear }), retryKey: intentId, source: { provider: row.provider, id: row.id, summary: row.summary, canonicalUrl: row.canonicalUrl, ...(row.coverId ? { coverId: row.coverId } : {}) } }, expectedGeneration))
-        if (result.created) void bookCover({ id: result.id, retry: false }).catch(() => undefined)
         return result
       }
       case 'anime': { const row = selection.row; return animeCreate(withExpectedGeneration({ intentId, title: row.title, year: row.year, totalEpisodes: row.details.totalEpisodes, provider: { id: row.id, canonicalUrl: row.canonicalUrl, ...(row.posterUrl ? { posterUrl: row.posterUrl } : {}), details: row.details } }, expectedGeneration)) }

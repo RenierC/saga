@@ -7,6 +7,7 @@ import { internalMutation, mutation } from "./activityOverviewWrites";
 import { internal } from "./_generated/api";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
+import { activateIfQueued } from "./startedProgress";
 import { searchOpenLibrary } from "./openLibrary";
 import { mayRetryProviderCover } from "./providerCover";
 import { isCurrentCoverJob, isOldBooksCoverCandidate, recoverCoverState } from "./coverLifecycle";
@@ -68,6 +69,12 @@ async function getOptionalBook(ctx: QueryCtx | MutationCtx, id: import("./_gener
   await requireLocalLibrary(ctx);
   const book = await ctx.db.get(id);
   return book?.category === "books" ? book : null;
+}
+
+// The picked provider's cover is a plain URL the browser loads (no download or re-encode), like the other categories.
+function providerCoverFields(coverId: string | undefined) {
+  if (!coverId || !/^\d{1,12}$/.test(coverId)) return { coverMode: "provider" as const, coverState: "absent" as const, providerCoverRetries: 0 };
+  return { coverMode: "provider" as const, coverState: "ready" as const, providerCoverRetries: 0, remoteCoverUrl: `https://covers.openlibrary.org/b/id/${coverId}-L.jpg` };
 }
 
 async function getBook(ctx: QueryCtx | MutationCtx, id: import("./_generated/dataModel").Id<"items">) {
@@ -254,7 +261,7 @@ async function createBook(ctx: MutationCtx, args: {
     revisit: null,
     note: args.note ?? "",
     source: args.source,
-    ...(args.source.provider === "openlibrary" ? { coverMode: "provider" as const, coverState: args.source.coverId ? "none" as const : "absent" as const, providerCoverRetries: 0 } : {}),
+    ...(args.source.provider === "openlibrary" ? providerCoverFields(args.source.coverId) : {}),
   });
   if (failAfterInsert) throw new Error("Injected test failure after book insert");
   await appendEvent(ctx, bookId, "created", "Book added", { status: args.status ?? "watchlist" });
@@ -360,6 +367,7 @@ export const savePage = mutation({
     if (book.page === page) return null;
     await ctx.db.patch("items", id, { page });
   await appendEvent(ctx, id, "progressed", "Reading position updated", { currentPage: page, totalPages: book.totalPages ?? null });
+    if (page > 0) await activateIfQueued(ctx, book, "books");
     return null;
   },
 });

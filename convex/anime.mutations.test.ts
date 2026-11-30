@@ -56,7 +56,7 @@ test("anime retries deduplicate before revision checks and reject changed action
   const next = await t.mutation(api.anime.command, { id, command: { type: "mark_next", actionId: "intent-2", expectedRevision: 1 } });
   expect(next).toMatchObject({ replayed: false, revision: 2 });
   expect(await t.query(api.anime.tracking, { id })).toMatchObject({ revision: 2, frontier: 2, watchedCount: 2, activeRun: { sequence: 1 } });
-  expect((await t.query(api.anime.activityFor, { id, paginationOpts: { numItems: 50, cursor: null } })).page).toHaveLength(3);
+  expect((await t.query(api.anime.activityFor, { id, paginationOpts: { numItems: 50, cursor: null } })).page).toHaveLength(4);
 });
 
 test("anime action fingerprint is key-order stable and keeps unknown completion dates distinct", async () => {
