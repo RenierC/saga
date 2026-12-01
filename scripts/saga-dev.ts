@@ -1,14 +1,18 @@
 import { spawn, type ChildProcess } from 'node:child_process'
-import { mkdirSync, readFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, rmSync, symlinkSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { resolve } from 'node:path'
 
 // `bun dev`: one local Convex backend plus the web app, run in place with hot reload.
 // Backend state lives in .convex/ (gitignored); the Convex CLI cache and its own HOME live in
-// .saga-data/ (or SAGA_DATA_ROOT). Delete both folders and .env.local for a fresh library.
+// .saga-data/. Delete both folders and .env.local for a fresh library.
+//
+// A second, throwaway stack (the e2e run) sets SAGA_DATA_ROOT, SAGA_WEB_PORT, SAGA_CLOUD_PORT and
+// SAGA_SITE_PORT. Its library (.convex/, .env.local) then lives under SAGA_DATA_ROOT, so it never touches
+// the library the default `bun dev` is serving. Only the Convex CLI's download cache is shared.
 const root = process.cwd()
-const cloudPort = 3220
-const sitePort = 3221
+const cloudPort = Number(process.env.SAGA_CLOUD_PORT ?? 3220)
+const sitePort = Number(process.env.SAGA_SITE_PORT ?? 3221)
 const webPort = process.env.SAGA_WEB_PORT ?? '34391'
 const endpoint = `http://127.0.0.1:${cloudPort}`
 
@@ -26,7 +30,12 @@ for (const key of [
       `Refusing to start: ${key} is set in your environment. Unset it; this launcher only runs a local anonymous deployment.`,
     )
 }
-if (!/^\d+$/.test(webPort)) throw new Error('SAGA_WEB_PORT must be numeric.')
+for (const [name, port] of [
+  ['SAGA_WEB_PORT', webPort],
+  ['SAGA_CLOUD_PORT', cloudPort],
+  ['SAGA_SITE_PORT', sitePort],
+])
+  if (!/^\d+$/.test(String(port))) throw new Error(`${name} must be numeric.`)
 
 // The pinned Convex CLI binds its local backend to 0.0.0.0 unless patches/convex@*.patch is applied.
 const convexBin = resolve(root, 'node_modules/.bin/convex')
@@ -34,8 +43,20 @@ const bundle = readFileSync(resolve(root, 'node_modules/convex/dist/cli.bundle.c
 if (!bundle.includes('"--interface",\n    "127.0.0.1"'))
   throw new Error('The loopback patch for Convex is missing. Run `bun install --frozen-lockfile`.')
 
-const home = resolve(process.env.SAGA_DATA_ROOT ?? resolve(root, '.saga-data'), 'home')
+// HOME holds only the Convex CLI's caches (including the downloaded backend binary), so every stack shares it.
+const home = resolve(root, '.saga-data', 'home')
 mkdirSync(home, { recursive: true, mode: 0o700 })
+// The Convex CLI keeps its local backend state (.convex/) and writes .env.local in its project directory.
+// With a custom data root that directory is a stand-in under it that links to the real code.
+let convexDir = root
+if (process.env.SAGA_DATA_ROOT) {
+  convexDir = resolve(process.env.SAGA_DATA_ROOT, 'project')
+  mkdirSync(convexDir, { recursive: true })
+  for (const name of ['convex', 'package.json', 'node_modules']) {
+    rmSync(resolve(convexDir, name), { force: true })
+    symlinkSync(resolve(root, name), resolve(convexDir, name))
+  }
+}
 const env = {
   PATH: process.env.PATH ?? '/usr/bin:/bin',
   HOME: home,
@@ -88,7 +109,7 @@ const convex = start(
     '--codegen',
     'enable',
   ],
-  { cwd: root, env },
+  { cwd: convexDir, env },
 )
 convex.once('exit', (code) => stop(code ?? 1))
 

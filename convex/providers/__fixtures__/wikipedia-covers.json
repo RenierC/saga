@@ -1,0 +1,43 @@
+{
+  "portrait": {
+    "batchcomplete": true,
+    "query": {
+      "pages": [
+        {
+          "pageid": 32307637,
+          "ns": 0,
+          "title": "The Legend of Zelda: Breath of the Wild",
+          "thumbnail": {
+            "source": "https://upload.wikimedia.org/wikipedia/en/c/c6/The_Legend_of_Zelda_Breath_of_the_Wild.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail_unscaled",
+            "width": 273,
+            "height": 365
+          }
+        }
+      ]
+    }
+  },
+  "wide": {
+    "batchcomplete": true,
+    "query": {
+      "redirects": [
+        {
+          "from": "Pokémon Yellow",
+          "to": "Pokémon Red, Blue, and Yellow",
+          "tofragment": "Pokémon Yellow"
+        }
+      ],
+      "pages": [
+        {
+          "pageid": 417121,
+          "ns": 0,
+          "title": "Pokémon Red, Blue, and Yellow",
+          "thumbnail": {
+            "source": "https://upload.wikimedia.org/wikipedia/en/a/af/Pok%C3%A9mon_Red_and_Blue_cover_art.webp?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail_unscaled",
+            "width": 546,
+            "height": 182
+          }
+        }
+      ]
+    }
+  }
+}

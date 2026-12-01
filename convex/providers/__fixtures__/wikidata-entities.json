@@ -1,0 +1,51 @@
+{
+  "entities": {
+    "Q17185964": {
+      "type": "item",
+      "id": "Q17185964",
+      "labels": {
+        "en": {
+          "language": "en",
+          "value": "The Legend of Zelda: Breath of the Wild"
+        }
+      },
+      "descriptions": {
+        "en": {
+          "language": "en",
+          "value": "2017 action-adventure video game developed by Nintendo"
+        }
+      },
+      "sitelinks": {
+        "enwiki": {
+          "site": "enwiki",
+          "title": "The Legend of Zelda: Breath of the Wild",
+          "badges": ["Q17437798"]
+        }
+      }
+    },
+    "Q64577191": {
+      "type": "item",
+      "id": "Q64577191",
+      "labels": {
+        "en": {
+          "language": "en",
+          "value": "The Legend of Zelda: Tears of the Kingdom"
+        }
+      },
+      "descriptions": {
+        "en": {
+          "language": "en",
+          "value": "2023 video game developed by Nintendo"
+        }
+      },
+      "sitelinks": {
+        "enwiki": {
+          "site": "enwiki",
+          "title": "The Legend of Zelda: Tears of the Kingdom",
+          "badges": ["Q17437798"]
+        }
+      }
+    }
+  },
+  "success": 1
+}

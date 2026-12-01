@@ -1,4 +1,5 @@
 import { useAction, useMutation, useQuery } from 'convex/react'
+import { ConvexError } from 'convex/values'
 import { api } from '@convex/_generated/api'
 import { CATEGORIES, PROVIDER_LABELS, type CategoryKey } from '@/lib/categories'
 import type { Status } from '@/lib/status'
@@ -26,6 +27,7 @@ export type ProviderHit = {
   url: string | null
   author?: string
   totalEpisodes?: number
+  totalPages?: number
 }
 export type ManualDraft = {
   category: CategoryKey
@@ -83,8 +85,14 @@ export function useLibraryMatches(
 
 export function useProviderSearch() {
   const search = useAction(api.providers.index.search)
-  return async (category: CategoryKey, text: string): Promise<ProviderHit[]> =>
-    (await search({ category, text })).map((hit) => ({ ...hit, category }))
+  return async (category: CategoryKey, text: string): Promise<ProviderHit[]> => {
+    try {
+      return (await search({ category, text })).map((hit) => ({ ...hit, category }))
+    } catch (cause) {
+      // Convex wraps a ConvexError's message in server details; the provider's own sentence is in `data`.
+      throw cause instanceof ConvexError && typeof cause.data === 'string' ? new Error(cause.data) : cause
+    }
+  }
 }
 
 /** Adds a provider hit (an existing item with the same source is returned instead) or a manual entry; resolves to the item id. */
@@ -94,8 +102,12 @@ export function useAddItem() {
     fromProvider: async (hit: ProviderHit) => {
       const { category, provider, id, title, year, coverUrl, url } = hit
       const details =
-        category === 'books' && hit.author
-          ? ({ category, author: hit.author } as const)
+        category === 'books' && (hit.author || hit.totalPages)
+          ? ({
+              category,
+              ...(hit.author ? { author: hit.author } : {}),
+              ...(hit.totalPages ? { totalPages: hit.totalPages } : {}),
+            } as const)
           : category === 'anime' && hit.totalEpisodes
             ? ({ category, totalEpisodes: hit.totalEpisodes } as const)
             : undefined
@@ -138,7 +150,8 @@ export function providerRow(
     title: hit.title,
     year: hit.year,
     coverUrl: hit.coverUrl,
-    subtitle: PROVIDER_LABELS[hit.provider] ?? hit.provider,
+    // The author tells real books from study guides and summaries with the same title.
+    subtitle: [hit.author, PROVIDER_LABELS[hit.provider] ?? hit.provider].filter(Boolean).join(' · '),
     ...match,
   }
 }

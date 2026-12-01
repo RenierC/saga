@@ -9,10 +9,11 @@ import { PaletteProvider } from '@/lib/palette'
 import { ThemeProvider } from '@/lib/theme'
 import { AppRoutes } from './routes'
 
-const LOCAL_LIBRARY = 'http://127.0.0.1:3220'
+// The app only talks to a Convex backend on this machine's loopback (`bun dev` sets the port).
+const LOCAL_LIBRARY = import.meta.env.VITE_CONVEX_URL
 const root = createRoot(document.getElementById('root')!)
 
-if (import.meta.env.VITE_CONVEX_URL !== LOCAL_LIBRARY) {
+if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(LOCAL_LIBRARY ?? '')) {
   root.render(
     <p role="alert" className="p-6 text-sm">
       Saga needs its local library. Start it with `bun dev`.

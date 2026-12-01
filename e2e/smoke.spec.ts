@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
+import { ports } from './ports'
 
-// The milestone 2 scenario, end to end, against a real `bun dev` (providers are live; manual entry needs none).
+// The milestone 2 scenario, end to end, against a real `bun dev` (providers are live).
 async function addFromProvider(page: Page, category: string, query: string, title: string) {
   await page.goto(`/${category}`)
   await page.keyboard.press('+')
@@ -9,6 +10,28 @@ async function addFromProvider(page: Page, category: string, query: string, titl
   await page.keyboard.press('Enter')
   await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible()
 }
+
+// Convex prints "functions ready" a moment before queries are served, so wait for one to succeed.
+test.beforeAll(async () => {
+  await expect
+    .poll(
+      async () => {
+        const response = await fetch(`http://127.0.0.1:${ports.cloud}/api/query`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            path: 'runtime:paletteLibrary',
+            args: { text: '', categories: ['movies'] },
+            format: 'json',
+          }),
+        }).catch(() => null)
+        const body = (await response?.json().catch(() => null)) as { status?: string } | null
+        return body?.status ?? 'unreachable'
+      },
+      { timeout: 120_000 },
+    )
+    .toBe('success')
+})
 
 test('add a movie, a series and a game, track them, see Activity', async ({ page }) => {
   // A friend recommends a movie: find it, rate it, log a watch.
@@ -30,15 +53,10 @@ test('add a movie, a series and a game, track them, see Activity', async ({ page
     .click()
   await expect(page.getByText(/^Watched /).first()).toBeVisible()
 
-  // Finish a game and review it: manual entry, no provider needed.
-  await page.goto('/games')
-  await page.keyboard.press('+')
-  await page.getByRole('button', { name: /add manually/i }).click()
-  await page.getByLabel(/^Title/).fill('Pokémon Yellow')
-  await page.getByRole('combobox', { name: 'Status' }).click()
-  await page.getByRole('option', { name: 'Completed' }).click()
-  await page.getByRole('button', { name: 'Add to library' }).click()
-  await expect(page.getByRole('heading', { name: 'Pokémon Yellow', exact: true })).toBeVisible()
+  // Finish a game and review it: Steam doesn't have Pokémon Yellow, the broader games lookup does.
+  await addFromProvider(page, 'games', 'Pokémon Yellow', 'Pokémon Yellow')
+  await page.getByRole('button', { name: 'Log finish' }).click()
+  await expect(page.getByText('Completed').first()).toBeVisible()
 
   // Activity shows what happened.
   await page.goto('/activity')

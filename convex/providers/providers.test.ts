@@ -5,14 +5,17 @@ import { createKitsu } from './kitsu'
 import { createOpenLibrary } from './openLibrary'
 import { createSteam } from './steam'
 import { createTvmaze } from './tvmaze'
+import { createWikidata } from './wikidata'
+import { mergeGames, searchGames } from './games'
 import { failures, fakeFetch, fixture, json } from './fixtures'
-import type { Fetcher, Provider } from './types'
+import type { Fetcher, Hit, Provider } from './types'
 
 describe.each<[string, (fetcher?: Fetcher) => Provider]>([
   ['Cinemeta', createCinemeta],
   ['TVmaze', createTvmaze],
   ['Kitsu', createKitsu],
   ['Steam', createSteam],
+  ['Wikidata', createWikidata],
   ['Open Library', createOpenLibrary],
 ])('%s failures', (_name, make) => {
   test('redirects, oversized bodies, HTTP errors and network errors fail instead of looking like "no results"', async () => {
@@ -310,7 +313,156 @@ describe('Open Library (books)', () => {
       '120 characters',
     )
   })
-  test('there is no richer lookup for a work yet', async () => {
-    expect(await createOpenLibrary().lookup('/works/OL59800W')).toBeNull()
+  test('search keeps a sane median page count and drops an odd one', async () => {
+    const search = async (pages: unknown) =>
+      (
+        await createOpenLibrary(async () =>
+          json({ docs: [{ key: 'OL1W', title: 'T', number_of_pages_median: pages }] }),
+        ).search('t')
+      )[0]
+    expect(await search(496)).toMatchObject({ totalPages: 496 })
+    for (const odd of [0, -3, 12.5, 90_000, '300', null]) expect(await search(odd)).not.toHaveProperty('totalPages')
+  })
+  test('lookup reads the description, whether a string or { value }, without markdown links or the source footer', async () => {
+    const work = (description: unknown) => json({ key: '/works/OL59800W', title: 'T', description })
+    const lookup = (description: unknown) => createOpenLibrary(async () => work(description)).lookup('/works/OL59800W')
+    expect(await lookup('Plain text.')).toEqual({ description: 'Plain text.' })
+    expect(
+      await lookup({
+        type: '/type/text',
+        value: 'See [the review](https://example.com/r).\r\n\r\n----------\r\nSource: x',
+      }),
+    ).toEqual({ description: 'See the review.' })
+    expect(await lookup(undefined)).toEqual({})
+  })
+  test('lookup: a work that is gone is null; bad ids and another work are errors', async () => {
+    expect(await createOpenLibrary(async () => new Response(null, { status: 404 })).lookup('/works/OL1W')).toBeNull()
+    await expect(createOpenLibrary().lookup('/books/OL1M')).rejects.toThrow('Invalid Open Library work ID')
+    await expect(
+      createOpenLibrary(async () => json({ key: '/works/OL2W', title: 'T' })).lookup('/works/OL1W'),
+    ).rejects.toThrow('different work')
+  })
+})
+
+describe('Wikidata (games)', () => {
+  const wiki = (cover: unknown = (fixture('wikipedia-covers.json') as { portrait: unknown }).portrait) => ({
+    'list=search': fixture('wikidata-search.json'),
+    'props=labels&': fixture('wikidata-labels.json'), // platform and genre names
+    'ids=Q17185964&': fixture('wikidata-botw.json'), // one game with its statements
+    'action=wbgetentities': fixture('wikidata-entities.json'), // the light read behind a search
+    'en.wikipedia.org': cover,
+  })
+
+  test('search finds video games only, in two requests, with the year from the description and no cover yet', async () => {
+    const { fetcher, urls } = fakeFetch(wiki())
+    const hits = await createWikidata(fetcher).search(' zelda breath ')
+    expect(new URL(urls[0]!).searchParams.get('srsearch')).toBe('zelda breath haswbstatement:P31=Q7889')
+    expect(urls).toHaveLength(2)
+    expect(hits).toEqual([
+      {
+        provider: 'wikidata',
+        id: 'Q17185964',
+        title: 'The Legend of Zelda: Breath of the Wild',
+        year: 2017,
+        coverUrl: null,
+        url: 'https://en.wikipedia.org/wiki/The_Legend_of_Zelda%3A_Breath_of_the_Wild',
+      },
+      expect.objectContaining({ id: 'Q64577191', year: 2023 }),
+    ])
+  })
+  test('a search with no matches makes no second request', async () => {
+    const { fetcher, urls } = fakeFetch({ 'list=search': { query: { search: [] } } })
+    expect(await createWikidata(fetcher).search('zzzz')).toEqual([])
+    expect(urls).toHaveLength(1)
+  })
+  test('lookup fills the first release year, platforms, tidy genres and the portrait box art', async () => {
+    const metadata = await createWikidata(fakeFetch(wiki()).fetcher).lookup('Q17185964')
+    expect(metadata).toEqual({
+      year: 2017,
+      description: '2017 action-adventure video game developed by Nintendo',
+      genres: ['Action-adventure', 'Role-playing', 'Post-apocalyptic'],
+      coverUrl: 'https://upload.wikimedia.org/wikipedia/en/c/c6/The_Legend_of_Zelda_Breath_of_the_Wild.jpg',
+      details: { category: 'games', platform: 'Wii U, Nintendo Switch, Nintendo Switch 2' },
+    })
+  })
+  test('wide art (a multi-game box) and a failing Wikipedia leave the cover empty without failing the lookup', async () => {
+    const wide = (fixture('wikipedia-covers.json') as { wide: unknown }).wide
+    expect(await createWikidata(fakeFetch(wiki(wide)).fetcher).lookup('Q17185964')).not.toHaveProperty('coverUrl')
+    const down = { ...wiki(), 'en.wikipedia.org': failures.down }
+    const metadata = await createWikidata(fakeFetch(down).fetcher).lookup('Q17185964')
+    expect(metadata).toMatchObject({ year: 2017 })
+    expect(metadata).not.toHaveProperty('coverUrl')
+  })
+  test('lookup: an item that is not a video game or is gone is null; a bad id is refused before any request', async () => {
+    const notAGame = fixture('wikidata-botw.json') as { entities: { Q17185964: { claims: { P31: unknown[] } } } }
+    notAGame.entities.Q17185964.claims.P31 = []
+    expect(await createWikidata(fakeFetch({ 'action=wbgetentities': notAGame }).fetcher).lookup('Q17185964')).toBeNull()
+    const gone = { entities: { Q9: { id: 'Q9', missing: '' } } }
+    expect(await createWikidata(fakeFetch({ 'action=wbgetentities': gone }).fetcher).lookup('Q9')).toBeNull()
+    const { fetcher, urls } = fakeFetch({})
+    await expect(createWikidata(fetcher).lookup('Q1 } UNION {')).rejects.toThrow('Invalid Wikidata item ID')
+    expect(urls).toEqual([])
+  })
+  test('malformed responses are errors, not empty results', async () => {
+    await expect(createWikidata(async () => json({ nope: true })).search('x')).rejects.toThrow(
+      'invalid search response',
+    )
+    await expect(
+      createWikidata(
+        fakeFetch({ 'list=search': fixture('wikidata-search.json'), 'action=wbgetentities': {} }).fetcher,
+      ).search('x'),
+    ).rejects.toThrow('invalid entity response')
+  })
+})
+
+describe('Games search (Wikidata + Steam)', () => {
+  const hit = (provider: string, id: string, title: string, year: number | null): Hit => ({
+    provider,
+    id,
+    title,
+    year,
+    coverUrl: null,
+    url: null,
+  })
+  const provider = (hits: Hit[] | Error): Provider => ({
+    search: async () => {
+      if (hits instanceof Error) throw hits
+      return hits
+    },
+    lookup: async () => null,
+  })
+  const hades = hit('wikidata', 'Q59756366', 'Hades', 2020)
+  const steamHades = hit('steam', '1145360', 'HADES', 2020)
+
+  test("a game both sources list appears once, as Steam's entry, in Wikidata's position", () => {
+    const botw = hit('wikidata', 'Q17185964', 'Breath of the Wild', 2017)
+    expect(mergeGames([botw, hades], [steamHades])).toEqual([botw, steamHades])
+  })
+  test('games only Steam knows follow; same title with another year is a different game', () => {
+    const steamOnly = hit('steam', '5', 'Indie Thing', 2022)
+    const doom93 = hit('wikidata', 'Q1', 'Doom', 1993)
+    const doom16 = hit('steam', '379720', 'DOOM', 2016)
+    expect(mergeGames([doom93], [doom16, steamOnly])).toEqual([doom93, doom16, steamOnly])
+  })
+  test('release dates a year apart (early access) are still one game', () => {
+    const early = hit('wikidata', 'Q3', 'Hades II', 2024)
+    const full = hit('steam', '1145350', 'Hades II', 2025)
+    expect(mergeGames([early], [full])).toEqual([full])
+  })
+  test('an exact title match is listed first', async () => {
+    const hits = [hit('wikidata', 'Q1', 'Hades II', 2024), hit('wikidata', 'Q2', 'Hades Nebula', 1987), steamHades]
+    const found = await searchGames('hades', { wikidata: provider(hits.slice(0, 2)), steam: provider([steamHades]) })
+    expect(found.map((h) => h.title)).toEqual(['HADES', 'Hades II', 'Hades Nebula'])
+  })
+  test('an unknown year never merges two entries', () => {
+    expect(mergeGames([hit('wikidata', 'Q2', 'Hades', null)], [steamHades])).toHaveLength(2)
+  })
+  test("one source failing leaves the other's results; a failure with nothing to show is an error, not 'no matches'", async () => {
+    const down = provider(new Error('Wikidata request failed (HTTP 429)'))
+    expect(await searchGames('hades', { wikidata: down, steam: provider([steamHades]) })).toEqual([steamHades])
+    expect(await searchGames('hades', { wikidata: provider([hades]), steam: down })).toEqual([hades])
+    await expect(searchGames('hades', { wikidata: down, steam: provider([]) })).rejects.toThrow('HTTP 429')
+    await expect(searchGames('hades', { wikidata: down, steam: down })).rejects.toThrow('HTTP 429')
+    expect(await searchGames('zzzz', { wikidata: provider([]), steam: provider([]) })).toEqual([])
   })
 })

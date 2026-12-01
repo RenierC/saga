@@ -7,6 +7,11 @@ import kitsuSearch from './__fixtures__/kitsu-search.json'
 import openlibrarySearch from './__fixtures__/openlibrary-search.json'
 import steamDetails from './__fixtures__/steam-details.json'
 import steamSearch from './__fixtures__/steam-search.json'
+import wikidataBotw from './__fixtures__/wikidata-botw.json'
+import wikidataEntities from './__fixtures__/wikidata-entities.json'
+import wikidataLabels from './__fixtures__/wikidata-labels.json'
+import wikidataSearch from './__fixtures__/wikidata-search.json'
+import wikipediaCovers from './__fixtures__/wikipedia-covers.json'
 import tvmazeEpisodes from './__fixtures__/tvmaze-episodes.json'
 import tvmazeSearch from './__fixtures__/tvmaze-search.json'
 import tvmazeSeasons from './__fixtures__/tvmaze-seasons.json'
@@ -20,6 +25,11 @@ const FIXTURES: Record<string, unknown> = {
   'openlibrary-search.json': openlibrarySearch,
   'steam-details.json': steamDetails,
   'steam-search.json': steamSearch,
+  'wikidata-botw.json': wikidataBotw,
+  'wikidata-entities.json': wikidataEntities,
+  'wikidata-labels.json': wikidataLabels,
+  'wikidata-search.json': wikidataSearch,
+  'wikipedia-covers.json': wikipediaCovers,
   'tvmaze-episodes.json': tvmazeEpisodes,
   'tvmaze-search.json': tvmazeSearch,
   'tvmaze-seasons.json': tvmazeSeasons,

@@ -13,6 +13,7 @@ export type Hit = {
   url: string | null
   author?: string
   totalEpisodes?: number
+  totalPages?: number
 }
 
 /** What a lookup can fill on an item. Absent fields stay as they are; the user's edits always win. */

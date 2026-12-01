@@ -5,11 +5,13 @@ import { internal } from '../_generated/api'
 import { action, internalAction } from '../_generated/server'
 import { category, type Category } from '../shared/categories'
 import { createCinemeta } from './cinemeta'
+import { searchGames } from './games'
 import { createKitsu } from './kitsu'
 import { createOpenLibrary } from './openLibrary'
 import { createSteam } from './steam'
 import { createTvmaze } from './tvmaze'
-import type { Provider } from './types'
+import type { Hit, Provider } from './types'
+import { createWikidata } from './wikidata'
 import type { Guide } from './tvmaze'
 
 type Source = { provider: string; id: string } | null
@@ -18,18 +20,19 @@ const cinemeta = createCinemeta()
 const tvmaze = createTvmaze()
 const kitsu = createKitsu()
 const steam = createSteam()
+const wikidata = createWikidata()
 const openLibrary = createOpenLibrary()
 
-/** The provider each category searches. */
-const SEARCH: Record<Category, Provider> = {
-  movies: cinemeta,
-  series: tvmaze,
-  anime: kitsu,
-  games: steam,
-  books: openLibrary,
+/** What each category's search runs. Games ask Wikidata and Steam together. */
+const SEARCH: Record<Category, (text: string) => Promise<Hit[]>> = {
+  movies: (text) => cinemeta.search(text),
+  series: (text) => tvmaze.search(text),
+  anime: (text) => kitsu.search(text),
+  games: (text) => searchGames(text, { wikidata, steam }),
+  books: (text) => openLibrary.search(text),
 }
 /** Providers by the name stored in `items.source.provider`. */
-const BY_NAME: Record<string, Provider> = { cinemeta, tvmaze, kitsu, steam, openlibrary: openLibrary }
+const BY_NAME: Record<string, Provider> = { cinemeta, tvmaze, kitsu, steam, wikidata, openlibrary: openLibrary }
 
 function failure(error: unknown, fallback: string) {
   return new ConvexError(error instanceof Error ? error.message : fallback)
@@ -40,7 +43,7 @@ export const search = action({
   args: { category, text: v.string() },
   handler: async (_ctx, { category, text }) => {
     try {
-      return await SEARCH[category].search(text)
+      return await SEARCH[category](text)
     } catch (error) {
       throw failure(error, 'Search could not complete')
     }

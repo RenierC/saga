@@ -1,0 +1,193 @@
+{
+  "entities": {
+    "Q17185964": {
+      "type": "item",
+      "id": "Q17185964",
+      "labels": {
+        "en": {
+          "language": "en",
+          "value": "The Legend of Zelda: Breath of the Wild"
+        }
+      },
+      "descriptions": {
+        "en": {
+          "language": "en",
+          "value": "2017 action-adventure video game developed by Nintendo"
+        }
+      },
+      "claims": {
+        "P31": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P31",
+              "hash": "03d2d8ec4a899b29435a104a9ce7c189a31ae380",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 7889,
+                  "id": "Q7889"
+                },
+                "type": "wikibase-entityid"
+              },
+              "datatype": "wikibase-item"
+            },
+            "type": "statement",
+            "id": "Q17185964$3353DE3F-6C7F-4589-A87D-342C46A68326",
+            "rank": "normal"
+          }
+        ],
+        "P577": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P577",
+              "hash": "7493ffed8736b04ddf55381e2f85f160281dc0c9",
+              "datavalue": {
+                "value": {
+                  "time": "+2017-03-03T00:00:00Z",
+                  "timezone": 0,
+                  "before": 0,
+                  "after": 0,
+                  "precision": 11,
+                  "calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+                },
+                "type": "time"
+              },
+              "datatype": "time"
+            },
+            "type": "statement",
+            "id": "Q17185964$f85b6407-4c1c-3dbe-65ab-9a53cf629846",
+            "rank": "normal"
+          }
+        ],
+        "P400": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P400",
+              "hash": "6990b2db676960f9ea74b5a50daaaea57b7af16a",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 56942,
+                  "id": "Q56942"
+                },
+                "type": "wikibase-entityid"
+              },
+              "datatype": "wikibase-item"
+            },
+            "type": "statement",
+            "id": "Q17185964$25800cc7-45ba-f917-a506-b2be91f2fd26",
+            "rank": "normal"
+          },
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P400",
+              "hash": "2e31cb0a82f44474a5c42bb159a94cc48633fffd",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 19610114,
+                  "id": "Q19610114"
+                },
+                "type": "wikibase-entityid"
+              },
+              "datatype": "wikibase-item"
+            },
+            "type": "statement",
+            "id": "Q17185964$13436508-4cd1-7219-eeb3-102025f91c5e",
+            "rank": "normal"
+          },
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P400",
+              "hash": "293e6fe8fdfab2482de0e7473827153e93b8c339",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 122761124,
+                  "id": "Q122761124"
+                },
+                "type": "wikibase-entityid"
+              },
+              "datatype": "wikibase-item"
+            },
+            "type": "statement",
+            "id": "Q17185964$dd83ab1c-4cda-0bc0-9e30-75bcc270ef6f",
+            "rank": "normal"
+          }
+        ],
+        "P136": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P136",
+              "hash": "4d4c1f8f5cf70a924cc0f0e34d108880207e5019",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 343568,
+                  "id": "Q343568"
+                },
+                "type": "wikibase-entityid"
+              },
+              "datatype": "wikibase-item"
+            },
+            "type": "statement",
+            "id": "Q17185964$4465418A-CA1D-4A98-982D-26FEAFB093BF",
+            "rank": "normal"
+          },
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P136",
+              "hash": "040e982cbdb71526f1f1d8be034b0f690ba05e7f",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 744038,
+                  "id": "Q744038"
+                },
+                "type": "wikibase-entityid"
+              },
+              "datatype": "wikibase-item"
+            },
+            "type": "statement",
+            "id": "Q17185964$464F38B8-922F-4796-9A17-D15407414AC4",
+            "rank": "normal"
+          },
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P136",
+              "hash": "a09330f03d2fd162999ad7ab9df3d9c09a37be64",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 115101598,
+                  "id": "Q115101598"
+                },
+                "type": "wikibase-entityid"
+              },
+              "datatype": "wikibase-item"
+            },
+            "type": "statement",
+            "id": "Q17185964$1B1787A3-CAC7-47B9-89B0-79BF6F3606B2",
+            "rank": "normal"
+          }
+        ]
+      },
+      "sitelinks": {
+        "enwiki": {
+          "site": "enwiki",
+          "title": "The Legend of Zelda: Breath of the Wild",
+          "badges": ["Q17437798"]
+        }
+      }
+    }
+  },
+  "success": 1
+}

@@ -87,17 +87,18 @@ export async function boundedBody(response: Response, name: string, limit = MAX_
   return bytes
 }
 
-/** GET a JSON document: 5 s timeout, no redirects, 1 MB cap. A 404 is `null`; every other failure throws. */
+/** GET a JSON document: 5 s timeout (or `timeoutMs`), no redirects, 1 MB cap. A 404 is `null`; every other failure throws. */
 export async function fetchJson(
   fetcher: Fetcher,
   name: string,
   url: string,
   headers: Record<string, string> = {},
+  timeoutMs = 5_000,
 ): Promise<unknown> {
   let response: Response
   try {
     response = await fetcher(url, {
-      signal: AbortSignal.timeout(5_000),
+      signal: AbortSignal.timeout(timeoutMs),
       redirect: 'manual',
       headers: { accept: 'application/json', ...headers },
     })

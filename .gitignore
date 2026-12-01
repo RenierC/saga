@@ -11,6 +11,7 @@ CLAUDE.md
 .env.*
 !.env.example
 .saga-data/
+.saga-e2e/
 /.convex/
 
 # Local SQLite storage is runtime data, not public source.

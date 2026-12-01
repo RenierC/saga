@@ -10,3 +10,4 @@ docs
 test-results
 playwright-report
 patches
+.saga-e2e

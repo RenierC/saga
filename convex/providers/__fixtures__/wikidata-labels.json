@@ -1,0 +1,67 @@
+{
+  "entities": {
+    "Q115101598": {
+      "type": "item",
+      "id": "Q115101598",
+      "labels": {
+        "en": {
+          "language": "en",
+          "value": "post-apocalyptic video game"
+        }
+      }
+    },
+    "Q122761124": {
+      "type": "item",
+      "id": "Q122761124",
+      "labels": {
+        "en": {
+          "value": "Nintendo Switch 2",
+          "language": "mul",
+          "for-language": "en"
+        }
+      }
+    },
+    "Q19610114": {
+      "type": "item",
+      "id": "Q19610114",
+      "labels": {
+        "en": {
+          "value": "Nintendo Switch",
+          "language": "mul",
+          "for-language": "en"
+        }
+      }
+    },
+    "Q343568": {
+      "type": "item",
+      "id": "Q343568",
+      "labels": {
+        "en": {
+          "language": "en",
+          "value": "action-adventure game"
+        }
+      }
+    },
+    "Q56942": {
+      "type": "item",
+      "id": "Q56942",
+      "labels": {
+        "en": {
+          "language": "en",
+          "value": "Wii U"
+        }
+      }
+    },
+    "Q744038": {
+      "type": "item",
+      "id": "Q744038",
+      "labels": {
+        "en": {
+          "language": "en",
+          "value": "role-playing video game"
+        }
+      }
+    }
+  },
+  "success": 1
+}

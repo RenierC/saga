@@ -7,6 +7,8 @@ const SEARCH_LIMIT = 8
 const RESULT_LIMIT = 5
 const PORTRAIT_HOST = 'shared.akamai.steamstatic.com'
 const PORTRAIT_MAX_BYTES = 65_536
+/** Steam's store search often takes 3–5 s. */
+const TIMEOUT_MS = 10_000
 const APP_ID = /^[1-9][0-9]{0,9}$/
 
 type Game = {
@@ -120,7 +122,7 @@ function imageSize(bytes: Uint8Array, mime: string | undefined) {
 }
 
 export function createSteam(fetcher: Fetcher = fetch): Provider {
-  const get = (path: string) => fetchJson(fetcher, 'Steam', `${STORE}${path}`)
+  const get = (path: string) => fetchJson(fetcher, 'Steam', `${STORE}${path}`, {}, TIMEOUT_MS)
   const details = (id: string) => get(`/api/appdetails?${new URLSearchParams({ appids: id, cc: 'US', l: 'en' })}`)
 
   /** Steam's vertical art, which fits a gallery card better than the wide header. Null when there is none. */

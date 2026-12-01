@@ -27,6 +27,7 @@ export default tseslint.config(
       'src/components/ui',
       'test-results',
       'playwright-report',
+      '.saga-e2e/**',
       '.convex',
       '.saga-data',
       'docs',
@@ -111,7 +112,17 @@ export default tseslint.config(
         {
           patterns: [
             {
-              group: ['./cinemeta', './tvmaze', './kitsu', './steam', './openLibrary', '../model/*', '../_generated/*'],
+              group: [
+                './cinemeta',
+                './tvmaze',
+                './kitsu',
+                './steam',
+                './wikidata',
+                './openLibrary',
+                './games',
+                '../model/*',
+                '../_generated/*',
+              ],
               message: 'Providers import only ./types and ./util.',
             },
           ],
