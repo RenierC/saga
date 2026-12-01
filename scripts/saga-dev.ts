@@ -53,8 +53,8 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, () => st
 const convex = start('bun', [convexBin, 'dev', '--local-cloud-port', String(cloudPort), '--local-site-port', String(sitePort), '--typecheck', 'enable', '--codegen', 'enable'], { cwd: root, env })
 convex.once('exit', code => stop(code ?? 1))
 
-const web = start('bun', [resolve(root, 'node_modules/vite/bin/vite.js'), '--host', '127.0.0.1', '--port', webPort, '--strictPort', '--config', '../../vite.config.ts'], {
-  cwd: resolve(root, 'src/web'), env: { ...env, VITE_CONVEX_URL: endpoint },
+const web = start('bun', [resolve(root, 'node_modules/vite/bin/vite.js'), '--host', '127.0.0.1', '--port', webPort, '--strictPort', '--config', 'vite.config.ts'], {
+  cwd: root, env: { ...env, VITE_CONVEX_URL: endpoint },
 })
 web.once('exit', code => stop(code ?? 1))
 console.log(`\nSaga: http://127.0.0.1:${webPort}  (Convex ${endpoint}). The page works once the log shows "Convex functions ready" (about a minute on a fresh library). Ctrl+C stops both.\n`)
