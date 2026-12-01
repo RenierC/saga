@@ -1,6 +1,6 @@
 import { useGalleryParams } from './galleryParams'
 import { useNavigate } from 'react-router-dom'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { usePaginatedQuery, useQuery } from 'convex/react'
 import { useLocation, useParams } from 'react-router-dom'
 import { api } from '../../../../convex/_generated/api'
@@ -12,13 +12,11 @@ import { useCommandPalette } from '@/components/CommandPalette/useCommandPalette
 import { useGalleryContinuity } from '@/lib/galleryContinuity'
 import { MovieDetailRoute } from './MovieDetailRoute'
 
-const validStatuses = ['watchlist', 'in_progress', 'completed', 'dropped', 'paused']
-
 export function MoviesRoute() {
 
   const location = useLocation()
   const gallery = useGalleryParams()
-  const page = usePaginatedQuery(api.movies.list, { ...gallery, ...(new URLSearchParams(location.search).get('sort') === 'year' ? { sort: 'year' as const } : {}) }, { initialNumItems: 50 })
+  const page = usePaginatedQuery(api.items.gallery, { category: 'movies', status: gallery.status, sort: gallery.sort === 'createdAt' ? 'added' : gallery.sort }, { initialNumItems: 50 })
   const rows = page.results
   const navigate = useNavigate()
   const { id } = useParams<{ id: string }>()
@@ -26,12 +24,9 @@ export function MoviesRoute() {
   const { capture } = useGalleryContinuity()
   const { openCmdK } = useCommandPalette()
   const [imgErrors, setImgErrors] = useState<Set<string>>(new Set())
-  const params = useMemo(() => new URLSearchParams(location.search), [location.search])
-  const status = params.get('status') ?? ''
   useEffect(() => { setSelectedItemId(id ?? null) }, [id, setSelectedItemId])
 
-  const matchingStatus = validStatuses.includes(status)
-  const items: GalleryCardItem[] = rows.map(movie => ({ id: movie._id, category: 'movies', title: movie.title, year: movie.details?.year ?? null, status: movie.status, rating: movie.rating ?? null, coverImage: movie.galleryCoverUrl ?? null }))
+  const items: GalleryCardItem[] = rows.map(movie => ({ id: movie._id, category: 'movies', title: movie.title, year: movie.year, status: movie.status, rating: movie.rating, coverImage: movie.coverUrl }))
   const shell: ConvexBooksShellData = {
     itemCount: page.status === 'Exhausted' ? rows.length : null,
     // Other categories are deliberately absent; movie totals stay unknown until pagination is exhausted.
@@ -42,7 +37,7 @@ export function MoviesRoute() {
     next.delete('status')
     navigate({ pathname: '/movies', search: next.toString() ? `?${next}` : '' }, { replace: true })
   }
-  const hasFilter = matchingStatus
+  const hasFilter = gallery.status !== undefined
   const hasItems = useQuery(api.runtime.categoryHasItems, hasFilter ? {category:'movies'} : 'skip')
   const loading = (hasFilter && hasItems === undefined) || page.status === 'LoadingFirstPage'
   return <>

@@ -22,19 +22,18 @@ export function validatePaletteManual(payload: CreateItemRequest) {
 export function usePaletteManual() {
   const createBook = useMutation(api.books.create)
   const createAnime = useMutation(api.anime.create)
-  const createMovie = useMutation(api.movies.create)
+  const createMovie = useMutation(api.items.create)
   const createSeries = useMutation(api.series.create)
   const createGame = useMutation(api.games.create)
   const bookRemote = useMutation(api.books.setRemoteCover)
   const animeRemote = useMutation(api.animeArtwork.setArtwork)
-  const movieRemote = useMutation(api.movies.setArtwork)
   const seriesRemote = useMutation(api.series.setArtwork)
   const gameRemote = useMutation(api.games.setArtwork)
   const progress = useRef(new Map<string, Progress>())
 
   return async (payload: Payload) => {
     const token = payload.submissionToken
-    const status = payload.status ?? 'watchlist'
+    const status = payload.status ?? 'queued'
     const note = payload.notes ?? ''
     const remote = payload.coverImage?.trim() || null
     validatePaletteManual(payload)
@@ -45,7 +44,7 @@ export function usePaletteManual() {
       switch (payload.category) {
         case 'books': operation.id = (await createBook({ ...fields, author: '', ...(payload.year == null ? {} : { publishedYear: payload.year }), retryKey: token, source: { provider: 'manual', id: '', summary: '' } })).id; break
         case 'anime': operation.id = (await createAnime({ ...fields, year: payload.year ?? null, totalEpisodes: null, intentId: token })).id; break
-        case 'movies': operation.id = (await createMovie({ ...fields, ...(payload.year == null ? {} : { year: payload.year }), intentId: token })).id; break
+        case 'movies': operation.id = (await createMovie({ ...fields, category: 'movies', year: payload.year ?? null, ...(remote ? { coverUrl: remote } : {}) })).id; operation.covered = true; break
         case 'series': operation.id = (await createSeries({ ...fields, ...(payload.year === undefined ? {} : { year: payload.year }), intentId: token })).id; break
         case 'games': operation.id = (await createGame({ ...fields, ...(payload.year === undefined ? {} : { year: payload.year }), intentId: token })).id; break
       }
@@ -58,7 +57,6 @@ export function usePaletteManual() {
         switch (payload.category) {
           case 'books': await bookRemote({ id, url: remote }); break
           case 'anime': await animeRemote(args); break
-          case 'movies': await movieRemote(args); break
           case 'series': await seriesRemote(args); break
           case 'games': await gameRemote(args); break
         }

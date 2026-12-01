@@ -10,7 +10,7 @@ import { useGalleryContinuity } from '@/lib/galleryContinuity'
 import type { GalleryProgress } from '@/lib/domain'
 
 export type GalleryCardItem = {
-  id: string; category: CategoryKey; title: string; year: number | null; status: 'watchlist' | 'in_progress' | 'completed' | 'dropped' | 'paused'
+  id: string; category: CategoryKey; title: string; year: number | null; status: 'queued' | 'active' | 'completed' | 'dropped' | 'paused'
   rating: number | null; coverImage: string | null; galleryProgress?: GalleryProgress
 } & { coverState?: 'none' | 'loading' | 'failed' | 'absent' | 'ready' | 'custom_loading' | 'custom_failed' }
 

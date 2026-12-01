@@ -69,7 +69,7 @@ export type GalleryProgress =
 export type CreateItemRequest = {
   category: 'movies' | 'books' | 'series' | 'anime' | 'games'
   title: string
-  status?: 'watchlist' | 'in_progress' | 'completed' | 'dropped' | 'paused'
+  status?: 'queued' | 'active' | 'completed' | 'dropped' | 'paused'
   notes?: string
   year?: number | null
   coverImage?: string | null

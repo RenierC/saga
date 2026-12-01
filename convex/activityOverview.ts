@@ -1,4 +1,6 @@
 import { v, type Infer } from "convex/values";
+import { isItem } from "./model/items";
+import { coverUrl } from "./model/covers";
 import { internal as generated } from "./_generated/api";
 import { internalMutation, mutation } from "./activityOverviewWrites";
 import { query } from "./_generated/server";
@@ -103,6 +105,7 @@ function obj(x: unknown): Record<string, any> {
     : {};
 }
 async function coverImage(ctx: QueryCtx | MutationCtx, item: Doc<"items">) {
+  if (isItem(item)) return await coverUrl(ctx, item.cover);
   if (item.coverMode === "removed") return null;
   if (item.coverMode === "custom" && item.customCover) return await ctx.storage.getUrl(item.customCover.galleryId);
   if (item.category === "books") {
@@ -112,7 +115,7 @@ async function coverImage(ctx: QueryCtx | MutationCtx, item: Doc<"items">) {
   return item.coverMode === "provider" ? item.remoteCoverUrl ?? item.providerPosterUrl ?? null : null;
 }
 function genreSource(item: Doc<"items">): unknown[] {
-  const src = item.category === "books" ? item.genres : item.details?.genres;
+  const src = isItem(item) || item.category === "books" ? item.genres : item.details?.genres;
   return Array.isArray(src) ? src : [];
 }
 function normalizeGenre(value: unknown): { key: string; label: string } | null {
@@ -168,7 +171,7 @@ async function titleRow(
       scope,
       category: item.category,
       title: item.title,
-      titleSort: item.titleSortV1 ?? item.title.toLowerCase(),
+      titleSort: (isItem(item) ? item.titleSort : item.titleSortV1 ?? item.title.toLowerCase()),
       coverImage: await coverImage(ctx, item),
       rating: item.rating,
       genreState: genreSource(item).some((x) => normalizeGenre(x) !== null) ? "known" : "missing",
@@ -328,7 +331,7 @@ async function processEvent(ctx: MutationCtx, j: Job, e: Doc<"activity">) {
   } else if (e.meaning === "status_changed") {
     const to = typeof p.to === "string" ? p.to : "unknown";
     kind = "status";
-    description = `Status changed to ${to === "in_progress" ? "active" : to.replace(/_/g, " ")}`;
+    description = `Status changed to ${to === "active" ? "active" : to.replace(/_/g, " ")}`;
     qualifies = to === "completed";
   } else if (["rating_changed", "rating_cleared"].includes(e.meaning)) {
     kind = "rating";
@@ -1113,7 +1116,7 @@ export const work = internalMutation({
         for (; cursor < stop; cursor++) {
           const genre = normalizeGenre(genres[cursor]);
           if (!genre) continue;
-          const titleSort = item.titleSortV1 ?? item.title.toLowerCase();
+          const titleSort = (isItem(item) ? item.titleSort : item.titleSortV1 ?? item.title.toLowerCase());
           const old = await ctx.db.query("activityOverviewGenreTitles")
             .withIndex("by_job_genre_title", q => q.eq("jobId", jobId).eq("genreKey", genre.key).eq("titleSort", titleSort).eq("itemId", item._id))
             .unique();

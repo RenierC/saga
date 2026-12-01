@@ -1,0 +1,292 @@
+// The item lifecycle: create, personal changes, details, completions, removal,
+// and the shapes the UI reads. The only code that writes `items`.
+import { v, type Infer } from 'convex/values'
+import type { PaginationOptions } from 'convex/server'
+import type { MutationCtx, QueryCtx } from '../_generated/server'
+import type { Doc, Id } from '../_generated/dataModel'
+import { internal } from '../_generated/api'
+import type { Status } from '../shared/status'
+import type { details as detailsValidator } from '../schema'
+import { record } from './events'
+import { coverUrl, deleteUpload } from './covers'
+import * as valid from './validators'
+
+/** An item in the new shape. Session 3 migrates the other categories and this becomes `Doc<'items'>`. */
+export type Item = Extract<Doc<'items'>, { addedAt: number }>
+export type Details = Infer<typeof detailsValidator>
+export type Source = { provider: string; id: string; url?: string }
+
+export function isItem(doc: Doc<'items'> | null): doc is Item {
+  return doc !== null && 'addedAt' in doc
+}
+
+export async function getItem(ctx: QueryCtx, id: Id<'items'>) {
+  const doc = await ctx.db.get('items', id)
+  return isItem(doc) ? doc : null
+}
+
+export async function requireItem(ctx: QueryCtx, id: Id<'items'>) {
+  const item = await getItem(ctx, id)
+  if (!item) throw new Error('This item no longer exists')
+  return item
+}
+
+/** Accent- and case-insensitive key for title ordering. */
+export function titleSort(title: string) {
+  return title.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase()
+}
+
+function sourceKey(category: Item['category'], source: { provider: string; id: string }) {
+  return `${category}:${source.provider}:${source.id}`
+}
+
+// ── create ──────────────────────────────────────────────────────────────────
+
+export type NewItem = {
+  category: Item['category']
+  title: string
+  year?: number | null
+  status?: Status
+  note?: string
+  source?: Source | null
+  coverUrl?: string | null
+  description?: string | null
+  genres?: string[]
+  details?: Details
+}
+
+/** Adds an item, or returns the existing one when its provider source is already in the library. */
+export async function create(ctx: MutationCtx, input: NewItem): Promise<{ id: Id<'items'>; created: boolean }> {
+  const source = input.source ? valid.source(input.source) : null
+  const key = source ? sourceKey(input.category, source) : null
+  if (key) {
+    const existing = await ctx.db.query('items').withIndex('by_source', q => q.eq('sourceKey', key)).first()
+    if (existing) return { id: existing._id, created: false }
+  }
+  const title = valid.title(input.title)
+  const status = input.status ?? 'queued'
+  const cover = input.coverUrl ? valid.httpsUrl(input.coverUrl) : null
+  const now = Date.now()
+  const id = await ctx.db.insert('items', {
+    category: input.category,
+    title,
+    titleSort: titleSort(title),
+    searchText: title,
+    year: valid.year(input.year ?? null),
+    description: valid.description(input.description ?? null),
+    genres: valid.genres(input.genres ?? []),
+    details: valid.details(input.details ?? { category: input.category }),
+    progress: { kind: 'none' },
+    status,
+    rating: null,
+    revisit: null,
+    note: valid.note(input.note ?? ''),
+    completions: status === 'completed' ? 1 : 0,
+    source,
+    sourceKey: key,
+    cover: cover ? { kind: 'url', url: cover } : null,
+    providerCoverUrl: source ? cover : null,
+    enrichedAt: null,
+    addedAt: now,
+    updatedAt: now,
+  })
+  const item = { _id: id, category: input.category }
+  await record(ctx, item, { type: 'added' }, now)
+  if (status === 'completed') await record(ctx, item, { type: 'completed', count: 1 }, now)
+  // Session 3 replaces this with the providers module's enrich(category).
+  if (source?.provider === 'cinemeta') await ctx.scheduler.runAfter(0, internal.movieProvider.enrich, { id })
+  return { id, created: true }
+}
+
+// ── personal fields ─────────────────────────────────────────────────────────
+
+export type PersonalChange =
+  | { field: 'status'; value: Status }
+  | { field: 'rating'; value: number | null }
+  | { field: 'note'; value: string }
+  | { field: 'revisit'; value: boolean | null }
+
+/** One personal change. Moving into `completed` counts as one more completion. */
+export async function update(ctx: MutationCtx, item: Item, change: PersonalChange) {
+  const now = Date.now()
+  switch (change.field) {
+    case 'status': {
+      if (item.status === change.value) return
+      if (change.value === 'completed') return finish(ctx, item, now)
+      await ctx.db.patch('items', item._id, { status: change.value, updatedAt: now })
+      await record(ctx, item, { type: 'status', from: item.status, to: change.value }, now)
+      return
+    }
+    case 'rating': {
+      const rating = valid.rating(change.value)
+      if (item.rating === rating) return
+      await ctx.db.patch('items', item._id, { rating, updatedAt: now })
+      await record(ctx, item, { type: 'rating', to: rating }, now)
+      return
+    }
+    case 'note': {
+      const note = valid.note(change.value)
+      if (item.note === note) return
+      await ctx.db.patch('items', item._id, { note, updatedAt: now })
+      const action = !item.note.trim() ? 'added' : !note.trim() ? 'removed' : 'edited'
+      await record(ctx, item, { type: 'note', action }, now)
+      return
+    }
+    case 'revisit':
+      if (item.revisit !== change.value) await ctx.db.patch('items', item._id, { revisit: change.value, updatedAt: now })
+      return
+  }
+}
+
+/** Logs one more time through the item and marks it completed. */
+export async function finish(ctx: MutationCtx, item: Item, now = Date.now()) {
+  const count = item.completions + 1
+  await ctx.db.patch('items', item._id, { status: 'completed', completions: count, updatedAt: now })
+  if (item.status !== 'completed') await record(ctx, item, { type: 'status', from: item.status, to: 'completed' }, now)
+  await record(ctx, item, { type: 'completed', count }, now)
+}
+
+/** Corrects the completion count. A correction is not a finish, so it records no event. */
+export async function setCompletions(ctx: MutationCtx, item: Item, count: number) {
+  await ctx.db.patch('items', item._id, { completions: valid.count(count), updatedAt: Date.now() })
+}
+
+// ── details ─────────────────────────────────────────────────────────────────
+
+export type DetailsEdit = { title: string; year: number | null; description: string | null; genres: string[]; details: Details }
+
+export async function editDetails(ctx: MutationCtx, item: Item, edit: DetailsEdit) {
+  if (edit.details.category !== item.category) throw new Error('Details are for another category')
+  const title = valid.title(edit.title)
+  const next = {
+    title,
+    titleSort: titleSort(title),
+    searchText: title,
+    year: valid.year(edit.year),
+    description: valid.description(edit.description),
+    genres: valid.genres(edit.genres),
+    details: valid.details(edit.details),
+  }
+  const changed = (Object.keys(next) as (keyof typeof next)[]).some(key => canonical(item[key]) !== canonical(next[key]))
+  if (!changed) return
+  const now = Date.now()
+  await ctx.db.patch('items', item._id, { ...next, updatedAt: now })
+  await record(ctx, item, { type: 'details' }, now)
+}
+
+// Stored objects come back with sorted keys, so compare independent of key order.
+function canonical(value: unknown) {
+  return JSON.stringify(value, (_key, field: unknown) => field && typeof field === 'object' && !Array.isArray(field)
+    ? Object.fromEntries(Object.entries(field).sort(([a], [b]) => a.localeCompare(b)))
+    : field)
+}
+
+export type Metadata = { year?: number; description?: string; genres?: string[]; coverUrl?: string; details?: Details }
+
+/** Provider enrichment: fills only what is still empty, so user edits always win. A provider field that fails validation is skipped. */
+export async function applyMetadata(ctx: MutationCtx, item: Item, metadata: Metadata) {
+  const details = metadata.details?.category === item.category
+    ? lenient(() => valid.details({ ...metadata.details, ...stripUndefined(item.details) } as Details), item.details)
+    : item.details
+  const cover = metadata.coverUrl ? lenient(() => valid.httpsUrl(metadata.coverUrl!), null) : null
+  await ctx.db.patch('items', item._id, {
+    year: item.year ?? lenient(() => valid.year(metadata.year ?? null), null),
+    description: item.description ?? lenient(() => valid.description(metadata.description ?? null), null),
+    genres: item.genres.length ? item.genres : lenient(() => valid.genres(metadata.genres ?? []), []),
+    details,
+    ...(cover && !item.providerCoverUrl ? { providerCoverUrl: cover, ...(item.cover ? {} : { cover: { kind: 'url' as const, url: cover } }) } : {}),
+    enrichedAt: Date.now(),
+  })
+}
+
+function lenient<T>(check: () => T, fallback: T) {
+  try {
+    return check()
+  } catch {
+    return fallback
+  }
+}
+
+function stripUndefined<T extends object>(value: T): Partial<T> {
+  return Object.fromEntries(Object.entries(value).filter(([, field]) => field !== undefined)) as Partial<T>
+}
+
+// ── remove ──────────────────────────────────────────────────────────────────
+
+const CASCADE_BATCH = 500
+
+/** Removes the item with its uploaded cover, viewings and events. */
+export async function remove(ctx: MutationCtx, item: Item) {
+  await deleteUpload(ctx, item)
+  await ctx.db.delete('items', item._id)
+  await removeHistory(ctx, item._id)
+}
+
+/** Deletes an item's events and viewings, rescheduling itself if there are more than one mutation should touch. */
+export async function removeHistory(ctx: MutationCtx, itemId: Id<'items'>) {
+  const events = await ctx.db.query('events').withIndex('by_item_at', q => q.eq('itemId', itemId)).take(CASCADE_BATCH)
+  const viewings = await ctx.db.query('viewings').withIndex('by_item_number', q => q.eq('itemId', itemId)).take(CASCADE_BATCH)
+  for (const row of events) await ctx.db.delete('events', row._id)
+  for (const row of viewings) await ctx.db.delete('viewings', row._id)
+  if (events.length === CASCADE_BATCH || viewings.length === CASCADE_BATCH) {
+    await ctx.scheduler.runAfter(0, internal.items.removeHistory, { itemId })
+  }
+}
+
+// ── reads ───────────────────────────────────────────────────────────────────
+
+export const gallerySort = v.union(v.literal('added'), v.literal('title'), v.literal('rating'), v.literal('year'))
+type GalleryArgs = { category: Item['category']; status?: Status; sort?: Infer<typeof gallerySort>; paginationOpts: PaginationOptions }
+
+export async function gallery(ctx: QueryCtx, { category, status, sort = 'added', paginationOpts }: GalleryArgs) {
+  valid.pageSize(paginationOpts.numItems)
+  const table = ctx.db.query('items')
+  const ordered = status
+    ? sort === 'title' ? table.withIndex('by_category_status_title', q => q.eq('category', category).eq('status', status)).order('asc')
+      : sort === 'rating' ? table.withIndex('by_category_status_rating', q => q.eq('category', category).eq('status', status)).order('desc')
+        : sort === 'year' ? table.withIndex('by_category_status_year', q => q.eq('category', category).eq('status', status)).order('desc')
+          : table.withIndex('by_category_status_added', q => q.eq('category', category).eq('status', status)).order('desc')
+    : sort === 'title' ? table.withIndex('by_category_title', q => q.eq('category', category)).order('asc')
+      : sort === 'rating' ? table.withIndex('by_category_rating', q => q.eq('category', category)).order('desc')
+        : sort === 'year' ? table.withIndex('by_category_year', q => q.eq('category', category)).order('desc')
+          : table.withIndex('by_category_added', q => q.eq('category', category)).order('desc')
+  const page = await ordered.paginate(paginationOpts)
+  return { ...page, page: await Promise.all(page.page.filter(isItem).map(item => toCard(ctx, item))) }
+}
+
+export async function bySource(ctx: QueryCtx, { category, sources }: { category: Item['category']; sources: { provider: string; id: string }[] }) {
+  if (sources.length > 50) throw new Error('Too many sources')
+  const found = await Promise.all(sources.map(async source => {
+    const key = sourceKey(category, source)
+    const item = await ctx.db.query('items').withIndex('by_source', q => q.eq('sourceKey', key)).first()
+    return item ? { ...source, itemId: item._id } : null
+  }))
+  return found.filter(match => match !== null)
+}
+
+// ── read shapes ─────────────────────────────────────────────────────────────
+
+/** What a gallery card needs. */
+export async function toCard(ctx: QueryCtx, item: Item) {
+  return {
+    _id: item._id,
+    category: item.category,
+    title: item.title,
+    year: item.year,
+    status: item.status,
+    rating: item.rating,
+    completions: item.completions,
+    coverUrl: await coverUrl(ctx, item.cover),
+  }
+}
+
+/** What the detail page needs. */
+export async function toDetail(ctx: QueryCtx, item: Item) {
+  const { titleSort: _sort, searchText: _search, sourceKey: _key, providerCoverUrl, cover, _creationTime: _created, ...rest } = item
+  return {
+    ...rest,
+    coverKind: cover?.kind ?? null,
+    coverUrl: await coverUrl(ctx, cover),
+    hasProviderCover: providerCoverUrl !== null,
+  }
+}

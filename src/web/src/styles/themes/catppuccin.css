@@ -29,12 +29,12 @@
   --status-dropped-bg:       #f38ba8;  /* red */
   --status-dropped-fg:       #ffffff;
   --status-dropped-border:   #d4728e;
-  --status-in-progress-bg:   #cba6f7;  /* mauve */
-  --status-in-progress-fg:   #11111b;
-  --status-in-progress-border: #b48adf;
-  --status-watchlist-bg:     #f9e2af;  /* yellow */
-  --status-watchlist-fg:     #11111b;
-  --status-watchlist-border: #e7c97c;
+  --status-active-bg:   #cba6f7;  /* mauve */
+  --status-active-fg:   #11111b;
+  --status-active-border: #b48adf;
+  --status-queued-bg:     #f9e2af;  /* yellow */
+  --status-queued-fg:     #11111b;
+  --status-queued-border: #e7c97c;
   --status-paused-bg:        #89dceb;  /* sky */
   --status-paused-fg:        #11111b;
   --status-paused-border:    #6ec0ce;

@@ -10,7 +10,7 @@ test('count pages are bounded and reflect indexed inserts and deletes', async ()
 
   const ids = await t.run(async ctx => {
     const result = []
-    for (let i = 0; i < 201; i++) result.push(await ctx.db.insert('items', { category: 'books', title: `Book ${i}`, status: 'watchlist', rating: null, consumptionCount: null, revisit: null, note: '', source: null }))
+    for (let i = 0; i < 201; i++) result.push(await ctx.db.insert('items', { category: 'books', title: `Book ${i}`, status: 'queued', rating: null, consumptionCount: null, revisit: null, note: '', source: null }))
     return result
   })
   const first = await t.query(api.runtime.categoryCountPage, { category: 'books', paginationOpts: { cursor: null, numItems: 200 } })

@@ -4,7 +4,7 @@ import type { ComponentProps } from 'react'
 import { GameDetailPresentation } from './GameDetailPresentation'
 import type { BookPresentationItem } from './BookDetailPresentation'
 
-const item: BookPresentationItem = { id: 'game-1', title: 'Northstar', year: 2025, coverImage: '/wide.jpg', rating: null, status: 'watchlist', notes: null, updatedAt: null, consumptionCount: 0, revisit: null }
+const item: BookPresentationItem = { id: 'game-1', title: 'Northstar', year: 2025, coverImage: '/wide.jpg', rating: null, status: 'queued', notes: null, updatedAt: null, consumptionCount: 0, revisit: null }
 const renderGame = (overrides: Partial<ComponentProps<typeof GameDetailPresentation>> = {}) => render(<GameDetailPresentation
   item={item} platform="PC" description={null} descriptionChecked providerHref="https://rawg.io/games/3498" providerLabel="RAWG" appId={null}
   coverButtonRef={{ current: null }} onCoverClick={() => {}} ratingControl={null} statusControl={null} trackingControl={null}

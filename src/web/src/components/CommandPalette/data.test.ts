@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { buildBody, selectRecentLibraryItems, type RecentLibraryItem } from './data'
 
 function item(id: string, createdAt: string, category: RecentLibraryItem['category'] = 'movies'): RecentLibraryItem {
-  return { id, category, title: `Title ${id}`, createdAt, year: 2020, status: 'watchlist', rating: null, coverImage: null }
+  return { id, category, title: `Title ${id}`, createdAt, year: 2020, status: 'queued', rating: null, coverImage: null }
 }
 
 describe('command palette library body', () => {

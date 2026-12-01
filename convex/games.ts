@@ -1,4 +1,5 @@
 import { titleSortKeyV1, withoutGallerySortFields } from "./titleSort";
+import { status } from "./shared/status";
 import { galleryPage, gallerySort, galleryStatus } from "./galleryQuery";
 import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
@@ -9,7 +10,6 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { internal } from "./_generated/api";
 import { activateIfQueued } from "./startedProgress";
 
-const status = v.union(v.literal("watchlist"), v.literal("in_progress"), v.literal("completed"), v.literal("dropped"), v.literal("paused"));
 const idValidator = v.id("items");
 const intentValidator = v.string();
 const isGame = (row: Doc<"items">): row is Extract<Doc<"items">, { category: "games" }> => row.category === "games";
@@ -52,7 +52,7 @@ export const create = mutation({ args: { intentId: intentValidator, title: v.str
   const provider = args.provider; const providerName = provider && "source" in provider ? provider.source : "steam";
   if (providerName === "steam" && provider && (!/^[1-9][0-9]{0,9}$/.test(provider.id) || provider.canonicalUrl !== `https://store.steampowered.com/app/${provider.id}/` || ("posterUrl" in provider && provider.posterUrl && !https(provider.posterUrl)))) throw new Error("Invalid Steam identity");
   if (providerName === "rawg" && provider && (!/^[1-9][0-9]{0,9}$/.test(provider.id) || provider.canonicalUrl !== `https://rawg.io/games/${provider.id}` && provider.canonicalUrl !== `https://rawg.io/games/${provider.id}/`)) throw new Error("Invalid RAWG identity");
-  const normalized = { intentId: args.intentId, title, year: args.year ?? null, status: args.status ?? "watchlist", note: args.note ?? "", provider: provider ?? null }; const fingerprint = JSON.stringify(normalized); const repeated = await prior(ctx, args.intentId, fingerprint); if (repeated) return { id: repeated, created: false };
+  const normalized = { intentId: args.intentId, title, year: args.year ?? null, status: args.status ?? "queued", note: args.note ?? "", provider: provider ?? null }; const fingerprint = JSON.stringify(normalized); const repeated = await prior(ctx, args.intentId, fingerprint); if (repeated) return { id: repeated, created: false };
   if (provider) { const found = await ctx.db.query("providerRecords").withIndex("by_exact_record", q => q.eq("category", "games").eq("provider", providerName).eq("providerId", provider.id)).unique(); if (found) { const existing = await ctx.db.get(found.itemId); if (existing && isGame(existing)) { await receipt(ctx, args.intentId, fingerprint, existing._id); return { id: existing._id, created: false }; } } }
   const steam = provider && !("source" in provider) ? provider : null;
   const details = steam ? { platform: steam.platform ?? null, description: steam.description ?? null, genres: steam.genres ?? [], ...(steam.description !== undefined ? { descriptionChecked: true } : {}) } : {};

@@ -27,12 +27,12 @@ html[data-theme="command"],
   --status-dropped-bg:      #E82424;  /* samuraiRed */
   --status-dropped-fg:      #ffffff;
   --status-dropped-border:   #c81e1e;
-  --status-in-progress-bg:  #957FB8;  /* oniViolet */
-  --status-in-progress-fg:   #1a1b26;
-  --status-in-progress-border: #7a6098;
-  --status-watchlist-bg:    #FF9E3B;  /* roninYellow */
-  --status-watchlist-fg:    #1a1b26;
-  --status-watchlist-border: #e08a2a;
+  --status-active-bg:  #957FB8;  /* oniViolet */
+  --status-active-fg:   #1a1b26;
+  --status-active-border: #7a6098;
+  --status-queued-bg:    #FF9E3B;  /* roninYellow */
+  --status-queued-fg:    #1a1b26;
+  --status-queued-border: #e08a2a;
   --status-paused-bg:       #E6C384;  /* carpYellow */
   --status-paused-fg:       #1a1b26;
   --status-paused-border:    #c9ae72;

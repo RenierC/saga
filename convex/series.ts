@@ -1,4 +1,5 @@
 import { titleSortKeyV1, withoutGallerySortFields } from "./titleSort";
+import { status } from "./shared/status";
 import { frontier } from "./episodicRanges";
 import { galleryPage, gallerySort, galleryStatus } from "./galleryQuery";
 import { paginationOptsValidator } from "convex/server";
@@ -9,7 +10,6 @@ import type { MutationCtx, QueryCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internal } from "./_generated/api";
 
-const status = v.union(v.literal("watchlist"), v.literal("in_progress"), v.literal("completed"), v.literal("dropped"), v.literal("paused"));
 const idValidator = v.id("items");
 const intentValidator = v.string();
 const isSeries = (row: Doc<"items">): row is Extract<Doc<"items">, { category: "series" }> => row.category === "series";
@@ -62,7 +62,7 @@ export const create = mutation({ args: { intentId: intentValidator, title: v.str
   const provider = args.provider;
   if (provider && (!/^[1-9][0-9]{0,9}$/.test(provider.id) || !canonicalShowUrl(provider.canonicalUrl, provider.id) || (provider.posterUrl && !https(provider.posterUrl)))) throw new Error("Invalid TVmaze identity");
   if (provider) validateProviderDetails(provider.details);
-  const normalized = { intentId: args.intentId, title, year: args.year ?? null, status: args.status ?? "watchlist", note: args.note ?? "", provider: provider ?? null }; const fingerprint = JSON.stringify(normalized); const repeated = await prior(ctx, args.intentId, fingerprint); if (repeated) return { id: repeated, created: false };
+  const normalized = { intentId: args.intentId, title, year: args.year ?? null, status: args.status ?? "queued", note: args.note ?? "", provider: provider ?? null }; const fingerprint = JSON.stringify(normalized); const repeated = await prior(ctx, args.intentId, fingerprint); if (repeated) return { id: repeated, created: false };
   if (provider) { const found = await ctx.db.query("providerRecords").withIndex("by_exact_record", q => q.eq("category", "series").eq("provider", "tvmaze").eq("providerId", provider.id)).unique(); if (found) { const existing = await ctx.db.get(found.itemId); if (!existing || !isSeries(existing) || existing.source?.provider !== "tvmaze" || existing.source.id !== provider.id) throw new Error("TVmaze identity is already assigned to another record"); await receipt(ctx, args.intentId, fingerprint, existing._id); return { id: existing._id, created: false }; } }
   const id = await ctx.db.insert("items", { category: "series", title, titleSortV1: titleSortKeyV1(title), galleryUpdatedAtV1: Date.now(), searchText: title, year: args.year ?? null, status: normalized.status, rating: null, ratingSortV1: 0, consumptionCount: 0, revisit: null, note: normalized.note, details: provider ? { ...provider.details, descriptionChecked: provider.details.description !== undefined, genresChecked: provider.details.genres !== undefined } : {}, detailsRevision: 0, coverRevision: 0, source: provider ? { provider: "tvmaze", id: provider.id, summary: provider.details.description ?? "", canonicalUrl: provider.canonicalUrl, coverId: provider.posterUrl } : { provider: "manual", id: "", summary: "" }, ...(provider ? { sourceKey: `tvmaze:${provider.id}`, providerPosterUrl: provider.posterUrl, coverMode: "provider" as const } : {}) });
   await event(ctx, id, "item_added", { status: normalized.status }); if (provider) await ctx.db.insert("providerRecords", { category: "series", provider: "tvmaze", providerId: provider.id, itemId: id }); await receipt(ctx, args.intentId, fingerprint, id); return { id, created: true };

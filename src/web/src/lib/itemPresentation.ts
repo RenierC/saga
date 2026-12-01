@@ -1,5 +1,6 @@
+// Labels stay as before the value rename; session 4 moves them to lib/status.ts.
 export function formatStatusLabel(status: string) {
-  return status === 'in_progress' ? 'active' : status.replace(/_/g, ' ')
+  return status === 'queued' ? 'watchlist' : status
 }
 
 export function isAnimeMovieFormat(value: unknown) {
@@ -43,9 +44,9 @@ export function seriesStatusBadgeClass(status?: string | null) {
 
 export function statusBadgeClass(status: string) {
   switch (status) {
-    case 'watchlist':
+    case 'queued':
       return 'border-amber-400/50 bg-amber-500 text-amber-50 shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]'
-    case 'in_progress':
+    case 'active':
       return 'border-fuchsia-400/50 bg-fuchsia-600 text-fuchsia-50 shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]'
     case 'completed':
       return 'border-emerald-500/50 bg-emerald-600 text-emerald-50 shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]'

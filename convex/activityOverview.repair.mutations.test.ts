@@ -39,7 +39,7 @@ test("episode action records preserve bounded anime and series context while rev
 
     const anime = (await t.mutation(api.anime.create, { title: "Anime actions", year: 2025, totalEpisodes: 5, intentId: "activity-anime-actions" })).id;
     const series = (await t.mutation(api.series.create, { title: "Series actions", intentId: "activity-series-actions" })).id;
-    const reversed = (await t.mutation(api.series.create, { title: "Reversed series action", status: "in_progress", intentId: "activity-reversed-series" })).id;
+    const reversed = (await t.mutation(api.series.create, { title: "Reversed series action", status: "active", intentId: "activity-reversed-series" })).id;
     await t.mutation(api.animeTracking.command, { id: anime, command: { type: "mark_through", actionId: "anime-through", expectedRevision: 0, episode: 3 } });
     await t.mutation(api.animeTracking.command, { id: anime, command: { type: "unmark", actionId: "anime-unmark", expectedRevision: 1, episode: 2 } });
     await t.mutation(api.seriesTracking.command, { id: series, command: { type: "mark_through", actionId: "series-through", expectedRevision: 0, season: 2, episode: 3 } });
@@ -75,7 +75,7 @@ test("scheduled large mark ranges stay paged and invalidation prevents stale pub
   try {
     const t = convexTest(schema, modules);
 
-    const { id } = await t.mutation(api.anime.create, { title: "Long", status: "in_progress", year: 2024, totalEpisodes: 250, intentId: "long-history" });
+    const { id } = await t.mutation(api.anime.create, { title: "Long", status: "active", year: 2024, totalEpisodes: 250, intentId: "long-history" });
     await t.mutation(api.animeTracking.command, { id, command: { type: "mark_through", actionId: "large", expectedRevision: 0, episode: 220 } });
     const stale = await t.mutation((api as any).activityOverview.start, {});
     await t.mutation((internal as any).activityOverview.work, { jobId: stale.jobId });
@@ -139,29 +139,27 @@ test("zero rating, overlapping genres, current artwork and failed-job cleanup", 
   } finally { vi.useRealTimers(); }
 });
 
-test("five category event and action payloads produce distinct recorded activity", async () => {
+test("four old-shape category event and action payloads produce distinct recorded activity", async () => {
   vi.useFakeTimers();
   try {
     const t = convexTest(schema, modules);
 
     const book = (await t.mutation(api.books.create, { title: "Book", author: "Author", retryKey: "five-book", source: { provider: "manual", id: "", summary: "" } })).id;
     const anime = (await t.mutation(api.anime.create, { title: "Anime", year: null, totalEpisodes: 2, intentId: "five-anime" })).id;
-    const movie = (await t.mutation(api.movies.create, { title: "Movie", intentId: "five-movie" })).id;
     const series = (await t.mutation(api.series.create, { title: "Series", intentId: "five-series" })).id;
     const game = (await t.mutation(api.games.create, { title: "Game", intentId: "five-game" })).id;
     await t.mutation(api.books.saveCount, { id: book, consumptionCount: 0, expectedCount: null });
     await t.mutation(api.books.logRead, { id: book, intentId: "five-read" });
     await t.mutation(api.animeTracking.command, { id: anime, command: { type: "mark_only", actionId: "five-mark", expectedRevision: 0, episode: 1 } });
-    await t.mutation(api.movies.updatePersonal, { id: movie, intentId: "five-status", change: { field: "status", expected: "watchlist", value: "completed" } });
     await t.mutation(api.seriesTracking.command, { id: series, command: { type: "log_completion", actionId: "five-complete", expectedRevision: 0, occurredAt: null } });
     await t.mutation(api.games.logPlay, { id: game, intentId: "five-play" });
     const job = await t.mutation((api as any).activityOverview.start, {});
     await t.finishAllScheduledFunctions(vi.runAllTimers);
     const result = await t.query((api as any).activityOverview.overview, { jobId: job.jobId, page: "journal" });
     expect(result.status).toBe("ready");
-    expect(result.totals).toMatchObject({ progressRecords: 1, completionLogs: 2, completedStatusRecords: 1, episodeMarksAdded: 1, additions: 5 });
-    expect(result.genreCoverage).toMatchObject({ eligibleTitleCount: 4, missingGenreTitleCount: 4 });
-    expect(new Set(result.page.items.map((x: any) => x.category))).toEqual(new Set(["books", "anime", "movies", "series", "games"]));
+    expect(result.totals).toMatchObject({ progressRecords: 1, completionLogs: 2, completedStatusRecords: 0, episodeMarksAdded: 1, additions: 4 });
+    expect(result.genreCoverage).toMatchObject({ eligibleTitleCount: 3, missingGenreTitleCount: 3 });
+    expect(new Set(result.page.items.map((x: any) => x.category))).toEqual(new Set(["books", "anime", "series", "games"]));
     const bookHistory = await t.query((api as any).activityOverview.titleRecords, { jobId: job.jobId, itemId: book, scope: "activity" });
     expect(bookHistory.records.map((r: any) => r.kind)).toEqual(expect.arrayContaining(["completion", "correction"]));
   } finally { vi.useRealTimers(); }

@@ -8,7 +8,7 @@ function Page() {
   const { id } = useParams()
   const navigate = useNavigate()
   return <GalleryContinuityProvider>{id ? <button onClick={() => navigate(-1)}>Back</button> :
-    <GalleryResultsView items={[{ id: 'one', category: 'anime', title: 'One', year: null, status: 'watchlist', rating: null, coverImage: null }]}
+    <GalleryResultsView items={[{ id: 'one', category: 'anime', title: 'One', year: null, status: 'queued', rating: null, coverImage: null }]}
       isLoading={false} isFetching={false} error={null} viewMode="grid" selectedItemId={null} activeCategory="anime" showFilteredEmpty={false}
       imgErrors={new Set()} onOpen={item => navigate(`/anime/${item.id}?sort=title`)} onImgError={() => {}} onRetry={() => {}} onAdd={() => {}} onClearFilter={() => {}} />}</GalleryContinuityProvider>
 }

@@ -9,7 +9,7 @@ const details: BookReferenceData = {
 }
 const item = (coverImage: string | null): BookPresentationItem => ({
   id: 'book', title: 'Replacement test', year: null, coverImage, rating: null,
-  status: 'watchlist', notes: null, updatedAt: null, consumptionCount: null, revisit: null,
+  status: 'queued', notes: null, updatedAt: null, consumptionCount: null, revisit: null,
 })
 const renderDetail = (coverImage: string | null, coverState: BookPresentationItem['coverState'] = 'ready') => render(<BookDetailPresentation
   item={{ ...item(coverImage), coverState }} details={details} providerHref={null} providerLabel={null} coverFeedback

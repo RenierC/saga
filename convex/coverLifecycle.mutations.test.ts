@@ -16,7 +16,7 @@ afterEach(() => vi.useRealTimers());
 async function newBook(t: ReturnType<typeof convexTest>, options: { mode?: "provider" | "custom" | "removed"; state?: "none" | "failed" | "absent" | "ready"; retries?: number; coverId?: string } = {}) {
 
   return await t.run(async ctx => await ctx.db.insert("items", {
-    category: "books", title: "Fixture book", author: "Fixture author", status: "watchlist", rating: null,
+    category: "books", title: "Fixture book", author: "Fixture author", status: "queued", rating: null,
     consumptionCount: null, revisit: null, note: "",
     sourceKey: crypto.randomUUID(), source: { provider: "openlibrary", id: crypto.randomUUID(), summary: "Fixture", coverId: options.coverId ?? "321" },
     coverMode: options.mode ?? "provider", coverState: options.state ?? "none", providerCoverRetries: options.retries ?? 0,
@@ -61,7 +61,7 @@ test("a restore failure retains valid custom references; remove supersedes delay
     const detailId = await ctx.storage.store(new Blob(["detail"], { type: "image/jpeg" }));
     const galleryId = await ctx.storage.store(new Blob(["gallery"], { type: "image/jpeg" }));
     const id = await ctx.db.insert("items", { category: "books",
-      title: "Custom fixture", status: "watchlist", rating: null, consumptionCount: null, revisit: null, note: "", source: { provider: "openlibrary", id: "work-custom", summary: "Fixture", coverId: "654" }, coverMode: "custom", coverState: "ready",
+      title: "Custom fixture", status: "queued", rating: null, consumptionCount: null, revisit: null, note: "", source: { provider: "openlibrary", id: "work-custom", summary: "Fixture", coverId: "654" }, coverMode: "custom", coverState: "ready",
       providerCoverRetries: 0, customCover: { detailId, galleryId },
     });
     await ctx.db.insert("coverReferences", { itemId: id, storageId: detailId });
@@ -100,7 +100,7 @@ test("indexed cover ownership remains safe above the former Books count bound", 
     const storageId = await ctx.storage.store(new Blob(["referenced"], { type: "image/jpeg" }));
     for (let index = 0; index < 101; index++) {
       const itemId = await ctx.db.insert("items", { category: "books",
-      title: `Bound fixture ${index}`, status: "watchlist", rating: null, consumptionCount: null, revisit: null, note: "",
+      title: `Bound fixture ${index}`, status: "queued", rating: null, consumptionCount: null, revisit: null, note: "",
       source: { provider: "openlibrary", id: `bound-${index}`, summary: "Fixture" },
       ...(index === 0 ? { coverStorageId: storageId } : {}),
       });
@@ -122,7 +122,7 @@ test("reconciliation deletes only old orphan JPEGs and retains referenced and fr
     const referenced = await ctx.storage.store(new Blob(["referenced"], { type: "image/jpeg" }));
     const orphan = await ctx.storage.store(new Blob(["orphan"], { type: "image/jpeg" }));
     const id = await ctx.db.insert("items", { category: "books",
-      title: "Referenced asset fixture", status: "watchlist", rating: null, consumptionCount: null, revisit: null, note: "",
+      title: "Referenced asset fixture", status: "queued", rating: null, consumptionCount: null, revisit: null, note: "",
       source: { provider: "openlibrary", id: "reconcile-reference", summary: "Fixture" }, coverStorageId: referenced,
     });
     await ctx.db.insert("coverReferences", { itemId: id, storageId: referenced });
@@ -151,10 +151,10 @@ test("book cover intent reconciles completion, rejects conflicts and protects ne
   const assets = await t.run(async ctx => ({ detailId: await ctx.storage.store(new Blob(["detail"], { type: "image/jpeg" })), galleryId: await ctx.storage.store(new Blob(["gallery"], { type: "image/jpeg" })) }));
   expect(await t.mutation(internal.books.finishCustomCover, { id, revision: retry.revision, intentId: args.intentId, ...assets })).toBe(true);
   expect(await t.mutation(internal.books.beginIntentCover, args)).toEqual({ revision: retry.revision, replay: true });
-  expect((await t.run(ctx => ctx.db.get(id)))?.customCover).toEqual(assets);
+  expect(await t.run(ctx => ctx.db.get(id))).toMatchObject({ customCover: assets });
   await t.mutation(api.books.removeCover, { id });
   expect(await t.mutation(internal.books.beginIntentCover, args)).toEqual({ revision: retry.revision, replay: true });
-  expect((await t.run(ctx => ctx.db.get(id)))?.coverMode).toBe("removed");
+  expect(await t.run(ctx => ctx.db.get(id))).toMatchObject({ coverMode: "removed" });
 
   const secondId = await newBook(t);
   const stale = { ...args, id: secondId, intentId: "stale-cover-intent" };

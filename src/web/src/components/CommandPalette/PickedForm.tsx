@@ -46,7 +46,7 @@ export function PickedForm({ picked, manual = false, initialManualTitle = '', in
     if (manual && !picked && !manualTitleEditedRef.current && !operationRef.current) setTitle(initialManualTitle)
   }, [manual, picked, initialManualTitle])
   const [year, setYear] = useState(picked?.year?.toString() ?? '')
-  const [status, setStatus] = useState<CreateItemRequest['status']>('watchlist')
+  const [status, setStatus] = useState<CreateItemRequest['status']>('queued')
   const [notes, setNotes] = useState('')
   const [cover, setCover] = useState<string | null>(picked?.coverImage || null)
   const [submitting, setSubmitting] = useState(false)
@@ -113,7 +113,7 @@ export function PickedForm({ picked, manual = false, initialManualTitle = '', in
         <div className="add-field"><label htmlFor={titleId}>Title <span aria-hidden="true">*</span></label><input id={titleId} value={title} onChange={event => { if (!operationRef.current) { manualTitleEditedRef.current = true; setTitle(event.target.value) } }} autoFocus required disabled={submitting || locked} /></div>
         {manual && <div className="manual-metadata-row"><div className="add-field"><label htmlFor={yearId}>Year <span>(optional)</span></label><input className="manual-year-input" id={yearId} type="number" min="1800" max="2100" value={year} onChange={event => { if (!operationRef.current) setYear(event.target.value) }} disabled={submitting || locked} /></div><div className="add-field"><label id="manual-status-label">Status</label><Select.Root value={status} onValueChange={value => { if (!operationRef.current) setStatus(value as CreateItemRequest['status']) }} disabled={submitting || locked}>
           <Select.Trigger id="manual-status" className="manual-status-trigger" aria-labelledby="manual-status-label"><Select.Value /><Select.Icon aria-hidden="true"><ChevronDown size={14} /></Select.Icon></Select.Trigger>
-          <Select.Portal><Select.Content className="manual-status-content" position="popper" sideOffset={4} onKeyDown={event => event.stopPropagation()} onEscapeKeyDown={event => { if (!onEscape) return; event.preventDefault(); onEscape() }}><Select.Viewport>{[['watchlist', 'Watchlist'], ['in_progress', 'Active'], ['completed', 'Completed'], ['paused', 'Paused'], ['dropped', 'Dropped']].map(([value, label]) => <Select.Item className="manual-status-item" value={value} key={value}><Select.ItemText>{label}</Select.ItemText></Select.Item>)}</Select.Viewport></Select.Content></Select.Portal>
+          <Select.Portal><Select.Content className="manual-status-content" position="popper" sideOffset={4} onKeyDown={event => event.stopPropagation()} onEscapeKeyDown={event => { if (!onEscape) return; event.preventDefault(); onEscape() }}><Select.Viewport>{[['queued', 'Watchlist'], ['active', 'Active'], ['completed', 'Completed'], ['paused', 'Paused'], ['dropped', 'Dropped']].map(([value, label]) => <Select.Item className="manual-status-item" value={value} key={value}><Select.ItemText>{label}</Select.ItemText></Select.Item>)}</Select.Viewport></Select.Content></Select.Portal>
         </Select.Root></div></div>}
         {manual && <div className="manual-notes-field"><label htmlFor={`${idPrefix}-notes`}>Notes <span>(optional)</span></label><textarea id={`${idPrefix}-notes`} value={notes} onChange={event => { if (!operationRef.current) setNotes(event.target.value) }} placeholder="Anything you'd like to remember…" disabled={submitting || locked} /></div>}
       </div>

@@ -369,7 +369,7 @@ export function CommandPalette({ hooks, Form, findMatch = findLibraryMatch, allo
           const token = crypto.randomUUID()
           const payload: CreateItemRequest & { submissionToken: string } = {
             category: hit.category as CreateItemRequest['category'],
-            title: hit.title.trim(), status: 'watchlist',
+            title: hit.title.trim(), status: 'queued',
             coverImage: hit.coverImage ?? null, year: hit.year ?? undefined, notes: '',
             ...(hit.source && hit.externalId ? { providerIdentity: {
               source: hit.source as string,

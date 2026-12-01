@@ -81,7 +81,7 @@ describe('CommandPalette Search and Add flows', () => {
   it('limits Search/Add/manual category controls and requests to visible categories in supplied order', async () => {
     const runtime = {
       useNavigate: () => mocks.navigate,
-      useAllItems: (categories?: string[]) => { expect(categories).toEqual(['books', 'movies']); return { data: [{ id: 'hidden', category: 'games' as const, title: 'Hidden game', createdAt: '', status: 'watchlist', rating: null }] } },
+      useAllItems: (categories?: string[]) => { expect(categories).toEqual(['books', 'movies']); return { data: [{ id: 'hidden', category: 'games' as const, title: 'Hidden game', createdAt: '', status: 'queued', rating: null }] } },
       useSearch: (query: string, _category?: any, categories?: any[]) => { mocks.search(query, categories); return { data: [{ id: 'hidden', category: 'games' as const, title: 'Hidden game' }] } },
       useCreateItem: () => ({ mutateAsync: mocks.mutateAsync }),
       useSagaApi: () => ({ resolveExternal: mocks.resolveExternal }),
@@ -324,14 +324,14 @@ describe('CommandPalette Search and Add flows', () => {
     fireEvent.click(screen.getByText('Dune'))
     await waitFor(() => expect(mocks.mutateAsync).toHaveBeenCalledOnce())
     expect(mocks.mutateAsync.mock.calls[0][0]).toMatchObject({
-      category: 'movies', title: 'Dune', status: 'watchlist', notes: '', coverImage: hit.coverImage,
+      category: 'movies', title: 'Dune', status: 'queued', notes: '', coverImage: hit.coverImage,
       year: 2021, providerIdentity: { source: 'omdb', externalId: 'tt123', canonicalUrl: hit.canonicalUrl },
     })
     expect(mocks.selected).toHaveBeenCalledWith('created-id')
   })
 
   it('opens an Add result already in the library instead of creating a duplicate', async () => {
-    mocks.allItems = [{ id: 'already-added', category: 'movies', title: 'Dune', rating: null, status: 'watchlist' }]
+    mocks.allItems = [{ id: 'already-added', category: 'movies', title: 'Dune', rating: null, status: 'queued' }]
     renderPalette(); fireEvent.click(screen.getByText('Open add')); fireEvent.click(categoryRadio(/Movies/))
     fireEvent.change(titleInput(), { target: { value: 'dune' } })
     await waitFor(() => expect(screen.getByText('Dune')).toBeInTheDocument())

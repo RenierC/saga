@@ -1,0 +1,123 @@
+import { paginationOptsValidator } from 'convex/server'
+import { v } from 'convex/values'
+import { internalMutation, internalQuery, mutation, query } from './_generated/server'
+import { details, migratedCategory } from './schema'
+import { status } from './shared/status'
+import * as items from './model/items'
+import * as covers from './model/covers'
+
+const source = v.object({ provider: v.string(), id: v.string(), url: v.optional(v.string()) })
+
+/** One category's gallery, filtered by status and ordered by an index. */
+export const gallery = query({
+  args: { category: migratedCategory, status: v.optional(status), sort: v.optional(items.gallerySort), paginationOpts: paginationOptsValidator },
+  handler: (ctx, args) => items.gallery(ctx, args),
+})
+
+export const get = query({
+  args: { id: v.string() },
+  handler: async (ctx, { id }) => {
+    const itemId = ctx.db.normalizeId('items', id)
+    const item = itemId ? await items.getItem(ctx, itemId) : null
+    return item ? await items.toDetail(ctx, item) : null
+  },
+})
+
+/** Which provider results are already in the library. */
+export const bySource = query({
+  args: { category: migratedCategory, sources: v.array(v.object({ provider: v.string(), id: v.string() })) },
+  handler: (ctx, args) => items.bySource(ctx, args),
+})
+
+export const create = mutation({
+  args: {
+    category: migratedCategory,
+    title: v.string(),
+    year: v.optional(v.union(v.number(), v.null())),
+    status: v.optional(status),
+    note: v.optional(v.string()),
+    source: v.optional(source),
+    coverUrl: v.optional(v.string()),
+  },
+  handler: (ctx, args) => items.create(ctx, args),
+})
+
+export const update = mutation({
+  args: {
+    id: v.id('items'),
+    change: v.union(
+      v.object({ field: v.literal('status'), value: status }),
+      v.object({ field: v.literal('rating'), value: v.union(v.number(), v.null()) }),
+      v.object({ field: v.literal('note'), value: v.string() }),
+      v.object({ field: v.literal('revisit'), value: v.union(v.boolean(), v.null()) }),
+    ),
+  },
+  handler: async (ctx, { id, change }) => items.update(ctx, await items.requireItem(ctx, id), change),
+})
+
+export const editDetails = mutation({
+  args: {
+    id: v.id('items'),
+    title: v.string(),
+    year: v.union(v.number(), v.null()),
+    description: v.union(v.string(), v.null()),
+    genres: v.array(v.string()),
+    details,
+  },
+  handler: async (ctx, { id, ...edit }) => items.editDetails(ctx, await items.requireItem(ctx, id), edit),
+})
+
+export const setCover = mutation({
+  args: {
+    id: v.id('items'),
+    choice: v.union(
+      v.object({ kind: v.literal('url'), url: v.string() }),
+      v.object({ kind: v.literal('upload'), storageId: v.id('_storage') }),
+      v.object({ kind: v.literal('provider') }),
+      v.object({ kind: v.literal('none') }),
+    ),
+  },
+  handler: async (ctx, { id, choice }) => covers.setCover(ctx, await items.requireItem(ctx, id), choice),
+})
+
+export const generateCoverUploadUrl = mutation({
+  args: {},
+  handler: ctx => ctx.storage.generateUploadUrl(),
+})
+
+export const remove = mutation({
+  args: { id: v.id('items') },
+  handler: async (ctx, { id }) => {
+    const item = await items.getItem(ctx, id)
+    if (item) await items.remove(ctx, item)
+  },
+})
+
+export const removeHistory = internalMutation({
+  args: { itemId: v.id('items') },
+  handler: (ctx, { itemId }) => items.removeHistory(ctx, itemId),
+})
+
+// Provider enrichment (called from the provider action scheduled by `create`).
+
+export const enrichTarget = internalQuery({
+  args: { id: v.id('items') },
+  handler: async (ctx, { id }) => (await items.getItem(ctx, id))?.source ?? null,
+})
+
+export const applyMetadata = internalMutation({
+  args: {
+    id: v.id('items'),
+    metadata: v.object({
+      year: v.optional(v.number()),
+      description: v.optional(v.string()),
+      genres: v.optional(v.array(v.string())),
+      coverUrl: v.optional(v.string()),
+      details: v.optional(details),
+    }),
+  },
+  handler: async (ctx, { id, metadata }) => {
+    const item = await items.getItem(ctx, id)
+    if (item) await items.applyMetadata(ctx, item, metadata)
+  },
+})

@@ -1,4 +1,5 @@
 import { titleSortKeyV1 } from "./titleSort";
+import { status as statusValidator } from "./shared/status";
 import { galleryPage, gallerySort, galleryStatus } from "./galleryQuery";
 import { v } from "convex/values";
 import { paginationOptsValidator } from "convex/server";
@@ -20,7 +21,6 @@ const sourceValidator = v.object({
   canonicalUrl: v.optional(v.string()),
   coverId: v.optional(v.string()),
 });
-const statusValidator = v.union(v.literal("watchlist"), v.literal("in_progress"), v.literal("completed"), v.literal("dropped"), v.literal("paused"));
 const optionalText = v.optional(v.union(v.string(), v.null()));
 const bookFields = v.object({
   _id: v.id("items"),
@@ -203,7 +203,7 @@ async function createBook(ctx: MutationCtx, args: {
   totalPages?: number;
   publishedYear?: number;
   description?: string;
-  status?: 'watchlist' | 'in_progress' | 'completed' | 'paused' | 'dropped';
+  status?: 'queued' | 'active' | 'completed' | 'paused' | 'dropped';
   note?: string;
   retryKey: string;
   source: { provider: string; id: string; summary: string; canonicalUrl?: string; coverId?: string };
@@ -225,7 +225,7 @@ async function createBook(ctx: MutationCtx, args: {
   if ((args.source.provider === "manual" && (args.source.id || args.source.canonicalUrl || args.source.coverId)) ||
     (args.source.provider === "openlibrary" && (!/^\/works\/OL\d+W$/.test(args.source.id) || (args.source.canonicalUrl !== undefined && args.source.canonicalUrl !== `https://openlibrary.org${args.source.id}`))) ||
     (args.source.provider !== "manual" && args.source.provider !== "openlibrary")) throw new Error("Invalid book source identity");
-  const fingerprint = JSON.stringify({ category: "books", title: args.title.trim(), author: args.author.trim(), totalPages: args.totalPages ?? null, publishedYear: args.publishedYear ?? null, description: args.description ?? null, source: args.source, ...(args.status && args.status !== 'watchlist' ? { status: args.status } : {}), ...(args.note ? { note: args.note } : {}) });
+  const fingerprint = JSON.stringify({ category: "books", title: args.title.trim(), author: args.author.trim(), totalPages: args.totalPages ?? null, publishedYear: args.publishedYear ?? null, description: args.description ?? null, source: args.source, ...(args.status && args.status !== 'queued' ? { status: args.status } : {}), ...(args.note ? { note: args.note } : {}) });
   const existing = await findRetry(ctx, args.retryKey);
   if (existing) {
     if (existing.category !== "books" || existing.fingerprint !== fingerprint) throw new Error("Intent ID was already used for a different submission");
@@ -253,7 +253,7 @@ async function createBook(ctx: MutationCtx, args: {
     publishedYear: args.publishedYear,
     totalPages: args.totalPages,
     description: args.description,
-    status: args.status ?? "watchlist",
+    status: args.status ?? "queued",
     rating: null,
     consumptionCount: null,
     revisit: null,
@@ -262,7 +262,7 @@ async function createBook(ctx: MutationCtx, args: {
     ...(args.source.provider === "openlibrary" ? providerCoverFields(args.source.coverId) : {}),
   });
   if (failAfterInsert) throw new Error("Injected test failure after book insert");
-  await appendEvent(ctx, bookId, "created", "Book added", { status: args.status ?? "watchlist" });
+  await appendEvent(ctx, bookId, "created", "Book added", { status: args.status ?? "queued" });
   if (sourceKey) await ctx.db.insert("providerRecords", { category: "books", provider: args.source.provider, providerId: args.source.id, itemId: bookId });
   await ctx.db.insert("itemIntents", { intentId: args.retryKey, fingerprint, category: "books", itemId: bookId, deleted: false });
   return { id: bookId, created: true };
@@ -287,7 +287,7 @@ export const list = query({
     rating: book.rating ?? null,
     consumptionCount: book.consumptionCount ?? null,
     revisit: book.revisit ?? null,
-    status: book.status ?? "watchlist",
+    status: book.status ?? "queued",
     source: book.source ?? { provider: "manual", id: "", summary: "" },
     coverMode: book.coverMode ?? (book.coverStorageId ? "custom" : null),
     coverState: book.coverState ?? (book.coverStorageId ? "ready" : book.source?.coverId ? "none" : "none"),
@@ -319,7 +319,7 @@ export const get = query({
       rating: book.rating ?? null,
       consumptionCount: book.consumptionCount ?? null,
       revisit: book.revisit ?? null,
-      status: book.status ?? "watchlist",
+      status: book.status ?? "queued",
       source: book.source ?? { provider: "manual", id: "", summary: "" },
       coverMode: book.coverMode ?? (book.coverStorageId ? "custom" : null),
       coverState: book.coverState ?? (book.coverStorageId ? "ready" : "none"),

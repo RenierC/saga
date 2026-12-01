@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { MovieDetailPresentation, type MovieReferenceData } from './MovieDetailPresentation'
 import type { BookPresentationItem } from './BookDetailPresentation'
 
-const movie: BookPresentationItem = { id: 'movie-a', title: 'Test feature', year: 2024, coverImage: 'https://example.test/poster.jpg', rating: 0, status: 'watchlist', notes: 'my private note', updatedAt: null, consumptionCount: 0, revisit: null }
+const movie: BookPresentationItem = { id: 'movie-a', title: 'Test feature', year: 2024, coverImage: 'https://example.test/poster.jpg', rating: 0, status: 'queued', notes: 'my private note', updatedAt: null, consumptionCount: 0, revisit: null }
 const details: MovieReferenceData = { runtime: 121, director: 'A. Director', plot: 'Provider plot', genres: ['Drama', 'Mystery'], imdbRating: 7.8 }
 
 describe('MovieDetailPresentation', () => {

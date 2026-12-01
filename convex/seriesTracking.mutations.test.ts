@@ -17,7 +17,7 @@ const seriesApi = (api as any).seriesTracking;
 async function fixture(count: number | null = 0) {
   const t = convexTest(schema, modules);
 
-  const id = await t.run(async ctx => await ctx.db.insert("items", { category: "series", title: "Fixture series", year: null, status: "watchlist", rating: null, consumptionCount: count, revisit: null, note: "", source: null }));
+  const id = await t.run(async ctx => await ctx.db.insert("items", { category: "series", title: "Fixture series", year: null, status: "queued", rating: null, consumptionCount: count, revisit: null, note: "", source: null }));
   return { t, id };
 }
 const cmd = (type: string, actionId: string, expectedRevision: number, extra = {}) => ({ type, actionId, expectedRevision, ...extra });
@@ -140,15 +140,15 @@ test("early Undo restores prior run and declines after intervening edits", async
 test("the first marked episode moves a queued series to Active, once", async () => {
   const { t, id } = await fixture();
   await t.mutation(seriesApi.command, { id, command: cmd("mark_next", "first", 0, { season: 1 }) });
-  expect((await t.run(ctx => ctx.db.get("items", id)))?.status).toBe("in_progress");
+  expect((await t.run(ctx => ctx.db.get("items", id)))?.status).toBe("active");
   await t.run(ctx => ctx.db.patch("items", id, { status: "paused" }));
   await t.mutation(seriesApi.command, { id, command: cmd("mark_next", "second", 1, { season: 1 }) });
   expect((await t.run(ctx => ctx.db.get("items", id)))?.status).toBe("paused");
 });
 
-test("undoing the episode that activated a series puts it back on the watchlist", async () => {
+test("undoing the episode that activated a series puts it back on the queued", async () => {
   const { t, id } = await fixture();
   await t.mutation(seriesApi.command, { id, command: cmd("mark_next", "first", 0, { season: 1 }) });
   await t.mutation(seriesApi.command, { id, command: cmd("undo", "undo-first", 1, { targetActionId: "first" }) });
-  expect((await t.run(ctx => ctx.db.get("items", id)))?.status).toBe("watchlist");
+  expect((await t.run(ctx => ctx.db.get("items", id)))?.status).toBe("queued");
 });

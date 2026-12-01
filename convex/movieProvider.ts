@@ -1,6 +1,6 @@
 import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
-import { action } from "./_generated/server";
+import { action, internalAction } from "./_generated/server";
 
 
 export const CINEMETA_HOST = "https://v3-cinemeta.strem.io";
@@ -214,14 +214,12 @@ export const search = action({ args: { text: v.string() }, handler: async (_ctx,
   try { return await provider.search(text); }
   catch (error) { throw new ConvexError(error instanceof Error ? error.message : "Cinemeta search could not complete"); }
 } });
-export const enrich = action({ args: { id: v.id("items") }, handler: async (ctx, { id }) => {
-  const target: { providerId: string; revision: number } | null = await ctx.runQuery(internal.movies.enrichmentTarget, { id });
-  if (!target) return null;
-  if (!IMDB_ID.test(target.providerId)) throw new Error("Invalid stored IMDb movie ID");
-  let details: MovieEnrichment;
-  try { details = await provider.enrich(target.providerId); }
-  catch (error) { throw new ConvexError(error instanceof Error ? error.message : "Cinemeta details could not load"); }
-  const { posterUrl, ...metadata } = details;
-  await ctx.runMutation(internal.movies.applyEnrichment, { id, providerId: target.providerId, revision: target.revision, details: metadata, ...(posterUrl ? { posterUrl } : {}) });
-  return details;
+/** Scheduled once after a Cinemeta movie is added; fills only empty fields. */
+export const enrich = internalAction({ args: { id: v.id("items") }, handler: async (ctx, { id }) => {
+  const source = await ctx.runQuery(internal.items.enrichTarget, { id });
+  if (source?.provider !== "cinemeta") return;
+  const { year, runtime, director, plot, genres, imdbRating, posterUrl } = await provider.enrich(source.id);
+  await ctx.runMutation(internal.items.applyMetadata, { id, metadata: {
+    year, description: plot, genres, coverUrl: posterUrl, details: { category: "movies", runtime, director, imdbRating },
+  } });
 } });

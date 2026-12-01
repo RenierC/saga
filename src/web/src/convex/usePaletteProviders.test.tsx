@@ -22,15 +22,15 @@ const rows: ProviderSelection[] = [
 describe('generated provider palette adapter', () => {
   it('passes the selected identity and stable intent to the matching category mutation', async () => {
     calls.clear()
-    for (const name of ['books:create', 'anime:create', 'movies:create', 'series:create', 'games:create', 'bookCovers:loadProvider']) calls.set(name, vi.fn().mockResolvedValue({ id: 'saved', created: false }))
+    for (const name of ['books:create', 'anime:create', 'items:create', 'series:create', 'games:create', 'bookCovers:loadProvider']) calls.set(name, vi.fn().mockResolvedValue({ id: 'saved', created: false }))
     const { result } = renderHook(() => usePaletteProviders(rows))
     for (const selected of rows) {
       await result.current.create(selected, 'retry-token')
       await result.current.create(selected, 'retry-token')
-      const mutation = calls.get(`${selected.category}:create`)!
+      const mutation = calls.get(selected.category === 'movies' ? 'items:create' : `${selected.category}:create`)!
       expect(mutation.mock.calls[0]).toEqual(mutation.mock.calls[1])
       const args = mutation.mock.calls[0][0]
-      expect(args.intentId ?? args.retryKey).toBe('retry-token')
+      if (selected.category !== 'movies') expect(args.intentId ?? args.retryKey).toBe('retry-token')
       expect((args.provider ?? args.source).id).toBe(selected.row.id)
       expect(args.note).toBeUndefined()
     }

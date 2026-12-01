@@ -1,0 +1,179 @@
+import { beforeEach, expect, test, vi } from 'vitest'
+import { api, internal } from './_generated/api'
+import type { Id } from './_generated/dataModel'
+import { backend } from './test.setup'
+
+beforeEach(() => {
+  vi.useFakeTimers()
+  return () => vi.useRealTimers()
+})
+
+const page = { numItems: 20, cursor: null }
+const arrival = { category: 'movies' as const, title: 'Arrival', year: 2016, source: { provider: 'cinemeta', id: 'tt2543164' }, coverUrl: 'https://images.example/arrival.jpg' }
+
+async function history(t: ReturnType<typeof backend>, itemId: Id<'items'>) {
+  const result = await t.query(api.activity.history, { itemId, paginationOpts: page })
+  return result.page.map(event => event.change).reverse()
+}
+
+test('adding the same Cinemeta result twice gives one item', async () => {
+  const t = backend()
+  const [first, second] = await Promise.all([t.mutation(api.items.create, arrival), t.mutation(api.items.create, arrival)])
+  expect(second.id).toBe(first.id)
+  expect([first.created, second.created].sort()).toEqual([false, true])
+  expect((await t.query(api.items.gallery, { category: 'movies', paginationOpts: page })).page).toHaveLength(1)
+  expect(await t.query(api.items.bySource, { category: 'movies', sources: [arrival.source, { provider: 'cinemeta', id: 'tt0000001' }] }))
+    .toEqual([{ ...arrival.source, itemId: first.id }])
+})
+
+test('two manual movies with the same title stay separate', async () => {
+  const t = backend()
+  const a = await t.mutation(api.items.create, { category: 'movies', title: 'Solaris' })
+  const b = await t.mutation(api.items.create, { category: 'movies', title: 'Solaris' })
+  expect(a.id).not.toBe(b.id)
+})
+
+test('a new provider movie keeps the picked cover and is queued with an added event', async () => {
+  const t = backend()
+  const { id } = await t.mutation(api.items.create, arrival)
+  expect(await t.query(api.items.get, { id })).toMatchObject({ title: 'Arrival', year: 2016, status: 'queued', completions: 0, coverUrl: arrival.coverUrl, coverKind: 'url', hasProviderCover: true })
+  expect(await history(t, id)).toEqual([{ type: 'added' }])
+})
+
+test('the gallery filters by status and sorts by title, rating and year', async () => {
+  const t = backend()
+  const make = async (title: string, year: number, rating: number | null, status: 'queued' | 'completed') => {
+    const { id } = await t.mutation(api.items.create, { category: 'movies', title, year, status })
+    await t.mutation(api.items.update, { id, change: { field: 'rating', value: rating } })
+  }
+  await make('Élan', 2001, 6, 'completed')
+  await make('alien', 1979, 9, 'queued')
+  await make('Brazil', 1985, null, 'completed')
+  const titles = async (args: { status?: 'completed'; sort?: 'title' | 'rating' | 'year' | 'added' }) =>
+    (await t.query(api.items.gallery, { category: 'movies', paginationOpts: page, ...args })).page.map(card => card.title)
+  expect(await titles({})).toEqual(['Brazil', 'alien', 'Élan'])
+  expect(await titles({ sort: 'title' })).toEqual(['alien', 'Brazil', 'Élan'])
+  expect(await titles({ sort: 'rating' })).toEqual(['alien', 'Élan', 'Brazil'])
+  expect(await titles({ sort: 'year' })).toEqual(['Élan', 'Brazil', 'alien'])
+  expect(await titles({ status: 'completed', sort: 'title' })).toEqual(['Brazil', 'Élan'])
+})
+
+test('each personal change is one event in the item history', async () => {
+  const t = backend()
+  const { id } = await t.mutation(api.items.create, { category: 'movies', title: 'Heat' })
+  await t.mutation(api.items.update, { id, change: { field: 'status', value: 'active' } })
+  await t.mutation(api.items.update, { id, change: { field: 'rating', value: 8 } })
+  await t.mutation(api.items.update, { id, change: { field: 'note', value: 'Great score' } })
+  await t.mutation(api.items.update, { id, change: { field: 'note', value: 'Great score, long' } })
+  await t.mutation(api.items.update, { id, change: { field: 'note', value: '' } })
+  await t.mutation(api.items.update, { id, change: { field: 'revisit', value: true } })
+  await t.mutation(api.items.update, { id, change: { field: 'rating', value: 8 } })
+  expect(await t.query(api.items.get, { id })).toMatchObject({ status: 'active', rating: 8, note: '', revisit: true })
+  expect(await history(t, id)).toEqual([
+    { type: 'added' },
+    { type: 'status', from: 'queued', to: 'active' },
+    { type: 'rating', to: 8 },
+    { type: 'note', action: 'added' },
+    { type: 'note', action: 'edited' },
+    { type: 'note', action: 'removed' },
+  ])
+})
+
+test('marking a movie completed counts one completion', async () => {
+  const t = backend()
+  const { id } = await t.mutation(api.items.create, { category: 'movies', title: 'Heat' })
+  await t.mutation(api.items.update, { id, change: { field: 'status', value: 'completed' } })
+  expect(await t.query(api.items.get, { id })).toMatchObject({ status: 'completed', completions: 1 })
+  expect((await history(t, id)).slice(1)).toEqual([{ type: 'status', from: 'queued', to: 'completed' }, { type: 'completed', count: 1 }])
+})
+
+test('adding a movie as completed counts it as finished once', async () => {
+  const t = backend()
+  const { id } = await t.mutation(api.items.create, { category: 'movies', title: 'Heat', status: 'completed' })
+  expect(await t.query(api.items.get, { id })).toMatchObject({ completions: 1 })
+  expect(await history(t, id)).toEqual([{ type: 'added' }, { type: 'completed', count: 1 }])
+})
+
+test('editing details records one event, and saving unchanged details records none', async () => {
+  const t = backend()
+  const { id } = await t.mutation(api.items.create, { category: 'movies', title: 'Heat' })
+  const edit = { id, title: 'Heat (1995)', year: 1995, description: 'A heist.', genres: ['Crime', ' Crime ', 'Drama'], details: { category: 'movies' as const, runtime: 170, director: 'Michael Mann' } }
+  await t.mutation(api.items.editDetails, edit)
+  await t.mutation(api.items.editDetails, { ...edit, details: { director: 'Michael Mann', category: 'movies' as const, runtime: 170 } })
+  expect(await t.query(api.items.get, { id })).toMatchObject({ title: 'Heat (1995)', year: 1995, genres: ['Crime', 'Drama'], details: { runtime: 170, director: 'Michael Mann' } })
+  expect(await history(t, id)).toEqual([{ type: 'added' }, { type: 'details' }])
+  await expect(t.mutation(api.items.editDetails, { ...edit, details: { category: 'games' as const } })).rejects.toThrow('another category')
+})
+
+test('provider metadata that fails validation is skipped, not fatal', async () => {
+  const t = backend()
+  const { id } = await t.mutation(api.items.create, { ...arrival, coverUrl: undefined })
+  await t.mutation(internal.items.applyMetadata, { id, metadata: { year: 1.5, description: 'Plot', coverUrl: 'http://insecure.example/p.jpg', details: { category: 'movies', director: 'x'.repeat(600) } } })
+  expect(await t.query(api.items.get, { id })).toMatchObject({ year: 2016, description: 'Plot', coverUrl: null, details: { category: 'movies' } })
+})
+
+test('provider metadata fills only empty fields', async () => {
+  const t = backend()
+  const { id } = await t.mutation(api.items.create, { ...arrival, coverUrl: undefined })
+  await t.mutation(api.items.editDetails, { id, title: 'Arrival', year: 2016, description: 'My own summary', genres: [], details: { category: 'movies', director: 'Villeneuve' } })
+  await t.mutation(internal.items.applyMetadata, { id, metadata: {
+    year: 2017, description: 'Provider plot', genres: ['Sci-Fi'], coverUrl: 'https://images.example/poster.jpg',
+    details: { category: 'movies', runtime: 116, director: 'Denis Villeneuve' },
+  } })
+  expect(await t.query(api.items.get, { id })).toMatchObject({
+    year: 2016, description: 'My own summary', genres: ['Sci-Fi'], details: { runtime: 116, director: 'Villeneuve' },
+    coverUrl: 'https://images.example/poster.jpg', hasProviderCover: true,
+  })
+  expect((await t.query(api.items.get, { id }))?.enrichedAt).toEqual(expect.any(Number))
+})
+
+test('covers switch between a pasted URL, the provider artwork and none', async () => {
+  const t = backend()
+  const { id } = await t.mutation(api.items.create, arrival)
+  await t.mutation(api.items.setCover, { id, choice: { kind: 'url', url: 'https://images.example/mine.jpg' } })
+  expect(await t.query(api.items.get, { id })).toMatchObject({ coverUrl: 'https://images.example/mine.jpg' })
+  await t.mutation(api.items.setCover, { id, choice: { kind: 'provider' } })
+  expect(await t.query(api.items.get, { id })).toMatchObject({ coverUrl: arrival.coverUrl })
+  await t.mutation(api.items.setCover, { id, choice: { kind: 'none' } })
+  expect(await t.query(api.items.get, { id })).toMatchObject({ coverUrl: null, coverKind: null })
+  await expect(t.mutation(api.items.setCover, { id, choice: { kind: 'url', url: 'http://insecure.example/a.jpg' } })).rejects.toThrow('HTTPS')
+})
+
+test('an uploaded cover is deleted when it is replaced', async () => {
+  const t = backend()
+  const { id } = await t.mutation(api.items.create, { category: 'movies', title: 'Heat' })
+  const storageId = await t.run(ctx => ctx.storage.store(new Blob(['jpeg'], { type: 'image/jpeg' })))
+  await t.mutation(api.items.setCover, { id, choice: { kind: 'upload', storageId } })
+  expect(await t.query(api.items.get, { id })).toMatchObject({ coverKind: 'upload', coverUrl: expect.any(String) })
+  await t.mutation(api.items.setCover, { id, choice: { kind: 'none' } })
+  expect(await t.run(ctx => ctx.db.system.get('_storage', storageId))).toBeNull()
+})
+
+test('an upload that is not an image is rejected', async () => {
+  const t = backend()
+  const { id } = await t.mutation(api.items.create, { category: 'movies', title: 'Heat' })
+  const storageId = await t.run(ctx => ctx.storage.store(new Blob(['text'], { type: 'text/plain' })))
+  await expect(t.mutation(api.items.setCover, { id, choice: { kind: 'upload', storageId } })).rejects.toThrow('image')
+  expect(await t.query(api.items.get, { id })).toMatchObject({ coverKind: null })
+})
+
+test('removing an item deletes it with its history and uploaded cover', async () => {
+  const t = backend()
+  const { id } = await t.mutation(api.items.create, { category: 'movies', title: 'Heat', note: 'n' })
+  const storageId = await t.run(ctx => ctx.storage.store(new Blob(['jpeg'], { type: 'image/jpeg' })))
+  await t.mutation(api.items.setCover, { id, choice: { kind: 'upload', storageId } })
+  await t.mutation(api.items.update, { id, change: { field: 'rating', value: 5 } })
+  await t.mutation(api.items.remove, { id })
+  expect(await t.query(api.items.get, { id })).toBeNull()
+  expect(await history(t, id)).toEqual([])
+  expect(await t.run(ctx => ctx.db.system.get('_storage', storageId))).toBeNull()
+})
+
+test('invalid input is rejected', async () => {
+  const t = backend()
+  await expect(t.mutation(api.items.create, { ...arrival, source: { ...arrival.source, url: 'http://imdb.example/' } })).rejects.toThrow('HTTPS')
+  await expect(t.mutation(api.items.create, { category: 'movies', title: '   ' })).rejects.toThrow('Title')
+  await expect(t.mutation(api.items.create, { category: 'movies', title: 'X', year: 1.5 })).rejects.toThrow('Year')
+  const { id } = await t.mutation(api.items.create, { category: 'movies', title: 'X' })
+  await expect(t.mutation(api.items.update, { id, change: { field: 'rating', value: 11 } })).rejects.toThrow('Rating')
+})

@@ -1,8 +1,8 @@
-import { titleSortKeyV1 } from "./titleSort";
 import { v } from "convex/values";
 import { query } from "./_generated/server";
-import { mutation } from "./activityOverviewWrites";
 import { paginationOptsValidator } from "convex/server";
+import { isItem } from "./model/items";
+import { coverUrl } from "./model/covers";
 
 // Each subscription reads one bounded index page and returns only its size.
 export const categoryCountPage = query({
@@ -25,19 +25,6 @@ export const resolveSelection = query({
     return item?.category === category ? normalized : null;
   },
 });
-
-// Bounded and idempotent: keyed writes remove each processed item from this index range.
-export const titleSortReady = query({ args: {}, handler: async ctx => {
-  
-  return !(await ctx.db.query("items").withIndex("by_title_sort_v1", q => q.eq("titleSortV1", undefined)).first()) && !(await ctx.db.query("items").withIndex("by_rating_sort_v1", q => q.eq("ratingSortV1", undefined)).first());
-} });
-export const reconcileTitleSort = mutation({ args: {}, handler: async ctx => {
-  
-  const missingTitle = await ctx.db.query("items").withIndex("by_title_sort_v1", q => q.eq("titleSortV1", undefined)).take(100);
-  const batch = missingTitle.length ? missingTitle : await ctx.db.query("items").withIndex("by_rating_sort_v1", q => q.eq("ratingSortV1", undefined)).take(100);
-  for (const item of batch) await ctx.db.patch(item._id, { titleSortV1: titleSortKeyV1(item.title), ratingSortV1: item.rating ?? 0, galleryUpdatedAtV1: item.galleryUpdatedAtV1 ?? item._creationTime });
-  return batch.length;
-} });
 
 export const categoryHasItems = query({
   args: { category: v.union(v.literal('anime'), v.literal('movies'), v.literal('series'), v.literal('books'), v.literal('games')) },
@@ -62,9 +49,11 @@ export const paletteLibrary = query({
       const rows = term
         ? await ctx.db.query('items').withSearchIndex('search_title', q => q.search('title', term).eq('category', category)).take(50)
         : await ctx.db.query('items').withIndex('by_category', q => q.eq('category', category)).order('desc').take(10)
-      return Promise.all(rows.map(async item => ({
+      return Promise.all(rows.map(async item => isItem(item)
+        ? { id: item._id, category: item.category, title: item.title, created: item.addedAt, year: item.year, status: item.status, rating: item.rating, coverImage: await coverUrl(ctx, item.cover) }
+        : ({
         id: item._id, category: item.category, title: item.title, created: item.originalCreationTime ?? item._creationTime,
-        year: item.category === 'books' ? item.publishedYear ?? null : item.category === 'movies' ? item.details?.year ?? null : item.year ?? null,
+        year: item.category === 'books' ? item.publishedYear ?? null : item.year ?? null,
         status: item.status, rating: item.rating,
         coverImage: item.coverMode === 'removed' ? null : item.category === 'books'
           ? item.coverMode === 'custom' && item.customCover ? await ctx.storage.getUrl(item.customCover.galleryId)

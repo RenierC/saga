@@ -9,16 +9,16 @@ const hit = {
 
 describe('library search result presentation', () => {
   it('shows structured category, year, status and rating once without Search membership badge', () => {
-    render(<ResultRow ri={0} hit={{ ...hit, status: 'watchlist' }} selected={false} libraryMatch={{ status: 'watchlist', rating: 8 }} onClick={() => {}} onMouseEnter={() => {}} />)
+    render(<ResultRow ri={0} hit={{ ...hit, status: 'queued' }} selected={false} libraryMatch={{ status: 'queued', rating: 8 }} onClick={() => {}} onMouseEnter={() => {}} />)
     const meta = screen.getByText((_content, element) => element?.classList.contains('result-sub') === true)
     expect(meta).toHaveTextContent('Series · 2016 · Comedy · Watchlist · ★ 8/10')
-    expect(screen.getByText('Watchlist')).toHaveClass('result-status', 'result-status-watchlist')
+    expect(screen.getByText('Watchlist')).toHaveClass('result-status', 'result-status-queued')
     expect(meta.querySelector('.result-rating')).toBeInTheDocument()
     expect(screen.queryByText('✓ Added')).not.toBeInTheDocument()
     expect(screen.getByRole('presentation')).toHaveAttribute('src', hit.coverImage)
   })
   it('keeps the Added membership context for provider duplicates', () => {
-    render(<ResultRow hit={hit} selected={false} showAdded libraryMatch={{ rating: 8, status: 'in_progress' }} onClick={() => {}} onMouseEnter={() => {}} />)
+    render(<ResultRow hit={hit} selected={false} showAdded libraryMatch={{ rating: 8, status: 'active' }} onClick={() => {}} onMouseEnter={() => {}} />)
     const meta = screen.getByText((_content, element) => element?.classList.contains('result-sub') === true)
     expect(meta).toHaveTextContent('Series · 2016 · Comedy · Active · ★ 8/10')
     expect(screen.getByText('✓ Added')).toBeInTheDocument()

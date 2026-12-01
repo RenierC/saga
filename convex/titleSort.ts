@@ -1,9 +1,5 @@
-// V1: Unicode compatibility decomposition, combining-mark removal, and
-// locale-independent lowercase. Remaining code points use Convex index order;
-// digits remain lexical. Equal keys use the implicit ascending creation/id tie.
-export function titleSortKeyV1(title: string): string {
-  return title.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase()
-}
+// Old-shape title sort key; the same rule as the new items model (session 3 deletes this file).
+export { titleSort as titleSortKeyV1 } from './model/items'
 
 // Internal index projections are not part of public item responses.
 export function withoutGallerySortFields<T extends { titleSortV1?: string; ratingSortV1?: number; galleryUpdatedAtV1?: number }>(item: T) {

@@ -70,7 +70,7 @@ describe('PickedForm manual entry', () => {
     await user.click(screen.getByRole('button', { name: 'Retry' }))
     await waitFor(() => expect(create).toHaveBeenCalledTimes(2))
     expect(create.mock.calls[0][0]).toEqual(create.mock.calls[1][0])
-    expect(create.mock.calls[0][0]).toMatchObject({ title: 'Runtime-bound title', year: 2021, status: 'watchlist', notes: 'Personal note', coverImage: 'https://covers.test/new.webp' })
+    expect(create.mock.calls[0][0]).toMatchObject({ title: 'Runtime-bound title', year: 2021, status: 'queued', notes: 'Personal note', coverImage: 'https://covers.test/new.webp' })
     expect(mocks.mutateAsync).not.toHaveBeenCalled()
   })
   it('moves a manual draft off a category as soon as it becomes hidden', async () => {

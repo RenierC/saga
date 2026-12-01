@@ -10,8 +10,8 @@ const STATUS_CHOICES = STATUS_OPTIONS.filter(o => o.value !== '')
 function StatusIcon({ status }: { status: string }) {
   const props = { size: 13, 'aria-hidden': true as const }
   switch (status) {
-    case 'watchlist': return <Circle {...props} />
-    case 'in_progress': return <Circle {...props} fill="currentColor" />
+    case 'queued': return <Circle {...props} />
+    case 'active': return <Circle {...props} fill="currentColor" />
     case 'completed': return <Check {...props} />
     case 'paused': return <Pause {...props} />
     case 'dropped': return <CircleSlash {...props} />

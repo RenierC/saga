@@ -1,6 +1,6 @@
 import { useLocation } from 'react-router-dom'
 
-const statuses = ['watchlist', 'in_progress', 'completed', 'dropped', 'paused'] as const
+const statuses = ['queued', 'active', 'completed', 'dropped', 'paused'] as const
 export function useGalleryParams() {
   const { search } = useLocation()
   const params = new URLSearchParams(search)

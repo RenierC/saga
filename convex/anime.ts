@@ -1,4 +1,5 @@
 import { titleSortKeyV1, withoutGallerySortFields } from "./titleSort";
+import { status as statusValidator } from "./shared/status";
 import { frontier } from "./episodicRanges";
 import { galleryPage, gallerySort, galleryStatus } from "./galleryQuery";
 import { v } from "convex/values";
@@ -49,7 +50,6 @@ export const providerMatches = query({ args: { ids: v.array(v.string()) }, handl
   return matches.filter((row): row is NonNullable<typeof row> => row !== null);
 } });
 
-const statusValidator = v.union(v.literal("watchlist"), v.literal("in_progress"), v.literal("completed"), v.literal("paused"), v.literal("dropped"));
 const personalChange = v.union(
   v.object({ field: v.literal("status"), value: statusValidator, expected: statusValidator }),
   v.object({ field: v.literal("rating"), value: v.union(v.number(), v.null()), expected: v.union(v.number(), v.null()) }),
@@ -137,7 +137,7 @@ export const create = mutation({
     const source = provider ? { provider: "kitsu", id: provider.id, summary: provider.details.description ?? "", canonicalUrl: provider.canonicalUrl, ...(provider.posterUrl ? { coverId: provider.posterUrl } : {}) } : args.source ?? { provider: "manual", id: "", summary: "" };
     if (!source.provider.trim() || source.provider.length > 80 || source.id.length > 500 || source.summary.length > 10_000 ||
       (source.provider === "manual" && source.id) || (source.provider !== "manual" && !source.id)) throw new Error("Invalid anime source identity");
-    const fingerprint = JSON.stringify({ category: "anime", title, year: args.year, totalEpisodes: args.totalEpisodes, source, ...(provider ? { provider } : {}), ...(args.status && args.status !== 'watchlist' ? { status: args.status } : {}), ...(args.note ? { note: args.note } : {}) });
+    const fingerprint = JSON.stringify({ category: "anime", title, year: args.year, totalEpisodes: args.totalEpisodes, source, ...(provider ? { provider } : {}), ...(args.status && args.status !== 'queued' ? { status: args.status } : {}), ...(args.note ? { note: args.note } : {}) });
     const receipt = await ctx.db.query("itemIntents").withIndex("by_intent", q => q.eq("intentId", args.intentId)).unique();
     if (receipt) {
       if (receipt.category !== "anime" || receipt.fingerprint !== fingerprint) throw new Error("Intent ID was already used for a different submission");
@@ -155,7 +155,7 @@ export const create = mutation({
       }
     }
     const sourceKey = source.id ? `${source.provider}:${source.id}` : undefined;
-    const id = await ctx.db.insert("items", { category: "anime", title, titleSortV1: titleSortKeyV1(title), galleryUpdatedAtV1: Date.now(), searchText: title, year: args.year, totalEpisodes: args.totalEpisodes, status: args.status ?? "watchlist", rating: null, ratingSortV1: 0, consumptionCount: null, revisit: null, note: args.note ?? "", source, sourceKey, ...(provider ? { details: { description: provider.details.description, animeType: provider.details.animeType, airingStatus: provider.details.airingStatus, descriptionChecked: true }, providerPosterUrl: provider.posterUrl, coverMode: "provider" as const } : {}) });
+    const id = await ctx.db.insert("items", { category: "anime", title, titleSortV1: titleSortKeyV1(title), galleryUpdatedAtV1: Date.now(), searchText: title, year: args.year, totalEpisodes: args.totalEpisodes, status: args.status ?? "queued", rating: null, ratingSortV1: 0, consumptionCount: null, revisit: null, note: args.note ?? "", source, sourceKey, ...(provider ? { details: { description: provider.details.description, animeType: provider.details.animeType, airingStatus: provider.details.airingStatus, descriptionChecked: true }, providerPosterUrl: provider.posterUrl, coverMode: "provider" as const } : {}) });
     await ctx.db.insert("activity", { itemId: id, category: "anime", meaning: "item_added", payload: {}, occurredAt: null });
     if (source.id) await ctx.db.insert("providerRecords", { category: "anime", provider: source.provider, providerId: source.id, itemId: id });
     await ctx.db.insert("itemIntents", { intentId: args.intentId, fingerprint, category: "anime", itemId: id, deleted: false });

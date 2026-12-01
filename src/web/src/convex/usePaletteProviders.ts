@@ -11,12 +11,12 @@ export function usePaletteProviders(selections: ProviderSelection[]) {
   const gameSearch = useAction(api.gameProvider.search)
   const bookCreate = useMutation(api.books.create)
   const animeCreate = useMutation(api.anime.create)
-  const movieCreate = useMutation(api.movies.create)
+  const movieCreate = useMutation(api.items.create)
   const seriesCreate = useMutation(api.series.create)
   const gameCreate = useMutation(api.games.create)
   const books = useQuery(api.books.providerMatches, { records: selections.flatMap(s => s.category === 'books' ? [{ provider: s.row.provider, id: s.row.id }] : []) })
   const anime = useQuery(api.anime.providerMatches, { ids: selections.flatMap(s => s.category === 'anime' ? [s.row.id] : []) })
-  const movies = useQuery(api.movies.providerMatches, { ids: selections.flatMap(s => s.category === 'movies' ? [s.row.id] : []) })
+  const movies = useQuery(api.items.bySource, { category: 'movies', sources: selections.flatMap(s => s.category === 'movies' ? [{ provider: 'cinemeta', id: s.row.id }] : []) })
   const series = useQuery(api.series.providerMatches, { ids: selections.flatMap(s => s.category === 'series' ? [s.row.id] : []) })
   const games = useQuery(api.games.providerMatches, { ids: selections.flatMap(s => s.category === 'games' ? [s.row.id] : []) })
   const matches = { books, anime, movies, series, games }
@@ -37,7 +37,7 @@ export function usePaletteProviders(selections: ProviderSelection[]) {
         return result
       }
       case 'anime': { const row = selection.row; return animeCreate({ intentId, title: row.title, year: row.year, totalEpisodes: row.details.totalEpisodes, provider: { id: row.id, canonicalUrl: row.canonicalUrl, ...(row.posterUrl ? { posterUrl: row.posterUrl } : {}), details: row.details } }) }
-      case 'movies': { const row = selection.row; return movieCreate({ intentId, title: row.title, ...(row.year == null ? {} : { year: row.year }), provider: { id: row.id, ...(row.posterUrl ? { posterUrl: row.posterUrl } : {}) } }) }
+      case 'movies': { const row = selection.row; return movieCreate({ category: 'movies', title: row.title, year: row.year, source: { provider: 'cinemeta', id: row.id, url: `https://www.imdb.com/title/${row.id}/` }, ...(row.posterUrl ? { coverUrl: row.posterUrl } : {}) }) }
       case 'series': { const row = selection.row; return seriesCreate({ intentId, title: row.title, year: row.year, provider: { id: row.id, canonicalUrl: row.canonicalUrl, ...(row.posterUrl ? { posterUrl: row.posterUrl } : {}), details: row.details } }) }
       case 'games': { const row = selection.row; return gameCreate({ intentId, title: row.title, year: row.year, provider: { id: row.id, canonicalUrl: row.canonicalUrl, ...(row.posterUrl ? { posterUrl: row.posterUrl } : {}), platform: row.platform, description: row.description, genres: row.genres } }) }
     }

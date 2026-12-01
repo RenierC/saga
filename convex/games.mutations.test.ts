@@ -71,5 +71,5 @@ test("permanent removal keeps a tombstone against add retry resurrection",async(
 test("the first logged play moves a queued game to Active",async()=>{
   const t=await fixture(); const {id}=await t.mutation(games.create,{intentId:"first-play-create",title:"First play"});
   await t.mutation(games.logPlay,{id,intentId:"first-play"});
-  expect((await t.run(ctx=>ctx.db.get("items",id)))?.status).toBe("in_progress");
+  expect((await t.run(ctx=>ctx.db.get("items",id)))?.status).toBe("active");
 });

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { GalleryResultsView, type GalleryCardItem } from './GalleryPresentation'
 
-const base = { id: 'item', title: 'A title', year: 2024, status: 'in_progress' as const, rating: null, coverImage: '/cover.jpg' }
+const base = { id: 'item', title: 'A title', year: 2024, status: 'active' as const, rating: null, coverImage: '/cover.jpg' }
 const renderGallery = (category: GalleryCardItem['category'], viewMode: 'grid' | 'list', galleryProgress?: GalleryCardItem['galleryProgress']) => render(
   <GalleryResultsView items={[{ ...base, category, galleryProgress }]} isLoading={false} isFetching={false} error={null}
     viewMode={viewMode} selectedItemId={null} activeCategory={category} showFilteredEmpty={false}

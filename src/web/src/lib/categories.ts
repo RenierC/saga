@@ -22,8 +22,8 @@ export const WIP_CATEGORIES = CATEGORIES.filter(category => category.wip)
 
 export const STATUS_OPTIONS = [
   { value: '', label: 'All', shortLabel: 'All' },
-  { value: 'watchlist', label: 'Watchlist', shortLabel: 'Queue' },
-  { value: 'in_progress', label: 'Active', shortLabel: 'Active' },
+  { value: 'queued', label: 'Watchlist', shortLabel: 'Queue' },
+  { value: 'active', label: 'Active', shortLabel: 'Active' },
   { value: 'completed', label: 'Completed', shortLabel: 'Done' },
   { value: 'dropped', label: 'Dropped', shortLabel: 'Drop' },
   { value: 'paused', label: 'Paused', shortLabel: 'Pause' },

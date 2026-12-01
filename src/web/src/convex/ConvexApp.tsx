@@ -43,7 +43,7 @@ function BooksGallery({ onAdd, page }: { onAdd: () => void; page: BooksPage }) {
   const allBooks = books ?? []
   const visible = useMemo(() => allBooks.map(mapBookToGallery), [allBooks])
   useEffect(() => { setItemCount(books?.length ?? null) }, [books?.length, setItemCount])
-  const hasStatusFilter = ['watchlist', 'in_progress', 'completed', 'dropped', 'paused'].includes(statusFilter)
+  const hasStatusFilter = ['queued', 'active', 'completed', 'dropped', 'paused'].includes(statusFilter)
   const hasItems = useQuery(api.runtime.categoryHasItems, hasStatusFilter ? {category:'books'} : 'skip')
   const showFilteredEmpty = hasStatusFilter && hasItems === true
   return <div className="flex h-full min-h-0 flex-1 flex-col min-w-0">

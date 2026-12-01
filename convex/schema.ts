@@ -1,7 +1,8 @@
 import { defineSchema, defineTable } from "convex/server";
+import { status } from "./shared/status";
+import { category } from "./shared/categories";
 import { v } from "convex/values";
 
-const status = v.union(v.literal("watchlist"), v.literal("in_progress"), v.literal("completed"), v.literal("dropped"), v.literal("paused"));
 const coverState = v.union(v.literal("none"), v.literal("loading"), v.literal("failed"), v.literal("absent"), v.literal("ready"), v.literal("custom_loading"), v.literal("custom_failed"));
 const coverMode = v.union(v.literal("provider"), v.literal("custom"), v.literal("removed"));
 const source = v.object({ provider: v.string(), id: v.string(), summary: v.string(), canonicalUrl: v.optional(v.string()), coverId: v.optional(v.string()) });
@@ -44,18 +45,6 @@ const commonItem = {
   rating: v.union(v.number(), v.null()), consumptionCount: v.union(v.number(), v.null()), revisit: v.union(v.boolean(), v.null()), note: v.string(),
   source: v.union(source, v.null()), sourceKey: v.optional(v.string()), coverStorageId: v.optional(v.id("_storage")),
 };
-const movieDetails = v.object({
-  year: v.optional(v.union(v.number(), v.null())), runtime: v.optional(v.union(v.number(), v.null())),
-  director: v.optional(v.union(v.string(), v.null())), plot: v.optional(v.union(v.string(), v.null())),
-  genres: v.optional(v.union(v.array(v.string()), v.null())), imdbRating: v.optional(v.union(v.number(), v.null())),
-});
-const movieFields = {
-  details: v.optional(movieDetails), detailsRevision: v.optional(v.number()),
-  coverRevision: v.optional(v.number()), coverMode: v.optional(coverMode),
-  customCover: v.optional(v.object({ detailId: v.id("_storage"), galleryId: v.id("_storage") })),
-  providerPosterUrl: v.optional(v.string()), remoteCoverUrl: v.optional(v.string()),
-  customCoverJob: v.optional(v.object({ revision: v.number(), startedAt: v.number(), intentId: v.string(), fingerprint: v.string() })),
-};
 const gameDetails = v.object({
   platform: v.optional(v.union(v.string(), v.null())), description: v.optional(v.union(v.string(), v.null())),
   genres: v.optional(v.union(v.array(v.string()), v.null())), descriptionChecked: v.optional(v.boolean()),
@@ -78,6 +67,55 @@ const bookDetails = {
   providerCover: v.optional(v.object({ detailId: v.id("_storage"), galleryId: v.id("_storage"), coverId: v.string() })),
   remoteCoverUrl: v.optional(v.string()),
 };
+
+const range = v.object({ from: v.number(), to: v.number() });
+
+// Metadata the user edits in "Edit details". The provider fills it; user edits win.
+export const details = v.union(
+  v.object({ category: v.literal("movies"), runtime: v.optional(v.number()), director: v.optional(v.string()), imdbRating: v.optional(v.number()) }),
+  v.object({ category: v.literal("series"), network: v.optional(v.string()), airingStatus: v.optional(v.string()), totalSeasons: v.optional(v.number()), totalEpisodes: v.optional(v.number()) }),
+  v.object({ category: v.literal("anime"), studio: v.optional(v.string()), format: v.optional(v.string()), airingStatus: v.optional(v.string()), totalEpisodes: v.optional(v.number()) }),
+  v.object({ category: v.literal("books"), author: v.optional(v.string()), publisher: v.optional(v.string()), totalPages: v.optional(v.number()), isbn: v.optional(v.string()) }),
+  v.object({ category: v.literal("games"), platform: v.optional(v.string()) }),
+);
+// Personal progress that isn't episodes.
+const progress = v.union(
+  v.object({ kind: v.literal("none") }),
+  v.object({ kind: v.literal("page"), page: v.number() }),
+  v.object({ kind: v.literal("play"), playtimeHours: v.optional(v.number()), playedOn: v.optional(v.string()) }),
+);
+export const cover = v.union(
+  v.object({ kind: v.literal("url"), url: v.string() }), // the provider's, or one the user pasted
+  v.object({ kind: v.literal("upload"), storageId: v.id("_storage") }),
+  v.null(),
+);
+// One Activity event.
+export const change = v.union(
+  v.object({ type: v.literal("added") }),
+  v.object({ type: v.literal("status"), from: status, to: status }),
+  v.object({ type: v.literal("rating"), to: v.union(v.number(), v.null()) }),
+  v.object({ type: v.literal("note"), action: v.union(v.literal("added"), v.literal("edited"), v.literal("removed")) }),
+  v.object({ type: v.literal("details") }),
+  v.object({ type: v.literal("progress"), page: v.optional(v.number()), playtimeHours: v.optional(v.number()) }),
+  v.object({ type: v.literal("episodes"), viewing: v.number(), season: v.number(), added: v.array(range), removed: v.array(range) }),
+  v.object({ type: v.literal("viewing_started"), viewing: v.number() }),
+  v.object({ type: v.literal("completed"), count: v.number() }), // count after; also written when status → completed
+);
+// Transition (milestone 4): only movies use this shape so far. Session 3 widens
+// `category` to all five and deletes the old per-category shapes below.
+export const migratedCategory = v.literal("movies");
+const item = v.object({
+  category: migratedCategory, title: v.string(), titleSort: v.string(), searchText: v.string(),
+  year: v.union(v.number(), v.null()), description: v.union(v.string(), v.null()), genres: v.array(v.string()),
+  details, progress,
+  status, rating: v.union(v.number(), v.null()), revisit: v.union(v.boolean(), v.null()), note: v.string(),
+  completions: v.number(), // times finished
+  source: v.union(v.object({ provider: v.string(), id: v.string(), url: v.optional(v.string()) }), v.null()),
+  sourceKey: v.union(v.string(), v.null()), // `${category}:${provider}:${id}`, unique per library
+  cover, providerCoverUrl: v.union(v.string(), v.null()), // providerCoverUrl backs "Use provider artwork"
+  enrichedAt: v.union(v.number(), v.null()),
+  addedAt: v.number(), updatedAt: v.number(), // addedAt survives the milestone 6 import (not _creationTime)
+});
 
 const activityCategory = v.union(v.literal("anime"), v.literal("movies"), v.literal("series"), v.literal("books"), v.literal("games"));
 
@@ -106,10 +144,28 @@ export default defineSchema({
       customCover: v.optional(v.object({ detailId: v.id("_storage"), galleryId: v.id("_storage") })),
       customCoverJob: v.optional(v.object({ revision: v.number(), startedAt: v.number(), intentId: v.string(), fingerprint: v.string() })),
     }),
-    v.object({ ...commonItem, category: v.literal("movies"), ...movieFields }),
+    item,
     v.object({ ...commonItem, category: v.literal("games"), year: v.union(v.number(), v.null()), ...gameFields }),
     v.object({ ...commonItem, category: v.literal("series"), ...seriesFields }),
-  )).index("by_category_year", ["category", "details.year"]).index("by_category_status_year", ["category", "status", "details.year"]).index("by_category_year_title", ["category", "details.year", "titleSortV1"]).index("by_category_status_year_title", ["category", "status", "details.year", "titleSortV1"]).index("by_category_year_rating", ["category", "details.year", "rating"]).index("by_category_status_year_rating", ["category", "status", "details.year", "rating"]).index("by_rating_sort_v1", ["ratingSortV1"]).index("by_category_rating_v1", ["category", "ratingSortV1", "galleryUpdatedAtV1"]).index("by_category_status_rating_v1", ["category", "status", "ratingSortV1", "galleryUpdatedAtV1"]).index("by_category_year_rating_v1", ["category", "details.year", "ratingSortV1", "galleryUpdatedAtV1"]).index("by_category_status_year_rating_v1", ["category", "status", "details.year", "ratingSortV1", "galleryUpdatedAtV1"]).index("by_title_sort_v1", ["titleSortV1"]).index("by_category_title_sort_v1", ["category", "titleSortV1"]).index("by_category_status_title_sort_v1", ["category", "status", "titleSortV1"]).index("by_category", ["category"]).index("by_category_status", ["category", "status"]).index("by_category_title", ["category", "title"]).index("by_category_rating", ["category", "rating"]).index("by_category_status_title", ["category", "status", "title"]).index("by_category_status_rating", ["category", "status", "rating"]).index("by_category_source", ["category", "sourceKey"]).index("by_cover_storage", ["coverStorageId"]).searchIndex("search_title", { searchField: "title", filterFields: ["category"] }).searchIndex("search_books", { searchField: "searchText", filterFields: ["category"] }),
+  ))
+    .index("by_category_added", ["category", "addedAt"])
+    .index("by_category_status_added", ["category", "status", "addedAt"])
+    .index("by_category_title", ["category", "titleSort"])
+    .index("by_category_status_title", ["category", "status", "titleSort"])
+    .index("by_category_rating", ["category", "rating"])
+    .index("by_category_status_rating", ["category", "status", "rating"])
+    .index("by_category_year", ["category", "year"])
+    .index("by_category_status_year", ["category", "status", "year"])
+    .index("by_source", ["sourceKey"])
+    .searchIndex("search", { searchField: "searchText", filterFields: ["category"] })
+    // Old shapes, until session 3:
+    .index("by_category", ["category"])
+    .index("by_category_status", ["category", "status"])
+    .index("by_category_title_sort_v1", ["category", "titleSortV1"])
+    .index("by_category_status_title_sort_v1", ["category", "status", "titleSortV1"])
+    .index("by_category_rating_v1", ["category", "ratingSortV1", "galleryUpdatedAtV1"])
+    .index("by_category_status_rating_v1", ["category", "status", "ratingSortV1", "galleryUpdatedAtV1"])
+    .searchIndex("search_title", { searchField: "title", filterFields: ["category"] }),
   itemIntents: defineTable({ intentId: v.string(), fingerprint: v.string(), category: v.union(v.literal("books"), v.literal("anime"), v.literal("movies"), v.literal("games"), v.literal("series")), itemId: v.optional(v.id("items")), deleted: v.boolean() }).index("by_intent", ["intentId"]).index("by_item", ["itemId"]),
   bookCoverIntents: defineTable({ intentId: v.string(), itemId: v.id("items"), fingerprint: v.string(), revision: v.number(), state: v.union(v.literal("running"), v.literal("failed"), v.literal("done")) }).index("by_intent", ["intentId"]).index("by_item", ["itemId"]),
   bookLogIntents: defineTable({ itemId: v.id("items"), intentId: v.string() }).index("by_item_intent", ["itemId", "intentId"]),
@@ -123,4 +179,15 @@ export default defineSchema({
   activity: defineTable({ itemId: v.id("items"), category: v.union(v.literal("books"), v.literal("anime"), v.literal("movies"), v.literal("games"), v.literal("series")), meaning: v.union(v.literal("item_added"), v.literal("reading_position_changed"), v.literal("details_edited"), v.literal("status_changed"), v.literal("rating_changed"), v.literal("rating_cleared"), v.literal("revisit_changed"), v.literal("note_added"), v.literal("note_edited"), v.literal("note_removed"), v.literal("read_logged"), v.literal("read_count_corrected"), v.literal("completion_count_corrected"), v.literal("episode_marked"), v.literal("episode_unmarked"), v.literal("episodes_marked_through"), v.literal("series_season_activated"), v.literal("completion_logged"), v.literal("action_reversed"), v.literal("viewing_run_started"), v.literal("game_play_logged")), payload: activityPayload, occurredAt: v.union(v.string(), v.null()), recordedAt: v.optional(v.number()), reversesEventId: v.optional(v.id("activity")) }).index("by_item_recorded", ["itemId"]).index("by_category_recorded", ["category"]),
   animeTracking: defineTable({ itemId: v.id("items"), revision: v.number(), runSequence: v.number(), runId: v.string(), startedAt: v.string(), endedAt: v.union(v.string(), v.null()), activeSeasonKey: v.string(), marks: v.array(episodeRange), completionCount: v.number(), completionBaseline: v.optional(v.union(v.number(), v.null())), explicitCompletionCount: v.optional(v.number()), latestCompletionActionId: v.optional(v.union(v.string(), v.null())), latestCountCorrectionActionId: v.optional(v.union(v.string(), v.null())) }).index("by_item", ["itemId"]),
   animeActions: defineTable({ itemId: v.id("items"), actionId: v.string(), fingerprint: v.string(), type: v.union(v.literal("mark_next"), v.literal("mark_only"), v.literal("mark_through"), v.literal("unmark"), v.literal("log_completion"), v.literal("correct_count"), v.literal("start_new_run"), v.literal("undo")), revision: v.number(), payload: animeActionPayload, occurredAt: v.union(v.string(), v.null()), recordedAt: v.optional(v.number()), reversesActionId: v.union(v.string(), v.null()), eventId: v.optional(v.id("activity")) }).index("by_item_action", ["itemId", "actionId"]).index("by_item_revision", ["itemId", "revision"]).index("by_item_reversal", ["itemId", "reversesActionId"]),
+  // One row per time through an episodic title (anime = season 1 only).
+  viewings: defineTable({
+    itemId: v.id("items"), number: v.number(), startedAt: v.number(), endedAt: v.union(v.number(), v.null()),
+    season: v.number(), // the season being watched now
+    marks: v.array(v.object({ season: v.number(), ranges: v.array(range) })),
+  }).index("by_item_number", ["itemId", "number"]),
+  // The Activity log. Append-only, except "undo" removes the event it reverses.
+  events: defineTable({
+    itemId: v.id("items"), category, at: v.number(), // when it happened (backdatable)
+    change,
+  }).index("by_item_at", ["itemId", "at"]).index("by_at", ["at"]).index("by_category_at", ["category", "at"]),
 });

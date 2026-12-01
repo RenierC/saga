@@ -1,5 +1,5 @@
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
-  test: { environment: "node", include: ["**/*.mutations.test.ts"], exclude: ["**/node_modules/**", "**/test-results/**"] },
+  test: { environment: "node", include: ["convex/**/*.test.ts"], exclude: ["**/node_modules/**", "**/test-results/**"] },
 });

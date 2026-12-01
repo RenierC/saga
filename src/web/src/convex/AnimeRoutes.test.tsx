@@ -19,7 +19,7 @@ vi.mock('convex/react', () => ({
     const name = getFunctionName(reference)
     if (name === 'runtime:categoryHasItems') return false
     if (name === 'runtime:resolveSelection') return args.id
-    if (name === 'anime:get') return mocks.item(args.id) ?? { _id: args.id, title: args.id, year: null, totalEpisodes: 12, details: {}, detailsRevision: 0, source: null, coverUrl: null, rating: null, status: 'watchlist', note: '', revisit: null }
+    if (name === 'anime:get') return mocks.item(args.id) ?? { _id: args.id, title: args.id, year: null, totalEpisodes: 12, details: {}, detailsRevision: 0, source: null, coverUrl: null, rating: null, status: 'queued', note: '', revisit: null }
     if (name === 'anime:activityFor') return { page: [] }
     if (name === 'anime:search') return undefined
     if (name === 'anime:tracking') return mocks.tracking(args.id) ?? {
@@ -141,7 +141,7 @@ describe('Convex anime command lifecycle', () => {
 
 describe('Convex anime personal details', () => {
   it('allocates a fresh intent when a successful personal change is later repeated', async () => {
-    const item = { _id: 'anime-a', title: 'Anime', year: null, totalEpisodes: 12, details: {}, detailsRevision: 0, source: null, coverUrl: null, rating: null, status: 'watchlist', note: '', revisit: null as boolean | null }
+    const item = { _id: 'anime-a', title: 'Anime', year: null, totalEpisodes: 12, details: {}, detailsRevision: 0, source: null, coverUrl: null, rating: null, status: 'queued', note: '', revisit: null as boolean | null }
     mocks.item.mockReturnValue(item); mocks.personal.mockResolvedValue({})
     const view = mount(); const select = screen.getByLabelText('Would watch again?')
     fireEvent.change(select, { target: { value: 'yes' } })
@@ -156,7 +156,7 @@ describe('Convex anime personal details', () => {
     expect(mocks.personal.mock.calls[0][0].intentId).not.toBe(mocks.personal.mock.calls[2][0].intentId)
   })
   it('uses watch logging rather than episode controls for an anime movie', async () => {
-    mocks.item.mockReturnValue({ _id: 'anime-a', title: 'Movie', year: null, totalEpisodes: 1, details: { animeType: 'movie' }, detailsRevision: 0, source: null, coverUrl: null, rating: null, status: 'watchlist', note: '', revisit: null })
+    mocks.item.mockReturnValue({ _id: 'anime-a', title: 'Movie', year: null, totalEpisodes: 1, details: { animeType: 'movie' }, detailsRevision: 0, source: null, coverUrl: null, rating: null, status: 'queued', note: '', revisit: null })
     mocks.send.mockResolvedValue({ revision: 8 }); mount()
     expect(screen.queryByRole('button', { name: /Mark episode/ })).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Log watch' }))

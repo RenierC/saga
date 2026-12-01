@@ -54,7 +54,7 @@ html[data-theme="command"],
   --activity-event-primary: var(--primary);
   --activity-event-danger: var(--destructive);
   --activity-event-success: var(--status-completed-bg);
-  --activity-event-warning: var(--status-watchlist-bg);
+  --activity-event-warning: var(--status-queued-bg);
   --activity-event-info: var(--chart-1);
   --activity-event-muted: var(--muted-foreground);
 
@@ -90,8 +90,8 @@ html[data-theme="command"],
   --heatmap-level-4: #39d353; /* peak activity */
 
   /* ── Status pill tokens (foreground always white) ── */
-  --status-watchlist-bg:  #f59e0b;  --status-watchlist-fg:  #ffffff;  --status-watchlist-border:  #f59e0b;
-  --status-in-progress-bg: #c026d3;  --status-in-progress-fg: #ffffff;  --status-in-progress-border: #c026d3;
+  --status-queued-bg:  #f59e0b;  --status-queued-fg:  #ffffff;  --status-queued-border:  #f59e0b;
+  --status-active-bg: #c026d3;  --status-active-fg: #ffffff;  --status-active-border: #c026d3;
   --status-completed-bg:  #059669;  --status-completed-fg:  #ffffff;  --status-completed-border:  #059669;
   --status-dropped-bg:    #e11d48;  --status-dropped-fg:    #ffffff;  --status-dropped-border:    #e11d48;
   --status-paused-bg:     #ca8a04;  --status-paused-fg:     #ffffff;  --status-paused-border:     #ca8a04;
@@ -686,14 +686,14 @@ html[data-theme="command"],
   --cmd-status-border: color-mix(in oklch, var(--cmd-status-color) 34%, transparent);
 }
 
-.cmd-status-popover-trigger[data-status="watchlist"],
-.cmd-status-popover-option[data-status="watchlist"] {
-  --cmd-status-color: var(--status-watchlist-bg);
+.cmd-status-popover-trigger[data-status="queued"],
+.cmd-status-popover-option[data-status="queued"] {
+  --cmd-status-color: var(--status-queued-bg);
 }
 
-.cmd-status-popover-trigger[data-status="in_progress"],
-.cmd-status-popover-option[data-status="in_progress"] {
-  --cmd-status-color: var(--status-in-progress-bg);
+.cmd-status-popover-trigger[data-status="active"],
+.cmd-status-popover-option[data-status="active"] {
+  --cmd-status-color: var(--status-active-bg);
 }
 
 .cmd-status-popover-trigger[data-status="completed"],
@@ -1545,8 +1545,8 @@ html[data-theme="command"],
   color: var(--cmd-gallery-status-foreground) !important;
 }
 
-.cmd-gallery-status[data-status="watchlist"] { --cmd-gallery-status-color: var(--status-watchlist-bg); --cmd-gallery-status-foreground: var(--status-watchlist-fg); --cmd-gallery-status-border: var(--status-watchlist-border); }
-.cmd-gallery-status[data-status="in_progress"] { --cmd-gallery-status-color: var(--status-in-progress-bg); --cmd-gallery-status-foreground: var(--status-in-progress-fg); --cmd-gallery-status-border: var(--status-in-progress-border); }
+.cmd-gallery-status[data-status="queued"] { --cmd-gallery-status-color: var(--status-queued-bg); --cmd-gallery-status-foreground: var(--status-queued-fg); --cmd-gallery-status-border: var(--status-queued-border); }
+.cmd-gallery-status[data-status="active"] { --cmd-gallery-status-color: var(--status-active-bg); --cmd-gallery-status-foreground: var(--status-active-fg); --cmd-gallery-status-border: var(--status-active-border); }
 .cmd-gallery-status[data-status="completed"] { --cmd-gallery-status-color: var(--status-completed-bg); --cmd-gallery-status-foreground: var(--status-completed-fg); --cmd-gallery-status-border: var(--status-completed-border); }
 .cmd-gallery-status[data-status="dropped"] { --cmd-gallery-status-color: var(--status-dropped-bg); --cmd-gallery-status-foreground: var(--status-dropped-fg); --cmd-gallery-status-border: var(--status-dropped-border); }
 .cmd-gallery-status[data-status="paused"] { --cmd-gallery-status-color: var(--status-paused-bg); --cmd-gallery-status-foreground: var(--status-paused-fg); --cmd-gallery-status-border: var(--status-paused-border); }
@@ -2727,8 +2727,8 @@ html[data-theme="command"] {
 .result-title { font-weight: 600; }
 .result-sub { display: block; font-size: .68rem; }
 .result-status { font-weight: 500; }
-.result-status-watchlist { color: color-mix(in oklch, var(--status-watchlist-bg) 72%, var(--foreground)); }
-.result-status-in_progress { color: color-mix(in oklch, var(--status-in-progress-bg, var(--status-watchlist-bg)) 72%, var(--foreground)); }
+.result-status-queued { color: color-mix(in oklch, var(--status-queued-bg) 72%, var(--foreground)); }
+.result-status-active { color: color-mix(in oklch, var(--status-active-bg, var(--status-queued-bg)) 72%, var(--foreground)); }
 .result-status-completed { color: color-mix(in oklch, var(--status-completed-bg) 72%, var(--foreground)); }
 .result-status-paused { color: color-mix(in oklch, var(--status-paused-bg, var(--muted-foreground)) 72%, var(--foreground)); }
 .result-status-dropped { color: color-mix(in oklch, var(--status-dropped-bg, var(--muted-foreground)) 72%, var(--foreground)); }

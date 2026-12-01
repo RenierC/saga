@@ -6,7 +6,7 @@ import { ConvexPalette } from './ConvexPalette'
 import { CategoryPreferencesProvider } from '@/lib/CategoryPreferences'
 
 const state = vi.hoisted(() => ({ navigate: vi.fn(), selected: vi.fn(), search: vi.fn().mockResolvedValue([]), create: vi.fn(), match: vi.fn(), query: vi.fn() }))
-vi.mock('convex/react', () => ({ useQuery: (_ref: unknown, args: unknown) => { state.query(args); return [{ id: 'saved-id', category: 'books', title: 'Stored book', created: 1, year: null, status: 'watchlist', rating: null, coverImage: null }] } }))
+vi.mock('convex/react', () => ({ useQuery: (_ref: unknown, args: unknown) => { state.query(args); return [{ id: 'saved-id', category: 'books', title: 'Stored book', created: 1, year: null, status: 'queued', rating: null, coverImage: null }] } }))
 vi.mock('./usePaletteProviders', () => ({ usePaletteProviders: () => ({ search: state.search, create: state.create, match: state.match }) }))
 vi.mock('react-router-dom', async importOriginal => ({ ...(await importOriginal<typeof import('react-router-dom')>()), useNavigate: () => state.navigate }))
 vi.mock('./usePaletteManual', () => ({ usePaletteManual: () => vi.fn(), validatePaletteManual: vi.fn() }))
