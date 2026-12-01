@@ -4,7 +4,6 @@ import { SlidersHorizontal, Menu, X } from 'lucide-react'
 import { getCategoryMeta, STATUS_OPTIONS, SORT_OPTIONS } from '@/lib/categories'
 import { Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
-import { useAllItems } from '@/lib/queryhooks'
 
 interface TopFilterBarProps {
   activeCategory: string
@@ -15,16 +14,6 @@ interface TopFilterBarProps {
   menuRef: React.RefObject<HTMLButtonElement | null>
   filtersOpen: boolean
   setFiltersOpen: (open: boolean) => void
-}
-
-export function TopFilterBar({
-  activeCategory, collapsed, itemCount, hidden, onMenuToggle, menuRef, filtersOpen, setFiltersOpen,
-}: TopFilterBarProps) {
-  const { data: allItems } = useAllItems()
-  const categoryCount = allItems ? allItems.filter(item => item.category === activeCategory).length : null
-  return <TopFilterBarPresentation activeCategory={activeCategory} collapsed={collapsed} itemCount={itemCount}
-    hidden={hidden} onMenuToggle={onMenuToggle} menuRef={menuRef} filtersOpen={filtersOpen}
-    setFiltersOpen={setFiltersOpen} categoryCount={categoryCount} />
 }
 
 export function TopFilterBarPresentation({

@@ -2,7 +2,6 @@ import { v } from "convex/values";
 import { query } from "./_generated/server";
 import { mutation } from "./activityOverviewWrites";
 import type { Doc, Id } from "./_generated/dataModel";
-import { requireLocalLibrary } from "./policy";
 import { activateIfQueued, revertActivation } from "./startedProgress";
 import { compactEpisodes, countRanges, episodesIn, frontier } from "./episodicRanges";
 
@@ -19,7 +18,7 @@ const commandValidator = v.union(
 );
 
 export const tracking = query({ args: { id: v.id("items") }, handler: async (ctx, { id }) => {
-  await requireLocalLibrary(ctx);
+  
   const item = await ctx.db.get(id); if (item?.category !== "anime") return null;
   const state = await ctx.db.query("animeTracking").withIndex("by_item", q => q.eq("itemId", id)).unique();
   const run = state?.runId ? await ctx.db.query("animeRuns").withIndex("by_run", q => q.eq("runId", state.runId)).unique() : null;
@@ -36,7 +35,7 @@ export const tracking = query({ args: { id: v.id("items") }, handler: async (ctx
 } });
 
 export const command = mutation({ args: { id: v.id("items"), command: commandValidator }, returns: v.object({ revision: v.number(), replayed: v.boolean() }), handler: async (ctx, { id, command }) => {
-  await requireLocalLibrary(ctx); const item = await ctx.db.get(id); if (item?.category !== "anime") throw new Error("Anime item not found");
+  const item = await ctx.db.get(id); if (item?.category !== "anime") throw new Error("Anime item not found");
   if (!command.actionId.trim() || command.actionId.length > 160 || !Number.isSafeInteger(command.expectedRevision) || command.expectedRevision < 0) throw new Error("Invalid tracking command");
   if ("seasonKey" in command && command.seasonKey !== undefined && command.seasonKey !== sequence) throw new Error("Invalid anime sequence");
   if ("episode" in command && (!Number.isSafeInteger(command.episode) || command.episode < 1 || command.episode > 10_000)) throw new Error("Episode is outside the valid range");

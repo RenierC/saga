@@ -1,24 +1,22 @@
 import { createContext, useContext, useMemo, useRef, useState } from 'react'
 import { useQuery } from 'convex/react'
 import { api } from '../../../../convex/_generated/api'
-import { CommandPaletteView, type PaletteHooks } from '@/components/CommandPalette/CommandPalette'
-import { PickedFormView, type PickedFormProps } from '@/components/CommandPalette/PickedForm'
+import { CommandPalette, type PaletteHooks } from '@/components/CommandPalette/CommandPalette'
+import { PickedForm, type PickedFormProps } from '@/components/CommandPalette/PickedForm'
 import { useCommandPaletteShortcuts, useHubOpenAddBridge } from '@/components/CommandPalette/useCommandPalette'
-import { useLibraryNavigate } from './useLibraryNavigate'
+import { useNavigate } from 'react-router-dom'
 import { usePaletteProviders } from './usePaletteProviders'
 import { providerHit, type ProviderSelection } from './paletteProviders'
 import type { RecentLibraryItem } from '@/components/CommandPalette/data'
 import { usePaletteManual, validatePaletteManual } from './usePaletteManual'
-import { useOptionalLibrarySession } from '@/lib/LibrarySession'
 import { useCategoryPreferences } from '@/lib/CategoryPreferences'
 
 const ManualContext = createContext<ReturnType<typeof usePaletteManual> | null>(null)
 function ConvexPaletteForm(props: PickedFormProps) {
   const create = useContext(ManualContext)
-  const navigateOwned = useLibraryNavigate()
-  const session = useOptionalLibrarySession()
+  const navigateOwned = useNavigate()
   if (!create) throw new Error('Manual palette binding is missing')
-  return <PickedFormView {...props} create={create} preflight={validatePaletteManual} navigateOwned={navigateOwned} isCurrent={session?.isCurrent} />
+  return <PickedForm {...props} create={create} preflight={validatePaletteManual} navigateOwned={navigateOwned} />
 }
 
 function sourceOf(selection: ProviderSelection) {
@@ -53,7 +51,7 @@ export function ConvexPalette() {
       }), outcomes: [{ category, status: 'success' as const }] }
     }
     return {
-    useNavigate: useLibraryNavigate,
+    useNavigate: useNavigate,
     useAllItems: (categories) => {
       const result = useQuery(api.runtime.paletteLibrary, { text: '', categories: categories ?? [] })
       return { data: result?.map(row => ({ ...row, id: String(row.id), createdAt: new Date(row.created).toISOString() })) }
@@ -80,5 +78,5 @@ export function ConvexPalette() {
     const id = selection && providers.match(selection)
     return id && selection ? { ...providerHit(selection), id: String(id), createdAt: '' } : null
   }
-  return <ManualContext.Provider value={createManual}><CommandPaletteView hooks={hooks} Form={ConvexPaletteForm} findMatch={findMatch} allowedCategories={visibleCategories} /></ManualContext.Provider>
+  return <ManualContext.Provider value={createManual}><CommandPalette hooks={hooks} Form={ConvexPaletteForm} findMatch={findMatch} allowedCategories={visibleCategories} /></ManualContext.Provider>
 }

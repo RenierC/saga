@@ -2,7 +2,6 @@ import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
 import { action } from "./_generated/server";
 
-import { requireLocalAction } from "./policy";
 
 export const CINEMETA_HOST = "https://v3-cinemeta.strem.io";
 export const CINEMETA_TIMEOUT_MS = 5_000;
@@ -210,8 +209,8 @@ export function createCinemetaProvider(fetcher: Fetcher = fetch) {
 
 // Warm-instance state is process-local: it is not shared across workers or restarts.
 const provider = createCinemetaProvider();
-export const search = action({ args: { text: v.string() }, handler: async (ctx, { text }) => {
-  await requireLocalAction(ctx);
+export const search = action({ args: { text: v.string() }, handler: async (_ctx, { text }) => {
+  
   try { return await provider.search(text); }
   catch (error) { throw new ConvexError(error instanceof Error ? error.message : "Cinemeta search could not complete"); }
 } });

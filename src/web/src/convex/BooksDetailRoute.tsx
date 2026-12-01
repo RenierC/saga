@@ -1,4 +1,4 @@
-import { useLibraryNavigate } from './useLibraryNavigate'
+import { useNavigate } from 'react-router-dom'
 import { useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { usePaginatedQuery, useQuery } from 'convex/react'
@@ -10,7 +10,7 @@ import { BookProgressPresentation } from '@/components/BookProgressPresentation'
 import { DetailNotesPresentation } from '@/components/DetailNotes'
 import { ActivityTimelineView } from '@/components/ui/ActivityTimelineView'
 import { ArtLightbox } from '@/components/ArtLightbox'
-import { AddDetailsModalView } from '@/components/AddDetailsModalView'
+import { AddDetailsModal } from '@/components/AddDetailsModal'
 import { Skeleton } from '@/components/ui/skeleton'
 import { BookDetailPresentation, DetailPageFrame } from '@/pages/BookDetailPresentation'
 import { useHub } from '@/lib/HubContext'
@@ -30,7 +30,7 @@ function BooksHistory({ id }: { id: string }) {
 }
 
 export function BooksDetailRoute({ id }: { id: string }) {
-  const navigate = useLibraryNavigate()
+  const navigate = useNavigate()
   const location = useLocation()
   const port = useBooksPort()
   const { setSelectedItemId, setDetailLayout } = useHub()
@@ -75,7 +75,7 @@ export function BooksDetailRoute({ id }: { id: string }) {
   const overlays = <>
     <ArtLightbox src={item.coverImage} alt={item.title} open={coverLightboxOpen} onClose={() => setCoverLightboxOpen(false)} returnFocusRef={coverButtonRef} />
     <BooksCoverDialog id={id} open={coverOpen} coverImage={item.coverImage} coverMode={book.coverMode} coverState={book.coverState} providerCoverAvailable={book.providerCoverAvailable} providerRetryAvailable={book.providerRetryAvailable} hasProviderSource={details.source.provider === 'openlibrary'} onClose={() => setCoverOpen(false)} />
-    {detailsOpen && <AddDetailsModalView itemId={id} itemTitle={book.title} itemYear={book.publishedYear} category="books" focusField={detailsFocusField} existingDetails={existingDetails} itemTags={[]} coverImage={item.coverImage}
+    {detailsOpen && <AddDetailsModal itemId={id} itemTitle={book.title} itemYear={book.publishedYear} category="books" focusField={detailsFocusField} existingDetails={existingDetails} itemTags={[]} coverImage={item.coverImage}
       onChangeCover={() => { setDetailsOpen(false); setDetailsFocusField(undefined); setCoverOpen(true) }} onClose={() => { if (activeOwner.current === id) { setDetailsOpen(false); setDetailsFocusField(undefined) } }}
       onSave={() => {}} onItemSave={() => {}} onDelete={async () => { await port.remove({ id: book._id }); if (activeOwner.current === id) { setDetailsOpen(false); navigate(`/books${location.search}`, { replace: true }); setSelectedItemId(null); setDetailLayout('split') } }}
       saveReferences={async input => {

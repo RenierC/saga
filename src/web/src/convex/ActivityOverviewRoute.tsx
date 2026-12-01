@@ -3,7 +3,6 @@ import { useMutation, useQuery } from 'convex/react'
 import type { FunctionReturnType } from 'convex/server'
 import type { Id } from '../../../../convex/_generated/dataModel'
 import { api } from '../../../../convex/_generated/api'
-import { useLibrarySession } from '@/lib/LibrarySession'
 import { useCategoryPreferences } from '@/lib/CategoryPreferences'
 import type { CategoryKey } from '@/lib/categories'
 import { useBooksPort } from './BooksContext'
@@ -24,15 +23,14 @@ type CursorCache<T> = { key: string; pages: Array<ReadyPage<T>>; seen: Set<strin
 type CursorBinding = { job: Job | null; status?: JobStatus; ready: boolean; key: string; enabled: boolean; starting: boolean; startFailed: boolean; onRetry: () => void }
 
 const CATEGORY_SCOPE_ORDER: CategoryKey[] = ['anime', 'movies', 'series', 'books', 'games']
-function filterKey(library: string, filters: ActivityOverviewFilters, categories: CategoryKey[]) {
+function filterKey(filters: ActivityOverviewFilters, categories: CategoryKey[]) {
   const scope = CATEGORY_SCOPE_ORDER.filter(category => categories.includes(category))
-  return JSON.stringify([library, filters.category ?? null, filters.from ?? null, filters.to ?? null, scope])
+  return JSON.stringify([filters.category ?? null, filters.from ?? null, filters.to ?? null, scope])
 }
 
 function useJob(filters: ActivityOverviewFilters, visibleCategories: CategoryKey[]): CursorBinding {
-  const session = useLibrarySession()
   const start = useMutation(api.activityOverview.start)
-  const key = filterKey(session.library, filters, visibleCategories)
+  const key = filterKey(filters, visibleCategories)
   const categories = useMemo(() => CATEGORY_SCOPE_ORDER.filter(category => visibleCategories.includes(category)), [key])
   const requestArgs = useMemo(() => ({ categories, ...(filters.category ? { category: filters.category } : {}), ...(filters.from ? { from: filters.from } : {}), ...(filters.to ? { to: filters.to } : {}) }), [key, categories])
   const generation = useRef(0)
@@ -46,20 +44,19 @@ function useJob(filters: ActivityOverviewFilters, visibleCategories: CategoryKey
     setJob(null)
     setStartingKey(key)
     setStartFailed(false)
-    if (!session.isCurrent()) { setStartingKey(null); return }
     void start(requestArgs)
       .then((result: StartedJob) => {
-        if (active && generation.current === owner && session.isCurrent()) setJob({ ...result, key })
+        if (active && generation.current === owner) setJob({ ...result, key })
       })
       .catch(() => {
-        if (active && generation.current === owner && session.isCurrent()) setStartFailed(true)
+        if (active && generation.current === owner) setStartFailed(true)
       })
       .finally(() => {
-        if (active && generation.current === owner && session.isCurrent()) setStartingKey(null)
+        if (active && generation.current === owner) setStartingKey(null)
       })
     return () => { active = false; if (generation.current === owner) generation.current++ }
-  }, [key, attempt, session, start, requestArgs])
-  const currentJob = job?.key === key && session.isCurrent() ? job : null
+  }, [key, attempt, start, requestArgs])
+  const currentJob = job?.key === key ? job : null
   const status = useQuery(api.activityOverview.status, currentJob ? { jobId: currentJob.jobId } : 'skip') as JobStatus | undefined
   useEffect(() => {
     if (!currentJob || !status || status.current) return
@@ -68,7 +65,6 @@ function useJob(filters: ActivityOverviewFilters, visibleCategories: CategoryKey
   }, [currentJob?.jobId, status?.current])
   const ready = !!currentJob && !!status?.current && status.status === 'ready'
   const retry = () => {
-    if (!session.isCurrent()) return
     if (startFailed || status?.status === 'retryable_error') {
       setJob(null)
       setAttempt(value => value + 1)

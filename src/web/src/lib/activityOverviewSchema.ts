@@ -1,5 +1,6 @@
+// Replaced by live queries over the events log in milestone 4 step 4.
 import { z } from 'zod'
-import { CategoryEnum } from '../domain/enums'
+const CategoryEnum = z.enum(['movies', 'books', 'series', 'anime', 'games'])
 
 const boundary = z.string().datetime({ offset: true })
 const periodFields = { from: boundary.optional(), to: boundary.optional(), category: CategoryEnum.optional() }

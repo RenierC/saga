@@ -7,7 +7,6 @@ import { internal } from './_generated/api'
 import { normalizeJpegCover, validateCoverInputLength } from './coverImage'
 import { fetchOpenLibraryCover } from './providerCover'
 import type { Id } from './_generated/dataModel'
-import { requireLocalAction } from './policy'
 
 function jpegBlob(bytes: Uint8Array) {
   const copy = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer
@@ -54,7 +53,7 @@ async function loadProviderCover(ctx: ActionCtx, id: Id<'items'>, retry: boolean
 export const saveCustom = action({
   args: { id: v.id('items'), bytes: v.bytes() }, returns: v.null(),
   handler: async (ctx, { id, bytes }) => {
-    await requireLocalAction(ctx)
+    
     validateCoverInputLength(bytes.byteLength)
     const revision = await ctx.runMutation(internal.books.beginCustomCover, { id })
     if (revision === null) throw new Error('Book no longer exists or another artwork upload is already in progress.')
@@ -93,7 +92,7 @@ async function saveIntentCover(ctx: ActionCtx, args: { id: Id<'items'>; intentId
 export const saveCustomIntent = action({
   args: { id: v.id('items'), intentId: v.string(), expectedRevision: v.number(), jpeg: v.bytes() }, returns: v.null(),
   handler: async (ctx, args): Promise<null> => {
-    await requireLocalAction(ctx)
+    
     validateCoverInputLength(args.jpeg.byteLength)
     const bytes = new Uint8Array(args.jpeg)
     const hash = await crypto.subtle.digest('SHA-256', bytes)
@@ -108,13 +107,13 @@ export const saveCustomIntent = action({
 
 export const loadProvider = action({
   args: { id: v.id('items'), retry: v.boolean() }, returns: v.string(),
-  handler: async (ctx, { id, retry }) => { await requireLocalAction(ctx); return await loadProviderCover(ctx, id, retry); },
+  handler: async (ctx, { id, retry }) => { return await loadProviderCover(ctx, id, retry); },
 })
 
 export const restoreProvider = action({
   args: { id: v.id('items') }, returns: v.string(),
   handler: async (ctx, { id }): Promise<string> => {
-    await requireLocalAction(ctx)
+    
     const job: { revision: number; coverId: string } | null = await ctx.runMutation(internal.books.beginProviderRestore, { id })
     return job ? await loadProviderJob(ctx, id, job) : 'ready'
   },

@@ -12,8 +12,6 @@ import { searchOpenLibrary } from "./openLibrary";
 import { mayRetryProviderCover } from "./providerCover";
 import { isCurrentCoverJob, isOldBooksCoverCandidate, recoverCoverState } from "./coverLifecycle";
 import { safeUrl } from "./coverUrl";
-import { requireLocalAction, requireLocalLibrary } from "./policy";
-import { isDemoBaselineAssetPinned } from "./demoRestoreAssets";
 
 const sourceValidator = v.object({
   provider: v.string(),
@@ -66,7 +64,7 @@ async function findRetry(ctx: QueryCtx | MutationCtx, retryKey: string) {
 }
 
 async function getOptionalBook(ctx: QueryCtx | MutationCtx, id: import("./_generated/dataModel").Id<"items">) {
-  await requireLocalLibrary(ctx);
+  
   const book = await ctx.db.get(id);
   return book?.category === "books" ? book : null;
 }
@@ -120,7 +118,7 @@ type CoverStorageId = import("./_generated/dataModel").Id<"_storage">;
 async function deleteCoverIfUnreferenced(ctx: MutationCtx, storageId: CoverStorageId | undefined) {
   if (!storageId) return;
   const reference = await ctx.db.query("coverReferences").withIndex("by_storage", q => q.eq("storageId", storageId)).first();
-  if (!reference && !(await isDemoBaselineAssetPinned(ctx, storageId)) && await ctx.db.system.get(storageId)) await ctx.storage.delete(storageId);
+  if (!reference && await ctx.db.system.get(storageId)) await ctx.storage.delete(storageId);
 }
 
 function bookCoverIds(book: BookDoc) {
@@ -165,7 +163,7 @@ async function scheduleCoverExpiry(ctx: MutationCtx, id: import("./_generated/da
 export const cleanupCoverAssets = baseInternalMutation({
   args: { ids: v.array(v.id("_storage")) }, returns: v.null(),
   handler: async (ctx, { ids }) => {
-    await requireLocalLibrary(ctx);
+    
     for (const storageId of new Set(ids)) await deleteCoverIfUnreferenced(ctx, storageId);
     return null;
   },
@@ -180,14 +178,14 @@ export const reconcileCoverStorage = internalMutation({
   args: { cursor: v.union(v.string(), v.null()) },
   returns: v.object({ scanned: v.number(), deleted: v.number(), isDone: v.boolean() }),
   handler: async (ctx, { cursor }) => {
-    await requireLocalLibrary(ctx);
+    
     const page = await ctx.db.system.query("_storage").paginate({ numItems: STORAGE_SCAN_PAGE, cursor });
     let deleted = 0;
     for (const file of page.page) {
       if (!isOldBooksCoverCandidate(file, Date.now(), ORPHAN_MIN_AGE_MS)) continue;
       const id = file._id as CoverStorageId;
       const referenced = await ctx.db.query("coverReferences").withIndex("by_storage", q => q.eq("storageId", id)).first();
-      if (!referenced && !(await isDemoBaselineAssetPinned(ctx, id))) { await ctx.storage.delete(id); deleted++; }
+      if (!referenced) { await ctx.storage.delete(id); deleted++; }
     }
     if (!page.isDone) await ctx.scheduler.runAfter(0, internal.books.reconcileCoverStorage, { cursor: page.continueCursor });
     return { scanned: page.page.length, deleted, isDone: page.isDone };
@@ -226,7 +224,7 @@ async function createBook(ctx: MutationCtx, args: {
   }
   if ((args.source.provider === "manual" && (args.source.id || args.source.canonicalUrl || args.source.coverId)) ||
     (args.source.provider === "openlibrary" && (!/^\/works\/OL\d+W$/.test(args.source.id) || (args.source.canonicalUrl !== undefined && args.source.canonicalUrl !== `https://openlibrary.org${args.source.id}`))) ||
-    (args.source.provider !== "manual" && args.source.provider !== "openlibrary") || args.retryKey === "demo-moon-sail-v1") throw new Error("Invalid book source identity");
+    (args.source.provider !== "manual" && args.source.provider !== "openlibrary")) throw new Error("Invalid book source identity");
   const fingerprint = JSON.stringify({ category: "books", title: args.title.trim(), author: args.author.trim(), totalPages: args.totalPages ?? null, publishedYear: args.publishedYear ?? null, description: args.description ?? null, source: args.source, ...(args.status && args.status !== 'watchlist' ? { status: args.status } : {}), ...(args.note ? { note: args.note } : {}) });
   const existing = await findRetry(ctx, args.retryKey);
   if (existing) {
@@ -273,7 +271,7 @@ async function createBook(ctx: MutationCtx, args: {
 export const list = query({
   args: { paginationOpts: paginationOptsValidator, status: galleryStatus, sort: gallerySort },
   handler: async (ctx, { paginationOpts, status, sort }) => {
-    await requireLocalLibrary(ctx);
+    
     if (!Number.isSafeInteger(paginationOpts.numItems) || paginationOpts.numItems < 1 || paginationOpts.numItems > 100) throw new Error("Gallery page size must be 1–100");
     const page = await galleryPage(ctx, "books", paginationOpts, status, sort);
     return { ...page, page: await Promise.all(page.page.filter(book => book.category === "books").map(async book => ({
@@ -304,7 +302,7 @@ export const get = query({
   args: { id: v.id("items") },
   returns: v.union(bookFields, v.null()),
   handler: async (ctx, { id }) => {
-    await requireLocalLibrary(ctx);
+    
     const row = await ctx.db.get(id);
     const book = row?.category === "books" ? row : null;
     return book?.category === "books" ? {
@@ -335,7 +333,7 @@ export const get = query({
 export const create = mutation({
   args: {
     title: v.string(),
-    expectedGeneration: v.optional(v.number()),
+   
     author: v.string(),
     totalPages: v.optional(v.number()),
     publishedYear: v.optional(v.number()),
@@ -346,7 +344,7 @@ export const create = mutation({
     source: sourceValidator,
   },
   returns: v.object({ id: v.id("items"), created: v.boolean() }),
-  handler: async (ctx, args) => { await requireLocalLibrary(ctx); return await createBook(ctx, args); },
+  handler: async (ctx, args) => { return await createBook(ctx, args); },
 });
 
 // Progress and item details are separate writes so a stale details draft can
@@ -511,38 +509,11 @@ export const logRead = mutation({
   },
 });
 
-export const search = query({
-  args: { text: v.string(), category: v.optional(v.string()), limit: v.optional(v.number()) },
-  returns: v.array(v.id("items")),
-  handler: async (ctx, { text, category, limit }) => {
-    await requireLocalLibrary(ctx);
-    if (category && category !== "books") return [];
-    const boundedLimit = limit ?? 25;
-    if (!Number.isSafeInteger(boundedLimit) || boundedLimit < 1 || boundedLimit > 100) throw new Error("Search limit must be between 1 and 100");
-    const normalized = text.trim();
-    if (normalized.length > 120) throw new Error("Search text must be 120 characters or fewer");
-    if (!normalized) return (await ctx.db.query("items").withIndex("by_category", q => q.eq("category", "books")).order("desc").take(boundedLimit)).map(book => book._id);
-    return (await ctx.db.query("items").withSearchIndex("search_books", q => q.search("searchText", normalized).eq("category", "books")).take(boundedLimit)).map(book => book._id);
-  },
-});
-
-export const find = query({
-  args: { text: v.string() },
-  handler: async (ctx, { text }) => {
-    await requireLocalLibrary(ctx);
-    const term = text.trim();
-    if (term.length > 120) throw new Error("Search text must be 120 characters or fewer");
-    if (!term) return [];
-    const rows = await ctx.db.query("items").withSearchIndex("search_books", q => q.search("searchText", term).eq("category", "books")).take(50);
-    return rows.filter(row => row.category === "books").map(row => ({ id: row._id, title: row.title, author: row.author ?? "" }));
-  },
-});
-
 export const providerMatches = query({
   args: { records: v.array(v.object({ provider: v.string(), id: v.string() })) },
   returns: v.array(v.object({ provider: v.string(), id: v.string(), itemId: v.id("items") })),
   handler: async (ctx, { records }) => {
-    await requireLocalLibrary(ctx);
+    
     if (records.length > 20) throw new Error("Too many provider records");
     const matches = await Promise.all(records.map(async record => {
       if (!record.provider || !record.id || record.provider.length > 80 || record.id.length > 500) throw new Error("Invalid provider record");
@@ -555,23 +526,13 @@ export const providerMatches = query({
   },
 });
 
-export const nativeSearch = query({
-  args: { text: v.string() },
-  returns: v.array(v.id("items")),
-  handler: async (ctx, { text }) => {
-    await requireLocalLibrary(ctx);
-    return await ctx.db.query("items").withSearchIndex("search_title", q => q.search("title", text).eq("category", "books"))
-      .take(25).then(books => books.map(book => book._id));
-  },
-});
-
 export const providerSearch = action({
   args: { query: v.string() },
   returns: v.array(v.object({
     provider: v.string(), id: v.string(), title: v.string(), author: v.string(),
     summary: v.string(), canonicalUrl: v.string(), publishedYear: v.optional(v.number()), coverId: v.optional(v.string()),
   })),
-  handler: async (ctx, { query }) => { await requireLocalAction(ctx); return await searchOpenLibrary({ query }); },
+  handler: async (_ctx, { query }) => { return await searchOpenLibrary({ query }); },
 });
 
 export const removeCover = mutation({
@@ -791,7 +752,7 @@ export const remove = mutation({
   args: { id: v.id("items") },
   returns: v.null(),
   handler: async (ctx, { id }) => {
-    await requireLocalLibrary(ctx);
+    
     const book = await ctx.db.get(id);
     if (book?.category !== "books") return null;
     const providerRows = await ctx.db.query("providerRecords").withIndex("by_item", q => q.eq("itemId", id)).take(2);
@@ -807,7 +768,7 @@ export const remove = mutation({
 export const cleanupDeletedBook = internalMutation({
   args: { id: v.id("items") }, returns: v.null(),
   handler: async (ctx, { id }) => {
-    await requireLocalLibrary(ctx);
+    
     if (await ctx.db.get(id)) return null;
     const events = await ctx.db.query("activity").withIndex("by_item_recorded", q => q.eq("itemId", id)).take(50);
     const logs = await ctx.db.query("bookLogIntents").withIndex("by_item_intent", q => q.eq("itemId", id)).take(50);
@@ -818,56 +779,10 @@ export const cleanupDeletedBook = internalMutation({
   },
 });
 
-export const resetDemo = mutation({
-  args: { confirmation: v.literal("RESET_FICTIONAL_BOOKS_DEMO") },
-  returns: v.null(),
-  handler: async ctx => {
-    await requireLocalLibrary(ctx);
-    const runtime = await ctx.db.query("libraryRuntime").first();
-    if (runtime?.mode !== "demo") throw new Error("Demo reset is unavailable for this library.");
-    const restore = await ctx.db.query("demoRestoreControl").first();
-    if (restore?.baselineGeneration !== undefined) throw new Error("The legacy Books-only reset is disabled after the full demo restore baseline is captured.");
-    if (runtime.fixtureItemId) {
-      const old = await ctx.db.get(runtime.fixtureItemId);
-      if (old?.category === "books") {
-        const oldProvider = await ctx.db.query("providerRecords").withIndex("by_item", q => q.eq("itemId", old._id)).first();
-        if (oldProvider) await ctx.db.delete(oldProvider._id);
-        await ctx.db.delete("items", old._id);
-        await deleteBookCovers(ctx, old);
-        await ctx.scheduler.runAfter(0, internal.books.cleanupDeletedBook, { id: old._id });
-      }
-    }
-    const id = await ctx.db.insert("items", {
-      category: "books",
-      title: "Moon-Sail Chronicles",
-      originalCreationTime: Date.now(),
-      titleSortV1: titleSortKeyV1("Moon-Sail Chronicles"),
-      galleryUpdatedAtV1: Date.now(), ratingSortV1: 0,
-      author: "Iris Quill",
-      totalPages: 240,
-      status: "watchlist",
-      rating: null,
-      consumptionCount: null,
-      revisit: null,
-      note: "A fictional demo note, editable in the app.",
-      sourceKey: "saga-demo-fixture:fixture-moon-sail",
-      source: {
-        provider: "saga-demo-fixture",
-        id: "fixture-moon-sail",
-        summary: "A fictional fixture-provider summary; not a personal note.",
-      },
-    });
-    await appendEvent(ctx, id, "created", "Fictional Books demo restored via Convex mutation", { status: "watchlist" });
-    await ctx.db.patch(runtime._id, { fixtureItemId: id });
-    await ctx.db.insert("providerRecords", { category: "books", provider: "saga-demo-fixture", providerId: "fixture-moon-sail", itemId: id });
-    return null;
-  },
-});
-
 export const activityFor = query({
   args: { id: v.id("items"), paginationOpts: paginationOptsValidator },
   handler: async (ctx, { id, paginationOpts }) => {
-    await requireLocalLibrary(ctx);
+    
     const item = await ctx.db.get(id);
     if (item?.category !== "books") return { page: [], isDone: true, continueCursor: "" };
     if (!Number.isSafeInteger(paginationOpts.numItems) || paginationOpts.numItems < 1 || paginationOpts.numItems > 100) throw new Error("History page size must be 1–100");
@@ -876,16 +791,3 @@ export const activityFor = query({
   },
 });
 
-export const createThenFailForTest = internalMutation({
-  args: {},
-  returns: v.null(),
-  handler: async ctx => {
-    await createBook(ctx, {
-      title: "Rollback fixture",
-      author: "Failure fixture",
-      retryKey: "repair-after-insert-failure-v1",
-      source: { provider: "manual", id: "", summary: "" },
-    }, true);
-    return null;
-  },
-});

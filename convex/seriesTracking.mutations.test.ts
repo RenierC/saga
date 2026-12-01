@@ -16,7 +16,7 @@ test("finds the next uncovered episode without crossing the configured cap", () 
 const seriesApi = (api as any).seriesTracking;
 async function fixture(count: number | null = 0) {
   const t = convexTest(schema, modules);
-  await t.mutation(internal.runtime.setLibraryMode, { mode: "demo" });
+
   const id = await t.run(async ctx => await ctx.db.insert("items", { category: "series", title: "Fixture series", year: null, status: "watchlist", rating: null, consumptionCount: count, revisit: null, note: "", source: null }));
   return { t, id };
 }

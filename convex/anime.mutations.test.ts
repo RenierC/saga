@@ -9,7 +9,7 @@ const modules = Object.fromEntries(Object.entries(import.meta.glob("./**/*.{ts,j
 
 async function fixture() {
   const t = convexTest(schema, modules);
-  await t.mutation(internal.runtime.setLibraryMode, { mode: "demo" });
+
   const created = await t.mutation(api.anime.create, { title: "Fixture anime", year: 2024, totalEpisodes: 12, intentId: "fixture-create" });
   return { t, id: created.id };
 }
@@ -25,7 +25,6 @@ test("anime find, personal details, corrections and selected Kitsu identity are 
   await t.mutation(api.anime.editDetails, edit);
   await expect(t.mutation(api.anime.editDetails, { ...edit, intentId: "stale-edit" })).rejects.toThrow("changed");
   expect(await t.query(api.anime.get, { id })).toMatchObject({ title: "Renamed anime", totalEpisodes: 0, note: "Private thought", details: { description: "Reference text", providerCleared: ["studio"] } });
-  expect(await t.query(api.anime.search, { text: "Renamed" })).toEqual(expect.arrayContaining([expect.objectContaining({ _id: id })]));
   const provider = { id: "42", canonicalUrl: "https://kitsu.io/anime/42", details: { description: "Provider text", totalEpisodes: 0, animeType: "TV", airingStatus: "finished" } };
   const args = { title: "Provider anime", year: null, totalEpisodes: 0, intentId: "provider-first", provider };
   const first = await t.mutation(api.anime.create, args);
@@ -98,9 +97,4 @@ test("stale episode writes and unsafe Undo fail without partial state changes", 
   await expect(t.mutation(api.anime.command, { id, command: { type: "mark_next", actionId: "stale", expectedRevision: 0 } })).rejects.toThrow("changed");
   await expect(t.mutation(api.anime.command, { id, command: { type: "undo", actionId: "undo-through", expectedRevision: 2, targetActionId: "through" } })).rejects.toThrow("declined");
   expect(await t.query(api.anime.tracking, { id })).toMatchObject({ revision: before?.revision, frontier: 5, watchedCount: 5 });
-});
-
-test("public anime access fails closed when deployment-local policy is unset", async () => {
-  const t = convexTest(schema, modules);
-  await expect(t.query(api.anime.list, { paginationOpts: { numItems: 20, cursor: null } })).rejects.toThrow("policy is not configured");
 });

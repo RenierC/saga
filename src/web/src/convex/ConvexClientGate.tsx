@@ -1,9 +1,7 @@
-import { Fragment, type ReactNode, useEffect, useState } from 'react'
-import { ConvexProvider, ConvexReactClient, useMutation, useQuery } from 'convex/react'
+import { type ReactNode, useEffect, useState } from 'react'
+import { ConvexProvider, type ConvexReactClient, useMutation, useQuery } from 'convex/react'
 import { api } from '../../../../convex/_generated/api'
 import { BooksPortProvider } from './BooksContext'
-import { RestoreLifecycleGate } from './restoreLifecycle'
-import { RestoreRouteRecovery } from './restoreRouteRecovery'
 import { QueryErrorBoundary } from './QueryErrorBoundary'
 
 function TitleSortPreparation({ children }: { children: ReactNode }) {
@@ -25,16 +23,6 @@ function TitleSortPreparation({ children }: { children: ReactNode }) {
   return <>{children}</>
 }
 
-function RestorePreparation({ children }: { children: ReactNode }) {
-  const lifecycle = useQuery(api.runtime.lifecycle, {})
-  if (lifecycle === undefined) return <RestoreRouteRecovery lifecycle={undefined}><div role="status" className="p-6 text-sm text-muted-foreground">Checking library recovery status…</div></RestoreRouteRecovery>
-  return <RestoreRouteRecovery lifecycle={{ generation: lifecycle.generation, status: lifecycle.status, isBusy: lifecycle.busy }}>
-    <RestoreLifecycleGate lifecycle={{ generation: lifecycle.generation, status: lifecycle.status, isBusy: lifecycle.busy }}>
-      <Fragment key={lifecycle.generation}><TitleSortPreparation><BooksPortProvider>{children}</BooksPortProvider></TitleSortPreparation></Fragment>
-    </RestoreLifecycleGate>
-  </RestoreRouteRecovery>
-}
-
 export function ConvexClientGate({ client, children }: { client: ConvexReactClient; children: ReactNode }) {
-  return <ConvexProvider client={client}><QueryErrorBoundary><RestorePreparation>{children}</RestorePreparation></QueryErrorBoundary></ConvexProvider>
+  return <ConvexProvider client={client}><QueryErrorBoundary><TitleSortPreparation><BooksPortProvider>{children}</BooksPortProvider></TitleSortPreparation></QueryErrorBoundary></ConvexProvider>
 }

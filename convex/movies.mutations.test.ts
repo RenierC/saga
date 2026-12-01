@@ -10,7 +10,7 @@ const movieApi = (api as any).movies;
 const movieInternal = (internal as any).movies;
 async function fixture() {
   const t = convexTest(schema, modules);
-  await t.mutation(internal.runtime.setLibraryMode, { mode: "demo" });
+
   return t;
 }
 const paginationOpts = { numItems: 20, cursor: null };

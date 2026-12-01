@@ -3,7 +3,7 @@ import { useQuery } from 'convex/react'
 import { useGalleryParams } from './galleryParams'
 import { usePaginatedQuery } from 'convex/react'
 import { api } from '../../../../convex/_generated/api'
-import { useLibraryNavigate } from './useLibraryNavigate'
+import { useNavigate } from 'react-router-dom'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import { ConvexClientGate } from './ConvexClientGate'
@@ -34,7 +34,7 @@ function BooksGallery({ onAdd, page }: { onAdd: () => void; page: BooksPage }) {
   const loading = page.status === 'LoadingFirstPage'
   const onLoadMore = page.status === 'CanLoadMore' ? () => page.loadMore(50) : undefined
   const location = useLocation()
-  const navigate = useLibraryNavigate()
+  const navigate = useNavigate()
   const [searchParams] = useSearchParamsCompat()
   const { selectedItemId, setSelectedItemId, setItemCount, viewMode } = useHub()
   const { capture } = useGalleryContinuity()

@@ -1,7 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
-import type { GameDetails } from '@saga/shared/types/domain'
-import { useGameTrackingUpdate } from '@/lib/queryhooks'
+import type { GameDetails } from '@/lib/domain'
 
 const PLAYED_ON_PRESETS = ['PC', 'PlayStation', 'Xbox', 'Nintendo Switch', 'Game Boy', 'Game Boy Color', 'Game Boy Advance', 'Steam Deck']
 type GameTrackingValues = Pick<GameDetails, 'playtime' | 'playedOn'>
@@ -11,11 +10,6 @@ function hoursText(value: number | null | undefined) {
 }
 
 type GameTrackingSave = (input: { itemId: string; playtime?: number | null; playedOn?: string | null }) => Promise<unknown>
-
-export function GameTrackingField({ itemId, details }: { itemId: string; details: GameTrackingValues }) {
-  const mutation = useGameTrackingUpdate()
-  return <GameTrackingFieldView itemId={itemId} details={details} save={input => mutation.mutateAsync(input)} />
-}
 
 export function GameTrackingFieldView({ itemId, details, save }: { itemId: string; details: GameTrackingValues; save: GameTrackingSave }) {
   const [hoursEditing, setHoursEditing] = useState(false)

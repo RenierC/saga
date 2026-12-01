@@ -14,7 +14,7 @@ const fakeEpoch = 1_800_000_000_000;
 afterEach(() => vi.useRealTimers());
 
 async function newBook(t: ReturnType<typeof convexTest>, options: { mode?: "provider" | "custom" | "removed"; state?: "none" | "failed" | "absent" | "ready"; retries?: number; coverId?: string } = {}) {
-  await t.mutation(internal.runtime.setLibraryMode, { mode: "demo" });
+
   return await t.run(async ctx => await ctx.db.insert("items", {
     category: "books", title: "Fixture book", author: "Fixture author", status: "watchlist", rating: null,
     consumptionCount: null, revisit: null, note: "",
@@ -68,7 +68,7 @@ test("a restore failure retains valid custom references; remove supersedes delay
     await ctx.db.insert("coverReferences", { itemId: id, storageId: galleryId });
     return { id, detailId, galleryId };
   });
-  await t.mutation(internal.runtime.setLibraryMode, { mode: "demo" });
+
   const restore = await t.mutation(internal.books.beginProviderRestore, { id });
   expect(restore).toMatchObject({ revision: 1, coverId: "654" });
   await t.mutation(internal.books.failProviderCover, { id, revision: restore!.revision, state: "failed" });
@@ -95,7 +95,7 @@ test("a restore failure retains valid custom references; remove supersedes delay
 test("indexed cover ownership remains safe above the former Books count bound", async () => {
   vi.useFakeTimers({ now: fakeEpoch });
   const t = convexTest(schema, modules);
-  await t.mutation(internal.runtime.setLibraryMode, { mode: "demo" });
+
   const refs = await t.run(async ctx => {
     const storageId = await ctx.storage.store(new Blob(["referenced"], { type: "image/jpeg" }));
     for (let index = 0; index < 101; index++) {
@@ -117,7 +117,7 @@ test("indexed cover ownership remains safe above the former Books count bound", 
 test("reconciliation deletes only old orphan JPEGs and retains referenced and fresh assets", async () => {
   vi.useFakeTimers({ now: fakeEpoch });
   const t = convexTest(schema, modules);
-  await t.mutation(internal.runtime.setLibraryMode, { mode: "demo" });
+
   const seeded = await t.run(async ctx => {
     const referenced = await ctx.storage.store(new Blob(["referenced"], { type: "image/jpeg" }));
     const orphan = await ctx.storage.store(new Blob(["orphan"], { type: "image/jpeg" }));

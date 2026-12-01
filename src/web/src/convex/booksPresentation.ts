@@ -54,6 +54,5 @@ export function mapBookToDetail(book: ConvexBook): { item: BookPresentationItem;
 
 export function bookProviderLabel(provider: string): string | null {
   if (provider === 'openlibrary') return 'Open Library'
-  if (provider === 'fixture-openlibrary' || provider === 'saga-demo-fixture') return 'Open Library fixture'
   return provider === 'manual' ? null : provider
 }

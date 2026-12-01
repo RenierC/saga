@@ -1,8 +1,6 @@
-import { Link, useLocation } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { BarChart2, BookOpen, Clapperboard, Film, Gamepad2, PanelLeftClose, PanelLeftOpen, Settings, Sparkles, X, Search, Plus } from 'lucide-react'
-import { PRIMARY_CATEGORIES, type CategoryKey } from '@/lib/categories'
-import { useAllItems } from '@/lib/queryhooks'
-import { useCommandPalette } from '@/components/CommandPalette/useCommandPalette'
+import { PRIMARY_CATEGORIES } from '@/lib/categories'
 import { Kbd, ShortcutTooltip, platformModifier } from '@/components/ui/shortcut-tooltip'
 import { useCategoryPreferences } from '@/lib/CategoryPreferences'
 
@@ -52,14 +50,4 @@ export function SidebarPresentation({ variant, collapsed = false, counts, pathna
       {row('/settings', 'Settings', Settings, pathname.startsWith('/settings'))}
     </nav>
   </>
-}
-
-export function SidebarContent(props: Omit<SidebarPresentationProps, 'counts' | 'pathname' | 'onSearch' | 'onAdd'> & { addCategory?: CategoryKey }) {
-  const { data: items = [] } = useAllItems()
-  const { openCmdK } = useCommandPalette()
-  const { pathname } = useLocation()
-  const counts = items.reduce<Record<string, number>>((result, item) => { result[item.category] = (result[item.category] ?? 0) + 1; return result }, Object.fromEntries(PRIMARY_CATEGORIES.map(category => [category.key, 0])))
-  return <SidebarPresentation {...props} pathname={pathname} counts={counts}
-    onSearch={element => openCmdK({ mode: 'default', returnFocusTo: element })}
-    onAdd={element => openCmdK({ mode: 'add', addCategory: props.addCategory, returnFocusTo: element })} />
 }

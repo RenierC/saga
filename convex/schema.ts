@@ -82,12 +82,6 @@ const bookDetails = {
 const activityCategory = v.union(v.literal("anime"), v.literal("movies"), v.literal("series"), v.literal("books"), v.literal("games"));
 
 export default defineSchema({
-  libraryRuntime: defineTable({ mode: v.union(v.literal("demo"), v.literal("personal")), fixtureItemId: v.optional(v.id("items")), restoreGeneration: v.optional(v.number()) }),
-  demoRestoreControl: defineTable({ baselineGeneration: v.optional(v.number()), baselineFixtureItemId: v.optional(v.string()), cleanupGeneration: v.optional(v.number()), cleanupPhase: v.optional(v.union(v.literal("snapshots"), v.literal("assets"))), nextGeneration: v.number(), status: v.union(v.literal("empty"), v.literal("capturing"), v.literal("restoring"), v.literal("ready"), v.literal("failed")), phase: v.string(), tableIndex: v.number(), cursor: v.union(v.string(), v.null()), updatedAt: v.number(), error: v.optional(v.string()) }),
-  demoRestoreSnapshots: defineTable({ generation: v.number(), table: v.string(), ordinal: v.number(), value: v.any() }).index("by_generation_table_ordinal", ["generation", "table", "ordinal"]).index("by_generation", ["generation"]),
-  demoRestoreIdMap: defineTable({ generation: v.number(), table: v.string(), oldId: v.string(), newId: v.string() }).index("by_generation_table_old_id", ["generation", "table", "oldId"]),
-  demoRestoreTombstones: defineTable({ intentId: v.string() }).index("by_intent", ["intentId"]),
-  demoRestoreAssets: defineTable({ generation: v.number(), storageId: v.id("_storage") }).index("by_generation_storage", ["generation", "storageId"]).index("by_storage", ["storageId"]),
   activityOverviewControl: defineTable({ revision: v.number() }),
   activityOverviewJobs: defineTable({
     key: v.string(), revision: v.number(), category: v.union(activityCategory, v.null()), categories: v.optional(v.array(activityCategory)), from: v.union(v.string(), v.null()), to: v.union(v.string(), v.null()),

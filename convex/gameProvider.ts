@@ -1,7 +1,6 @@
 import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
 import { action } from "./_generated/server";
-import { requireLocalAction } from "./policy";
 
 const STORE = "https://store.steampowered.com";
 const SEARCH_LIMIT = 8;
@@ -104,7 +103,7 @@ export function createSteamProvider(fetcher: Fetcher = (url, init) => fetch(url,
 }
 
 const steam = createSteamProvider();
-export const search = action({ args: { text: v.string() }, handler: async (ctx, { text }) => { await requireLocalAction(ctx); try { return await steam.search(text); } catch (error) { throw new ConvexError(error instanceof Error ? error.message : "Steam search failed"); } } });
+export const search = action({ args: { text: v.string() }, handler: async (_ctx, { text }) => { try { return await steam.search(text); } catch (error) { throw new ConvexError(error instanceof Error ? error.message : "Steam search failed"); } } });
 export const enrich = action({ args: { id: v.id("items") }, handler: async (ctx, { id }) => {
   const target: { providerId: string; revision: number; coverRevision: number } | null = await ctx.runQuery(internal.games.enrichmentTarget, { id }); if (!target) return null;
   let game: SteamResult | null; try { game = await steam.getById(target.providerId); } catch (error) { throw new ConvexError(error instanceof Error ? error.message : "Steam details failed"); }

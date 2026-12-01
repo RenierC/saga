@@ -7,8 +7,6 @@ import { internalMutation, mutation } from "./activityOverviewWrites";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internal } from "./_generated/api";
-import { requireLocalLibrary } from "./policy";
-import { isDemoBaselineAssetPinned } from "./demoRestoreAssets";
 
 const status = v.union(v.literal("watchlist"), v.literal("in_progress"), v.literal("completed"), v.literal("dropped"), v.literal("paused"));
 
@@ -20,7 +18,7 @@ const intentText = v.string();
 
 
 async function getMovie(ctx: QueryCtx | MutationCtx, id: Id<"items">) {
-  await requireLocalLibrary(ctx);
+  
   const row = await ctx.db.get(id);
   return row && movie(row) ? row : null;
 }
@@ -49,7 +47,7 @@ async function releaseCustomCover(ctx: MutationCtx, itemId: Id<"items">, cover: 
   for (const storageId of [cover.detailId, cover.galleryId]) {
     for (const ref of await ctx.db.query("coverReferences").withIndex("by_storage", q => q.eq("storageId", storageId)).take(100)) if (ref.itemId === itemId) await ctx.db.delete(ref._id);
     const remaining = await ctx.db.query("coverReferences").withIndex("by_storage", q => q.eq("storageId", storageId)).first();
-    if (!remaining && !(await isDemoBaselineAssetPinned(ctx, storageId)) && await ctx.db.system.get(storageId)) await ctx.storage.delete(storageId);
+    if (!remaining && await ctx.db.system.get(storageId)) await ctx.storage.delete(storageId);
   }
 }
 function publicMovie(item: Movie) {
@@ -79,27 +77,16 @@ function validateDetails(details: Record<string, unknown>) {
 export const list = query({
   args: { paginationOpts: paginationOptsValidator, status: galleryStatus, sort: gallerySort, year: v.optional(v.number()) },
   handler: async (ctx, { paginationOpts, status, sort, year }) => {
-    await requireLocalLibrary(ctx);
+    
     if (!Number.isSafeInteger(paginationOpts.numItems) || paginationOpts.numItems < 1 || paginationOpts.numItems > 100) throw new Error("Gallery page size must be 1–100");
     const page = await galleryPage(ctx, "movies", paginationOpts, status, sort, year);
     return { ...page, page: await Promise.all(page.page.filter(movie).map(item => galleryMovie(ctx, item))) };
   },
 });
-export const search = query({
-  args: { text: v.string() },
-  handler: async (ctx, { text }) => {
-    await requireLocalLibrary(ctx);
-    const normalized = text.trim();
-    if (normalized.length > 120) throw new Error("Search text must be 120 characters or fewer");
-    const results = normalized ? await ctx.db.query("items").withSearchIndex("search_title", q => q.search("title", normalized).eq("category", "movies")).take(50)
-      : await ctx.db.query("items").withIndex("by_category", q => q.eq("category", "movies")).order("desc").take(50);
-    return await Promise.all(results.filter(movie).map(item => galleryMovie(ctx, item)));
-  },
-});
 export const get = query({
   args: { id: v.string() },
   handler: async (ctx, { id }) => {
-    await requireLocalLibrary(ctx);
+    
     const item = await ctx.db.normalizeId("items", id);
     if (!item) return null;
     const row = await ctx.db.get(item);
@@ -109,7 +96,7 @@ export const get = query({
 export const providerMatches = query({
   args: { ids: v.array(v.string()) }, returns: v.array(v.object({ id: v.string(), itemId: movieId })),
   handler: async (ctx, { ids }) => {
-    await requireLocalLibrary(ctx);
+    
     if (ids.length > 50 || ids.some(id => !id || id.length > 500)) throw new Error("Invalid provider IDs");
     const matches = await Promise.all(ids.map(async id => {
       const row = await ctx.db.query("providerRecords").withIndex("by_exact_record", q => q.eq("category", "movies").eq("provider", "cinemeta").eq("providerId", id)).unique();
@@ -120,10 +107,10 @@ export const providerMatches = query({
   },
 });
 export const create = mutation({
-  args: { intentId: intentText, expectedGeneration: v.optional(v.number()), title: v.string(), year: v.optional(v.number()), status: v.optional(status), note: v.optional(v.string()), provider: v.optional(v.object({ id: v.string(), posterUrl: v.optional(v.string()) })) },
+  args: { intentId: intentText, title: v.string(), year: v.optional(v.number()), status: v.optional(status), note: v.optional(v.string()), provider: v.optional(v.object({ id: v.string(), posterUrl: v.optional(v.string()) })) },
   returns: v.object({ id: movieId, created: v.boolean() }),
   handler: async (ctx, args) => {
-    await requireLocalLibrary(ctx);
+    
     const title = args.title.trim();
     if (!title || title.length > 500 || (args.year !== undefined && (!Number.isSafeInteger(args.year) || args.year < 1800 || args.year > 2100)) || (args.note?.length ?? 0) > 20_000) throw new Error("Invalid movie submission");
     if (args.provider && (!/^tt\d{7,10}$/.test(args.provider.id) || (args.provider.posterUrl && !validHttpsUrl(args.provider.posterUrl)))) throw new Error("Invalid Cinemeta movie identity or poster URL");
@@ -251,9 +238,9 @@ export const remove = mutation({
     for (const ref of covers) await ctx.db.delete(ref._id);
     await ctx.db.delete("items", id);
     for (const ref of covers) {
-      if (!(await ctx.db.query("coverReferences").withIndex("by_storage", q => q.eq("storageId", ref.storageId)).first()) && !(await isDemoBaselineAssetPinned(ctx, ref.storageId)) && await ctx.db.system.get(ref.storageId)) await ctx.storage.delete(ref.storageId);
+      if (!(await ctx.db.query("coverReferences").withIndex("by_storage", q => q.eq("storageId", ref.storageId)).first()) && await ctx.db.system.get(ref.storageId)) await ctx.storage.delete(ref.storageId);
     }
-    for (const coverId of [item.customCover?.detailId, item.customCover?.galleryId]) if (coverId && !(await ctx.db.query("coverReferences").withIndex("by_storage", q => q.eq("storageId", coverId)).first()) && !(await isDemoBaselineAssetPinned(ctx, coverId)) && await ctx.db.system.get(coverId)) await ctx.storage.delete(coverId);
+    for (const coverId of [item.customCover?.detailId, item.customCover?.galleryId]) if (coverId && !(await ctx.db.query("coverReferences").withIndex("by_storage", q => q.eq("storageId", coverId)).first()) && await ctx.db.system.get(coverId)) await ctx.storage.delete(coverId);
     await ctx.db.insert("itemIntents", { intentId, fingerprint, category: "movies", itemId: id, deleted: true });
     await ctx.scheduler.runAfter(0, internal.movies.cleanupDeleted, { id });
     return null;
@@ -262,7 +249,7 @@ export const remove = mutation({
 export const cleanupDeleted = internalMutation({
   args: { id: movieId }, returns: v.null(),
   handler: async (ctx, { id }) => {
-    await requireLocalLibrary(ctx);
+    
     if (await ctx.db.get(id)) return null;
     const rows = await ctx.db.query("activity").withIndex("by_item_recorded", q => q.eq("itemId", id)).take(50);
     for (const row of rows) await ctx.db.delete(row._id);
@@ -272,13 +259,13 @@ export const cleanupDeleted = internalMutation({
 });
 export const enrichmentTarget = internalQuery({
   args: { id: movieId }, returns: v.union(v.object({ providerId: v.string(), revision: v.number() }), v.null()),
-  handler: async (ctx, { id }) => { await requireLocalLibrary(ctx); const item = await ctx.db.get(id); return item && movie(item) && item.source?.provider === "cinemeta" ? { providerId: item.source.id, revision: item.detailsRevision ?? 0 } : null; },
+  handler: async (ctx, { id }) => { const item = await ctx.db.get(id); return item && movie(item) && item.source?.provider === "cinemeta" ? { providerId: item.source.id, revision: item.detailsRevision ?? 0 } : null; },
 });
 export const applyEnrichment = internalMutation({
   args: { id: movieId, providerId: v.string(), revision: v.number(), details: detailsValidator, posterUrl: v.optional(v.string()) },
   returns: v.object({ applied: v.boolean(), stale: v.boolean() }),
   handler: async (ctx, args) => {
-    await requireLocalLibrary(ctx);
+    
     const item = await ctx.db.get(args.id);
     if (!item || !movie(item) || item.source?.provider !== "cinemeta" || item.source.id !== args.providerId || (item.detailsRevision ?? 0) !== args.revision) return { applied: false, stale: true };
     validateDetails(args.details);

@@ -1,4 +1,4 @@
-import type { GalleryProgress } from '@saga/shared/types/domain'
+import type { GalleryProgress } from '@/lib/domain'
 
 /** Only render a position when canonical tracking has an actual row. */
 export function formatGalleryProgress(progress: GalleryProgress | undefined): string | null {

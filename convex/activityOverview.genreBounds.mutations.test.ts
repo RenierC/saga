@@ -11,7 +11,7 @@ test("genre staging pages more than 50 normalized genres without losing aliases,
   vi.useFakeTimers();
   try {
     const t = convexTest(schema, modules);
-    await t.mutation(internal.runtime.setLibraryMode, { mode: "demo" });
+
     const { id } = await t.mutation(api.anime.create, { title: "Wide genre set", year: null, totalEpisodes: 1, intentId: "wide-genres" });
     await t.run(ctx => ctx.db.patch(id, { details: { genres: [...Array.from({ length: 55 }, (_, i) => `Genre ${String(i).padStart(2, "0")}`), "Sci-Fi", "science fiction", "sci fi", "Drama", "Drama", "L".repeat(101)] } }));
     await t.mutation(api.anime.updatePersonal, { id, intentId: "wide-genres-zero-rating", change: { field: "rating", expected: null, value: 0 } });

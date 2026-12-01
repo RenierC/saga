@@ -1,11 +1,9 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { PageLoading } from '@/components/PageLoading'
-import { useInfiniteQuery } from '@tanstack/react-query'
 import { ChevronRight, Film } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { getCategoryLabel, type CategoryKey } from '@/lib/categories'
-import { useLibraryRuntime } from '@/lib/libraryRuntime'
-import type { ActivityOverview, ActivityOverviewQuery } from '@saga/shared/types'
+import type { ActivityOverview, ActivityOverviewQuery } from '@/lib/activityOverviewSchema'
 import { PeriodPicker } from '@/components/activityOverview/PeriodPicker'
 import { localKey, periodBounds, type PeriodMode } from '@/components/activityOverview/period'
 import '@/styles/activityOverview.css'
@@ -167,51 +165,4 @@ export function ActivityOverviewContent({ adapter, selection, onSelectionChange,
         <section id="genre-breakdown" tabIndex={-1}><div className="activity-section-heading"><h2>Genre breakdown</h2><a className="activity-back" href="#on-record">Back to records ↑</a></div><div className="activity-genre-panel"><p className="activity-subtle">Distinct titles with recorded evidence · current saved ratings</p>{genreQuery.isPreparing || genreQuery.isPending ? <p className="activity-subtle">{genreQuery.isPreparing ? 'Preparing genres…' : 'Loading genres…'}</p> : genreQuery.isError && !genres.length ? <p role="alert">{genreQuery.errorMessage ?? 'Could not load genres.'} <button className="activity-link" onClick={genreQuery.refetch}>Retry genres</button></p> : genres.length ? genres.map(genre => <GenreRow key={genre.genre} genre={genre} filters={filters} adapter={adapter} />) : <p className="activity-empty">{overview.genreCoverage.eligibleTitleCount ? "These titles have no saved genres yet." : "No genre breakdown for these filters yet."}</p>}{genreQuery.isFetchNextPageError && <p role="alert">Could not load more genres. <button className="activity-link" onClick={genreQuery.fetchNextPage}>Retry</button></p>}{genreQuery.hasNextPage && <button className="activity-link" disabled={genreQuery.isFetchingNextPage} onClick={genreQuery.fetchNextPage}>{genreQuery.isFetchingNextPage ? 'Loading…' : 'Load more genres'}</button>}<p className="activity-subtle">{overview.genreCoverage.missingGenreTitleCount} of {overview.genreCoverage.eligibleTitleCount} titles with recorded progress or completion have no saved genres.</p><details><summary>About these figures</summary><p>Genres count titles you watched episodes of, made progress in or finished; not every change qualifies. A title can appear in more than one genre. Ratings are your current saved ratings; missing genres and unrated titles do not mean dislike.</p><p>Entries show when you logged an update, not necessarily when you watched or read it. Page and hour totals are not available.</p></details></div></section></div>
     </>}
   </main></div>
-}
-
-function useLegacyActivityOverviewAdapter(): ActivityOverviewDataAdapter {
-  const { api } = useLibraryRuntime()
-  return useMemo(() => {
-    const state = <T,>(query: { data?: { pages: T[] }; isPending: boolean; isError: boolean; isFetchNextPageError: boolean; hasNextPage: boolean; isFetchingNextPage: boolean; fetchNextPage: () => unknown; refetch: () => unknown }): ActivityOverviewQueryState<T> => ({
-      pages: query.data?.pages ?? [], isPending: query.isPending, isError: query.isError,
-      isFetchNextPageError: query.isFetchNextPageError, hasNextPage: query.hasNextPage,
-      isFetchingNextPage: query.isFetchingNextPage, fetchNextPage: () => { void query.fetchNextPage() }, refetch: () => { void query.refetch() },
-    })
-    const queryOverview = (filters: ActivityOverviewFilters, enabled = true) => useInfiniteQuery({
-      queryKey: ['items', 'activityOverview', 'journal', filters], enabled, staleTime: 0, initialPageParam: 0,
-      queryFn: ({ pageParam }) => api.getActivityOverview({ ...filters, offset: String(pageParam), limit: '10' }),
-      getNextPageParam: page => page.journal.hasMore ? page.journal.offset + page.journal.titles.length : undefined,
-    })
-    return {
-      useOverview(filters) {
-        const query = queryOverview(filters)
-        return state(query)
-      },
-      useAdditions(filters, enabled) {
-        const query = useInfiniteQuery({ queryKey: ['items', 'activityOverview', 'additions', filters], enabled, initialPageParam: 0,
-          queryFn: ({ pageParam }) => api.getActivityOverview({ ...filters, offset: String(pageParam), limit: '10' }),
-          getNextPageParam: page => page.additions.hasMore ? page.additions.offset + page.additions.titles.length : undefined,
-        })
-        return { ...state(query), pages: (query.data?.pages ?? []).map(page => page.additions) }
-      },
-      useGenreHeaders(_filters, enabled, legacyHeaders = []) {
-        return { pages: enabled ? [legacyHeaders] : [], isPending: false, isError: false, isFetchNextPageError: false, hasNextPage: false, isFetchingNextPage: false, fetchNextPage: () => {}, refetch: () => {} }
-      },
-      useGenreTitles(genre, _filters, enabled) {
-        return { pages: enabled ? [genre.titles ?? []] : [], isPending: false, isError: false, isFetchNextPageError: false, hasNextPage: false, isFetchingNextPage: false, fetchNextPage: () => {}, refetch: () => {} }
-      },
-      useRecords(itemId, filters, scope) {
-        const query = useInfiniteQuery({ queryKey: ['items', 'activityOverview', 'records', itemId, scope, filters], initialPageParam: 0,
-          queryFn: ({ pageParam }) => api.getActivityOverviewRecords(itemId, { ...filters, scope, offset: String(pageParam), limit: '25' }),
-          getNextPageParam: page => page.hasMore ? page.offset + page.records.length : undefined,
-        })
-        return state(query)
-      },
-    }
-  }, [api])
-}
-
-export function ActivityOverviewPage() {
-  const adapter = useLegacyActivityOverviewAdapter()
-  return <ActivityOverviewContent adapter={adapter} />
 }

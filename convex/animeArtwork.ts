@@ -2,8 +2,6 @@ import { v } from "convex/values";
 import { internalMutation, mutation } from "./activityOverviewWrites";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
-import { requireLocalLibrary } from "./policy";
-import { isDemoBaselineAssetPinned } from "./demoRestoreAssets";
 import { safeUrl } from "./coverUrl";
 
 const idValidator = v.id("items");
@@ -13,7 +11,7 @@ const remoteChoice = v.union(
 );
 
 async function getAnime(ctx: QueryCtx | MutationCtx, id: Id<"items">) {
-  await requireLocalLibrary(ctx);
+  
   const row = await ctx.db.get(id);
   return row?.category === "anime" ? row : null;
 }
@@ -46,7 +44,7 @@ async function receipt(ctx: MutationCtx, intentId: string, fingerprint: string, 
 
 async function discardUnreferenced(ctx: MutationCtx, ids: Id<"_storage">[]) {
   for (const storageId of new Set(ids)) {
-    if (!(await ctx.db.query("coverReferences").withIndex("by_storage", q => q.eq("storageId", storageId)).first()) && !(await isDemoBaselineAssetPinned(ctx, storageId)) && await ctx.db.system.get(storageId)) {
+    if (!(await ctx.db.query("coverReferences").withIndex("by_storage", q => q.eq("storageId", storageId)).first()) && await ctx.db.system.get(storageId)) {
       await ctx.storage.delete(storageId);
     }
   }

@@ -63,7 +63,6 @@ describe('Books presentation adapters', () => {
   })
 
   it('labels the deterministic fixture and manual source honestly', () => {
-    expect(bookProviderLabel('fixture-openlibrary')).toBe('Open Library fixture')
     expect(bookProviderLabel('openlibrary')).toBe('Open Library')
     expect(bookProviderLabel('manual')).toBeNull()
   })

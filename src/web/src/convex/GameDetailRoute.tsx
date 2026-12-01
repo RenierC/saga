@@ -1,4 +1,4 @@
-import { useLibraryNavigate } from './useLibraryNavigate'
+import { useNavigate } from 'react-router-dom'
 import { useEffect, useRef, useState } from 'react'
 import { useAction, useMutation, usePaginatedQuery, useQuery } from 'convex/react'
 import { type FunctionReturnType } from 'convex/server'
@@ -11,7 +11,7 @@ import { GameDetailPresentation } from '@/pages/GameDetailPresentation'
 import { GameTrackingFieldView } from '@/components/GameTrackingField'
 import { DetailNotesPresentation } from '@/components/DetailNotes'
 import { ActivityTimelineView } from '@/components/ui/ActivityTimelineView'
-import { AddDetailsModalView } from '@/components/AddDetailsModalView'
+import { AddDetailsModal } from '@/components/AddDetailsModal'
 import { ArtLightbox } from '@/components/ArtLightbox'
 import { StarRating } from '@/components/StarRating'
 import { StatusPopover } from '@/components/StatusPopover'
@@ -40,7 +40,7 @@ function GameArtwork({ game, onClose }: { game: Game; onClose: () => void }) {
 export function GameDetailRoute({ id }: { id: string }) {
   const target=gameId(id); const game=useQuery(api.games.get,{id:target}); const enrich=useAction(api.gameProvider.enrich); const updatePersonal=useMutation(api.games.updatePersonal); const updateTracking=useMutation(api.games.updateTracking); const logPlay=useMutation(api.games.logPlay); const correctCount=useMutation(api.games.correctCount); const editDetails=useMutation(api.games.editDetails); const remove=useMutation(api.games.remove)
   const coverButtonRef=useRef<HTMLButtonElement>(null)
-  const navigate=useLibraryNavigate(); const location=useLocation(); const {setSelectedItemId,setDetailLayout}=useHub(); const owner=useRef<string|null>(id); useEffect(()=>{owner.current=id;return()=>{owner.current=null}},[id]);
+  const navigate=useNavigate(); const location=useLocation(); const {setSelectedItemId,setDetailLayout}=useHub(); const owner=useRef<string|null>(id); useEffect(()=>{owner.current=id;return()=>{owner.current=null}},[id]);
   const [enrichmentAttempted,setEnrichmentAttempted]=useState(false);const [enrichmentError,setEnrichmentError]=useState('');const [artworkOpen,setArtworkOpen]=useState(false);const [detailsOpen,setDetailsOpen]=useState(false);const [lightbox,setLightbox]=useState(false);const [countEdit,setCountEdit]=useState(false);const [countDraft,setCountDraft]=useState('');const [countError,setCountError]=useState('');const [countBusy,setCountBusy]=useState(false);const [retryPlays,setRetryPlays]=useState<string[]>([]);const playFlight=useRef(new Set<string>());const expectedCount=useRef<number|null>(null);const detailsRevision=useRef(0);const intents=useRef(new Map<string,string>());const intent=(key:string)=>{if(!intents.current.has(key))intents.current.set(key,crypto.randomUUID());return intents.current.get(key)!};const replay=async<T,>(key:string,send:(token:string)=>Promise<T>)=>{const token=intent(key);const result=await send(token);if(intents.current.get(key)===token)intents.current.delete(key);return result};
   const missing=Boolean(game?.source?.provider==='steam'&&(!game.details.descriptionChecked||!game.details.genresChecked||game.details.platform===undefined||game.details.steamPortraitChecked!==true));useEffect(()=>{if(!game||game._id!==target||!missing||enrichmentAttempted)return;setEnrichmentAttempted(true);const visit=id;void enrich({id:target}).then(result=>{if(owner.current===visit)setEnrichmentError(result?.portrait==='retryable_failure'?'Steam portrait could not be checked; retry details to try again.':'')}).catch(()=>{if(owner.current===visit)setEnrichmentError('Steam details could not be loaded.')})},[game,target,missing,enrich,id,enrichmentAttempted]);
   if(game===undefined)return <div className="space-y-4 p-5"><Skeleton className="h-5 w-24"/><Skeleton className="h-8 w-48"/><Skeleton className="h-4 w-32"/></div>
@@ -54,7 +54,7 @@ export function GameDetailRoute({ id }: { id: string }) {
   const overlays = <>
     <ArtLightbox src={item.coverImage} alt={item.title} open={lightbox} onClose={() => setLightbox(false)} returnFocusRef={coverButtonRef} />
     {artworkOpen && <GameArtwork game={game} onClose={() => setArtworkOpen(false)} />}
-    {detailsOpen && <AddDetailsModalView itemId={id} itemTitle={game.title} itemYear={game.year} category="games"
+    {detailsOpen && <AddDetailsModal itemId={id} itemTitle={game.title} itemYear={game.year} category="games"
       existingDetails={{ platform: game.details.platform, description: game.details.description, genres: game.details.genres }}
       itemTags={[]} coverImage={item.coverImage} onChangeCover={() => { setDetailsOpen(false); setArtworkOpen(true) }}
       onClose={() => setDetailsOpen(false)} onSave={() => {}} onItemSave={() => {}}

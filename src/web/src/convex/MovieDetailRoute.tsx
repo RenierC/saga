@@ -1,4 +1,4 @@
-import { useLibraryNavigate } from './useLibraryNavigate'
+import { useNavigate } from 'react-router-dom'
 import { useEffect, useRef, useState } from 'react'
 import { useAction, useMutation, usePaginatedQuery, useQuery } from 'convex/react'
 import { useLocation } from 'react-router-dom'
@@ -13,7 +13,7 @@ import { ActivityTimelineView } from '@/components/ui/ActivityTimelineView'
 import { ArtLightbox } from '@/components/ArtLightbox'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
-import { AddDetailsModalView } from '@/components/AddDetailsModalView'
+import { AddDetailsModal } from '@/components/AddDetailsModal'
 import { Skeleton } from '@/components/ui/skeleton'
 import { DetailPageFrame, type BookPresentationItem } from '@/pages/BookDetailPresentation'
 import { MovieDetailPresentation, type MovieReferenceData } from '@/pages/MovieDetailPresentation'
@@ -116,7 +116,7 @@ export function MovieDetailRoute({ id }: { id: string }) {
   const updateCount = useMutation(api.movies.updateCount)
   const editDetails = useMutation(api.movies.editDetails)
   const remove = useMutation(api.movies.remove)
-  const navigate = useLibraryNavigate()
+  const navigate = useNavigate()
   const location = useLocation()
   const { setSelectedItemId, setDetailLayout } = useHub()
   const owner = useRef<string | null>(id)
@@ -189,7 +189,7 @@ export function MovieDetailRoute({ id }: { id: string }) {
   const overlays = <>
     <ArtLightbox src={item.coverImage} alt={item.title} open={lightboxOpen} onClose={() => setLightboxOpen(false)} returnFocusRef={coverButtonRef} />
     {artworkOpen && <MovieArtworkEditor movie={movie} onClose={() => setArtworkOpen(false)} />}
-    {detailsOpen && <AddDetailsModalView itemId={id} itemTitle={movie.title} itemYear={movieYear} category="movies" existingDetails={existingDetails} itemTags={[]} coverImage={item.coverImage}
+    {detailsOpen && <AddDetailsModal itemId={id} itemTitle={movie.title} itemYear={movieYear} category="movies" existingDetails={existingDetails} itemTags={[]} coverImage={item.coverImage}
       onChangeCover={() => { setDetailsOpen(false); setArtworkOpen(true) }} onClose={() => { if (owner.current === currentOwner) setDetailsOpen(false) }} onSave={() => {}} onItemSave={() => {}}
       saveTogether={async input => {
         const changes = { expectedRevision: detailsEditorRevision.current, title: input.title, year: input.year, details: editableMovieDetails(input.details) }

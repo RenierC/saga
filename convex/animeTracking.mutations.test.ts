@@ -8,7 +8,7 @@ declare global { interface ImportMeta { glob(pattern: string): Record<string, ()
 const modules = Object.fromEntries(Object.entries(import.meta.glob("./**/*.{ts,js}")).filter(([path]) => !path.includes(".test.") && !path.endsWith("/vitest.config.ts"))) as Record<string, () => Promise<any>>;
 const tracking = makeFunctionReference<"query", {id: any}, any>("animeTracking:tracking");
 const command = makeFunctionReference<"mutation", {id: any, command: any}, any>("animeTracking:command");
-async function fixture() { const t = convexTest(schema, modules); await t.mutation(internal.runtime.setLibraryMode, { mode: "demo" }); const { id } = await t.mutation(api.anime.create, { title: "Anime", year: null, totalEpisodes: 12, intentId: "create" }); return { t, id }; }
+async function fixture() { const t = convexTest(schema, modules); const { id } = await t.mutation(api.anime.create, { title: "Anime", year: null, totalEpisodes: 12, intentId: "create" }); return { t, id }; }
 const cmd = (type: string, actionId: string, expectedRevision: number, extra = {}) => ({ type, actionId, expectedRevision, ...extra });
 
 test("unknown and zero counts, repeatable completion, correction and latest completion Undo", async () => {

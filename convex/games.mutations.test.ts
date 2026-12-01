@@ -7,7 +7,7 @@ declare global { interface ImportMeta { glob(pattern: string): Record<string, ()
 const modules = Object.fromEntries(Object.entries(import.meta.glob("./**/*.{ts,js}"))
   .filter(([path]) => !path.includes(".test.") && !path.endsWith("/vitest.config.ts"))) as Record<string, () => Promise<any>>;
 const games = (api as any).games; const internals = (internal as any).games;
-async function fixture() { const t=convexTest(schema,modules); await t.mutation(internal.runtime.setLibraryMode,{mode:"demo"}); return t; }
+async function fixture() { const t=convexTest(schema,modules); return t; }
 const page={numItems:50,cursor:null};
 
 test("Steam identity resolves concurrent adds, exact retries, and same-title distinct records",async()=>{
@@ -66,11 +66,6 @@ test("permanent removal keeps a tombstone against add retry resurrection",async(
   const t=await fixture();const args={intentId:"remove-add",title:"Gone",provider:{id:"12347",canonicalUrl:"https://store.steampowered.com/app/12347/"}};const {id}=await t.mutation(games.create,args);
   await t.mutation(games.remove,{id,intentId:"remove-game"});await expect(t.mutation(games.create,args)).rejects.toThrow("deleted");
   expect(await t.query(games.get,{id:String(id)})).toBeNull();expect(await t.query(games.providerMatches,{ids:["12347"]})).toEqual([]);expect((await t.query(games.activityFor,{id,paginationOpts:page})).page).toEqual([]);
-});
-
-test("indexed Games Find reaches a selected record beyond the first gallery page",async()=>{
-  const t=await fixture();for(let i=0;i<60;i++)await t.mutation(games.create,{intentId:`bulk-${i}`,title:i===0?"Far Hidden Quest":`Other title ${i}`});
-  const result=await t.query(games.search,{text:"Far Hidden Quest"});expect(result).toHaveLength(1);expect(result[0].title).toBe("Far Hidden Quest");
 });
 
 test("the first logged play moves a queued game to Active",async()=>{

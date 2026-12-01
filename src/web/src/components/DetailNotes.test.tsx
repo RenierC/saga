@@ -1,10 +1,12 @@
+import type React from 'react'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import userEvent from '@testing-library/user-event'
-import { DetailNotes } from './DetailNotes'
+import { DetailNotesPresentation } from './DetailNotes'
 
 const mock = vi.hoisted(() => ({ send: vi.fn() }))
-vi.mock('@/lib/queryhooks', () => ({ useUpdateItem: () => ({ mutateAsync: mock.send }) }))
+type NoteProps = Omit<React.ComponentProps<typeof DetailNotesPresentation>, 'send'>
+const DetailNotes = (p: NoteProps) => <DetailNotesPresentation key={p.ownerKey} {...p} send={async input => { const result = await mock.send({ id: input.id, notes: input.notes }); return { item: { updatedAt: result?.item?.updatedAt ?? null } } }} />
 let serial = 0
 const props = () => ({ itemId: `item-${++serial}`, ownerKey: `personal:books:${serial}`, value: '' })
 function deferred() {

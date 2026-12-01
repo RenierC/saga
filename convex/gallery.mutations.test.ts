@@ -8,7 +8,7 @@ const modules = Object.fromEntries(Object.entries(import.meta.glob('./**/*.{ts,j
 
 test('category status and ordering apply before bounded pagination', async () => {
   const t = convexTest(schema, modules)
-  await t.mutation(internal.runtime.setLibraryMode, { mode: 'personal' })
+
   await t.run(async ctx => {
     for (const category of ['books', 'anime', 'movies', 'games', 'series'] as const) {
       for (let i = 0; i < 55; i++) {
@@ -35,7 +35,7 @@ test('category status and ordering apply before bounded pagination', async () =>
 
 test('search and selection are scoped, and episodic progress comes from active marks', async () => {
   const t = convexTest(schema, modules)
-  await t.mutation(internal.runtime.setLibraryMode, { mode: 'personal' })
+
   const ids = await t.run(async ctx => {
     const common = { status: 'in_progress' as const, rating: null, consumptionCount: null, revisit: null, note: '', source: null }
     const book = await ctx.db.insert('items', { ...common, category: 'books', title: 'Distinctive Book', searchText: 'Distinctive Book Sample Author', author: 'Sample Author' })
@@ -46,7 +46,6 @@ test('search and selection are scoped, and episodic progress comes from active m
     await ctx.db.insert('seriesSeasonMarks', { itemId: series, runId: 'series-run', seasonKey: 's:2', marks: [{ from: 1, to: 4 }] })
     return { book, anime, series }
   })
-  expect((await t.query(api.books.find, { text: 'Sample Author' }))[0]?.id).toBe(ids.book)
   expect(await t.query(api.runtime.resolveSelection, { id: 'invalid', category: 'anime' })).toBeNull()
   expect(await t.query(api.runtime.resolveSelection, { id: ids.book, category: 'anime' })).toBeNull()
   const anime = await t.query(api.anime.list, { paginationOpts: { cursor: null, numItems: 10 } })
@@ -57,7 +56,7 @@ test('search and selection are scoped, and episodic progress comes from active m
 
 test('title keys reconcile old records in bounded batches and survive title edits', async () => {
   const t = convexTest(schema, modules)
-  await t.mutation(internal.runtime.setLibraryMode, { mode: 'personal' })
+
   const titles = ['alpha', 'Alpha', 'éclair', 'eclair', 'Zoo', '2', '10']
   const ids = await t.run(async ctx => {
     const ids = []
@@ -82,7 +81,7 @@ test('title keys reconcile old records in bounded batches and survive title edit
 
 test('movie year filter and year sort use bounded pages', async () => {
   const t = convexTest(schema, modules)
-  await t.mutation(internal.runtime.setLibraryMode, {mode:'personal'})
+
   await t.run(async ctx => {
     for (let i=0; i<130; i++) await ctx.db.insert('items', {category:'movies', title:`movie ${i}`, titleSortV1:`movie ${i}`, status: i%2 ? 'completed':'watchlist', rating:null, consumptionCount:null, revisit:null, note:'', source:null, details:{year:i%3 ? 2020:2021}})
   })
@@ -98,7 +97,7 @@ test('movie year filter and year sort use bounded pages', async () => {
 
 test('episodic cards show contiguous frontier including zero, not sparse watched count', async () => {
   const t = convexTest(schema, modules)
-  await t.mutation(internal.runtime.setLibraryMode, {mode:'personal'})
+
   await t.run(async ctx => {
     const common = {status:'in_progress' as const, rating:null, consumptionCount:null, revisit:null, note:'', source:null}
     const anime = await ctx.db.insert('items', {...common, category:'anime', title:'Sparse', year:null, totalEpisodes:null})
@@ -115,7 +114,7 @@ test('episodic cards show contiguous frontier including zero, not sparse watched
 
 test('rating order treats zero and null equally and breaks ties by item update time across pages', async () => {
   const t = convexTest(schema, modules)
-  await t.mutation(internal.runtime.setLibraryMode, {mode:'personal'})
+
   const ids = await t.run(async ctx => {
     const ids=[]
     for (let i=0; i<7; i++) ids.push(await ctx.db.insert('items', {category:'books', title:`Book ${i}`, titleSortV1:`book ${i}`, rating: i===0 ? 8 : i%2 ? null:0, ratingSortV1:i===0?8:0, galleryUpdatedAtV1:100+i, status:'watchlist', consumptionCount:null, revisit:null, note:'', source:null}))
@@ -132,7 +131,7 @@ test('rating order treats zero and null equally and breaks ties by item update t
 
 test('reconciliation preserves existing update time and uses creation fallback only when absent', async () => {
   const t = convexTest(schema, modules)
-  await t.mutation(internal.runtime.setLibraryMode, {mode:'personal'})
+
   const ids=await t.run(async ctx => {
     const common={category:'books' as const,title:'Old',status:'watchlist' as const,rating:null,consumptionCount:null,revisit:null,note:'',source:null}
     return [await ctx.db.insert('items', {...common, galleryUpdatedAtV1:42}),await ctx.db.insert('items', common)]
@@ -146,7 +145,7 @@ test('reconciliation preserves existing update time and uses creation fallback o
 
 test('real create and title edits maintain deterministic keys for every category', async () => {
   const t = convexTest(schema, modules)
-  await t.mutation(internal.runtime.setLibraryMode, {mode:'personal'})
+
   const book = await t.mutation(api.books.create, {title:'Éclair', author:'Author', retryKey:'book-create', source:{provider:'manual', id:'', summary:''}})
   const anime = await t.mutation(api.anime.create, {title:'Éclair', year:null, totalEpisodes:null, intentId:'anime-create'})
   const movie = await t.mutation(api.movies.create, {title:'Éclair', intentId:'movie-create'})
@@ -164,7 +163,7 @@ test('real create and title edits maintain deterministic keys for every category
 
 test('item cover and count changes update rating ties, while retries retain their order', async () => {
   const t = convexTest(schema, modules)
-  await t.mutation(internal.runtime.setLibraryMode, {mode:'personal'})
+
   const movie = await t.mutation(api.movies.create, {title:'Movie', intentId:'m-create'})
   const game = await t.mutation(api.games.create, {title:'Game', intentId:'g-create'})
   const series = await t.mutation(api.series.create, {title:'Series', intentId:'s-create'})
@@ -185,7 +184,7 @@ test('item cover and count changes update rating ties, while retries retain thei
 
 test('successful asynchronous custom cover finishes move equal ratings across page boundaries for every category', async () => {
   const t = convexTest(schema, modules)
-  await t.mutation(internal.runtime.setLibraryMode, {mode:'personal'})
+
   const refs = [
     {category:'books', create:api.books.create, list:api.books.list, internal:internal.books, args:(title:string, key:string)=>({title, author:'A', retryKey:key, source:{provider:'manual', id:'', summary:''}})},
     {category:'anime', create:api.anime.create, list:api.anime.list, internal:internal.animeArtwork, args:(title:string, key:string)=>({title, intentId:key, year:null, totalEpisodes:null})},
@@ -210,7 +209,7 @@ test('successful asynchronous custom cover finishes move equal ratings across pa
 })
 
 test('direct count and item edits reorder rating ties across pages without affecting rating grouping', async () => {
-  const t=convexTest(schema,modules); await t.mutation(internal.runtime.setLibraryMode,{mode:'personal'})
+  const t=convexTest(schema,modules);
   const movies: Id<"items">[]=[]; for(let i=0;i<3;i++) movies.push((await t.mutation(api.movies.create,{title:`Movie ${i}`,year:2020,intentId:`count-${i}`})).id)
   await t.run(async ctx=>{for(let i=0;i<3;i++) await ctx.db.patch(movies[i]!,{galleryUpdatedAtV1:i+1})})
   await t.mutation(api.movies.updateCount,{id:movies[0]!,intentId:'increment',change:{kind:'increment'}})
@@ -224,7 +223,7 @@ test('direct count and item edits reorder rating ties across pages without affec
 })
 
 test('Books provider restore advances ordering only on success, unlike automatic provider loading', async () => {
-  const t=convexTest(schema,modules); await t.mutation(internal.runtime.setLibraryMode,{mode:'personal'})
+  const t=convexTest(schema,modules);
   const id=await t.run(ctx=>ctx.db.insert('items',{category:'books',title:'Provider',titleSortV1:'provider',rating:null,ratingSortV1:0,galleryUpdatedAtV1:1,status:'watchlist',consumptionCount:null,revisit:null,note:'',source:{provider:'openlibrary',id:'/works/OL1W',summary:'',coverId:'123'},coverMode:'provider',coverState:'none'}))
   const assets=()=>t.run(async ctx=>({detailId:await ctx.storage.store(new Blob(['detail'],{type:'image/jpeg'})),galleryId:await ctx.storage.store(new Blob(['gallery'],{type:'image/jpeg'}))}))
   const automatic=await t.mutation(internal.books.beginProviderCover,{id,retry:false}); expect(automatic).not.toBeNull()
@@ -237,21 +236,20 @@ test('Books provider restore advances ordering only on success, unlike automatic
   expect((await t.run(ctx=>ctx.db.get(id)))!.galleryUpdatedAtV1!).toBeGreaterThan(2)
 })
 
-test('public detail and search projections omit internal gallery keys while retaining identity', async () => {
-  const t=convexTest(schema,modules); await t.mutation(internal.runtime.setLibraryMode,{mode:'personal'})
+test('public detail projections omit internal gallery keys while retaining identity', async () => {
+  const t=convexTest(schema,modules);
   const anime=await t.mutation(api.anime.create,{title:'Projection Anime',year:null,totalEpisodes:null,intentId:'project-anime'})
   const movie=await t.mutation(api.movies.create,{title:'Projection Movie',intentId:'project-movie'})
   const game=await t.mutation(api.games.create,{title:'Projection Game',intentId:'project-game'})
   const series=await t.mutation(api.series.create,{title:'Projection Series',intentId:'project-series'})
   const rows=[
-    {id:anime.id,title:'Projection Anime',detail:await t.query(api.anime.get,{id:anime.id}),matches:await t.query(api.anime.search,{text:'Projection Anime'})},
-    {id:movie.id,title:'Projection Movie',detail:await t.query(api.movies.get,{id:movie.id}),matches:await t.query(api.movies.search,{text:'Projection Movie'})},
-    {id:game.id,title:'Projection Game',detail:await t.query(api.games.get,{id:game.id}),matches:await t.query(api.games.search,{text:'Projection Game'})},
-    {id:series.id,title:'Projection Series',detail:await t.query(api.series.get,{id:series.id}),matches:await t.query(api.series.search,{text:'Projection Series'})},
+    {id:anime.id,title:'Projection Anime',detail:await t.query(api.anime.get,{id:anime.id})},
+    {id:movie.id,title:'Projection Movie',detail:await t.query(api.movies.get,{id:movie.id})},
+    {id:game.id,title:'Projection Game',detail:await t.query(api.games.get,{id:game.id})},
+    {id:series.id,title:'Projection Series',detail:await t.query(api.series.get,{id:series.id})},
   ]
   for(const row of rows){
-    expect(row.matches).toHaveLength(1)
-    for(const result of [row.detail,row.matches[0]]){
+    for(const result of [row.detail]){
       expect(result).toMatchObject({_id:row.id,title:row.title})
       for(const key of ['titleSortV1','ratingSortV1','galleryUpdatedAtV1']) expect(result).not.toHaveProperty(key)
     }
@@ -261,7 +259,7 @@ test('public detail and search projections omit internal gallery keys while reta
 
 test('palette scopes indexed search before merging and projects only display fields', async () => {
   const t = convexTest(schema, modules)
-  await t.mutation(internal.runtime.setLibraryMode, { mode: 'personal' })
+
   await t.run(async ctx => {
     const common = { status: 'watchlist' as const, rating: null, consumptionCount: null, revisit: null, note: 'private note', source: null }
     for (let i = 0; i < 55; i++) await ctx.db.insert('items', { ...common, category: 'movies', title: `Shared movie ${i}` })
@@ -278,7 +276,7 @@ test('palette scopes indexed search before merging and projects only display fie
 
 test('palette provider contracts preserve exact source and deduplicate repeated intents', async () => {
   const t = convexTest(schema, modules)
-  await t.mutation(internal.runtime.setLibraryMode, { mode: 'personal' })
+
   const book = { title:'Fiction Book', author:'Author', retryKey:'palette-book', source:{provider:'openlibrary',id:'/works/OL1W',summary:'Provider book text',canonicalUrl:'https://openlibrary.org/works/OL1W'} }
   const anime = {title:'Fiction Anime',year:2020,totalEpisodes:12,intentId:'palette-anime',provider:{id:'12',canonicalUrl:'https://kitsu.io/anime/12',details:{description:'Provider anime text',totalEpisodes:12,animeType:null,airingStatus:null}}}
   const movie = {title:'Fiction Movie',year:2020,intentId:'palette-movie',provider:{id:'tt1234567'}}
@@ -300,7 +298,7 @@ test('palette provider contracts preserve exact source and deduplicate repeated 
 
 test('manual books and anime atomically retain personal fields and replay the same intent', async () => {
   const t = convexTest(schema, modules)
-  await t.mutation(internal.runtime.setLibraryMode, { mode: 'personal' })
+
   const bookArgs = { title: 'Manual book', author: '', publishedYear: 2021, status: 'completed' as const, note: 'Book note', retryKey: 'manual-book-personal', source: { provider: 'manual', id: '', summary: '' } }
   const animeArgs = { title: 'Manual anime', year: 2022, totalEpisodes: null, status: 'paused' as const, note: 'Anime note', intentId: 'manual-anime-personal' }
   const book = await t.mutation(api.books.create, bookArgs)

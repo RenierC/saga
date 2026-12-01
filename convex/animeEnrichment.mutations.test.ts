@@ -12,7 +12,7 @@ const enrich = makeFunctionReference<"action">("animeEnrichment:enrich");
 
 test("selected anime enrichment respects exact identity, user clears, and revisions", async () => {
   const t = convexTest(schema, modules);
-  await t.mutation(internal.runtime.setLibraryMode, { mode: "demo" });
+
   const { id } = await t.mutation(api.anime.create, { title: "Fixture", year: null, totalEpisodes: null, intentId: "create-enrich", provider: { id: "42", canonicalUrl: "https://kitsu.io/anime/42", details: { description: null, totalEpisodes: null, animeType: null, airingStatus: null } } });
   const selected = await t.query(target, { id });
   expect(selected).toEqual({ providerId: "42", revision: 0, coverRevision: 0 });
@@ -30,7 +30,7 @@ test("selected anime enrichment respects exact identity, user clears, and revisi
 
 test("enrichment resolves the exact selected ID through the action and stores its facts", async () => {
   const t = convexTest(schema, modules);
-  await t.mutation(internal.runtime.setLibraryMode, { mode: "demo" });
+
   const { id } = await t.mutation(api.anime.create, { title: "Fixture", year: null, totalEpisodes: null, intentId: "create-action", provider: { id: "42", canonicalUrl: "https://kitsu.io/anime/42", details: { description: null, totalEpisodes: null, animeType: null, airingStatus: null } } });
   const fetch = vi.fn(async (_input: RequestInfo | URL) => new Response(JSON.stringify({ data: { type: "anime", id: "42", attributes: { canonicalTitle: "Fixture", synopsis: "Resolved synopsis", episodeCount: 12 } } }), { status: 200 }));
   vi.stubGlobal("fetch", fetch);

@@ -5,7 +5,6 @@ import { internalMutation, mutation } from "./activityOverviewWrites";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { activateIfQueued, revertActivation } from "./startedProgress";
-import { requireLocalLibrary } from "./policy";
 import { compactEpisodes, countRanges, episodesIn, frontier, nextUnmarkedEpisode } from "./episodicRanges";
 
 const MAX_EPISODES = 10_000;
@@ -29,7 +28,7 @@ type ReadCtx = QueryCtx | MutationCtx;
 async function readMarks(ctx: ReadCtx, runId: string, seasonKey: string) { return await ctx.db.query("seriesSeasonMarks").withIndex("by_run_season", q => q.eq("runId", runId).eq("seasonKey", seasonKey)).unique(); }
 
 export const tracking = query({ args: { id: v.id("items"), browseSeason: v.optional(v.number()) }, handler: async (ctx, { id, browseSeason }) => {
-  await requireLocalLibrary(ctx); const item = await ctx.db.get(id); if (item?.category !== "series") return null;
+  const item = await ctx.db.get(id); if (item?.category !== "series") return null;
   if (browseSeason !== undefined) seasonCheck(browseSeason);
   const state = await ctx.db.query("seriesTracking").withIndex("by_item", q => q.eq("itemId", id)).unique();
   const run = state?.runId ? await ctx.db.query("seriesRuns").withIndex("by_run", q => q.eq("runId", state.runId!)).unique() : null;
@@ -47,7 +46,7 @@ export const tracking = query({ args: { id: v.id("items"), browseSeason: v.optio
 } });
 
 export const runsFor = query({ args: { id: v.id("items"), paginationOpts: paginationOptsValidator }, handler: async (ctx, { id, paginationOpts }) => {
-  await requireLocalLibrary(ctx); const item = await ctx.db.get(id); if (item?.category !== "series") return { page: [], isDone: true, continueCursor: "" };
+  const item = await ctx.db.get(id); if (item?.category !== "series") return { page: [], isDone: true, continueCursor: "" };
   if (!Number.isSafeInteger(paginationOpts.numItems) || paginationOpts.numItems < 1 || paginationOpts.numItems > 10) throw new Error("Viewing-run page size must be 1–10");
   const page = await ctx.db.query("seriesRuns").withIndex("by_item_sequence", q => q.eq("itemId", id)).order("desc").paginate({ ...paginationOpts, maximumBytesRead: 2_000_000 });
   const state = await ctx.db.query("seriesTracking").withIndex("by_item", q => q.eq("itemId", id)).unique(); const runs = [];
@@ -56,7 +55,7 @@ export const runsFor = query({ args: { id: v.id("items"), paginationOpts: pagina
 } });
 
 export const command = mutation({ args: { id: v.id("items"), command: commandValidator }, returns: v.object({ revision: v.number(), replayed: v.boolean() }), handler: async (ctx, { id, command }) => {
-  await requireLocalLibrary(ctx); const item = await ctx.db.get(id); if (item?.category !== "series") throw new Error("Series item not found");
+  const item = await ctx.db.get(id); if (item?.category !== "series") throw new Error("Series item not found");
   actionCheck(command.actionId, command.expectedRevision); if ("season" in command && command.season !== undefined) seasonCheck(command.season);
   if ("episode" in command && (!Number.isSafeInteger(command.episode) || command.episode < 1 || command.episode > MAX_EPISODES)) throw new Error("Episode is outside the valid range");
   if (command.type === "correct_count" && command.value !== null && (!Number.isSafeInteger(command.value) || command.value < 0 || command.value > 10_000_000)) throw new Error("Completion count is out of range");
@@ -137,7 +136,7 @@ export const command = mutation({ args: { id: v.id("items"), command: commandVal
 } });
 
 export const cleanupDeleted = internalMutation({ args: { id: v.id("items") }, returns: v.null(), handler: async (ctx, { id }) => {
-  await requireLocalLibrary(ctx); if (await ctx.db.get(id)) return null; const batch = 20;
+  if (await ctx.db.get(id)) return null; const batch = 20;
   const actions = await ctx.db.query("seriesActions").withIndex("by_item_revision", q => q.eq("itemId", id)).take(batch);
   const tracking = await ctx.db.query("seriesTracking").withIndex("by_item", q => q.eq("itemId", id)).unique();
   const runs = await ctx.db.query("seriesRuns").withIndex("by_item_sequence", q => q.eq("itemId", id)).take(batch);

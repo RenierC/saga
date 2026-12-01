@@ -7,7 +7,7 @@ import { api, internal } from './_generated/api'
 declare global { interface ImportMeta { glob(pattern: string): Record<string, () => Promise<any>> } }
 const modules = Object.fromEntries(Object.entries(import.meta.glob('./**/*.{ts,js}')).filter(([path]) => !path.includes('.test.') && !path.endsWith('/vitest.config.ts')))
 const artwork = anyApi.animeArtwork
-async function fixture() { const t = convexTest(schema, modules); await t.mutation(internal.runtime.setLibraryMode, { mode: 'demo' }); const { id } = await t.mutation(api.anime.create, { title: 'Cover fixture', year: null, totalEpisodes: null, intentId: 'create-cover' }); return { t, id } }
+async function fixture() { const t = convexTest(schema, modules); const { id } = await t.mutation(api.anime.create, { title: 'Cover fixture', year: null, totalEpisodes: null, intentId: 'create-cover' }); return { t, id } }
 
 test('custom replacement retains old cover until attached; removal invalidates pending job and cleans unreferenced assets', async () => {
   const { t, id } = await fixture()

@@ -12,7 +12,7 @@ test("later removal and undo reconcile earlier periods without crossing item act
   try {
     vi.setSystemTime(new Date("2025-01-01T00:00:00Z"));
     const t = convexTest(schema, modules);
-    await t.mutation(internal.runtime.setLibraryMode, { mode: "demo" });
+
     const a = (await t.mutation(api.anime.create, { title: "First", year: 2024, totalEpisodes: 3, intentId: "period-first" })).id;
     const b = (await t.mutation(api.anime.create, { title: "Second", year: 2024, totalEpisodes: 3, intentId: "period-second" })).id;
     vi.setSystemTime(new Date("2025-01-02T00:00:00Z"));
@@ -36,7 +36,7 @@ test("episode action records preserve bounded anime and series context while rev
   vi.useFakeTimers();
   try {
     const t = convexTest(schema, modules);
-    await t.mutation(internal.runtime.setLibraryMode, { mode: "demo" });
+
     const anime = (await t.mutation(api.anime.create, { title: "Anime actions", year: 2025, totalEpisodes: 5, intentId: "activity-anime-actions" })).id;
     const series = (await t.mutation(api.series.create, { title: "Series actions", intentId: "activity-series-actions" })).id;
     const reversed = (await t.mutation(api.series.create, { title: "Reversed series action", status: "in_progress", intentId: "activity-reversed-series" })).id;
@@ -74,7 +74,7 @@ test("scheduled large mark ranges stay paged and invalidation prevents stale pub
   vi.useFakeTimers();
   try {
     const t = convexTest(schema, modules);
-    await t.mutation(internal.runtime.setLibraryMode, { mode: "demo" });
+
     const { id } = await t.mutation(api.anime.create, { title: "Long", status: "in_progress", year: 2024, totalEpisodes: 250, intentId: "long-history" });
     await t.mutation(api.animeTracking.command, { id, command: { type: "mark_through", actionId: "large", expectedRevision: 0, episode: 220 } });
     const stale = await t.mutation((api as any).activityOverview.start, {});
@@ -107,7 +107,7 @@ test("zero rating, overlapping genres, current artwork and failed-job cleanup", 
   vi.useFakeTimers();
   try {
     const t = convexTest(schema, modules);
-    await t.mutation(internal.runtime.setLibraryMode, { mode: "demo" });
+
     const { id } = await t.mutation(api.anime.create, { title: "Metadata", year: 2024, totalEpisodes: 1, intentId: "metadata-item" });
     await t.mutation(api.anime.editDetails, { id, intentId: "metadata-genres", expectedRevision: 0, title: "Metadata", details: { genres: ["Sci-Fi", "science fiction", "Drama"] } });
     await t.mutation(api.anime.updatePersonal, { id, intentId: "metadata-rating", change: { field: "rating", expected: null, value: 0 } });
@@ -143,7 +143,7 @@ test("five category event and action payloads produce distinct recorded activity
   vi.useFakeTimers();
   try {
     const t = convexTest(schema, modules);
-    await t.mutation(internal.runtime.setLibraryMode, { mode: "demo" });
+
     const book = (await t.mutation(api.books.create, { title: "Book", author: "Author", retryKey: "five-book", source: { provider: "manual", id: "", summary: "" } })).id;
     const anime = (await t.mutation(api.anime.create, { title: "Anime", year: null, totalEpisodes: 2, intentId: "five-anime" })).id;
     const movie = (await t.mutation(api.movies.create, { title: "Movie", intentId: "five-movie" })).id;
@@ -171,7 +171,7 @@ test("arbitrary saved rating contributes its exact value without invented bucket
   vi.useFakeTimers();
   try {
     const t = convexTest(schema, modules);
-    await t.mutation(internal.runtime.setLibraryMode, { mode: "demo" });
+
     const { id } = await t.mutation(api.anime.create, { title: "Fractional", year: null, totalEpisodes: 1, intentId: "fractional-item" });
     await t.mutation(api.anime.editDetails, { id, intentId: "fractional-genres", expectedRevision: 0, title: "Fractional", details: { genres: ["Drama"] } });
     await t.mutation(api.animeTracking.command, { id, command: { type: "log_completion", actionId: "fractional-completion", expectedRevision: 0 } });
@@ -191,7 +191,7 @@ test("one long title history is read in complete bounded cursor pages", async ()
   vi.useFakeTimers();
   try {
     const t = convexTest(schema, modules);
-    await t.mutation(internal.runtime.setLibraryMode, { mode: "demo" });
+
     const { id } = await t.mutation(api.anime.create, { title: "History", year: null, totalEpisodes: 1, intentId: "many-records-item" });
     for (let i = 0; i < 61; i++) {
       await t.mutation(api.anime.updatePersonal, { id, intentId: `many-records-${i}`, change: { field: "note", expected: i === 0 ? "" : `note ${i - 1}`, value: `note ${i}` } });
@@ -218,7 +218,7 @@ test("watchdog surfaces abandoned work and retry uses a fresh generation", async
   vi.useFakeTimers();
   try {
     const t = convexTest(schema, modules);
-    await t.mutation(internal.runtime.setLibraryMode, { mode: "demo" });
+
     const job = await t.mutation((api as any).activityOverview.start, {});
     await t.run(async ctx => {
       const tasks = await ctx.db.system.query("_scheduled_functions").collect();
@@ -241,7 +241,7 @@ test("starting a newer revision schedules bounded obsolete result cleanup", asyn
   vi.useFakeTimers();
   try {
     const t = convexTest(schema, modules);
-    await t.mutation(internal.runtime.setLibraryMode, { mode: "demo" });
+
     const { id } = await t.mutation(api.anime.create, { title: "Old job", year: null, totalEpisodes: 1, intentId: "cleanup-item" });
     await t.mutation(api.animeTracking.command, { id, command: { type: "mark_only", actionId: "cleanup-mark", expectedRevision: 0, episode: 1 } });
     const old = await t.mutation((api as any).activityOverview.start, {});
@@ -260,7 +260,7 @@ test("unretried abandoned job is removed after failure retention", async () => {
   vi.useFakeTimers();
   try {
     const t = convexTest(schema, modules);
-    await t.mutation(internal.runtime.setLibraryMode, { mode: "demo" });
+
     const job = await t.mutation((api as any).activityOverview.start, {});
     await t.run(async ctx => {
       const work = (await ctx.db.system.query("_scheduled_functions").collect()).find(x => x.name === "activityOverview:work");

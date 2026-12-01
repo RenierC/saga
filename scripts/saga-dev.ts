@@ -1,4 +1,4 @@
-import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
+import { spawn, type ChildProcess } from 'node:child_process'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { resolve } from 'node:path'
@@ -53,17 +53,8 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, () => st
 const convex = start('bun', [convexBin, 'dev', '--local-cloud-port', String(cloudPort), '--local-site-port', String(sitePort), '--typecheck', 'enable', '--codegen', 'enable'], { cwd: root, env })
 convex.once('exit', code => stop(code ?? 1))
 
-// Most functions refuse to run until the deployment has a library mode (removed with the demo code in milestone 4).
-let bound = false
-for (let attempt = 0; attempt < 120 && !bound && !stopping; attempt++) {
-  await Bun.sleep(2000)
-  bound = spawnSync('bun', [convexBin, 'run', 'runtime:setLibraryMode', '{"mode":"personal"}'], { cwd: root, env, stdio: 'ignore' }).status === 0
-}
-if (!bound) { console.error('The local Convex backend did not become ready.'); stop(1) }
-else {
-  const web = start('bun', [resolve(root, 'node_modules/vite/bin/vite.js'), '--host', '127.0.0.1', '--port', webPort, '--strictPort', '--config', '../../vite.config.ts'], {
-    cwd: resolve(root, 'src/web'), env: { ...env, VITE_SAGA_BOOKS_CONVEX: 'true', VITE_CONVEX_URL: endpoint },
-  })
-  web.once('exit', code => stop(code ?? 1))
-  console.log(`\nSaga is up: http://127.0.0.1:${webPort}  (Convex ${endpoint}). Ctrl+C stops both.\n`)
-}
+const web = start('bun', [resolve(root, 'node_modules/vite/bin/vite.js'), '--host', '127.0.0.1', '--port', webPort, '--strictPort', '--config', '../../vite.config.ts'], {
+  cwd: resolve(root, 'src/web'), env: { ...env, VITE_CONVEX_URL: endpoint },
+})
+web.once('exit', code => stop(code ?? 1))
+console.log(`\nSaga: http://127.0.0.1:${webPort}  (Convex ${endpoint}). The page works once the log shows "Convex functions ready" (about a minute on a fresh library). Ctrl+C stops both.\n`)

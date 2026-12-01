@@ -14,13 +14,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { detailPath } from '@/lib/utils'
-import type { ResolveResponse } from '@/lib/sagaApi'
+import type { CreateItemRequest } from '@/lib/domain'
 import { useCommandPalette } from './useCommandPalette'
-import { useAllItems, useSearch, useCreateItem } from '@/lib/queryhooks'
 import { useHub } from '@/lib/HubContext'
 import type { Mode, PickedItem, ResolverHit, CategoryKey } from './primitives'
 import { getCategoryLabel, PRIMARY_CATEGORIES } from '@/lib/categories'
-import { useSagaApi } from '@/lib/libraryRuntime'
 import { buildBody, selectRecentLibraryItems, type RecentLibraryItem } from './data'
 import { buildLibraryLookup, findLibraryMatch } from './libraryMatch'
 import {
@@ -28,7 +26,7 @@ import {
   InputRow,
   ResultRow,
 } from './primitives-ui'
-import { PickedForm, type PickedFormProps } from './PickedForm'
+import type { PickedFormProps } from './PickedForm'
 import { CategoryChips } from './CategoryChips'
 import { ArrowLeft } from 'lucide-react'
 import { Kbd, platformModifier } from '@/components/ui/shortcut-tooltip'
@@ -43,21 +41,17 @@ function readRememberedAddCategory(): CategoryKey {
   } catch { return 'movies' }
 }
 
+type ResolveResponse = { results: ResolverHit[]; outcomes: Array<{ category: string; status: 'success' | 'unavailable'; message?: string }> }
+
 export type PaletteHooks = {
   useNavigate: typeof useNavigate
   useAllItems: (categories?: CategoryKey[]) => { data?: RecentLibraryItem[] }
   useSearch: (query: string, category?: CategoryKey, categories?: CategoryKey[]) => { data?: ResolverHit[] }
-  useCreateItem: () => { mutateAsync: (payload: import('@/lib/sagaApi').CreateItemRequest & { submissionToken: string }) => Promise<{ item: { id: string } }> }
-  useSagaApi: () => Pick<ReturnType<typeof useSagaApi>, 'resolveExternal'>
+  useCreateItem: () => { mutateAsync: (payload: CreateItemRequest & { submissionToken: string }) => Promise<{ item: { id: string } }> }
+  useSagaApi: () => { resolveExternal: (query: { q: string; category?: CategoryKey }, signal?: AbortSignal) => Promise<ResolveResponse> }
 }
 
-const legacyHooks: PaletteHooks = { useNavigate, useAllItems, useSearch, useCreateItem, useSagaApi }
-
-export function CommandPalette() {
-  return <CommandPaletteView hooks={legacyHooks} Form={PickedForm} />
-}
-
-export function CommandPaletteView({ hooks, Form, findMatch = findLibraryMatch, allowedCategories }: { hooks: PaletteHooks; Form: React.ComponentType<PickedFormProps>; findMatch?: typeof findLibraryMatch; allowedCategories?: CategoryKey[] }) {
+export function CommandPalette({ hooks, Form, findMatch = findLibraryMatch, allowedCategories }: { hooks: PaletteHooks; Form: React.ComponentType<PickedFormProps>; findMatch?: typeof findLibraryMatch; allowedCategories?: CategoryKey[] }) {
   const visibleCategories = useMemo(() => allowedCategories ?? PRIMARY_CATEGORIES.map(category => category.key), [allowedCategories])
   const visibleSet = useMemo(() => new Set(visibleCategories), [visibleCategories])
   const firstVisible = visibleCategories[0] ?? 'movies'
@@ -69,7 +63,7 @@ export function CommandPaletteView({ hooks, Form, findMatch = findLibraryMatch, 
   const createItem = hooks.useCreateItem()
   type QuickOperation = {
     token: string
-    payload: import('@/lib/sagaApi').CreateItemRequest & { submissionToken: string }
+    payload: CreateItemRequest & { submissionToken: string }
     create: typeof createItem
   }
 
@@ -373,12 +367,12 @@ export function CommandPaletteView({ hooks, Form, findMatch = findLibraryMatch, 
         let operation = quickOperationRef.current.get(key)
         if (!operation) {
           const token = crypto.randomUUID()
-          const payload: import('@/lib/sagaApi').CreateItemRequest & { submissionToken: string } = {
-            category: hit.category as import('@/lib/sagaApi').CreateItemRequest['category'],
+          const payload: CreateItemRequest & { submissionToken: string } = {
+            category: hit.category as CreateItemRequest['category'],
             title: hit.title.trim(), status: 'watchlist',
             coverImage: hit.coverImage ?? null, year: hit.year ?? undefined, notes: '',
             ...(hit.source && hit.externalId ? { providerIdentity: {
-              source: hit.source as NonNullable<import('@/lib/sagaApi').CreateItemRequest['providerIdentity']>['source'],
+              source: hit.source as string,
               externalId: hit.externalId, ...(hit.canonicalUrl ? { canonicalUrl: hit.canonicalUrl } : {}),
             } } : {}),
             submissionToken: token,

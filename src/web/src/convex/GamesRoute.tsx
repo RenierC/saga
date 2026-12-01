@@ -1,5 +1,5 @@
 import { useGalleryParams } from './galleryParams'
-import { useLibraryNavigate } from './useLibraryNavigate'
+import { useNavigate } from 'react-router-dom'
 import { useEffect, useState } from 'react'
 import { usePaginatedQuery, useQuery } from 'convex/react'
 import { useLocation, useParams } from 'react-router-dom'
@@ -16,7 +16,7 @@ export function GamesRoute() {
 
   const gallery = useGalleryParams()
   const page = usePaginatedQuery(api.games.list, gallery, { initialNumItems: 50 })
-  const location = useLocation(); const navigate = useLibraryNavigate(); const { id } = useParams<{ id: string }>()
+  const location = useLocation(); const navigate = useNavigate(); const { id } = useParams<{ id: string }>()
   const { selectedItemId, setSelectedItemId, viewMode } = useHub(); const { capture } = useGalleryContinuity()
   const { openCmdK } = useCommandPalette(); const [errors, setErrors] = useState<Set<string>>(new Set())
   useEffect(() => { setSelectedItemId(id ?? null) }, [id, setSelectedItemId])

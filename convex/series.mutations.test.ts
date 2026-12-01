@@ -8,7 +8,7 @@ const modules = Object.fromEntries(Object.entries(import.meta.glob("./**/*.{ts,j
   .filter(([path]) => !path.includes(".test.") && !path.endsWith("/vitest.config.ts"))) as Record<string, () => Promise<any>>;
 const series = api.series; const internals = internal.series;
 const page = { numItems: 50, cursor: null };
-async function fixture() { const t = convexTest(schema, modules); await t.mutation(internal.runtime.setLibraryMode, { mode: "demo" }); return t; }
+async function fixture() { const t = convexTest(schema, modules); return t; }
 const selected = { id: "42", canonicalUrl: "https://www.tvmaze.com/shows/42/fixture-show", posterUrl: "https://static.tvmaze.com/uploads/images/medium_portrait/1.jpg", details: { totalSeasons: null, totalEpisodes: null, network: "Network", showStatus: "Ended", officialSite: "https://official.example/show", tvmazeRating: 8.2, description: "Provider synopsis", genres: ["Drama"] } };
 
 test("TVmaze exact identity converges concurrent adds and retries without merging manual or distinct records", async () => {
@@ -61,15 +61,6 @@ test("custom cover replacement and removal release only unreferenced Series asse
   await t.mutation(series.setArtwork, { id, intentId: "series-cover-remove", expectedRevision: 1, choice: { kind: "removed" } });
   expect(await t.query(series.get, { id: String(id) })).toMatchObject({ coverMode: "removed", coverUrl: null });
   expect(await t.run(async ctx => Boolean(await ctx.db.system.get(assets.detailId) || await ctx.db.system.get(assets.galleryId)))).toBe(false);
-});
-
-test("Books demo reset leaves Series items and their active tracking untouched", async () => {
-  const t = await fixture();
-  const { id } = await t.mutation(series.create, { intentId: "series-reset-isolation", title: "Keep Series" });
-  await t.mutation(api.seriesTracking.command, { id, command: { type: "start_tracking", actionId: "start-before-reset", expectedRevision: 0 } });
-  await t.mutation(api.books.resetDemo, { confirmation: "RESET_FICTIONAL_BOOKS_DEMO" });
-  expect((await t.query(series.get, { id: String(id) }))?.title).toBe("Keep Series");
-  expect(await t.query(api.seriesTracking.tracking, { id })).toMatchObject({ tracked: true, activeRun: { sequence: 1 } });
 });
 
 test("permanent removal cleans provider identity and activity and tombstones the add intent", async () => {

@@ -1,6 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { RichTextToolbar } from '@/components/RichTextToolbar'
-import { useUpdateItem } from '@/lib/queryhooks'
 import './DetailNotes.css'
 
 type Props = { itemId: string; ownerKey: string; value: string | null; valueUpdatedAt?: string | null; onSaved?: (notes: string) => void; saveMode?: 'autosave' | 'explicit' }
@@ -51,14 +50,6 @@ function edit(r: RecordState, text: string, autosave: boolean) {
   // A failed draft remains explicitly retryable, including subsequent edits.
   if (autosave && !r.failed && !r.pending && r.draft !== r.saved) r.timer = setTimeout(() => flush(r), 500)
   notify(r); updateWarning()
-}
-
-export function DetailNotes(props: Props) {
-  const mutation = useUpdateItem()
-  return <DetailNotesPresentation key={props.ownerKey} {...props} send={async input => {
-    const result = await mutation.mutateAsync({ id: input.id, notes: input.notes })
-    return { item: { updatedAt: result.item?.updatedAt ?? null } }
-  }} />
 }
 
 export function DetailNotesPresentation({ itemId, ownerKey, value, valueUpdatedAt, onSaved, send, saveMode = 'autosave' }: Props & { send: SendNote }) {

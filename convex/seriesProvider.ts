@@ -1,7 +1,6 @@
 import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
 import { action } from "./_generated/server";
-import { requireLocalAction } from "./policy";
 
 export const TVMAZE = "https://api.tvmaze.com";
 const TIMEOUT_MS = 5_000;
@@ -100,8 +99,8 @@ export function createTvmazeProvider(fetcher: Fetcher = (input, init) => fetch(i
   };
 }
 const provider = createTvmazeProvider();
-export const search = action({ args: { text: v.string() }, handler: async (ctx, { text }) => { await requireLocalAction(ctx); try { return await provider.search(text); } catch (error) { throw new ConvexError(error instanceof Error ? error.message : "TVmaze search failed"); } } });
-export const guide = action({ args: { id: v.string() }, handler: async (ctx, { id }) => { await requireLocalAction(ctx); try { return await provider.guide(id); } catch (error) { throw new ConvexError(error instanceof Error ? error.message : "TVmaze guide failed"); } } });
+export const search = action({ args: { text: v.string() }, handler: async (_ctx, { text }) => { try { return await provider.search(text); } catch (error) { throw new ConvexError(error instanceof Error ? error.message : "TVmaze search failed"); } } });
+export const guide = action({ args: { id: v.string() }, handler: async (_ctx, { id }) => { try { return await provider.guide(id); } catch (error) { throw new ConvexError(error instanceof Error ? error.message : "TVmaze guide failed"); } } });
 export const enrich = action({ args: { id: v.id("items") }, handler: async (ctx, { id }): Promise<{ enriched: true; id: string } | { stale: true } | { absent: true } | null> => {
   const target = await ctx.runQuery(internal.series.enrichmentTarget, { id }); if (!target) return null;
   let selected: SearchRow | null; try { selected = await provider.enrich(target.providerId); } catch (error) { throw new ConvexError(error instanceof Error ? error.message : "TVmaze details failed"); }

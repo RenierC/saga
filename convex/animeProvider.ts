@@ -1,6 +1,5 @@
 import { ConvexError, v } from "convex/values";
 import { action } from "./_generated/server";
-import { requireLocalAction } from "./policy";
 
 const BASE = "https://kitsu.io/api/edge";
 const ID = /^[0-9]{1,20}$/;
@@ -57,4 +56,4 @@ export function createKitsuProvider(fetcher: Fetcher = (input, init) => fetch(in
   };
 }
 const provider = createKitsuProvider();
-export const search = action({ args: { text: v.string() }, handler: async (ctx, { text }) => { await requireLocalAction(ctx); try { return await provider.search(text); } catch (error) { throw new ConvexError(error instanceof Error ? error.message : "Kitsu search failed"); } } });
+export const search = action({ args: { text: v.string() }, handler: async (_ctx, { text }) => { try { return await provider.search(text); } catch (error) { throw new ConvexError(error instanceof Error ? error.message : "Kitsu search failed"); } } });

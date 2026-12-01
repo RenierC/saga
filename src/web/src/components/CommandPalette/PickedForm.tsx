@@ -3,8 +3,7 @@ import { ChevronDown } from 'lucide-react'
 import { useLocation, useNavigate, type NavigateFunction } from 'react-router-dom'
 import { toast } from 'sonner'
 import { PRIMARY_CATEGORIES, getCategoryLabel } from '@/lib/categories'
-import { useCreateItem } from '@/lib/queryhooks'
-import type { CreateItemRequest } from '@/lib/sagaApi'
+import type { CreateItemRequest } from '@/lib/domain'
 import type { PickedItem, CategoryKey } from './primitives'
 import { detailPath } from '@/lib/utils'
 import { CategoryChips } from './CategoryChips'
@@ -25,12 +24,7 @@ export interface PickedFormProps {
 const newToken = () => crypto.randomUUID()
 type Operation = { location: string; payload: CreateItemRequest & { submissionToken: string } }
 
-export function PickedForm(props: PickedFormProps) {
-  const createItem = useCreateItem()
-  return <PickedFormView {...props} create={createItem.mutateAsync} />
-}
-
-export function PickedFormView({ picked, manual = false, initialManualTitle = '', initialManualCategory = 'movies', onSubmit, onCancel, onEscape, onCategoryChange, allowedCategories, idPrefix = manual ? 'manual' : 'picked', create, preflight, navigateOwned, isCurrent = () => true }: PickedFormProps & { create: (payload: CreateItemRequest & { submissionToken: string }) => Promise<{ item: { id: string } }>; preflight?: (payload: CreateItemRequest) => void; navigateOwned?: NavigateFunction; isCurrent?: () => boolean }) {
+export function PickedForm({ picked, manual = false, initialManualTitle = '', initialManualCategory = 'movies', onSubmit, onCancel, onEscape, onCategoryChange, allowedCategories, idPrefix = manual ? 'manual' : 'picked', create, preflight, navigateOwned}: PickedFormProps & { create: (payload: CreateItemRequest & { submissionToken: string }) => Promise<{ item: { id: string } }>; preflight?: (payload: CreateItemRequest) => void; navigateOwned?: NavigateFunction}) {
   const titleId = `${idPrefix}-title`; const yearId = `${idPrefix}-year`
   const defaultNavigate = useNavigate(); const navigate = navigateOwned ?? defaultNavigate; const location = useLocation()
   const manualCategory = (picked?.category ?? initialManualCategory) as CategoryKey
@@ -80,7 +74,7 @@ export function PickedFormView({ picked, manual = false, initialManualTitle = ''
         coverImage: manual ? cover : cover?.trim() || null,
         ...(parsedYear != null ? { year: parsedYear } : {}),
         ...(picked?.source && picked.externalId ? { providerIdentity: {
-          source: picked.source as NonNullable<CreateItemRequest['providerIdentity']>['source'], externalId: picked.externalId,
+          source: picked.source as string, externalId: picked.externalId,
           ...(picked.canonicalUrl ? { canonicalUrl: picked.canonicalUrl } : {}),
         } } : {}),
         submissionToken: newToken(),
@@ -95,11 +89,11 @@ export function PickedFormView({ picked, manual = false, initialManualTitle = ''
     try {
       const { payload } = operationRef.current!
       const data = await create(payload)
-      if (retiredRef.current || !isCurrent() || currentLocationRef.current !== operationRef.current?.location) return
+      if (retiredRef.current || currentLocationRef.current !== operationRef.current?.location) return
       retiredRef.current = true; toast.success(`Added ${payload.title}`)
       onSubmit(data.item.id, payload.category as CategoryKey); navigate(detailPath(payload.category as CategoryKey, data.item.id, location.search))
     } catch (cause) {
-      if (retiredRef.current || !isCurrent() || currentLocationRef.current !== operationRef.current?.location) return
+      if (retiredRef.current || currentLocationRef.current !== operationRef.current?.location) return
       const msg = cause instanceof Error ? cause.message : 'Could not add item'; setError(msg); toast.error(msg)
     } finally { inFlightRef.current = false; if (!retiredRef.current) setSubmitting(false) }
   }

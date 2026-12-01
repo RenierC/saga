@@ -4,13 +4,11 @@ import { MemoryRouter } from 'react-router-dom'
 
 const mocks = vi.hoisted(() => ({
   refs: { start: 'activity.start', status: 'activity.status', overview: 'activity.overview', titleRecords: 'activity.titleRecords', genreTitles: 'activity.genreTitles' },
-  start: vi.fn(), useQuery: vi.fn(), useLibraryRuntime: vi.fn(), session: { library: 'demo', isCurrent: () => true }, visibleCategories: ['anime', 'movies', 'series', 'books', 'games'],
+  start: vi.fn(), useQuery: vi.fn(), visibleCategories: ['anime', 'movies', 'series', 'books', 'games'],
 }))
 vi.mock('../../../../convex/_generated/api', () => ({ api: { activityOverview: mocks.refs } }))
 vi.mock('convex/react', () => ({ useMutation: () => mocks.start, useQuery: mocks.useQuery }))
-vi.mock('@/lib/LibrarySession', () => ({ useLibrarySession: () => mocks.session }))
 vi.mock('@/lib/CategoryPreferences', () => ({ useCategoryPreferences: () => ({ visibleCategories: mocks.visibleCategories }) }))
-vi.mock('@/lib/libraryRuntime', () => ({ useLibraryRuntime: mocks.useLibraryRuntime }))
 vi.mock('./BooksContext', () => ({ useBooksPort: () => ({ books: [] }) }))
 vi.mock('./ConvexLayout', () => ({ ConvexLayout: ({ overrideContent }: { overrideContent: unknown }) => overrideContent }))
 
@@ -52,10 +50,9 @@ function queryFixtures() {
 describe('Convex Activity route', () => {
   beforeEach(() => {
     mocks.start.mockResolvedValue({ jobId: 'job-1', revision: 4, status: 'preparing' })
-    mocks.useLibraryRuntime.mockImplementation(() => { throw new Error('legacy runtime must not be used') })
   })
 
-  it('binds the accepted Activity controls to generated Convex references without legacy runtime', async () => {
+  it('binds the accepted Activity controls to generated Convex references', async () => {
     queryFixtures()
     render(<MemoryRouter><ActivityOverviewRoute /></MemoryRouter>)
     expect(await screen.findByText('Saved title')).toBeInTheDocument()
@@ -68,7 +65,6 @@ describe('Convex Activity route', () => {
     expect(mocks.start).toHaveBeenCalledWith({ categories: ['anime', 'movies', 'series', 'books', 'games'], from: expect.any(String), to: expect.any(String) })
     fireEvent.click(screen.getByRole('button', { name: 'Books' }))
     await waitFor(() => expect(mocks.start).toHaveBeenLastCalledWith({ categories: ['anime', 'movies', 'series', 'books', 'games'], category: 'books', from: expect.any(String), to: expect.any(String) }))
-    expect(mocks.useLibraryRuntime).not.toHaveBeenCalled()
   })
 
   it('removes hidden categories and masks the previous complete result while a narrower job starts', async () => {
@@ -162,7 +158,6 @@ describe('Convex Activity route', () => {
     fail = false
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
     expect(await screen.findByText('Saved title')).toBeInTheDocument()
-    expect(mocks.useLibraryRuntime).not.toHaveBeenCalled()
   })
 
   it('ignores a late start from an obsolete filter generation', async () => {

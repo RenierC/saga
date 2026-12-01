@@ -1,19 +1,14 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import React from 'react'
 import { MemoryRouter } from 'react-router-dom'
 import { CommandPaletteProvider, useCommandPalette } from './useCommandPalette'
-import { PickedForm } from './PickedForm'
-import { CommandPalette, CommandPaletteView } from './CommandPalette'
+import { PickedForm, type PickedFormProps } from './PickedForm'
+import { CommandPalette as Palette, type PaletteHooks } from './CommandPalette'
 
 const mocks = vi.hoisted(() => ({
   mutateAsync: vi.fn(), resolveExternal: vi.fn(), navigate: vi.fn(), selected: vi.fn(), layout: vi.fn(), search: vi.fn(), allItems: [] as any[],
 }))
-vi.mock('@/lib/queryhooks', () => ({
-  useCreateItem: () => ({ mutateAsync: mocks.mutateAsync }),
-  useAllItems: () => ({ data: mocks.allItems }),
-  useSearch: (...args: unknown[]) => { mocks.search(...args); return { data: [] } },
-}))
-vi.mock('@/lib/libraryRuntime', () => ({ useSagaApi: () => ({ resolveExternal: mocks.resolveExternal }) }))
 vi.mock('@/lib/HubContext', () => ({ useHub: () => ({ setSelectedItemId: mocks.selected, setDetailLayout: mocks.layout }) }))
 vi.mock('react-router-dom', async importOriginal => {
   const actual = await importOriginal<typeof import('react-router-dom')>()
@@ -26,6 +21,16 @@ vi.mock('./PickedForm', () => ({ PickedForm: (props: any) => (
   </div>
 ) }))
 vi.mock('@/components/ui/command', () => ({ CommandDialog: ({ children, open }: any) => open ? <div>{children}</div> : null }))
+
+const FormStub = PickedForm as unknown as React.ComponentType<PickedFormProps>
+const defaultHooks: PaletteHooks = {
+  useNavigate: (() => mocks.navigate) as unknown as PaletteHooks['useNavigate'],
+  useAllItems: () => ({ data: mocks.allItems }),
+  useSearch: (...args: unknown[]) => { mocks.search(...args); return { data: [] } },
+  useCreateItem: () => ({ mutateAsync: mocks.mutateAsync }),
+  useSagaApi: () => ({ resolveExternal: mocks.resolveExternal }),
+}
+const CommandPalette = (props: Partial<React.ComponentProps<typeof Palette>>) => <Palette hooks={defaultHooks} Form={FormStub} {...props} />
 
 function Controls() {
   const { openCmdK, closeCmdK } = useCommandPalette()
@@ -63,7 +68,7 @@ describe('CommandPalette Search and Add flows', () => {
       useCreateItem: () => ({ mutateAsync: mocks.mutateAsync }),
       useSagaApi: () => ({ resolveExternal: mocks.resolveExternal }),
     }
-    const tree = (categories: ('movies' | 'books')[]) => <MemoryRouter><CommandPaletteProvider><Controls /><CommandPaletteView hooks={runtime} Form={PickedForm} allowedCategories={categories} /></CommandPaletteProvider></MemoryRouter>
+    const tree = (categories: ('movies' | 'books')[]) => <MemoryRouter><CommandPaletteProvider><Controls /><CommandPalette hooks={runtime} Form={FormStub} allowedCategories={categories} /></CommandPaletteProvider></MemoryRouter>
     const view = render(tree(['movies', 'books']))
     fireEvent.click(screen.getByText('Open search'))
     fireEvent.click(within(screen.getByRole('group', { name: 'Filter library categories' })).getByRole('button', { name: 'Movies' }))
@@ -81,7 +86,7 @@ describe('CommandPalette Search and Add flows', () => {
       useCreateItem: () => ({ mutateAsync: mocks.mutateAsync }),
       useSagaApi: () => ({ resolveExternal: mocks.resolveExternal }),
     }
-    render(<MemoryRouter><CommandPaletteProvider><Controls /><CommandPaletteView hooks={runtime} Form={PickedForm} allowedCategories={['books', 'movies']} /></CommandPaletteProvider></MemoryRouter>)
+    render(<MemoryRouter><CommandPaletteProvider><Controls /><CommandPalette hooks={runtime} Form={FormStub} allowedCategories={['books', 'movies']} /></CommandPaletteProvider></MemoryRouter>)
     fireEvent.click(screen.getByText('Open search'))
     const filters = screen.getByRole('group', { name: 'Filter library categories' })
     expect(within(filters).getAllByRole('button').map(button => button.textContent)).toEqual(['All', 'Books', 'Movies'])
@@ -96,7 +101,7 @@ describe('CommandPalette Search and Add flows', () => {
   })
 
   it('discards and refuses activation of a provider result when its category is hidden', async () => {
-    const tree = (categories: ('anime' | 'movies' | 'series' | 'books' | 'games')[]) => <MemoryRouter><CommandPaletteProvider><Controls /><CommandPaletteView hooks={{
+    const tree = (categories: ('anime' | 'movies' | 'series' | 'books' | 'games')[]) => <MemoryRouter><CommandPaletteProvider><Controls /><CommandPalette hooks={{
       useNavigate: () => mocks.navigate, useAllItems: () => ({ data: [] }), useSearch: () => ({ data: [] }),
       useCreateItem: () => ({ mutateAsync: mocks.mutateAsync }), useSagaApi: () => ({ resolveExternal: mocks.resolveExternal }),
     }} Form={() => null} allowedCategories={categories} /></CommandPaletteProvider></MemoryRouter>
@@ -119,7 +124,7 @@ describe('CommandPalette Search and Add flows', () => {
       useCreateItem: () => ({ mutateAsync: mocks.mutateAsync }),
       useSagaApi: () => ({ resolveExternal: mocks.resolveExternal }),
     }
-    render(<MemoryRouter><CommandPaletteProvider><Controls /><CommandPaletteView hooks={runtime} Form={() => null} /></CommandPaletteProvider></MemoryRouter>)
+    render(<MemoryRouter><CommandPaletteProvider><Controls /><CommandPalette hooks={runtime} Form={() => null} /></CommandPaletteProvider></MemoryRouter>)
     fireEvent.click(screen.getByText('Open search'))
     fireEvent.change(titleInput(), { target: { value: 'Runtime' } })
     fireEvent.keyDown(titleInput(), { key: 'Enter' })

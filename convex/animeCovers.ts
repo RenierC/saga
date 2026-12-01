@@ -6,7 +6,6 @@ import type { ActionCtx } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 import { internal } from "./_generated/api";
 import { normalizeJpegCover, validateCoverInputLength } from "./coverImage";
-import { requireLocalAction } from "./policy";
 
 function jpeg(bytes: Uint8Array) {
   return new Blob([bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer], { type: "image/jpeg" });
@@ -46,7 +45,7 @@ export const saveCustom = action({
   args: { id: v.id("items"), intentId: v.string(), expectedRevision: v.number(), jpeg: v.bytes() },
   returns: v.null(),
   handler: async (ctx, args): Promise<null> => {
-    await requireLocalAction(ctx);
+    
     if (!args.intentId.trim() || args.intentId.length > 200) throw new Error("Invalid artwork intent");
     validateCoverInputLength(args.jpeg.byteLength);
     const input = new Uint8Array(args.jpeg);

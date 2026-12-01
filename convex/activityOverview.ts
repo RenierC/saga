@@ -4,7 +4,6 @@ import { internalMutation, mutation } from "./activityOverviewWrites";
 import { query } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
-import { requireLocalLibrary } from "./policy";
 
 const category = v.union(
   v.literal("anime"),
@@ -484,7 +483,7 @@ export const start = mutation({
     status: v.union(v.literal("preparing"), v.literal("ready")),
   }),
   handler: async (ctx, a) => {
-    await requireLocalLibrary(ctx);
+    
     const scopedCategories = canonicalCategories(a.categories, a.category),
       b = bounds(a.from, a.to),
       k = key(a.category, a.from, a.to, scopedCategories),
@@ -554,7 +553,7 @@ export const status = query({
     retryable: v.boolean(),
   }),
   handler: async (ctx, { jobId }) => {
-    await requireLocalLibrary(ctx);
+    
     const j = await ctx.db.get(jobId);
     if (!j) return { status: "preparing" as const, revision: await currentRevision(ctx), current: false, retryable: true };
     const current = j.revision === (await currentRevision(ctx));
@@ -605,7 +604,7 @@ export const overview = query({
   },
   returns: overviewValidator,
   handler: async (ctx, a) => {
-    await requireLocalLibrary(ctx);
+    
     const j = await ctx.db.get(a.jobId);
     if (!j) return { status: "preparing" as const, revision: await currentRevision(ctx) };
     if (j.status !== "ready" || j.revision !== (await currentRevision(ctx)))
@@ -647,7 +646,7 @@ export const titleRecords = query({
   },
   returns: titleRecordsValidator,
   handler: async (ctx, a) => {
-    await requireLocalLibrary(ctx);
+    
     const j = await ctx.db.get(a.jobId);
     if (!j) return { status: "preparing" as const, revision: await currentRevision(ctx) };
     if (j.status !== "ready" || j.revision !== (await currentRevision(ctx)))
@@ -697,7 +696,7 @@ export const genreTitles = query({
   },
   returns: genreTitlesValidator,
   handler: async (ctx, a) => {
-    await requireLocalLibrary(ctx);
+    
     const j = await ctx.db.get(a.jobId);
     if (!j) return { status: "preparing" as const, revision: await currentRevision(ctx) };
     if (j.status !== "ready" || j.revision !== (await currentRevision(ctx)))

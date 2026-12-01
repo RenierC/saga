@@ -7,9 +7,12 @@ import { getCategoryMeta, type CategoryKey } from '@/lib/categories'
 import { formatGalleryProgress } from '@/lib/galleryProgress'
 import { BookCoverArtwork } from '@/components/BookCoverArtwork'
 import { useGalleryContinuity } from '@/lib/galleryContinuity'
-import type { GalleryItem } from '@saga/shared/types/domain'
+import type { GalleryProgress } from '@/lib/domain'
 
-export type GalleryCardItem = Pick<GalleryItem, 'id' | 'category' | 'title' | 'year' | 'status' | 'rating' | 'coverImage' | 'galleryProgress'> & { coverState?: 'none' | 'loading' | 'failed' | 'absent' | 'ready' | 'custom_loading' | 'custom_failed' }
+export type GalleryCardItem = {
+  id: string; category: CategoryKey; title: string; year: number | null; status: 'watchlist' | 'in_progress' | 'completed' | 'dropped' | 'paused'
+  rating: number | null; coverImage: string | null; galleryProgress?: GalleryProgress
+} & { coverState?: 'none' | 'loading' | 'failed' | 'absent' | 'ready' | 'custom_loading' | 'custom_failed' }
 
 function PosterFallback({ category }: { category: string }) {
   const Icon = category === 'books' ? BookOpen : category === 'games' ? Gamepad2 : category === 'series' ? Clapperboard : category === 'anime' ? Clapperboard : Popcorn

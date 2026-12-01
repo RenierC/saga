@@ -1,7 +1,7 @@
 import { SafeSelection } from './SafeSelection'
 import { PageLoading } from '@/components/PageLoading'
 import { useGalleryParams } from './galleryParams'
-import { useLibraryNavigate } from './useLibraryNavigate'
+import { useNavigate } from 'react-router-dom'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Clapperboard } from 'lucide-react'
 import { ArtLightbox } from '@/components/ArtLightbox'
@@ -22,7 +22,7 @@ import { ActivityTimelineView } from '@/components/ui/ActivityTimelineView'
 import { useHub } from '@/lib/HubContext'
 import { useCommandPalette } from '@/components/CommandPalette/useCommandPalette'
 import { DetailNotesPresentation } from '@/components/DetailNotes'
-import { AddDetailsModalView } from '@/components/AddDetailsModalView'
+import { AddDetailsModal } from '@/components/AddDetailsModal'
 import { StarRating } from '@/components/StarRating'
 import { StatusPopover } from '@/components/StatusPopover'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
@@ -164,14 +164,14 @@ function AnimeDetail({ id }: { id: AnimeId }) {
   const enrich = useAction(api.animeEnrichment.enrich); const attempted = useRef<string | null>(null); const [enrichmentError, setEnrichmentError] = useState(false)
   useEffect(() => { if (item?.source?.provider !== 'kitsu' || attempted.current === String(id)) return; attempted.current = String(id); void enrich({ id }).catch(() => setEnrichmentError(true)) }, [id, item?.source?.provider, enrich])
   const update = useMutation(api.anime.updatePersonal); const edit = useMutation(api.anime.editDetails); const remove = useMutation(api.anime.remove)
-  const navigate = useLibraryNavigate(); const location = useLocation(); const { setSelectedItemId, setDetailLayout } = useHub()
+  const navigate = useNavigate(); const location = useLocation(); const { setSelectedItemId, setDetailLayout } = useHub()
   const [editing, setEditing] = useState(false); const [artworkOpen, setArtworkOpen] = useState(false); const [lightbox, setLightbox] = useState(false); const coverButton = useRef<HTMLButtonElement>(null); const [error, setError] = useState(''); const revision = useRef(0)
   const owner = useRef<string | null>(null); useLayoutEffect(() => { owner.current = location.key; return () => { owner.current = null } }, [location.key])
   const intents = useRef(new Map<string, string>()); const intent = (key: string) => { if (!intents.current.has(key)) intents.current.set(key, crypto.randomUUID()); return intents.current.get(key)! }
   if (item === undefined) return <PageLoading label="Loading anime…" />
   if (!item) return <DetailPageFrame onBack={() => navigate(`/anime${location.search}`)} onEdit={() => {}} showEdit={false}><p role="status">Anime not found.</p></DetailPageFrame>
   const personal = async (change: Parameters<typeof update>[0]['change']) => { try { await update({ id, intentId: intent(JSON.stringify(change)), change }); intents.current.delete(JSON.stringify(change)); setError(''); return true } catch { setError('Could not save this personal change. Check the current value and retry.'); return false } }
-  return <DetailPageFrame onBack={() => { navigate(`/anime${location.search}`); setSelectedItemId(null); setDetailLayout('split') }} onEdit={() => { revision.current = item.detailsRevision; setEditing(true) }} overlays={<><ArtLightbox src={item.coverUrl} alt={item.title} open={lightbox} onClose={() => setLightbox(false)} returnFocusRef={coverButton} />{artworkOpen && <AnimeArtwork item={item} onClose={() => setArtworkOpen(false)} />}{editing && <AddDetailsModalView itemId={id} itemTitle={item.title} itemYear={item.year} category="anime" existingDetails={{ ...item.details, totalEpisodes: item.totalEpisodes }} itemTags={[]} coverImage={item.coverUrl} onChangeCover={() => { setEditing(false); setArtworkOpen(true) }} onClose={() => setEditing(false)} onSave={() => {}} onItemSave={() => {}} saveTogether={async input => {
+  return <DetailPageFrame onBack={() => { navigate(`/anime${location.search}`); setSelectedItemId(null); setDetailLayout('split') }} onEdit={() => { revision.current = item.detailsRevision; setEditing(true) }} overlays={<><ArtLightbox src={item.coverUrl} alt={item.title} open={lightbox} onClose={() => setLightbox(false)} returnFocusRef={coverButton} />{artworkOpen && <AnimeArtwork item={item} onClose={() => setArtworkOpen(false)} />}{editing && <AddDetailsModal itemId={id} itemTitle={item.title} itemYear={item.year} category="anime" existingDetails={{ ...item.details, totalEpisodes: item.totalEpisodes }} itemTags={[]} coverImage={item.coverUrl} onChangeCover={() => { setEditing(false); setArtworkOpen(true) }} onClose={() => setEditing(false)} onSave={() => {}} onItemSave={() => {}} saveTogether={async input => {
     const d = input.details; const str = (key: string) => d[key] === null || typeof d[key] === 'string' ? d[key] as string | null : undefined
     const patch = { id, expectedRevision: revision.current, title: input.title, year: input.year, totalEpisodes: d.totalEpisodes === null || typeof d.totalEpisodes === 'number' ? d.totalEpisodes : undefined, details: { description: str('description'), studio: str('studio'), animeType: str('animeType'), sourceMaterial: str('sourceMaterial'), airingStatus: str('airingStatus') } }
     await edit({ ...patch, intentId: intent(JSON.stringify(patch)) })
@@ -186,7 +186,7 @@ function AnimeGallery() {
   const gallery = useGalleryParams()
   const rowsPage = usePaginatedQuery(api.anime.list, gallery, { initialNumItems: 50 })
   const rows = rowsPage.results
-  const location = useLocation(); const navigate = useLibraryNavigate(); const { setSelectedItemId, selectedItemId, viewMode } = useHub()
+  const location = useLocation(); const navigate = useNavigate(); const { setSelectedItemId, selectedItemId, viewMode } = useHub()
   const { openCmdK } = useCommandPalette()
   const [imageErrors, setImageErrors] = useState<Set<string>>(new Set())
   const { id } = useParams()

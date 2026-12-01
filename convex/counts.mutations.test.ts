@@ -7,7 +7,7 @@ const modules = Object.fromEntries(Object.entries(import.meta.glob('./**/*.{ts,j
 
 test('count pages are bounded and reflect indexed inserts and deletes', async () => {
   const t = convexTest(schema, modules)
-  await t.mutation(internal.runtime.setLibraryMode, { mode: 'personal' })
+
   const ids = await t.run(async ctx => {
     const result = []
     for (let i = 0; i < 201; i++) result.push(await ctx.db.insert('items', { category: 'books', title: `Book ${i}`, status: 'watchlist', rating: null, consumptionCount: null, revisit: null, note: '', source: null }))

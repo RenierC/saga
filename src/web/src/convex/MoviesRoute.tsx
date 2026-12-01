@@ -1,5 +1,5 @@
 import { useGalleryParams } from './galleryParams'
-import { useLibraryNavigate } from './useLibraryNavigate'
+import { useNavigate } from 'react-router-dom'
 import { useEffect, useMemo, useState } from 'react'
 import { usePaginatedQuery, useQuery } from 'convex/react'
 import { useLocation, useParams } from 'react-router-dom'
@@ -20,7 +20,7 @@ export function MoviesRoute() {
   const gallery = useGalleryParams()
   const page = usePaginatedQuery(api.movies.list, { ...gallery, ...(new URLSearchParams(location.search).get('sort') === 'year' ? { sort: 'year' as const } : {}) }, { initialNumItems: 50 })
   const rows = page.results
-  const navigate = useLibraryNavigate()
+  const navigate = useNavigate()
   const { id } = useParams<{ id: string }>()
   const { selectedItemId, setSelectedItemId, viewMode } = useHub()
   const { capture } = useGalleryContinuity()

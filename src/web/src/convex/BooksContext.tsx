@@ -4,7 +4,6 @@ import type { FunctionReturnType } from 'convex/server'
 import { api } from '../../../..//convex/_generated/api'
 import type { Id } from '../../../../convex/_generated/dataModel'
 import { normalizeBookCover } from './normalizeBookCover'
-import { useExpectedGeneration, withExpectedGeneration } from './restoreLifecycle'
 
 export type ConvexBook = FunctionReturnType<typeof api.books.list>['page'][number]
 
@@ -27,13 +26,11 @@ type BooksPort = {
   removeCover: (input: { id: Id<'items'> }) => Promise<null>
   restoreProviderCover: (input: { id: Id<'items'> }) => Promise<string>
   loadProviderCover: (input: { id: Id<'items'>; retry: boolean }) => Promise<string>
-  resetDemo: () => Promise<null>
   searchProvider: (input: { query: string }) => Promise<Array<{ provider: string; id: string; title: string; author: string; summary: string; canonicalUrl: string; publishedYear?: number; coverId?: string }>>
 }
 const BooksContext = createContext<BooksPort | null>(null)
 
 export function BooksPortProvider({ children }: { children: ReactNode }) {
-  const expectedGeneration = useExpectedGeneration()
   const booksPage = usePaginatedQuery(api.books.list, {}, { initialNumItems: 50 })
   const books = booksPage.results
   const createMutation = useMutation(api.books.create)
@@ -50,7 +47,6 @@ export function BooksPortProvider({ children }: { children: ReactNode }) {
   const saveCoverAction = useAction(api.bookCovers.saveCustom)
   const loadProviderCoverAction = useAction(api.bookCovers.loadProvider)
   const restoreProviderCoverAction = useAction(api.bookCovers.restoreProvider)
-  const resetMutation = useMutation(api.books.resetDemo)
   const providerSearch = useAction(api.books.providerSearch)
   const value = useMemo<BooksPort>(() => ({
     books,
@@ -58,7 +54,7 @@ export function BooksPortProvider({ children }: { children: ReactNode }) {
     loadMore: booksPage.status === 'CanLoadMore' ? () => booksPage.loadMore(50) : undefined,
     error: null,
     create: async input => {
-      const result = await createMutation(withExpectedGeneration(input, expectedGeneration))
+      const result = await createMutation(input)
       return result
     },
     saveDetails: input => saveDetailsMutation(input),
@@ -77,9 +73,8 @@ export function BooksPortProvider({ children }: { children: ReactNode }) {
     removeCover: input => removeCoverMutation(input),
     restoreProviderCover: input => restoreProviderCoverAction(input),
     loadProviderCover: input => loadProviderCoverAction(input),
-    resetDemo: () => resetMutation({ confirmation: 'RESET_FICTIONAL_BOOKS_DEMO' }),
     searchProvider: input => providerSearch(input),
-  }), [books, booksPage.status, booksPage.loadMore, createMutation, saveDetailsMutation, savePageMutation, saveStatusMutation, saveRatingMutation, saveRevisitMutation, saveNoteMutation, saveCountMutation, logReadMutation, removeMutation, removeCoverMutation, saveCoverAction, loadProviderCoverAction, restoreProviderCoverAction, resetMutation, providerSearch, expectedGeneration])
+  }), [books, booksPage.status, booksPage.loadMore, createMutation, saveDetailsMutation, savePageMutation, saveStatusMutation, saveRatingMutation, saveRevisitMutation, saveNoteMutation, saveCountMutation, logReadMutation, removeMutation, removeCoverMutation, saveCoverAction, loadProviderCoverAction, restoreProviderCoverAction, providerSearch])
   return <BooksContext.Provider value={value}>{children}</BooksContext.Provider>
 }
 

@@ -1,6 +1,5 @@
 import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react'
 import { useLocation, useParams } from 'react-router-dom'
-import { useOptionalLibrarySession } from './LibrarySession'
 import { getCategoryMeta, SORT_OPTIONS, STATUS_OPTIONS } from './categories'
 
 type Snapshot = { key: string; itemId: string; index: number; scrollTop: number }
@@ -8,13 +7,12 @@ type Continuity = { capture: (itemId: string) => void }
 const Context = createContext<Continuity>({ capture: () => {} })
 
 /** Match the effective gallery view, not query parameter ordering or irrelevant values. */
-export function getGalleryViewKey(library: string, category: string | undefined, search: string) {
+export function getGalleryViewKey(category: string | undefined, search: string) {
   const params = new URLSearchParams(search)
   const status = params.get('status') ?? ''
   const sort = params.get('sort') ?? 'createdAt'
   const year = params.get('year') ?? ''
   return JSON.stringify([
-    library,
     getCategoryMeta(category)?.key ?? 'movies',
     STATUS_OPTIONS.some(option => option.value === status) ? status : '',
     SORT_OPTIONS.some(option => option.value === sort) ? sort : 'createdAt',
@@ -25,14 +23,10 @@ export function getGalleryViewKey(library: string, category: string | undefined,
 export function GalleryContinuityProvider({ children }: { children: ReactNode }) {
   const snapshot = useRef<Snapshot | null>(null)
   const root = useRef<HTMLDivElement>(null)
-  // The experimental Convex Books shell shares gallery continuity without
-  // mounting the legacy SQLite library-session provider.
-  const session = useOptionalLibrarySession()
-  const library = session?.library ?? 'books-experiment'
   const location = useLocation()
   const { category, id } = useParams<{ category: string; id: string }>()
   const pathCategory = location.pathname.split('/').filter(Boolean)[0] || category
-  const key = useMemo(() => getGalleryViewKey(library, pathCategory, location.search), [library, pathCategory, location.search])
+  const key = useMemo(() => getGalleryViewKey(pathCategory, location.search), [pathCategory, location.search])
   const wasDetail = useRef(Boolean(id))
   const capture = useCallback((itemId: string) => {
     const scrollport = root.current?.querySelector<HTMLElement>('[data-gallery-scrollport]')

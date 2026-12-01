@@ -2,13 +2,12 @@ import { ConvexError, v } from "convex/values";
 import { action, internalQuery } from "./_generated/server";
 import { internalMutation } from "./activityOverviewWrites";
 import { internal } from "./_generated/api";
-import { requireLocalLibrary } from "./policy";
 import { createKitsuProvider } from "./animeProvider";
 
 // Capture the selected record and revisions before network I/O. Applying the
 // response checks them again in the mutation, including ownership of artwork.
 export const target = internalQuery({ args: { id: v.id("items") }, handler: async (ctx, { id }) => {
-  await requireLocalLibrary(ctx);
+  
   const item = await ctx.db.get(id);
   if (item?.category !== "anime" || item.source?.provider !== "kitsu" || !/^[0-9]{1,20}$/.test(item.source.id)) return null;
   return { providerId: item.source.id, revision: item.detailsRevision ?? 0, coverRevision: item.coverRevision ?? 0 };
@@ -18,7 +17,7 @@ export const apply = internalMutation({ args: {
   id: v.id("items"), providerId: v.string(), revision: v.number(), coverRevision: v.number(), year: v.union(v.number(), v.null()),
   posterUrl: v.union(v.string(), v.null()), details: v.object({ description: v.union(v.string(), v.null()), totalEpisodes: v.union(v.number(), v.null()), animeType: v.union(v.string(), v.null()), airingStatus: v.union(v.string(), v.null()) }),
 }, returns: v.boolean(), handler: async (ctx, args) => {
-  await requireLocalLibrary(ctx);
+  
   const item = await ctx.db.get(args.id);
   if (item?.category !== "anime" || item.source?.provider !== "kitsu" || item.source.id !== args.providerId || (item.detailsRevision ?? 0) !== args.revision) return false;
   const old = item.details ?? {};

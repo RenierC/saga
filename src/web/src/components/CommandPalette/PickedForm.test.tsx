@@ -4,18 +4,18 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { toast } from 'sonner'
-import { PickedForm, PickedFormView } from './PickedForm'
+import { PickedForm as BoundForm } from './PickedForm'
 import type { PickedItem } from './primitives'
 import { validatePaletteManual } from '@/convex/usePaletteManual'
 
 const mocks = vi.hoisted(() => ({ mutateAsync: vi.fn(), navigate: vi.fn() }))
-vi.mock('@/lib/queryhooks', () => ({ useCreateItem: () => ({ mutateAsync: mocks.mutateAsync }) }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 vi.mock('react-router-dom', async importOriginal => {
   const actual = await importOriginal<typeof import('react-router-dom')>()
   return { ...actual, useNavigate: () => mocks.navigate }
 })
 
+const PickedForm = (props: Omit<React.ComponentProps<typeof BoundForm>, 'create'> & { create?: React.ComponentProps<typeof BoundForm>['create'] }) => <BoundForm create={mocks.mutateAsync} {...props} />
 const picked: PickedItem = { title: 'Carried title', category: 'books' }
 const success = { item: { id: 'item-1' } }
 function renderForm(props: Partial<React.ComponentProps<typeof PickedForm>> = {}, strict = false) {
@@ -43,7 +43,7 @@ describe('PickedForm manual entry', () => {
   it.each(['not a url', 'http://example.test/a'])('allows correction after cover URL %s without a write', async (badUrl) => {
     const user = userEvent.setup()
     const create = vi.fn().mockResolvedValue(success)
-    render(<MemoryRouter><PickedFormView picked={null} manual onSubmit={vi.fn()} onCancel={vi.fn()} create={create} preflight={validatePaletteManual} /></MemoryRouter>)
+    render(<MemoryRouter><PickedForm picked={null} manual onSubmit={vi.fn()} onCancel={vi.fn()} create={create} preflight={validatePaletteManual} /></MemoryRouter>)
     await user.type(screen.getByLabelText(/Title/), 'Correctable cover')
     fireEvent.change(screen.getByLabelText(/Cover URL/), { target: { value: badUrl } })
     fireEvent.submit(screen.getByLabelText(/Title/).closest('form')!)
@@ -59,7 +59,7 @@ describe('PickedForm manual entry', () => {
   it('passes the same complete manual operation to an injected runtime on retry', async () => {
     const user = userEvent.setup()
     const create = vi.fn().mockRejectedValueOnce(new Error('controlled failure')).mockResolvedValueOnce(success)
-    render(<MemoryRouter><PickedFormView picked={null} manual onSubmit={vi.fn()} onCancel={vi.fn()} create={create} /></MemoryRouter>)
+    render(<MemoryRouter><PickedForm picked={null} manual onSubmit={vi.fn()} onCancel={vi.fn()} create={create} /></MemoryRouter>)
     await user.type(screen.getByLabelText(/Title/), 'Runtime-bound title')
     await user.type(screen.getByLabelText(/Year/), '2021')
     await user.type(screen.getByLabelText(/Notes/), 'Personal note')
@@ -76,9 +76,9 @@ describe('PickedForm manual entry', () => {
   it('moves a manual draft off a category as soon as it becomes hidden', async () => {
     const create = vi.fn().mockResolvedValue(success)
     const props = { picked: null, manual: true, initialManualCategory: 'movies' as const, allowedCategories: ['movies', 'books'] as ('movies' | 'books')[], onSubmit: vi.fn(), onCancel: vi.fn(), create }
-    const view = render(<MemoryRouter><PickedFormView {...props} /></MemoryRouter>)
+    const view = render(<MemoryRouter><PickedForm {...props} /></MemoryRouter>)
     await userEvent.setup().type(screen.getByLabelText(/Title/), 'Visible draft')
-    view.rerender(<MemoryRouter><PickedFormView {...props} allowedCategories={['books']} /></MemoryRouter>)
+    view.rerender(<MemoryRouter><PickedForm {...props} allowedCategories={['books']} /></MemoryRouter>)
     await waitFor(() => expect(screen.getByRole('radio', { name: 'Books' })).toHaveAttribute('aria-checked', 'true'))
     expect(screen.queryByRole('radio', { name: 'Movies' })).not.toBeInTheDocument()
     await userEvent.setup().click(screen.getByRole('button', { name: /Add/ }))

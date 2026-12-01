@@ -1,14 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { GameTrackingField } from './GameTrackingField'
-import { BookProgressField } from './ProgressFields'
+import { GameTrackingFieldView } from './GameTrackingField'
+import { BookProgressPresentation } from './BookProgressPresentation'
 
 const { mutateAsync } = vi.hoisted(() => ({ mutateAsync: vi.fn() }))
-vi.mock('@/lib/queryhooks', () => ({
-  useGameTrackingUpdate: () => ({ mutateAsync }),
-  useProgressUpdate: () => ({ mutateAsync }),
-}))
+const GameTrackingField = (props: { itemId: string; details: { playtime?: number | null; playedOn?: string | null } }) => <GameTrackingFieldView {...props} save={mutateAsync} />
+const BookProgressField = ({ itemId, details }: { itemId: string; details: { currentPage: number; totalPages: number } }) =>
+  <BookProgressPresentation itemId={itemId} page={details.currentPage} totalPages={details.totalPages} onSave={page => mutateAsync({ itemId, category: 'books', currentPage: page })} />
 
 beforeEach(() => mutateAsync.mockReset().mockResolvedValue({}))
 afterEach(cleanup)

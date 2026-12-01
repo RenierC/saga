@@ -8,8 +8,6 @@ import { internalMutation, mutation } from "./activityOverviewWrites";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
-import { requireLocalLibrary } from "./policy";
-import { isDemoBaselineAssetPinned } from "./demoRestoreAssets";
 
 const MAX_EPISODES = 10_000;
 
@@ -22,7 +20,7 @@ async function coverUrls(ctx: QueryCtx, item: Extract<Doc<"items">, { category: 
   return { ...rest, _creationTime: item.originalCreationTime ?? item._creationTime, details: item.details ?? {}, detailsRevision: item.detailsRevision ?? 0, coverRevision: item.coverRevision ?? 0, coverUrl: detail, galleryCoverUrl: gallery };
 }
 export const list = query({ args: { paginationOpts: paginationOptsValidator, status: galleryStatus, sort: gallerySort }, handler: async (ctx, { paginationOpts, status, sort }) => {
-  await requireLocalLibrary(ctx);
+  
   if (!Number.isSafeInteger(paginationOpts.numItems) || paginationOpts.numItems < 1 || paginationOpts.numItems > 100) throw new Error("Gallery page size must be 1–100");
   const page = await galleryPage(ctx, "anime", paginationOpts, status, sort);
   return { ...page, page: await Promise.all(page.page.map(async row => {
@@ -35,21 +33,13 @@ export const list = query({ args: { paginationOpts: paginationOptsValidator, sta
 } });
 
 export const get = query({ args: { id: v.id("items") }, handler: async (ctx, { id }) => {
-  await requireLocalLibrary(ctx);
+  
   const item = await ctx.db.get(id);
   return item?.category === "anime" ? await coverUrls(ctx, item) : null;
 } });
 
-export const search = query({ args: { text: v.string() }, handler: async (ctx, { text }) => {
-  await requireLocalLibrary(ctx);
-  const term = text.trim();
-  if (term.length > 120) throw new Error("Search text must be 120 characters or fewer");
-  const rows = term ? await ctx.db.query("items").withSearchIndex("search_title", q => q.search("title", term).eq("category", "anime")).take(50) : [];
-  return rows.filter((row): row is Extract<Doc<"items">, { category: "anime" }> => row.category === "anime").map(withoutGallerySortFields);
-} });
-
 export const providerMatches = query({ args: { ids: v.array(v.string()) }, handler: async (ctx, { ids }) => {
-  await requireLocalLibrary(ctx);
+  
   if (ids.length > 50 || ids.some(id => !/^[0-9]{1,20}$/.test(id))) throw new Error("Invalid Kitsu anime IDs");
   const matches = await Promise.all(ids.map(async id => {
     const record = await ctx.db.query("providerRecords").withIndex("by_exact_record", q => q.eq("category", "anime").eq("provider", "kitsu").eq("providerId", id)).unique();
@@ -82,7 +72,7 @@ async function priorEdit(ctx: MutationCtx, id: Id<"items">, intentId: string, fi
 }
 
 export const updatePersonal = mutation({ args: { id: v.id("items"), intentId: v.string(), change: personalChange }, returns: v.null(), handler: async (ctx, { id, intentId, change }) => {
-  await requireLocalLibrary(ctx);
+  
   const item = await ctx.db.get(id);
   if (item?.category !== "anime") throw new Error("Anime no longer exists");
   const fingerprint = JSON.stringify({ action: "updatePersonal", id, change });
@@ -102,7 +92,7 @@ export const updatePersonal = mutation({ args: { id: v.id("items"), intentId: v.
 } });
 
 export const editDetails = mutation({ args: { id: v.id("items"), intentId: v.string(), expectedRevision: v.number(), title: v.string(), year: v.optional(v.union(v.number(), v.null())), totalEpisodes: v.optional(v.union(v.number(), v.null())), details: animeDetailsValidator }, returns: v.null(), handler: async (ctx, args) => {
-  await requireLocalLibrary(ctx);
+  
   const item = await ctx.db.get(args.id);
   if (item?.category !== "anime") throw new Error("Anime no longer exists");
   const title = args.title.trim();
@@ -131,10 +121,10 @@ export const editDetails = mutation({ args: { id: v.id("items"), intentId: v.str
 } });
 
 export const create = mutation({
-  args: { title: v.string(), expectedGeneration: v.optional(v.number()), year: v.union(v.number(), v.null()), totalEpisodes: v.union(v.number(), v.null()), intentId: v.string(), status: v.optional(statusValidator), note: v.optional(v.string()), source: v.optional(v.object({ provider: v.string(), id: v.string(), summary: v.string() })), provider: v.optional(v.object({ id: v.string(), canonicalUrl: v.string(), posterUrl: v.optional(v.string()), details: v.object({ description: v.union(v.string(), v.null()), totalEpisodes: v.union(v.number(), v.null()), animeType: v.union(v.string(), v.null()), airingStatus: v.union(v.string(), v.null()) }) })) },
+  args: { title: v.string(), year: v.union(v.number(), v.null()), totalEpisodes: v.union(v.number(), v.null()), intentId: v.string(), status: v.optional(statusValidator), note: v.optional(v.string()), source: v.optional(v.object({ provider: v.string(), id: v.string(), summary: v.string() })), provider: v.optional(v.object({ id: v.string(), canonicalUrl: v.string(), posterUrl: v.optional(v.string()), details: v.object({ description: v.union(v.string(), v.null()), totalEpisodes: v.union(v.number(), v.null()), animeType: v.union(v.string(), v.null()), airingStatus: v.union(v.string(), v.null()) }) })) },
   returns: v.object({ id: v.id("items"), created: v.boolean() }),
   handler: async (ctx, args) => {
-    await requireLocalLibrary(ctx);
+    
     const title = args.title.trim();
     if (!title || title.length > 500 || (args.year !== null && (!Number.isInteger(args.year) || args.year < 1 || args.year > 9999)) ||
       (args.totalEpisodes !== null && (!Number.isInteger(args.totalEpisodes) || args.totalEpisodes < 0 || args.totalEpisodes > MAX_EPISODES)) || (args.note?.length ?? 0) > 20_000 || !args.intentId.trim() || args.intentId.length > 200) throw new Error("Invalid anime details");
@@ -174,7 +164,7 @@ export const create = mutation({
 });
 
 export const runsFor = query({ args: { id: v.id("items"), paginationOpts: paginationOptsValidator }, handler: async (ctx, { id, paginationOpts }) => {
-  await requireLocalLibrary(ctx);
+  
   const item = await ctx.db.get(id);
   if (item?.category !== "anime") return { page: [], isDone: true, continueCursor: "" };
   if (!Number.isSafeInteger(paginationOpts.numItems) || paginationOpts.numItems < 1 || paginationOpts.numItems > 10) throw new Error("Viewing-run page size must be 1–10");
@@ -185,7 +175,7 @@ export const runsFor = query({ args: { id: v.id("items"), paginationOpts: pagina
 } });
 
 export const activityFor = query({ args: { id: v.id("items"), paginationOpts: paginationOptsValidator }, handler: async (ctx, { id, paginationOpts }) => {
-  await requireLocalLibrary(ctx);
+  
   const item = await ctx.db.get(id);
   if (item?.category !== "anime") return { page: [], isDone: true, continueCursor: "" };
   if (!Number.isSafeInteger(paginationOpts.numItems) || paginationOpts.numItems < 1 || paginationOpts.numItems > 100) throw new Error("History page size must be 1–100");
@@ -194,7 +184,7 @@ export const activityFor = query({ args: { id: v.id("items"), paginationOpts: pa
 } });
 
 export const remove = mutation({ args: { id: v.id("items") }, handler: async (ctx, { id }) => {
-  await requireLocalLibrary(ctx);
+  
   const item = await ctx.db.get(id);
   if (item?.category !== "anime") return null;
   const providerRows = await ctx.db.query("providerRecords").withIndex("by_item", q => q.eq("itemId", id)).take(2);
@@ -206,14 +196,14 @@ export const remove = mutation({ args: { id: v.id("items") }, handler: async (ct
   if (state) await ctx.db.delete(state._id);
   await ctx.db.delete(id);
   for (const storageId of new Set([...refs.map(row => row.storageId), item.customCover?.detailId, item.customCover?.galleryId].filter((value): value is Id<"_storage"> => Boolean(value)))) {
-    if (!(await ctx.db.query("coverReferences").withIndex("by_storage", q => q.eq("storageId", storageId)).first()) && !(await isDemoBaselineAssetPinned(ctx, storageId)) && await ctx.db.system.get(storageId)) await ctx.storage.delete(storageId);
+    if (!(await ctx.db.query("coverReferences").withIndex("by_storage", q => q.eq("storageId", storageId)).first()) && await ctx.db.system.get(storageId)) await ctx.storage.delete(storageId);
   }
   await ctx.scheduler.runAfter(0, internal.anime.cleanupDeletedAnime, { id });
   return null;
 } });
 
 export const cleanupDeletedAnime = internalMutation({ args: { id: v.id("items") }, returns: v.null(), handler: async (ctx, { id }) => {
-  await requireLocalLibrary(ctx);
+  
   if (await ctx.db.get(id)) return null;
   const batchSize = 10;
   const events = await ctx.db.query("activity").withIndex("by_item_recorded", q => q.eq("itemId", id)).take(batchSize);

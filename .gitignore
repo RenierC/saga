@@ -15,7 +15,6 @@ CLAUDE.md
 
 # Local SQLite storage is runtime data, not public source.
 /data/
-/src/api/data/
 *.db
 *.db-*
 *.sqlite
