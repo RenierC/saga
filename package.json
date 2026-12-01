@@ -48,7 +48,7 @@
     "test": "vitest run --config convex/vitest.config.ts && vitest run --config vitest.config.ts",
     "test:e2e": "playwright test",
     "check": "bun run lint && bun run knip && bun run typecheck && bun run test && prettier --check .",
-    "prepare": "git config core.hooksPath .githooks"
+    "prepare": "git rev-parse --git-dir >/dev/null 2>&1 && git config core.hooksPath .githooks || true"
   },
   "type": "module",
   "dependencies": {

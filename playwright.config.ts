@@ -8,5 +8,12 @@ export default defineConfig({
   workers: 1,
   reporter: 'list',
   use: { baseURL: 'http://127.0.0.1:34391', trace: 'retain-on-failure' },
-  webServer: { command: 'bun dev', url: 'http://127.0.0.1:34391', reuseExistingServer: true, timeout: 240_000 },
+  webServer: {
+    command: 'bun dev',
+    url: 'http://127.0.0.1:34391',
+    // Vite answers long before Convex has pushed functions (about a minute on a fresh library).
+    wait: { stdout: /Convex functions ready/ },
+    reuseExistingServer: true,
+    timeout: 300_000,
+  },
 })

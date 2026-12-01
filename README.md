@@ -17,7 +17,7 @@ No account or credentials are needed. The default metadata providers are keyless
 
 ## Build and checks
 
-`bun run build` builds the web client against the local loopback Convex target; it is a client build, not a packaged server or distribution. `bun run typecheck` checks `convex/`, `scripts/` and the web app; `bun run test` runs the Convex behaviour tests, the provider tests and the web tests.
+`bun run build` builds the web client against the local loopback Convex target; it is a client build, not a packaged server or distribution. `bun run check` runs lint, dead-code check (knip), typecheck, tests and the format check; `bun run test:e2e` runs a browser smoke test against `bun dev`.
 
 ## Limitations and license
 

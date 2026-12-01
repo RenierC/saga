@@ -4,6 +4,8 @@ import globals from 'globals'
 import reactHooks from 'eslint-plugin-react-hooks'
 import convex from '@convex-dev/eslint-plugin'
 
+// Web code uses the generated api and @convex/shared only.
+const convexInternals = ['@convex/model/*', '**/convex/model/*', '@convex/providers/*', '**/convex/providers/*']
 const features = ['activity', 'item', 'library', 'palette', 'settings']
 
 // Colors come only from theme tokens (src/styles). Catches hex/functional colors and Tailwind palette names.
@@ -40,6 +42,11 @@ export default tseslint.config(
     },
   },
   {
+    files: ['e2e/**/*.ts', 'scripts/**/*.ts'],
+    languageOptions: { parserOptions: { project: ['tsconfig.node.json'] } },
+    rules: { '@typescript-eslint/no-floating-promises': 'error' },
+  },
+  {
     files: ['src/**/*.{ts,tsx}', 'convex/**/*.ts'],
     languageOptions: { parserOptions: { projectService: true } },
     rules: { '@typescript-eslint/no-floating-promises': 'error' },
@@ -63,7 +70,7 @@ export default tseslint.config(
         {
           patterns: [
             {
-              group: ['@convex/model/*', '**/convex/model/*', '@convex/providers/*', '**/convex/providers/*'],
+              group: convexInternals,
               message: 'UI may not import Convex internals; use the generated api or @convex/shared.',
             },
           ],
@@ -80,7 +87,7 @@ export default tseslint.config(
         {
           patterns: [
             {
-              group: ['@convex/model/*', '**/convex/model/*', '@convex/providers/*', '**/convex/providers/*'],
+              group: convexInternals,
               message: 'UI may not import Convex internals.',
             },
             {
