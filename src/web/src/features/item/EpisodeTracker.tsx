@@ -21,7 +21,7 @@ export function EpisodeTracker({ id, category, source, totalEpisodes, totalSeaso
 }) {
   const viewing = useQuery(api.progress.viewing, { id })
   const send = useMutation(api.progress.episodeCommand)
-  const loadGuide = useAction(api.seriesProvider.guide)
+  const loadGuide = useAction(api.providers.index.guide)
   const [guide, setGuide] = useState<Guide | null>(null)
   const [expanded, setExpanded] = useState(false)
   const [browse, setBrowse] = useState<number | null>(null)
@@ -30,13 +30,13 @@ export function EpisodeTracker({ id, category, source, totalEpisodes, totalSeaso
   const [confirmNew, setConfirmNew] = useState(false)
   const [busy, setBusy] = useState(false)
 
-  const tvmazeId = category === 'series' && source?.provider === 'tvmaze' ? source.id : null
+  const hasGuide = category === 'series' && source?.provider === 'tvmaze'
   useEffect(() => {
-    if (!tvmazeId) return
+    if (!hasGuide) return
     let current = true
-    void loadGuide({ id: tvmazeId }).then(value => { if (current) setGuide(value) }).catch(() => { /* names are optional */ })
+    void loadGuide({ itemId: id }).then(value => { if (current) setGuide(value) }).catch(() => { /* names are optional */ })
     return () => { current = false }
-  }, [tvmazeId, loadGuide])
+  }, [hasGuide, id, loadGuide])
 
   const run = async (command: Command) => {
     setBusy(true)

@@ -100,9 +100,9 @@ export const removeHistory = internalMutation({
   handler: (ctx, { itemId }) => items.removeHistory(ctx, itemId),
 })
 
-// Provider enrichment (called from the provider action scheduled by `create`).
+// The provider source of an item, read by the provider actions (enrich, guide).
 
-export const enrichTarget = internalQuery({
+export const sourceOf = internalQuery({
   args: { id: v.id('items') },
   handler: async (ctx, { id }) => (await items.getItem(ctx, id))?.source ?? null,
 })

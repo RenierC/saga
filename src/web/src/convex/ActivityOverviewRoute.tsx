@@ -1,8 +1,18 @@
+import { useState } from 'react'
+import { useQuery } from 'convex/react'
+import { api } from '../../../../convex/_generated/api'
+import { localKey, periodBounds } from '@/components/activityOverview/period'
+import { ActivityOverviewPage, type ActivityFilters } from '@/pages/ActivityOverviewPage'
 import { ConvexLayout as Layout } from './ConvexLayout'
 
-// Placeholder: the overview is rebuilt as live queries over `events` in the next chunk of milestone 4.
+/** Activity: the chosen period and category, read live from the event log. */
 export function ActivityOverviewRoute() {
-  return <Layout convexBooks={{ itemCount: null, categoryCounts: {} }} overrideContent={<div className="flex h-full items-center justify-center p-6 text-center">
-    <section className="max-w-md space-y-2"><h1 className="text-lg font-semibold">Activity</h1><p className="text-sm text-muted-foreground">The monthly overview is being rebuilt from the event log. Each item's own history still works.</p></section>
-  </div>} />
+  const [filters, setFilters] = useState<ActivityFilters>(() => ({ mode: 'month', dateKey: localKey(new Date()), category: 'all' }))
+  const { mode, dateKey, category } = filters
+  const period = { ...periodBounds(mode, dateKey), ...(category === 'all' ? {} : { category }) }
+  const overview = useQuery(api.activity.overview, period)
+  const genres = useQuery(api.activity.genres, period)
+  return <Layout convexBooks={{ itemCount: null, categoryCounts: {} }} overrideContent={
+    <ActivityOverviewPage filters={filters} onFilters={change => setFilters(current => ({ ...current, ...change }))} overview={overview} genres={genres} />
+  } />
 }

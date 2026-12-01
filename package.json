@@ -30,9 +30,8 @@
     "build": "VITE_CONVEX_URL=http://127.0.0.1:3220 bun run build:client",
     "build:client": "cd src/web && bunx --bun vite build --config ../../vite.config.ts",
     "typecheck": "tsc -p tsconfig.json && bunx --bun tsc -p convex/tsconfig.json && bun run --cwd src/web typecheck",
-    "test": "bun run test:convex && bun run test:providers && bun run test:web",
+    "test": "bun run test:convex && bun run test:web",
     "test:convex": "bunx --bun vitest run --config convex/vitest.config.ts",
-    "test:providers": "bun test scripts/",
     "test:web": "bun run --cwd src/web test"
   },
   "type": "module",

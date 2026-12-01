@@ -7,10 +7,10 @@ describe('local calendar periods', () => {
     expect(localKey(shiftPeriod('month', localDate('2024-01-31'), 1))).toBe('2024-02-01')
     expect(localKey(shiftPeriod('year', localDate('2024-02-29'), 1))).toBe('2025-01-01')
   })
-  it('converts local boundaries to UTC rather than slicing UTC dates', () => {
+  it('gives local boundaries as epoch milliseconds', () => {
     const bounds = periodBounds('week', '2024-03-10')
-    expect(bounds.from).toBe(localDate('2024-03-04').toISOString())
-    expect(bounds.to).toBe(localDate('2024-03-11').toISOString())
+    expect(bounds.from).toBe(localDate('2024-03-04').getTime())
+    expect(bounds.to).toBe(localDate('2024-03-11').getTime())
     expect(periodBounds('all', '2024-03-10')).toEqual({})
   })
 })

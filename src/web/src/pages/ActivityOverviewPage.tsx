@@ -1,168 +1,132 @@
 import { useState } from 'react'
-import { PageLoading } from '@/components/PageLoading'
 import { ChevronRight, Film } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { getCategoryLabel, type CategoryKey } from '@/lib/categories'
-import type { ActivityOverview, ActivityOverviewQuery } from '@/lib/activityOverviewSchema'
+import type { FunctionReturnType } from 'convex/server'
+import type { api } from '../../../../convex/_generated/api'
+import { PageLoading } from '@/components/PageLoading'
 import { PeriodPicker } from '@/components/activityOverview/PeriodPicker'
-import { localKey, periodBounds, type PeriodMode } from '@/components/activityOverview/period'
+import type { PeriodMode } from '@/components/activityOverview/period'
+import { PRIMARY_CATEGORIES, getCategoryLabel, type CategoryKey } from '@/lib/categories'
+import { describeEvent, plural } from '@/lib/format'
 import '@/styles/activityOverview.css'
 
-export type ActivityOverviewFilters = Pick<ActivityOverviewQuery, 'from' | 'to' | 'category'>
-export type ActivityTitleIdentity = Pick<ActivityOverview['genreCoverage']['genres'][number]['titles'][number], 'itemId' | 'title' | 'category' | 'coverImage' | 'rating'>
-export type ActivityJournalTitle = Pick<ActivityOverview['journal']['titles'][number], 'itemId' | 'title' | 'category' | 'coverImage' | 'records' | 'recordCount' | 'latestRecordedAt'>
-export type ActivityAdditionTitle = ActivityJournalTitle
-export type ActivityAppreciation = Pick<ActivityOverview['appreciation'], 'meanRating' | 'ratedCount' | 'unratedCount'>
-export type ActivityGenreHeader = Omit<ActivityOverview['genreCoverage']['genres'][number], 'titles' | 'appreciation'> & { key?: string; appreciation: ActivityAppreciation; titles?: ActivityTitleIdentity[] }
-export interface ActivityOverviewViewData {
-  period: ActivityOverview['period']
-  totals: ActivityOverview['totals']
-  appreciation: ActivityAppreciation
-  genreCoverage: Omit<ActivityOverview['genreCoverage'], 'genres'> & { genres?: ActivityGenreHeader[] }
-  journal: { total: number; titles: ActivityJournalTitle[] }
-  additions: { total: number; titles?: ActivityAdditionTitle[] }
-}
-export type ActivityFilterSelection = { mode: PeriodMode; dateKey: string; category: (typeof categories)[number] | 'all' }
-type RecordsPage = { itemId: string; total: number; hasMore: boolean; records: Array<Pick<ActivityOverview['journal']['titles'][number]['records'][number], 'id' | 'recordedAt' | 'description' | 'context'>> }
-type AdditionPage = { total: number; titles: ActivityAdditionTitle[]; hasMore?: boolean; cursor?: string | null }
-type Scope = 'activity' | 'additions'
+export type Overview = FunctionReturnType<typeof api.activity.overview>
+export type Genres = FunctionReturnType<typeof api.activity.genres>
+type Title = Overview['journal'][number]
+type GenreTitle = Genres['genres'][number]['titles'][number]
+export type ActivityFilters = { mode: PeriodMode; dateKey: string; category: CategoryKey | 'all' }
 
-export interface ActivityOverviewQueryState<T> {
-  pages: T[]
-  isPending: boolean
-  isError: boolean
-  isFetchNextPageError: boolean
-  hasNextPage: boolean
-  isFetchingNextPage: boolean
-  /** True when a revision-pinned result is being prepared; pages must not be displayed. */
-  isPreparing?: boolean
-  errorMessage?: string
-  fetchNextPage: () => void
-  refetch: () => void
-}
+const MODES: { key: PeriodMode; label: string }[] = [{ key: 'week', label: 'Week' }, { key: 'month', label: 'Month' }, { key: 'year', label: 'Year' }, { key: 'all', label: 'All time' }]
+const PAGE_SIZE = 10
 
-/** Hook bindings isolate presentation from the owning backend/query lifecycle. */
-export interface ActivityOverviewDataAdapter {
-  /** Changes with the server job/revision and resets all nested disclosures. */
-  scopeKey?: string
-  useOverview: (filters: ActivityOverviewFilters) => ActivityOverviewQueryState<ActivityOverviewViewData>
-  useAdditions: (filters: ActivityOverviewFilters, enabled: boolean) => ActivityOverviewQueryState<AdditionPage>
-  useGenreHeaders: (filters: ActivityOverviewFilters, enabled: boolean, legacyHeaders?: ActivityGenreHeader[]) => ActivityOverviewQueryState<ActivityGenreHeader[]>
-  useGenreTitles: (genre: ActivityGenreHeader, filters: ActivityOverviewFilters, enabled: boolean) => ActivityOverviewQueryState<ActivityTitleIdentity[]>
-  useRecords: (itemId: string, filters: ActivityOverviewFilters, scope: Scope) => ActivityOverviewQueryState<RecordsPage>
-}
+const dateText = (at: number) => new Date(at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
 
-const categories = ['movies', 'series', 'anime', 'books', 'games'] as const
-const modes: { key: PeriodMode; label: string }[] = [{ key: 'week', label: 'Week' }, { key: 'month', label: 'Month' }, { key: 'year', label: 'Year' }, { key: 'all', label: 'All time' }]
-
-function Cover({ item }: { item: Pick<ActivityTitleIdentity, 'coverImage'> }) {
+function Cover({ url }: { url: string | null }) {
   const [failed, setFailed] = useState(false)
-  return <span className="activity-cover">{item.coverImage && !failed ? <img src={item.coverImage} alt="" onError={() => setFailed(true)} /> : <Film size={18} aria-hidden="true" />}</span>
+  return <span className="activity-cover">{url && !failed ? <img src={url} alt="" onError={() => setFailed(true)} /> : <Film size={18} aria-hidden="true" />}</span>
 }
 
-function dateText(date: string | null) {
-  if (!date) return 'Unknown date'
-  const parsed = new Date(date)
-  return Number.isNaN(parsed.getTime()) ? 'Unknown date' : parsed.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
+function Chevron({ open, size = 16 }: { open: boolean; size?: number }) {
+  return <ChevronRight className={open ? 'activity-chevron open' : 'activity-chevron'} size={size} />
 }
 
-function recordContext(context: Record<string, unknown> | undefined) {
-  if (!context) return null
-  const parts: string[] = []
-  for (const [key, label] of [['additions', 'Marked episodes'], ['removals', 'Unmarked episodes']] as const) {
-    const value = context[key]
-    if (Array.isArray(value) && value.length) parts.push(`${label}: ${value.join(', ')}`)
-  }
-  return parts.length ? parts.join(' · ') : null
-}
-
-function Records({ item, filters, scope = 'activity', adapter }: { item: Pick<ActivityTitleIdentity, 'itemId' | 'category'>; filters: ActivityOverviewFilters; scope?: Scope; adapter: ActivityOverviewDataAdapter }) {
-  const query = adapter.useRecords(item.itemId, filters, scope)
-  const first = query.pages[0]
-  if (query.isPreparing || query.isPending) return <p className="activity-subtle">{query.isPreparing ? 'Preparing history…' : 'Loading records…'}</p>
-  if (query.isError && !first) return <p role="alert">Could not load records. <button className="activity-link" onClick={query.refetch}>Retry</button></p>
-  const records = query.pages.flatMap(page => page.records)
-  return <div className="activity-records">
-    {records.map(record => <div className="activity-record" key={record.id}><time>{dateText(record.recordedAt)}</time><span>{record.description}{recordContext(record.context) && <small className="activity-record-context">{recordContext(record.context)}</small>}</span></div>)}
-    {first?.total === 0 && <p>No records in this period.</p>}
-    {query.isFetchNextPageError && <p role="alert">Could not load more records. <button className="activity-link" onClick={query.fetchNextPage}>Retry</button></p>}
-    {query.hasNextPage && !query.isFetchNextPageError && <button className="activity-link" disabled={query.isFetchingNextPage} onClick={query.fetchNextPage}>{query.isFetchingNextPage ? 'Loading…' : 'Load more records'}</button>}
-    <Link className="activity-link" to={`/${item.category}/${item.itemId}`}>View title</Link>
+function TitleRow({ title }: { title: Title }) {
+  const [open, setOpen] = useState(false)
+  return <div className="activity-row-wrap">
+    <button className="activity-journal-row" aria-expanded={open} aria-label={`${open ? 'Hide' : 'Show'} records for ${title.title}`} onClick={() => setOpen(!open)}>
+      <Cover url={title.coverUrl} />
+      <span className="activity-title"><strong>{title.title}</strong><small>{getCategoryLabel(title.category)}</small></span>
+      <span className="activity-summary">{describeEvent(title.records[0]!.change, title.category)}</span>
+      <span className="activity-dates">{dateText(title.latestAt)}<small>{plural(title.recordCount, 'record')}</small></span>
+      <Chevron open={open} />
+    </button>
+    {open && <div className="activity-records">
+      {title.records.map(record => <div className="activity-record" key={record.id}><time>{dateText(record.at)}</time><span>{describeEvent(record.change, title.category)}</span></div>)}
+      {title.recordCount > title.records.length && <p className="activity-subtle">Showing the latest {title.records.length} of {title.recordCount} records.</p>}
+      <Link className="activity-link" to={`/${title.category}/${title.itemId}`}>View title</Link>
+    </div>}
   </div>
 }
 
-function JournalRow({ item, filters, scope = 'activity', adapter }: { item: ActivityJournalTitle; filters: ActivityOverviewFilters; scope?: Scope; adapter: ActivityOverviewDataAdapter }) {
+function GenreRow({ genre }: { genre: Genres['genres'][number] }) {
   const [open, setOpen] = useState(false)
-  return <div className="activity-row-wrap"><button className="activity-journal-row" aria-expanded={open} aria-label={`${open ? 'Hide' : 'Show'} records for ${item.title}`} onClick={() => setOpen(!open)}>
-    <Cover item={item} /><span className="activity-title"><strong>{item.title}</strong><small>{getCategoryLabel(item.category)}</small></span>
-    <span className="activity-summary">{item.records[0]?.description}</span><span className="activity-dates">{dateText(item.latestRecordedAt)}<small>{item.recordCount} {item.recordCount === 1 ? 'record' : 'records'}</small></span><ChevronRight className={open ? 'activity-chevron open' : 'activity-chevron'} size={15} />
-  </button>{open && <Records item={item} filters={filters} scope={scope} adapter={adapter} />}</div>
-}
-
-function GenreTitle({ item, filters, adapter }: { item: ActivityTitleIdentity; filters: ActivityOverviewFilters; adapter: ActivityOverviewDataAdapter }) {
-  const [open, setOpen] = useState(false)
-  return <div className="activity-genre-title"><button aria-expanded={open} aria-label={`${open ? 'Hide' : 'Show'} records for ${item.title}`} onClick={() => setOpen(!open)}><Cover item={item} /><span className="activity-title"><strong>{item.title}</strong><small>{getCategoryLabel(item.category)} · {item.rating === null ? 'Unrated' : `Saved rating ${item.rating}/10`}</small></span><ChevronRight className={open ? 'activity-chevron open' : 'activity-chevron'} size={15} /></button>{open && <Records item={item} filters={filters} adapter={adapter} />}</div>
-}
-
-function GenreRow({ genre, filters, adapter }: { genre: ActivityGenreHeader; filters: ActivityOverviewFilters; adapter: ActivityOverviewDataAdapter }) {
-  const [open, setOpen] = useState(false)
-  const [visible, setVisible] = useState(10)
-  const query = adapter.useGenreTitles(genre, filters, open)
-  const titles = query.pages.flatMap(page => page)
-  const visibleTitles = titles.slice(0, visible)
-  const { appreciation } = genre
-  const showMore = () => {
-    if (query.isFetchNextPageError) { query.fetchNextPage(); return }
-    const nextVisible = visible + 10
-    setVisible(nextVisible)
-    if (nextVisible >= titles.length && query.hasNextPage) query.fetchNextPage()
-  }
-  return <div className="activity-genre"><button className="activity-genre-button" aria-expanded={open} onClick={() => setOpen(!open)}><span><strong>{genre.genre}</strong><small>{appreciation.meanRating === null ? 'No saved ratings' : `Current saved mean ${Number(appreciation.meanRating.toFixed(1))}/10`} · {appreciation.ratedCount} rated · {appreciation.unratedCount} unrated</small></span><span className="activity-genre-count">{genre.titleCount} {genre.titleCount === 1 ? 'title' : 'titles'} <ChevronRight className={open ? 'activity-chevron open' : 'activity-chevron'} size={15} /></span></button>
-    {open && <div className="activity-genre-titles">{query.isPreparing || query.isPending ? <p className="activity-subtle">{query.isPreparing ? 'Preparing genre titles…' : 'Loading genre titles…'}</p> : query.isError && !titles.length ? <p role="alert">Could not load titles for this genre. <button className="activity-link" onClick={query.refetch}>Retry titles</button></p> : <>{visibleTitles.map(item => <GenreTitle key={item.itemId} item={item} filters={filters} adapter={adapter} />)}{visible < genre.titleCount && <button className="activity-link" disabled={query.isFetchingNextPage} onClick={showMore}>{query.isFetchNextPageError ? 'Retry titles' : query.isFetchingNextPage ? 'Loading…' : 'Show more titles'}</button>}</>}</div>}
+  const [visible, setVisible] = useState(PAGE_SIZE)
+  return <div className="activity-genre">
+    <button className="activity-genre-button" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <span><strong>{genre.genre}</strong><small>{genre.meanRating === null ? 'No saved ratings' : `Current saved mean ${Number(genre.meanRating.toFixed(1))}/10`} · {genre.ratedCount} rated · {genre.unratedCount} unrated</small></span>
+      <span className="activity-genre-count">{plural(genre.titleCount, 'title')} <Chevron open={open} size={15} /></span>
+    </button>
+    {open && <div className="activity-genre-titles">
+      {genre.titles.slice(0, visible).map((title: GenreTitle) => <div className="activity-genre-title" key={title.itemId}>
+        <Link to={`/${title.category}/${title.itemId}`}>
+          <Cover url={title.coverUrl} />
+          <span className="activity-title"><strong>{title.title}</strong><small>{getCategoryLabel(title.category)}{title.rating === null ? '' : ` · ${title.rating}/10`}</small></span>
+        </Link>
+      </div>)}
+      {visible < genre.titles.length && <button className="activity-link" onClick={() => setVisible(visible + PAGE_SIZE)}>Show more titles</button>}
+    </div>}
   </div>
 }
 
-function Additions({ filters, count, adapter }: { filters: ActivityOverviewFilters; count: number; adapter: ActivityOverviewDataAdapter }) {
+function Additions({ titles }: { titles: Title[] }) {
   const [open, setOpen] = useState(false)
-  const query = adapter.useAdditions(filters, open)
-  const first = query.pages[0]
-  return <section className="activity-additions"><button className="activity-section-toggle" aria-expanded={open} onClick={() => setOpen(!open)}><ChevronRight className={open ? 'activity-chevron open' : 'activity-chevron'} size={16} /> Also added to library ({count})</button>
-    {open && <div>{query.isPreparing || query.isPending ? <p>{query.isPreparing ? 'Preparing additions…' : 'Loading additions…'}</p> : query.isError && !first ? <p role="alert">Could not load additions. <button className="activity-link" onClick={query.refetch}>Retry</button></p> : <><p className="activity-subtle">{first?.total} titles added</p><div className="activity-panel">{query.pages.flatMap(page => page.titles).map(item => <JournalRow key={item.itemId} item={item} filters={filters} scope="additions" adapter={adapter} />)}</div>{query.isFetchNextPageError && <p role="alert">Could not load more additions.</p>}{query.hasNextPage && <button className="activity-link" disabled={query.isFetchingNextPage} onClick={query.fetchNextPage}>{query.isFetchingNextPage ? 'Loading…' : query.isFetchNextPageError ? 'Retry' : 'Load more additions'}</button>}</>}</div>}
+  return <section className="activity-additions">
+    <button className="activity-section-toggle" aria-expanded={open} onClick={() => setOpen(!open)}><Chevron open={open} /> Also added to library ({titles.length})</button>
+    {open && <div className="activity-panel">{titles.map(title => <TitleRow key={title.itemId} title={title} />)}</div>}
   </section>
 }
 
-export function ActivityOverviewContent({ adapter, selection, onSelectionChange, visibleCategories = categories }: { adapter: ActivityOverviewDataAdapter; selection?: ActivityFilterSelection; onSelectionChange?: (selection: ActivityFilterSelection) => void; visibleCategories?: readonly CategoryKey[] }) {
-  const [localMode, setLocalMode] = useState<PeriodMode>('month')
-  const [localDateKey, setLocalDateKey] = useState(() => localKey(new Date()))
-  const [localCategory, setLocalCategory] = useState<(typeof categories)[number] | 'all'>('all')
-  const mode = selection?.mode ?? localMode
-  const dateKey = selection?.dateKey ?? localDateKey
-  const selectedCategory = selection?.category ?? localCategory
-  const category = selectedCategory === 'all' || visibleCategories.includes(selectedCategory) ? selectedCategory : 'all'
-  const changeSelection = (change: Partial<ActivityFilterSelection>) => {
-    const next = { mode, dateKey, category, ...change }
-    if (selection && onSelectionChange) onSelectionChange(next)
-    else {
-      if (change.mode !== undefined) setLocalMode(change.mode)
-      if (change.dateKey !== undefined) setLocalDateKey(change.dateKey)
-      if (change.category !== undefined) setLocalCategory(change.category)
-    }
-  }
-  const filters: ActivityOverviewFilters = { ...periodBounds(mode, dateKey), ...(category === 'all' ? {} : { category }) }
-  const query = adapter.useOverview(filters)
-  const overview = query.isPreparing ? undefined : query.pages[0]
-  const titles = query.pages.flatMap(page => page.journal.titles)
-  const genreQuery = adapter.useGenreHeaders(filters, !!overview, overview?.genreCoverage.genres)
-  const genres = genreQuery.pages.flatMap(page => page)
+export function ActivityOverviewPage({ filters, onFilters, overview, genres }: {
+  filters: ActivityFilters; onFilters: (change: Partial<ActivityFilters>) => void; overview: Overview | undefined; genres: Genres | undefined
+}) {
+  const { mode, dateKey, category } = filters
+  const [visible, setVisible] = useState(PAGE_SIZE)
+  const journal = overview?.journal ?? []
   return <div className="activity-scroll"><main className="activity-page">
     <header className="activity-header"><h1>Activity</h1></header>
-    <div className="activity-filters"><div className="activity-period"><div className="activity-modes" role="group" aria-label="Period">{modes.map(option => <button key={option.key} aria-pressed={mode === option.key} onClick={() => changeSelection({ mode: option.key })}>{option.label}</button>)}</div><PeriodPicker mode={mode} dateKey={dateKey} onChange={value => changeSelection({ dateKey: value })} /></div>
-      <div className="activity-categories"><div role="group" aria-label="Media category"><button aria-pressed={category === 'all'} onClick={() => changeSelection({ category: 'all' })}>All</button>{categories.filter(key => visibleCategories.includes(key)).map(key => <button key={key} aria-pressed={category === key} onClick={() => changeSelection({ category: key })}>{getCategoryLabel(key)}</button>)}</div></div></div>
+    <div className="activity-filters">
+      <div className="activity-period">
+        <div className="activity-modes" role="group" aria-label="Period">
+          {MODES.map(option => <button key={option.key} aria-pressed={mode === option.key} onClick={() => { setVisible(PAGE_SIZE); onFilters({ mode: option.key }) }}>{option.label}</button>)}
+        </div>
+        <PeriodPicker mode={mode} dateKey={dateKey} onChange={value => { setVisible(PAGE_SIZE); onFilters({ dateKey: value }) }} />
+      </div>
+      <div className="activity-categories"><div role="group" aria-label="Media category">
+        <button aria-pressed={category === 'all'} onClick={() => { setVisible(PAGE_SIZE); onFilters({ category: 'all' }) }}>All</button>
+        {PRIMARY_CATEGORIES.map(({ key }) => <button key={key} aria-pressed={category === key} onClick={() => { setVisible(PAGE_SIZE); onFilters({ category: key }) }}>{getCategoryLabel(key)}</button>)}
+      </div></div>
+    </div>
     <a className="activity-jump" href="#genre-breakdown">Jump to genres ↓</a>
-    {query.isPreparing || query.isPending ? <PageLoading label={query.isPreparing ? 'Preparing activity…' : 'Loading activity…'} /> : query.isError && !overview ? <p className="activity-message" role="alert">{query.errorMessage ?? 'Could not load activity.'} <button className="activity-link" onClick={query.refetch}>Retry</button></p> : overview && <>
-      <div className="activity-totals"><span><strong>{overview.totals.episodeMarksAdded}</strong> episodes watched</span><span><strong>{overview.totals.completionLogs}</strong> finishes logged</span><span><strong>{overview.totals.completedStatusRecords}</strong> marked Completed</span><span><strong>{overview.totals.progressRecords}</strong> progress updates</span></div>
-      <div key={`${adapter.scopeKey ?? ''}:${mode}:${dateKey}:${category}`} className="activity-columns"><section id="on-record" tabIndex={-1}><div className="activity-section-heading"><h2>On record</h2><small>{titles.length} of {overview.journal.total} titles</small></div><div className="activity-panel">{titles.length ? titles.map(item => <JournalRow key={item.itemId} item={item} filters={filters} adapter={adapter} />) : <p className="activity-empty">No records for these filters. Try another period or All time.</p>}</div>{query.isFetchNextPageError && <p role="alert">Could not load more titles.</p>}{query.hasNextPage && <button className="activity-link activity-more" disabled={query.isFetchingNextPage} onClick={query.fetchNextPage}>{query.isFetchingNextPage ? 'Loading…' : query.isFetchNextPageError ? 'Retry' : 'Load more'}</button>}<Additions filters={filters} count={overview.additions.total} adapter={adapter} /></section>
-        <section id="genre-breakdown" tabIndex={-1}><div className="activity-section-heading"><h2>Genre breakdown</h2><a className="activity-back" href="#on-record">Back to records ↑</a></div><div className="activity-genre-panel"><p className="activity-subtle">Distinct titles with recorded evidence · current saved ratings</p>{genreQuery.isPreparing || genreQuery.isPending ? <p className="activity-subtle">{genreQuery.isPreparing ? 'Preparing genres…' : 'Loading genres…'}</p> : genreQuery.isError && !genres.length ? <p role="alert">{genreQuery.errorMessage ?? 'Could not load genres.'} <button className="activity-link" onClick={genreQuery.refetch}>Retry genres</button></p> : genres.length ? genres.map(genre => <GenreRow key={genre.genre} genre={genre} filters={filters} adapter={adapter} />) : <p className="activity-empty">{overview.genreCoverage.eligibleTitleCount ? "These titles have no saved genres yet." : "No genre breakdown for these filters yet."}</p>}{genreQuery.isFetchNextPageError && <p role="alert">Could not load more genres. <button className="activity-link" onClick={genreQuery.fetchNextPage}>Retry</button></p>}{genreQuery.hasNextPage && <button className="activity-link" disabled={genreQuery.isFetchingNextPage} onClick={genreQuery.fetchNextPage}>{genreQuery.isFetchingNextPage ? 'Loading…' : 'Load more genres'}</button>}<p className="activity-subtle">{overview.genreCoverage.missingGenreTitleCount} of {overview.genreCoverage.eligibleTitleCount} titles with recorded progress or completion have no saved genres.</p><details><summary>About these figures</summary><p>Genres count titles you watched episodes of, made progress in or finished; not every change qualifies. A title can appear in more than one genre. Ratings are your current saved ratings; missing genres and unrated titles do not mean dislike.</p><p>Entries show when you logged an update, not necessarily when you watched or read it. Page and hour totals are not available.</p></details></div></section></div>
+    {!overview ? <PageLoading label="Loading activity…" /> : <>
+      <div className="activity-totals">
+        <span><strong>{overview.totals.episodes}</strong> {overview.totals.episodes === 1 ? 'episode' : 'episodes'} watched</span>
+        <span><strong>{overview.totals.completions}</strong> {overview.totals.completions === 1 ? 'completion' : 'completions'} logged</span>
+        <span><strong>{overview.totals.progress}</strong> progress {overview.totals.progress === 1 ? 'update' : 'updates'}</span>
+        <span><strong>{overview.totals.additions}</strong> {overview.totals.additions === 1 ? 'title' : 'titles'} added</span>
+      </div>
+      {overview.truncated && <p className="activity-subtle">This period has more events than can be shown; the newest are included.</p>}
+      <div className="activity-columns">
+        <section id="on-record" tabIndex={-1}>
+          <div className="activity-section-heading"><h2>On record</h2><small>{Math.min(visible, journal.length)} of {plural(journal.length, 'title')}</small></div>
+          <div className="activity-panel">{journal.length ? journal.slice(0, visible).map(title => <TitleRow key={title.itemId} title={title} />) : <p className="activity-empty">No records for these filters. Try another period or All time.</p>}</div>
+          {visible < journal.length && <button className="activity-link activity-more" onClick={() => setVisible(visible + PAGE_SIZE)}>Load more</button>}
+          {overview.additions.length > 0 && <Additions titles={overview.additions} />}
+        </section>
+        <section id="genre-breakdown" tabIndex={-1}>
+          <div className="activity-section-heading"><h2>Genre breakdown</h2><a className="activity-back" href="#on-record">Back to records ↑</a></div>
+          <div className="activity-genre-panel">
+            <p className="activity-subtle">Distinct titles with recorded evidence · current saved ratings</p>
+            {!genres ? <p className="activity-subtle">Loading genres…</p>
+              : genres.genres.length ? genres.genres.map(genre => <GenreRow key={genre.genre} genre={genre} />)
+                : <p className="activity-empty">{genres.eligibleTitleCount ? 'These titles have no saved genres yet.' : 'No genre breakdown for these filters yet.'}</p>}
+            {genres && <p className="activity-subtle">{genres.missingGenreTitleCount} of {plural(genres.eligibleTitleCount, 'title')} with recorded progress or completion {genres.missingGenreTitleCount === 1 ? 'has' : 'have'} no saved genres.</p>}
+            <details><summary>About these figures</summary>
+              <p>Genres count titles you watched episodes of, made progress in or finished; not every change qualifies. A title can appear in more than one genre. Ratings are your current saved ratings; missing genres and unrated titles do not mean dislike.</p>
+              <p>Entries show when you logged an update, not necessarily when you watched or read it.</p>
+            </details>
+          </div>
+        </section>
+      </div>
     </>}
   </main></div>
 }

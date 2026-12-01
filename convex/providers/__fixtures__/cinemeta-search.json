@@ -1,0 +1,28 @@
+{
+ "metas": [
+  {
+   "id": "tt2543164",
+   "type": "movie",
+   "name": "Arrival",
+   "poster": "https://images.metahub.space/poster/small/tt2543164/img",
+   "releaseInfo": "2016"
+  },
+  {
+   "id": "tt0115571",
+   "type": "movie",
+   "name": "The Arrival",
+   "poster": "https://images.metahub.space/poster/small/tt0115571/img",
+   "releaseInfo": "1996"
+  },
+  {
+   "id": "tt3013160",
+   "type": "movie",
+   "name": "Alien Arrival",
+   "poster": "https://images.metahub.space/poster/small/tt3013160/img",
+   "releaseInfo": "2016"
+  }
+ ],
+ "cacheMaxAge": 86400,
+ "staleRevalidate": 3600,
+ "staleError": 604800
+}

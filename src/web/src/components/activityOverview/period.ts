@@ -31,7 +31,7 @@ export function shiftPeriod(mode: PeriodMode, date: Date, amount: number) {
 export function periodBounds(mode: PeriodMode, key: string) {
   if (mode === 'all') return {}
   const start = periodStart(mode, localDate(key))
-  return { from: start.toISOString(), to: shiftPeriod(mode, start, 1).toISOString() }
+  return { from: start.getTime(), to: shiftPeriod(mode, start, 1).getTime() }
 }
 
 export function periodLabel(mode: PeriodMode, key: string) {

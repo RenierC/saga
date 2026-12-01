@@ -1,0 +1,62 @@
+// The providers seam: one search action for the palette, one enrichment after an item is added,
+// and the TVmaze episode guide. Everything provider-specific lives in the sibling files.
+import { ConvexError, v } from 'convex/values'
+import { internal } from '../_generated/api'
+import { action, internalAction } from '../_generated/server'
+import { category, type Category } from '../shared/categories'
+import { createCinemeta } from './cinemeta'
+import { createKitsu } from './kitsu'
+import { createOpenLibrary } from './openLibrary'
+import { createSteam } from './steam'
+import { createTvmaze } from './tvmaze'
+import type { Provider } from './types'
+import type { Guide } from './tvmaze'
+
+type Source = { provider: string; id: string } | null
+
+const cinemeta = createCinemeta()
+const tvmaze = createTvmaze()
+const kitsu = createKitsu()
+const steam = createSteam()
+const openLibrary = createOpenLibrary()
+
+/** The provider each category searches. */
+const SEARCH: Record<Category, Provider> = { movies: cinemeta, series: tvmaze, anime: kitsu, games: steam, books: openLibrary }
+/** Providers by the name stored in `items.source.provider`. */
+const BY_NAME: Record<string, Provider> = { cinemeta, tvmaze, kitsu, steam, openlibrary: openLibrary }
+
+function failure(error: unknown, fallback: string) {
+  return new ConvexError(error instanceof Error ? error.message : fallback)
+}
+
+/** Search the category's provider. Failures reach the UI as a readable message. */
+export const search = action({
+  args: { category, text: v.string() },
+  handler: async (_ctx, { category, text }) => {
+    try { return await SEARCH[category].search(text) }
+    catch (error) { throw failure(error, 'Search could not complete') }
+  },
+})
+
+/** Runs once after an item with a provider source is added. Fills only what is still empty. */
+export const enrich = internalAction({
+  args: { itemId: v.id('items') },
+  handler: async (ctx, { itemId }): Promise<void> => {
+    const source: Source = await ctx.runQuery(internal.items.sourceOf, { id: itemId })
+    const provider = source && BY_NAME[source.provider]
+    if (!source || !provider) return
+    const metadata = await provider.lookup(source.id)
+    if (metadata) await ctx.runMutation(internal.items.applyMetadata, { id: itemId, metadata })
+  },
+})
+
+/** Seasons and episode names for a series added from TVmaze. */
+export const guide = action({
+  args: { itemId: v.id('items') },
+  handler: async (ctx, { itemId }): Promise<Guide> => {
+    const source: Source = await ctx.runQuery(internal.items.sourceOf, { id: itemId })
+    if (source?.provider !== 'tvmaze') throw new ConvexError('This series has no TVmaze guide')
+    try { return await tvmaze.guide(source.id) }
+    catch (error) { throw failure(error, 'TVmaze guide failed') }
+  },
+})

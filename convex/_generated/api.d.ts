@@ -9,22 +9,26 @@
  */
 
 import type * as activity from "../activity.js";
-import type * as animeProvider from "../animeProvider.js";
-import type * as gameProvider from "../gameProvider.js";
 import type * as items from "../items.js";
+import type * as model_activity from "../model/activity.js";
 import type * as model_covers from "../model/covers.js";
 import type * as model_episodes from "../model/episodes.js";
 import type * as model_events from "../model/events.js";
 import type * as model_items from "../model/items.js";
 import type * as model_progress from "../model/progress.js";
 import type * as model_validators from "../model/validators.js";
-import type * as movieProvider from "../movieProvider.js";
-import type * as openLibrary from "../openLibrary.js";
 import type * as progress from "../progress.js";
+import type * as providers_cinemeta from "../providers/cinemeta.js";
+import type * as providers_fixtures from "../providers/fixtures.js";
+import type * as providers_index from "../providers/index.js";
+import type * as providers_kitsu from "../providers/kitsu.js";
+import type * as providers_openLibrary from "../providers/openLibrary.js";
+import type * as providers_steam from "../providers/steam.js";
+import type * as providers_tvmaze from "../providers/tvmaze.js";
+import type * as providers_types from "../providers/types.js";
+import type * as providers_util from "../providers/util.js";
 import type * as runtime from "../runtime.js";
-import type * as seriesProvider from "../seriesProvider.js";
 import type * as shared_categories from "../shared/categories.js";
-import type * as shared_present from "../shared/present.js";
 import type * as shared_status from "../shared/status.js";
 
 import type {
@@ -35,22 +39,26 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   activity: typeof activity;
-  animeProvider: typeof animeProvider;
-  gameProvider: typeof gameProvider;
   items: typeof items;
+  "model/activity": typeof model_activity;
   "model/covers": typeof model_covers;
   "model/episodes": typeof model_episodes;
   "model/events": typeof model_events;
   "model/items": typeof model_items;
   "model/progress": typeof model_progress;
   "model/validators": typeof model_validators;
-  movieProvider: typeof movieProvider;
-  openLibrary: typeof openLibrary;
   progress: typeof progress;
+  "providers/cinemeta": typeof providers_cinemeta;
+  "providers/fixtures": typeof providers_fixtures;
+  "providers/index": typeof providers_index;
+  "providers/kitsu": typeof providers_kitsu;
+  "providers/openLibrary": typeof providers_openLibrary;
+  "providers/steam": typeof providers_steam;
+  "providers/tvmaze": typeof providers_tvmaze;
+  "providers/types": typeof providers_types;
+  "providers/util": typeof providers_util;
   runtime: typeof runtime;
-  seriesProvider: typeof seriesProvider;
   "shared/categories": typeof shared_categories;
-  "shared/present": typeof shared_present;
   "shared/status": typeof shared_status;
 }>;
 

@@ -1,0 +1,43 @@
+{
+ "numFound": 114,
+ "start": 0,
+ "numFoundExact": true,
+ "num_found": 114,
+ "documentation_url": "https://openlibrary.org/dev/docs/api/search",
+ "q": "left hand of darkness",
+ "offset": null,
+ "docs": [
+  {
+   "author_name": [
+    "Ursula K. Le Guin"
+   ],
+   "cover_i": 10618463,
+   "first_publish_year": 1969,
+   "first_sentence": [
+    "Ich werde meinen Bericht schreiben, als wäre er eine Geschichte, denn schon als Kind in meiner Heimatwelt habe ich gelernt, dass die Wahrheit eine Sache der Vorstellungskraft ist.",
+    "I'll make my report as if I told a story, for I was taught as a child on my homeworld that Truth is a matter of the imagination.",
+    "I'LL MAKE my report as if I told a story, for I was taught as a child on my homeworld that Truth is a matter of the imagination.",
+    "I’ll make my report as if I told a story, for I was taught as a child on my homeworld that Truth is a matter of the imagination."
+   ],
+   "key": "/works/OL59800W",
+   "title": "The Left Hand of Darkness"
+  },
+  {
+   "author_name": [
+    "Harold Bloom"
+   ],
+   "cover_i": 11038837,
+   "first_publish_year": 1987,
+   "key": "/works/OL18955388W",
+   "title": "Ursula K. Le Guin's the left hand of darkness"
+  },
+  {
+   "author_name": [
+    "Fatima Grace"
+   ],
+   "first_publish_year": 2021,
+   "key": "/works/OL36309883W",
+   "title": "Left Hand of Darkness"
+  }
+ ]
+}

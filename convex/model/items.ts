@@ -11,6 +11,7 @@ import { record } from './events'
 import { coverUrl, deleteUpload } from './covers'
 import { positionLabel } from './episodes'
 import * as valid from './validators'
+import type { Metadata } from '../providers/types'
 
 export type Item = Doc<'items'>
 export type Details = Infer<typeof detailsValidator>
@@ -96,11 +97,7 @@ export async function create(ctx: MutationCtx, input: NewItem): Promise<{ id: Id
   const item = { _id: id, category: input.category }
   await record(ctx, item, { type: 'added' }, now)
   if (status === 'completed') await record(ctx, item, { type: 'completed', count: 1 }, now)
-  // The providers module replaces this switch.
-  if (source) {
-    const enrich = { movies: internal.movieProvider.enrich, series: internal.seriesProvider.enrich, anime: internal.animeProvider.enrich, games: internal.gameProvider.enrich, books: null }[input.category]
-    if (enrich) await ctx.scheduler.runAfter(0, enrich, { id })
-  }
+  if (source) await ctx.scheduler.runAfter(0, internal.providers.index.enrich, { itemId: id })
   return { id, created: true }
 }
 
@@ -187,7 +184,6 @@ function canonical(value: unknown) {
     : field)
 }
 
-export type Metadata = { year?: number; description?: string; genres?: string[]; coverUrl?: string; details?: Details; providerRating?: { label: string; value: number } }
 
 /** Provider enrichment: fills only what is still empty, so user edits always win. A provider field that fails validation is skipped. */
 export async function applyMetadata(ctx: MutationCtx, item: Item, metadata: Metadata) {
