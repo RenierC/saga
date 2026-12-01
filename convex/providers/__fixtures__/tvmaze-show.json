@@ -1,28 +1,24 @@
 {
- "id": 44933,
- "url": "https://www.tvmaze.com/shows/44933/severance",
- "name": "Severance",
- "status": "Running",
- "premiered": "2022-02-18",
- "network": null,
- "webChannel": {
-  "id": 310,
-  "name": "Apple TV",
-  "country": null,
-  "officialSite": "https://tv.apple.com/"
- },
- "officialSite": "https://tv.apple.com/show/severance/umc.cmc.1srk2goyh2q2zdxcx605w8vtx",
- "rating": {
-  "average": 7.7
- },
- "genres": [
-  "Drama",
-  "Science-Fiction",
-  "Mystery"
- ],
- "summary": "<p>Mark Scout leads a team at Lumon Industries, whose employees have undergone a severance procedure, which surgically divides their memories between their work and personal lives. This daring experiment in \"work-life balance\" is called into question as Mark finds himself at the center of an unraveling mystery that will force him to confront the true nature of his work… and of himself.</p>",
- "image": {
-  "medium": "https://static.tvmaze.com/uploads/images/medium_portrait/548/1371406.jpg",
-  "original": "https://static.tvmaze.com/uploads/images/original_untouched/548/1371406.jpg"
- }
+  "id": 44933,
+  "url": "https://www.tvmaze.com/shows/44933/severance",
+  "name": "Severance",
+  "status": "Running",
+  "premiered": "2022-02-18",
+  "network": null,
+  "webChannel": {
+    "id": 310,
+    "name": "Apple TV",
+    "country": null,
+    "officialSite": "https://tv.apple.com/"
+  },
+  "officialSite": "https://tv.apple.com/show/severance/umc.cmc.1srk2goyh2q2zdxcx605w8vtx",
+  "rating": {
+    "average": 7.7
+  },
+  "genres": ["Drama", "Science-Fiction", "Mystery"],
+  "summary": "<p>Mark Scout leads a team at Lumon Industries, whose employees have undergone a severance procedure, which surgically divides their memories between their work and personal lives. This daring experiment in \"work-life balance\" is called into question as Mark finds himself at the center of an unraveling mystery that will force him to confront the true nature of his work… and of himself.</p>",
+  "image": {
+    "medium": "https://static.tvmaze.com/uploads/images/medium_portrait/548/1371406.jpg",
+    "original": "https://static.tvmaze.com/uploads/images/original_untouched/548/1371406.jpg"
+  }
 }

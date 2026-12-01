@@ -1,12 +1,12 @@
 /* Global CSS: Tailwind and shadcn, the theme contract, base styles and scrollbars.
    Components own their styles. Colors come only from the tokens below; raw colors live in themes/. */
-@import "tailwindcss";
-@import "tw-animate-css";
+@import 'tailwindcss';
+@import 'tw-animate-css';
 @plugin "@tailwindcss/typography";
-@import "shadcn/tailwind.css";
-@import "./themes/kanagawa.css";
-@import "./themes/catppuccin.css";
-@import "./themes/tokyo-night.css";
+@import 'shadcn/tailwind.css';
+@import './themes/kanagawa.css';
+@import './themes/catppuccin.css';
+@import './themes/tokyo-night.css';
 
 @custom-variant dark (&:is(.dark *));
 
@@ -108,16 +108,42 @@
 }
 
 @layer base {
-  html, body { height: 100%; background: var(--background); color: var(--foreground); -webkit-font-smoothing: antialiased; }
-  button, select, input, textarea { font: inherit; }
-  ::selection { background: color-mix(in oklab, var(--primary) 30%, transparent); }
-  * { scrollbar-width: thin; scrollbar-color: color-mix(in oklab, var(--foreground) 34%, var(--background)) transparent; }
+  html,
+  body {
+    height: 100%;
+    background: var(--background);
+    color: var(--foreground);
+    -webkit-font-smoothing: antialiased;
+  }
+  button,
+  select,
+  input,
+  textarea {
+    font: inherit;
+  }
+  ::selection {
+    background: color-mix(in oklab, var(--primary) 30%, transparent);
+  }
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in oklab, var(--foreground) 34%, var(--background)) transparent;
+  }
 }
 
-::-webkit-scrollbar { width: 8px; height: 8px; }
-::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: color-mix(in oklab, var(--foreground) 34%, var(--background)); border-radius: 4px; }
-::-webkit-scrollbar-thumb:hover { background: color-mix(in oklab, var(--foreground) 48%, var(--background)); }
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: color-mix(in oklab, var(--foreground) 34%, var(--background));
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in oklab, var(--foreground) 48%, var(--background));
+}
 
 /* Toasts follow the theme (sonner sets its own palette per light/dark). */
 html [data-sonner-toaster][data-sonner-theme] {

@@ -1,5 +1,15 @@
-.completion { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; color: var(--muted-foreground); font-size: 0.875rem; }
-.completion strong { color: var(--foreground); font-variant-numeric: tabular-nums; }
+.completion {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
+}
+.completion strong {
+  color: var(--foreground);
+  font-variant-numeric: tabular-nums;
+}
 .completion > button {
   min-width: 1.75rem;
   min-height: 1.75rem;
@@ -8,63 +18,353 @@
   background: var(--secondary);
   color: var(--foreground);
 }
-.completion-editor { display: flex; align-items: center; flex-wrap: wrap; gap: 0.35rem; }
-.completion-editor input { width: 4.5rem; min-height: 1.75rem; padding-inline: 0.4rem; border: 1px solid var(--input); border-radius: var(--radius); background: var(--background); color: var(--foreground); }
-.completion-editor button { padding: 0.25rem 0.45rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--secondary); font-size: 0.6875rem; }
-.completion-editor [role="alert"] { flex-basis: 100%; color: var(--destructive); }
-.field-label { min-width: 6.25rem; color: var(--muted-foreground); font-size: 0.75rem; font-weight: 500; }
-.page-progress-row { display: flex; align-items: center; flex-wrap: wrap; gap: 0.4rem; min-height: 2rem; padding-inline: 0.5rem; }
-.page-progress-row > .field-label { min-width: 0; }
-.page-progress-value { width: fit-content; min-height: 2rem; padding: 0.3rem 0.55rem; border: 1px solid var(--input); border-radius: var(--radius); background: transparent; color: var(--foreground); font-size: 0.875rem; font-variant-numeric: tabular-nums; }
-.page-progress-value span { margin-left: 0.35rem; color: var(--muted-foreground); }
-.page-progress-editor { display: flex; align-items: center; flex-wrap: wrap; gap: 0.4rem; }
-.page-progress-editor { gap: 0.25rem; }
-.page-progress-editor input { width: 5.5rem; min-height: 2rem; padding: 0.3rem 0.5rem; border: 1px solid var(--input); border-radius: var(--radius); background: var(--background); color: var(--foreground); font-variant-numeric: tabular-nums; }
-.page-progress-editor button { min-height: 2rem; padding: 0.3rem 0.55rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--secondary); color: var(--foreground); font-size: 0.75rem; }
-.page-progress-editor [role="alert"] { flex-basis: 100%; color: var(--destructive); font-size: 0.75rem; }
-.play-log { display: grid; gap: 0.45rem; }
-.tracker { display: grid; gap: .75rem; padding: 1rem; border: 1px solid var(--border); border-radius: var(--radius); background: color-mix(in oklab, var(--card) 68%, transparent); min-width: 0; }
-.tracker-readout { display: flex; align-items: start; gap: .75rem; }
-.tracker-position { display: inline-flex; align-items: center; gap: .4rem; min-height: 2rem; font-weight: 600; text-align: left; }
-.tracker-increment { min-width: 2rem; min-height: 2rem; padding: .25rem .55rem; border: 1px solid color-mix(in oklab, var(--primary) 45%, var(--border)); border-radius: var(--radius); background: color-mix(in oklab, var(--primary) 25%, var(--card)); color: var(--foreground); font-weight: 600; }
-.tracker-increment:disabled { opacity: .45; }
-.tracker-secondary { color: var(--muted-foreground); font-size: .75rem; }
-.tracker-progress { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.tracker-progress-rail { flex: 1; min-width: 0; height: 5px; overflow: hidden; border-radius: 999px; background: color-mix(in oklab, var(--foreground) 14%, var(--card)); }
-.tracker-progress-fill { height: 100%; border-radius: inherit; background: var(--rating); transition: width .22s ease; }
-.tracker-progress-percent { min-width: 34px; color: var(--muted-foreground); font-size: 11px; text-align: right; }
-.tracker-actions, .tracker-row-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
-.tracker-actions { justify-content: space-between; }
-.tracker-viewing-actions { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; gap: .25rem; margin-left: auto; padding: .2rem; border-radius: .4rem; background: color-mix(in oklab, var(--secondary) 65%, transparent); }
-.tracker-actions .tracker-viewing-actions button { padding: .3rem .5rem; border-radius: .3rem; }
-.tracker-actions button { display: inline-flex; align-items: center; gap: .3rem; min-height: 2rem; color: var(--primary); font-size: .75rem; }
-.tracker-confirm { display: flex; justify-content: space-between; align-items: center; gap: .55rem; width: 100%; min-width: 0; padding: .2rem .45rem; border-radius: .45rem; background: color-mix(in oklab, var(--secondary) 85%, var(--card)); }
-.tracker-confirm-copy { display: inline-flex; align-items: center; gap: .45rem; font-size: .6875rem; font-weight: 600; white-space: nowrap; }
-.tracker-confirm-copy svg { color: var(--muted-foreground); }
-.tracker-confirm-actions { display: inline-flex; align-items: center; gap: .3rem; flex: none; }
-.tracker-actions .tracker-confirm-actions button { min-height: 1.8rem; padding: .35rem .55rem; border: 1px solid transparent; border-radius: .35rem; background: transparent; color: var(--muted-foreground); font-size: .6875rem; }
-.tracker-actions .tracker-confirm-actions .tracker-confirm-start { border-color: color-mix(in oklab, var(--primary) 55%, var(--border)); background: color-mix(in oklab, var(--primary) 30%, var(--card)); color: var(--foreground); font-weight: 600; }
-.tracker-actions .tracker-confirm-actions button:hover { filter: brightness(1.15); }
-.tracker-row-actions button { padding: .35rem .6rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--secondary); color: var(--foreground); }
-.tracker-guide { display: grid; gap: .75rem; min-width: 0; }
-.tracker-episodes { max-height: 18rem; overflow-y: auto; }
-.tracker-episode { border-radius: .45rem; margin: 2px 0; min-width: 0; }
-.tracker-episode.is-expanded { background: color-mix(in oklab, var(--secondary) 85%, var(--card)); }
-.tracker-episode > button { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 38px; padding: 8px; border-radius: .4rem; text-align: left; font-size: .6875rem; }
-.tracker-episode:not(.is-expanded) > button:hover { background: color-mix(in oklab, var(--foreground) 8%, transparent); }
-.tracker-episode.is-expanded > button { background: transparent; }
-.tracker-episode > button:focus-visible, .tracker-row-actions button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
-.tracker-check { width: 14px; flex: none; text-align: center; color: var(--muted-foreground); }
-.tracker-episode.is-watched .tracker-check { color: var(--status-completed); }
-.tracker-number { min-width: 27px; color: var(--muted-foreground); font-size: .625rem; font-variant-numeric: tabular-nums; }
-.tracker-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.tracker-row-actions { padding: 0 8px 8px 67px; gap: 6px; }
-.tracker-row-actions button { min-height: 29px; padding: 6px 9px; font-size: .625rem; }
-.tracker-row-actions button:first-child { border-color: color-mix(in oklab, var(--primary) 45%, var(--border)); background: color-mix(in oklab, var(--primary) 22%, var(--card)); }
-.completion > .completion-value { display: inline-flex; align-items: center; gap: .4rem; padding: .25rem 0; border: 0; background: transparent; color: var(--foreground); font-weight: 600; text-align: left; }
-.completion-value svg { flex: none; color: var(--primary); }
-.completion-value:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; }
-.completion > .completion-log { display: inline-flex; align-items: center; gap: .35rem; padding: .35rem .65rem; color: var(--primary); background: color-mix(in oklab, var(--primary) 16%, var(--card)); }
+.completion-editor {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+.completion-editor input {
+  width: 4.5rem;
+  min-height: 1.75rem;
+  padding-inline: 0.4rem;
+  border: 1px solid var(--input);
+  border-radius: var(--radius);
+  background: var(--background);
+  color: var(--foreground);
+}
+.completion-editor button {
+  padding: 0.25rem 0.45rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--secondary);
+  font-size: 0.6875rem;
+}
+.completion-editor [role='alert'] {
+  flex-basis: 100%;
+  color: var(--destructive);
+}
+.field-label {
+  min-width: 6.25rem;
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+.page-progress-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  min-height: 2rem;
+  padding-inline: 0.5rem;
+}
+.page-progress-row > .field-label {
+  min-width: 0;
+}
+.page-progress-value {
+  width: fit-content;
+  min-height: 2rem;
+  padding: 0.3rem 0.55rem;
+  border: 1px solid var(--input);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--foreground);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+.page-progress-value span {
+  margin-left: 0.35rem;
+  color: var(--muted-foreground);
+}
+.page-progress-editor {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.page-progress-editor {
+  gap: 0.25rem;
+}
+.page-progress-editor input {
+  width: 5.5rem;
+  min-height: 2rem;
+  padding: 0.3rem 0.5rem;
+  border: 1px solid var(--input);
+  border-radius: var(--radius);
+  background: var(--background);
+  color: var(--foreground);
+  font-variant-numeric: tabular-nums;
+}
+.page-progress-editor button {
+  min-height: 2rem;
+  padding: 0.3rem 0.55rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--secondary);
+  color: var(--foreground);
+  font-size: 0.75rem;
+}
+.page-progress-editor [role='alert'] {
+  flex-basis: 100%;
+  color: var(--destructive);
+  font-size: 0.75rem;
+}
+.play-log {
+  display: grid;
+  gap: 0.45rem;
+}
+.tracker {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: color-mix(in oklab, var(--card) 68%, transparent);
+  min-width: 0;
+}
+.tracker-readout {
+  display: flex;
+  align-items: start;
+  gap: 0.75rem;
+}
+.tracker-position {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2rem;
+  font-weight: 600;
+  text-align: left;
+}
+.tracker-increment {
+  min-width: 2rem;
+  min-height: 2rem;
+  padding: 0.25rem 0.55rem;
+  border: 1px solid color-mix(in oklab, var(--primary) 45%, var(--border));
+  border-radius: var(--radius);
+  background: color-mix(in oklab, var(--primary) 25%, var(--card));
+  color: var(--foreground);
+  font-weight: 600;
+}
+.tracker-increment:disabled {
+  opacity: 0.45;
+}
+.tracker-secondary {
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+}
+.tracker-progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.tracker-progress-rail {
+  flex: 1;
+  min-width: 0;
+  height: 5px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--foreground) 14%, var(--card));
+}
+.tracker-progress-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--rating);
+  transition: width 0.22s ease;
+}
+.tracker-progress-percent {
+  min-width: 34px;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  text-align: right;
+}
+.tracker-actions,
+.tracker-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.tracker-actions {
+  justify-content: space-between;
+}
+.tracker-viewing-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.25rem;
+  margin-left: auto;
+  padding: 0.2rem;
+  border-radius: 0.4rem;
+  background: color-mix(in oklab, var(--secondary) 65%, transparent);
+}
+.tracker-actions .tracker-viewing-actions button {
+  padding: 0.3rem 0.5rem;
+  border-radius: 0.3rem;
+}
+.tracker-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-height: 2rem;
+  color: var(--primary);
+  font-size: 0.75rem;
+}
+.tracker-confirm {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.55rem;
+  width: 100%;
+  min-width: 0;
+  padding: 0.2rem 0.45rem;
+  border-radius: 0.45rem;
+  background: color-mix(in oklab, var(--secondary) 85%, var(--card));
+}
+.tracker-confirm-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.tracker-confirm-copy svg {
+  color: var(--muted-foreground);
+}
+.tracker-confirm-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  flex: none;
+}
+.tracker-actions .tracker-confirm-actions button {
+  min-height: 1.8rem;
+  padding: 0.35rem 0.55rem;
+  border: 1px solid transparent;
+  border-radius: 0.35rem;
+  background: transparent;
+  color: var(--muted-foreground);
+  font-size: 0.6875rem;
+}
+.tracker-actions .tracker-confirm-actions .tracker-confirm-start {
+  border-color: color-mix(in oklab, var(--primary) 55%, var(--border));
+  background: color-mix(in oklab, var(--primary) 30%, var(--card));
+  color: var(--foreground);
+  font-weight: 600;
+}
+.tracker-actions .tracker-confirm-actions button:hover {
+  filter: brightness(1.15);
+}
+.tracker-row-actions button {
+  padding: 0.35rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--secondary);
+  color: var(--foreground);
+}
+.tracker-guide {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+}
+.tracker-episodes {
+  max-height: 18rem;
+  overflow-y: auto;
+}
+.tracker-episode {
+  border-radius: 0.45rem;
+  margin: 2px 0;
+  min-width: 0;
+}
+.tracker-episode.is-expanded {
+  background: color-mix(in oklab, var(--secondary) 85%, var(--card));
+}
+.tracker-episode > button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 38px;
+  padding: 8px;
+  border-radius: 0.4rem;
+  text-align: left;
+  font-size: 0.6875rem;
+}
+.tracker-episode:not(.is-expanded) > button:hover {
+  background: color-mix(in oklab, var(--foreground) 8%, transparent);
+}
+.tracker-episode.is-expanded > button {
+  background: transparent;
+}
+.tracker-episode > button:focus-visible,
+.tracker-row-actions button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.tracker-check {
+  width: 14px;
+  flex: none;
+  text-align: center;
+  color: var(--muted-foreground);
+}
+.tracker-episode.is-watched .tracker-check {
+  color: var(--status-completed);
+}
+.tracker-number {
+  min-width: 27px;
+  color: var(--muted-foreground);
+  font-size: 0.625rem;
+  font-variant-numeric: tabular-nums;
+}
+.tracker-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.tracker-row-actions {
+  padding: 0 8px 8px 67px;
+  gap: 6px;
+}
+.tracker-row-actions button {
+  min-height: 29px;
+  padding: 6px 9px;
+  font-size: 0.625rem;
+}
+.tracker-row-actions button:first-child {
+  border-color: color-mix(in oklab, var(--primary) 45%, var(--border));
+  background: color-mix(in oklab, var(--primary) 22%, var(--card));
+}
+.completion > .completion-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.25rem 0;
+  border: 0;
+  background: transparent;
+  color: var(--foreground);
+  font-weight: 600;
+  text-align: left;
+}
+.completion-value svg {
+  flex: none;
+  color: var(--primary);
+}
+.completion-value:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+}
+.completion > .completion-log {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.35rem 0.65rem;
+  color: var(--primary);
+  background: color-mix(in oklab, var(--primary) 16%, var(--card));
+}
 @media (prefers-reduced-motion: reduce) {
-  .tracker * { transition-duration: 0s; scroll-behavior: auto; }
+  .tracker * {
+    transition-duration: 0s;
+    scroll-behavior: auto;
+  }
 }

@@ -5,36 +5,86 @@ import type { Status } from '@/lib/status'
 
 /** One line in the palette: a library item (Search) or a provider result (Add). */
 export type PaletteRow = {
-  key: string; category: CategoryKey; title: string; year: number | null; coverUrl: string | null
-  subtitle?: string; status?: Status; rating?: number | null; itemId?: string
+  key: string
+  category: CategoryKey
+  title: string
+  year: number | null
+  coverUrl: string | null
+  subtitle?: string
+  status?: Status
+  rating?: number | null
+  itemId?: string
 }
 /** A provider search result, kept whole so adding sends exactly what was picked. */
 export type ProviderHit = {
-  category: CategoryKey; provider: string; id: string; title: string; year: number | null
-  coverUrl: string | null; url: string | null; author?: string; totalEpisodes?: number
+  category: CategoryKey
+  provider: string
+  id: string
+  title: string
+  year: number | null
+  coverUrl: string | null
+  url: string | null
+  author?: string
+  totalEpisodes?: number
 }
-export type ManualDraft = { category: CategoryKey; title: string; year: number | null; status: Status; note: string; coverUrl: string | null }
+export type ManualDraft = {
+  category: CategoryKey
+  title: string
+  year: number | null
+  status: Status
+  note: string
+  coverUrl: string | null
+}
 
-export const hitKey = (hit: Pick<ProviderHit, 'category' | 'provider' | 'id'>) => `${hit.category}:${hit.provider}:${hit.id}`
+export const hitKey = (hit: Pick<ProviderHit, 'category' | 'provider' | 'id'>) =>
+  `${hit.category}:${hit.provider}:${hit.id}`
 
 /** Library items matching `text` in `categories`; a blank search gives the ten most recently added. */
 export function useLibrarySearch(text: string, categories: CategoryKey[], enabled = true): PaletteRow[] | undefined {
   const rows = useQuery(api.runtime.paletteLibrary, enabled ? { text, categories } : 'skip')
-  return rows?.map(row => ({ key: row.id, itemId: row.id, category: row.category, title: row.title, year: row.year, coverUrl: row.coverImage, status: row.status, rating: row.rating }))
+  return rows?.map((row) => ({
+    key: row.id,
+    itemId: row.id,
+    category: row.category,
+    title: row.title,
+    year: row.year,
+    coverUrl: row.coverImage,
+    status: row.status,
+    rating: row.rating,
+  }))
 }
 
 /** The library item each provider hit was already added as, keyed by `hitKey`. */
-export function useLibraryMatches(hits: ProviderHit[]): Map<string, { itemId: string; status: Status; rating: number | null }> {
+export function useLibraryMatches(
+  hits: ProviderHit[],
+): Map<string, { itemId: string; status: Status; rating: number | null }> {
   // One lookup per category: a fixed list, so the hook order never changes.
-  const perCategory = CATEGORIES.map(({ key }) => [key, useQuery(api.items.bySource, { category: key, sources: hits.filter(hit => hit.category === key).map(({ provider, id }) => ({ provider, id })) })] as const) // eslint-disable-line react-hooks/rules-of-hooks
+  const perCategory = CATEGORIES.map(
+    ({ key }) =>
+      [
+        key,
+        // eslint-disable-next-line react-hooks/rules-of-hooks
+        useQuery(api.items.bySource, {
+          category: key,
+          sources: hits.filter((hit) => hit.category === key).map(({ provider, id }) => ({ provider, id })),
+        }),
+      ] as const,
+  )
   const matches = new Map<string, { itemId: string; status: Status; rating: number | null }>()
-  for (const [category, rows] of perCategory) for (const row of rows ?? []) matches.set(hitKey({ category, provider: row.provider, id: row.id }), { itemId: row.itemId, status: row.status, rating: row.rating })
+  for (const [category, rows] of perCategory)
+    for (const row of rows ?? [])
+      matches.set(hitKey({ category, provider: row.provider, id: row.id }), {
+        itemId: row.itemId,
+        status: row.status,
+        rating: row.rating,
+      })
   return matches
 }
 
 export function useProviderSearch() {
   const search = useAction(api.providers.index.search)
-  return async (category: CategoryKey, text: string): Promise<ProviderHit[]> => (await search({ category, text })).map(hit => ({ ...hit, category }))
+  return async (category: CategoryKey, text: string): Promise<ProviderHit[]> =>
+    (await search({ category, text })).map((hit) => ({ ...hit, category }))
 }
 
 /** Adds a provider hit (an existing item with the same source is returned instead) or a manual entry; resolves to the item id. */
@@ -43,15 +93,52 @@ export function useAddItem() {
   return {
     fromProvider: async (hit: ProviderHit) => {
       const { category, provider, id, title, year, coverUrl, url } = hit
-      const details = category === 'books' && hit.author ? { category, author: hit.author } as const
-        : category === 'anime' && hit.totalEpisodes ? { category, totalEpisodes: hit.totalEpisodes } as const
-          : undefined
-      return String((await create({ category, title, year, source: { provider, id, ...(url ? { url } : {}) }, ...(coverUrl ? { coverUrl } : {}), ...(details ? { details } : {}) })).id)
+      const details =
+        category === 'books' && hit.author
+          ? ({ category, author: hit.author } as const)
+          : category === 'anime' && hit.totalEpisodes
+            ? ({ category, totalEpisodes: hit.totalEpisodes } as const)
+            : undefined
+      return String(
+        (
+          await create({
+            category,
+            title,
+            year,
+            source: { provider, id, ...(url ? { url } : {}) },
+            ...(coverUrl ? { coverUrl } : {}),
+            ...(details ? { details } : {}),
+          })
+        ).id,
+      )
     },
-    manual: async (draft: ManualDraft) => String((await create({ category: draft.category, title: draft.title, year: draft.year, status: draft.status, note: draft.note, ...(draft.coverUrl ? { coverUrl: draft.coverUrl } : {}) })).id),
+    manual: async (draft: ManualDraft) =>
+      String(
+        (
+          await create({
+            category: draft.category,
+            title: draft.title,
+            year: draft.year,
+            status: draft.status,
+            note: draft.note,
+            ...(draft.coverUrl ? { coverUrl: draft.coverUrl } : {}),
+          })
+        ).id,
+      ),
   }
 }
 
-export function providerRow(hit: ProviderHit, match?: { itemId: string; status: Status; rating: number | null }): PaletteRow {
-  return { key: hitKey(hit), category: hit.category, title: hit.title, year: hit.year, coverUrl: hit.coverUrl, subtitle: PROVIDER_LABELS[hit.provider] ?? hit.provider, ...match }
+export function providerRow(
+  hit: ProviderHit,
+  match?: { itemId: string; status: Status; rating: number | null },
+): PaletteRow {
+  return {
+    key: hitKey(hit),
+    category: hit.category,
+    title: hit.title,
+    year: hit.year,
+    coverUrl: hit.coverUrl,
+    subtitle: PROVIDER_LABELS[hit.provider] ?? hit.provider,
+    ...match,
+  }
 }

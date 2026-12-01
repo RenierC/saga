@@ -8,9 +8,27 @@ const range = v.object({ from: v.number(), to: v.number() })
 // Metadata the user edits in "Edit details". The provider fills it; user edits win.
 export const details = v.union(
   v.object({ category: v.literal('movies'), runtime: v.optional(v.number()), director: v.optional(v.string()) }),
-  v.object({ category: v.literal('series'), network: v.optional(v.string()), airingStatus: v.optional(v.string()), totalSeasons: v.optional(v.number()), totalEpisodes: v.optional(v.number()) }),
-  v.object({ category: v.literal('anime'), studio: v.optional(v.string()), format: v.optional(v.string()), airingStatus: v.optional(v.string()), totalEpisodes: v.optional(v.number()) }),
-  v.object({ category: v.literal('books'), author: v.optional(v.string()), publisher: v.optional(v.string()), totalPages: v.optional(v.number()), isbn: v.optional(v.string()) }),
+  v.object({
+    category: v.literal('series'),
+    network: v.optional(v.string()),
+    airingStatus: v.optional(v.string()),
+    totalSeasons: v.optional(v.number()),
+    totalEpisodes: v.optional(v.number()),
+  }),
+  v.object({
+    category: v.literal('anime'),
+    studio: v.optional(v.string()),
+    format: v.optional(v.string()),
+    airingStatus: v.optional(v.string()),
+    totalEpisodes: v.optional(v.number()),
+  }),
+  v.object({
+    category: v.literal('books'),
+    author: v.optional(v.string()),
+    publisher: v.optional(v.string()),
+    totalPages: v.optional(v.number()),
+    isbn: v.optional(v.string()),
+  }),
   v.object({ category: v.literal('games'), platform: v.optional(v.string()) }),
 )
 // Personal progress that isn't episodes.
@@ -34,23 +52,41 @@ export const change = v.union(
   v.object({ type: v.literal('note'), action: v.union(v.literal('added'), v.literal('edited'), v.literal('removed')) }),
   v.object({ type: v.literal('details') }),
   v.object({ type: v.literal('progress'), page: v.optional(v.number()), playtimeHours: v.optional(v.number()) }),
-  v.object({ type: v.literal('episodes'), viewing: v.number(), season: v.number(), added: v.array(range), removed: v.array(range) }),
+  v.object({
+    type: v.literal('episodes'),
+    viewing: v.number(),
+    season: v.number(),
+    added: v.array(range),
+    removed: v.array(range),
+  }),
   v.object({ type: v.literal('viewing_started'), viewing: v.number() }),
   v.object({ type: v.literal('completed'), count: v.number() }), // count after; also written when status → completed
 )
 
 export default defineSchema({
   items: defineTable({
-    category, title: v.string(), titleSort: v.string(), searchText: v.string(),
-    year: v.union(v.number(), v.null()), description: v.union(v.string(), v.null()), genres: v.array(v.string()),
-    details, progress, providerRating,
-    status, rating: v.union(v.number(), v.null()), revisit: v.union(v.boolean(), v.null()), note: v.string(),
+    category,
+    title: v.string(),
+    titleSort: v.string(),
+    searchText: v.string(),
+    year: v.union(v.number(), v.null()),
+    description: v.union(v.string(), v.null()),
+    genres: v.array(v.string()),
+    details,
+    progress,
+    providerRating,
+    status,
+    rating: v.union(v.number(), v.null()),
+    revisit: v.union(v.boolean(), v.null()),
+    note: v.string(),
     completions: v.number(), // times finished
     source: v.union(v.object({ provider: v.string(), id: v.string(), url: v.optional(v.string()) }), v.null()),
     sourceKey: v.union(v.string(), v.null()), // `${category}:${provider}:${id}`, unique per library
-    cover, providerCoverUrl: v.union(v.string(), v.null()), // providerCoverUrl backs "Use provider artwork"
+    cover,
+    providerCoverUrl: v.union(v.string(), v.null()), // providerCoverUrl backs "Use provider artwork"
     enrichedAt: v.union(v.number(), v.null()),
-    addedAt: v.number(), updatedAt: v.number(), // addedAt survives the milestone 6 import (not _creationTime)
+    addedAt: v.number(),
+    updatedAt: v.number(), // addedAt survives the milestone 6 import (not _creationTime)
   })
     .index('by_category_added', ['category', 'addedAt'])
     .index('by_category_status_added', ['category', 'status', 'addedAt'])
@@ -65,14 +101,22 @@ export default defineSchema({
 
   // One row per time through an episodic title (anime = season 1 only).
   viewings: defineTable({
-    itemId: v.id('items'), number: v.number(), startedAt: v.number(), endedAt: v.union(v.number(), v.null()),
+    itemId: v.id('items'),
+    number: v.number(),
+    startedAt: v.number(),
+    endedAt: v.union(v.number(), v.null()),
     season: v.number(), // the season being watched now
     marks: v.array(v.object({ season: v.number(), ranges: v.array(range) })),
   }).index('by_item_number', ['itemId', 'number']),
 
   // The Activity log. Append-only, except "undo" removes the event it reverses.
   events: defineTable({
-    itemId: v.id('items'), category, at: v.number(), // when it happened (backdatable)
+    itemId: v.id('items'),
+    category,
+    at: v.number(), // when it happened (backdatable)
     change,
-  }).index('by_item_at', ['itemId', 'at']).index('by_at', ['at']).index('by_category_at', ['category', 'at']),
+  })
+    .index('by_item_at', ['itemId', 'at'])
+    .index('by_at', ['at'])
+    .index('by_category_at', ['category', 'at']),
 })

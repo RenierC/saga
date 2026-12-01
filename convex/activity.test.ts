@@ -18,7 +18,11 @@ async function oneOfEach(t: ReturnType<typeof backend>) {
   await t.mutation(api.progress.episodeCommand, { id: series.id, command: { type: 'through', episode: 3, season: 1 } })
   const anime = await t.mutation(api.items.create, { category: 'anime', title: 'Cowboy Bebop' })
   await t.mutation(api.progress.episodeCommand, { id: anime.id, command: { type: 'next' } })
-  const book = await t.mutation(api.items.create, { category: 'books', title: 'Dune', details: { category: 'books', totalPages: 600 } })
+  const book = await t.mutation(api.items.create, {
+    category: 'books',
+    title: 'Dune',
+    details: { category: 'books', totalPages: 600 },
+  })
   await t.mutation(api.progress.setPage, { id: book.id, page: 50 })
   const game = await t.mutation(api.items.create, { category: 'games', title: 'Hades' })
   await t.mutation(api.progress.logPlay, { id: game.id, playtimeHours: 12, playedOn: null })
@@ -29,8 +33,10 @@ test('the month shows all five categories, including a finished movie', async ()
   const t = backend()
   await oneOfEach(t)
   const { journal, totals } = await t.query(api.activity.overview, DEC)
-  expect(journal.map(title => title.category).sort()).toEqual(['anime', 'books', 'games', 'movies', 'series'])
-  expect(journal.find(title => title.category === 'movies')?.records.map(record => record.change.type)).toContain('completed')
+  expect(journal.map((title) => title.category).sort()).toEqual(['anime', 'books', 'games', 'movies', 'series'])
+  expect(journal.find((title) => title.category === 'movies')?.records.map((record) => record.change.type)).toContain(
+    'completed',
+  )
   expect(totals).toMatchObject({ episodes: 4, completions: 1, progress: 2 })
 })
 
@@ -50,9 +56,9 @@ test('only events inside the period count, and a category narrows them', async (
   vi.setSystemTime(new Date('2027-02-01T12:00:00Z'))
   const late = await t.mutation(api.items.create, { category: 'movies', title: 'Solaris' })
   await t.mutation(api.progress.logCompletion, { id: late.id })
-  expect((await t.query(api.activity.overview, DEC)).journal.map(title => title.title)).not.toContain('Solaris')
+  expect((await t.query(api.activity.overview, DEC)).journal.map((title) => title.title)).not.toContain('Solaris')
   const movies = await t.query(api.activity.overview, { category: 'movies' })
-  expect(movies.journal.map(title => title.title).sort()).toEqual(['Arrival', 'Solaris'])
+  expect(movies.journal.map((title) => title.title).sort()).toEqual(['Arrival', 'Solaris'])
   expect(movies.totals.completions).toBe(2)
   expect((await t.query(api.activity.overview, {})).journal).toHaveLength(6)
 })
@@ -62,21 +68,38 @@ test('a title that was only added is listed apart from the ones with activity', 
   await t.mutation(api.items.create, { category: 'books', title: 'Someday' })
   const { journal, additions, totals } = await t.query(api.activity.overview, DEC)
   expect(journal).toEqual([])
-  expect(additions.map(title => title.title)).toEqual(['Someday'])
+  expect(additions.map((title) => title.title)).toEqual(['Someday'])
   expect(totals.additions).toBe(1)
 })
 
 test('the genre breakdown covers titles with progress or a completion, and counts the ones with no genres', async () => {
   const t = backend()
   const { movie, series, game } = await oneOfEach(t)
-  await t.mutation(api.items.editDetails, { id: movie.id, title: 'Arrival', year: 2016, description: null, genres: ['Drama', 'Science Fiction'], details: { category: 'movies' } })
-  await t.mutation(api.items.editDetails, { id: series.id, title: 'Severance', year: null, description: null, genres: ['Drama'], details: { category: 'series' } })
+  await t.mutation(api.items.editDetails, {
+    id: movie.id,
+    title: 'Arrival',
+    year: 2016,
+    description: null,
+    genres: ['Drama', 'Science Fiction'],
+    details: { category: 'movies' },
+  })
+  await t.mutation(api.items.editDetails, {
+    id: series.id,
+    title: 'Severance',
+    year: null,
+    description: null,
+    genres: ['Drama'],
+    details: { category: 'series' },
+  })
   await t.mutation(api.items.update, { id: series.id, change: { field: 'rating', value: 8 } })
   await t.mutation(api.items.update, { id: movie.id, change: { field: 'rating', value: 6 } })
   await t.mutation(api.items.update, { id: game.id, change: { field: 'note', value: 'x' } })
   const result = await t.query(api.activity.genres, DEC)
   expect(result).toMatchObject({ eligibleTitleCount: 5, missingGenreTitleCount: 3 })
-  expect(result.genres.map(genre => [genre.genre, genre.titleCount])).toEqual([['Drama', 2], ['Science Fiction', 1]])
+  expect(result.genres.map((genre) => [genre.genre, genre.titleCount])).toEqual([
+    ['Drama', 2],
+    ['Science Fiction', 1],
+  ])
   expect(result.genres[0]).toMatchObject({ meanRating: 7, ratedCount: 2, unratedCount: 0 })
-  expect(result.genres[0]?.titles.map(title => title.title).sort()).toEqual(['Arrival', 'Severance'])
+  expect(result.genres[0]?.titles.map((title) => title.title).sort()).toEqual(['Arrival', 'Severance'])
 })

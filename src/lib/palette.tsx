@@ -31,22 +31,36 @@ export function PaletteProvider({ children }: { children: ReactNode }) {
     restoreFocusRef.current = active instanceof HTMLElement && active !== document.body ? active : null
     setInitialMode(options?.mode ?? 'default')
     // Add opens on the category page you're on; elsewhere it falls back to the last pick.
-    setInitialAddCategory(options?.addCategory ?? (options?.mode === 'add' ? categoryOfPath(window.location.pathname) : undefined))
+    setInitialAddCategory(
+      options?.addCategory ?? (options?.mode === 'add' ? categoryOfPath(window.location.pathname) : undefined),
+    )
     setInitialQuery(options?.query ?? '')
-    setInitialRevision(revision => revision + 1)
+    setInitialRevision((revision) => revision + 1)
     setIsOpen(true)
   }, [])
   const closeCmdK = useCallback(() => setIsOpen(false), [])
   const restoreFocus = useCallback(() => {
-    const visible = (element: HTMLElement | null | undefined) => element?.isConnected && element.getClientRects().length > 0
+    const visible = (element: HTMLElement | null | undefined) =>
+      element?.isConnected && element.getClientRects().length > 0
     const target = restoreFocusRef.current
     const fallback = [...document.querySelectorAll<HTMLElement>('[data-palette-trigger]')].find(visible)
     ;(visible(target) ? target : fallback)?.focus()
     restoreFocusRef.current = null
   }, [])
 
-  const value = useMemo(() => ({ isOpen, initialMode, initialQuery, initialRevision, initialAddCategory, openCmdK, closeCmdK, restoreFocus }),
-    [isOpen, initialMode, initialQuery, initialRevision, initialAddCategory, openCmdK, closeCmdK, restoreFocus])
+  const value = useMemo(
+    () => ({
+      isOpen,
+      initialMode,
+      initialQuery,
+      initialRevision,
+      initialAddCategory,
+      openCmdK,
+      closeCmdK,
+      restoreFocus,
+    }),
+    [isOpen, initialMode, initialQuery, initialRevision, initialAddCategory, openCmdK, closeCmdK, restoreFocus],
+  )
   return <PaletteContext.Provider value={value}>{children}</PaletteContext.Provider>
 }
 
@@ -62,12 +76,21 @@ export function usePaletteShortcuts() {
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null
-      const inField = target?.tagName === 'INPUT' || target?.tagName === 'TEXTAREA' || target?.tagName === 'SELECT' || target?.isContentEditable
+      const inField =
+        target?.tagName === 'INPUT' ||
+        target?.tagName === 'TEXTAREA' ||
+        target?.tagName === 'SELECT' ||
+        target?.isContentEditable
       if (isOpen || event.defaultPrevented || inField) return
       const commandK = (event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === 'k'
       if (!commandK && (event.ctrlKey || event.metaKey || event.altKey)) return
-      if (commandK || event.key === '/') { event.preventDefault(); openCmdK({ mode: 'default' }) }
-      else if (event.key === '+') { event.preventDefault(); openCmdK({ mode: 'add' }) }
+      if (commandK || event.key === '/') {
+        event.preventDefault()
+        openCmdK({ mode: 'default' })
+      } else if (event.key === '+') {
+        event.preventDefault()
+        openCmdK({ mode: 'add' })
+      }
     }
     window.addEventListener('keydown', handler)
     return () => window.removeEventListener('keydown', handler)

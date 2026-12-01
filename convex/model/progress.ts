@@ -25,7 +25,11 @@ export async function setPage(ctx: MutationCtx, item: Item, pageNumber: number) 
 }
 
 /** Total playtime and the platform last played on. */
-export async function logPlay(ctx: MutationCtx, item: Item, input: { playtimeHours: number | null; playedOn: string | null }) {
+export async function logPlay(
+  ctx: MutationCtx,
+  item: Item,
+  input: { playtimeHours: number | null; playedOn: string | null },
+) {
   if (item.progress.kind !== 'play') throw new Error('Only games log plays')
   const playtimeHours = valid.playtimeHours(input.playtimeHours)
   const playedOn = valid.playedOn(input.playedOn)
@@ -33,7 +37,11 @@ export async function logPlay(ctx: MutationCtx, item: Item, input: { playtimeHou
   const now = Date.now()
   await activateIfQueued(ctx, item, now)
   await ctx.db.patch('items', item._id, {
-    progress: { kind: 'play', ...(playtimeHours === null ? {} : { playtimeHours }), ...(playedOn === null ? {} : { playedOn }) },
+    progress: {
+      kind: 'play',
+      ...(playtimeHours === null ? {} : { playtimeHours }),
+      ...(playedOn === null ? {} : { playedOn }),
+    },
     updatedAt: now,
   })
   await record(ctx, item, { type: 'progress', ...(playtimeHours === null ? {} : { playtimeHours }) }, now)
@@ -58,9 +66,12 @@ export async function episodes(ctx: MutationCtx, item: Item, command: EpisodeCom
   if (item.category === 'anime' && season !== 1) throw new Error('Anime has one season')
   const before = ranges.rangesOf(viewing.marks, season)
   const number = command.type === 'next' ? ranges.nextUnmarked(before) : valid.episode(command.episode)
-  const after = command.type === 'unmark' ? ranges.unmark(before, number, number)
-    : command.type === 'through' ? ranges.mark(before, 1, number)
-      : ranges.mark(before, number, number)
+  const after =
+    command.type === 'unmark'
+      ? ranges.unmark(before, number, number)
+      : command.type === 'through'
+        ? ranges.mark(before, 1, number)
+        : ranges.mark(before, number, number)
   const { added, removed } = ranges.diff(before, after)
   if (!added.length && !removed.length) return
   if (added.length) await activateIfQueued(ctx, item, now)
@@ -70,7 +81,14 @@ export async function episodes(ctx: MutationCtx, item: Item, command: EpisodeCom
 }
 
 async function startViewing(ctx: MutationCtx, item: Item, number: number, now: number) {
-  const id = await ctx.db.insert('viewings', { itemId: item._id, number, startedAt: now, endedAt: null, season: 1, marks: [] })
+  const id = await ctx.db.insert('viewings', {
+    itemId: item._id,
+    number,
+    startedAt: now,
+    endedAt: null,
+    season: 1,
+    marks: [],
+  })
   return (await ctx.db.get('viewings', id))!
 }
 
@@ -85,23 +103,45 @@ async function newViewing(ctx: MutationCtx, item: Item, current: Doc<'viewings'>
 
 /** Reverses the latest episode change or new viewing, and the automatic start it caused. */
 async function undo(ctx: MutationCtx, item: Item) {
-  const recent = await ctx.db.query('events').withIndex('by_item_at', q => q.eq('itemId', item._id)).order('desc').take(10)
-  const target = recent.find(event => event.change.type === 'episodes' || event.change.type === 'viewing_started')
+  const recent = await ctx.db
+    .query('events')
+    .withIndex('by_item_at', (q) => q.eq('itemId', item._id))
+    .order('desc')
+    .take(10)
+  const target = recent.find((event) => event.change.type === 'episodes' || event.change.type === 'viewing_started')
   if (!target || (target.change.type !== 'episodes' && target.change.type !== 'viewing_started')) return
   const number = target.change.viewing
-  const viewing = await ctx.db.query('viewings').withIndex('by_item_number', q => q.eq('itemId', item._id).eq('number', number)).unique()
+  const viewing = await ctx.db
+    .query('viewings')
+    .withIndex('by_item_number', (q) => q.eq('itemId', item._id).eq('number', number))
+    .unique()
   if (target.change.type === 'viewing_started') {
     if (!viewing || viewing.marks.length) throw new Error('This viewing has progress, so it cannot be undone')
-    const previous = await ctx.db.query('viewings').withIndex('by_item_number', q => q.eq('itemId', item._id).eq('number', viewing.number - 1)).unique()
+    const previous = await ctx.db
+      .query('viewings')
+      .withIndex('by_item_number', (q) => q.eq('itemId', item._id).eq('number', viewing.number - 1))
+      .unique()
     await ctx.db.delete('viewings', viewing._id)
     if (previous) await ctx.db.patch('viewings', previous._id, { endedAt: null })
   } else if (target.change.type === 'episodes') {
     if (viewing) {
       const { season, added, removed } = target.change
-      const restored = removed.reduce((current, { from, to }) => ranges.mark(current, from, to), added.reduce((current, { from, to }) => ranges.unmark(current, from, to), ranges.rangesOf(viewing.marks, season)))
+      const restored = removed.reduce(
+        (current, { from, to }) => ranges.mark(current, from, to),
+        added.reduce(
+          (current, { from, to }) => ranges.unmark(current, from, to),
+          ranges.rangesOf(viewing.marks, season),
+        ),
+      )
       await ctx.db.patch('viewings', viewing._id, { marks: ranges.withRanges(viewing.marks, season, restored) })
     }
-    const start = recent.find(event => event.at === target.at && event.change.type === 'status' && event.change.from === 'queued' && event.change.to === 'active')
+    const start = recent.find(
+      (event) =>
+        event.at === target.at &&
+        event.change.type === 'status' &&
+        event.change.from === 'queued' &&
+        event.change.to === 'active',
+    )
     if (start) {
       await ctx.db.delete('events', start._id)
       if (item.status === 'active') await ctx.db.patch('items', item._id, { status: 'queued' })
@@ -109,4 +149,3 @@ async function undo(ctx: MutationCtx, item: Item) {
   }
   await ctx.db.delete('events', target._id)
 }
-

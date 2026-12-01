@@ -3,15 +3,14 @@ import { getGalleryViewKey } from './galleryContinuity'
 
 describe('gallery view continuity identity', () => {
   it('uses effective filter and sort rather than query ordering', () => {
-    expect(getGalleryViewKey('anime', '?status=paused&sort=title'))
-      .toBe(getGalleryViewKey('anime', '?sort=title&status=paused'))
-    expect(getGalleryViewKey('anime', ''))
-      .toBe(getGalleryViewKey('anime', '?sort=added&status='))
+    expect(getGalleryViewKey('anime', '?status=paused&sort=title')).toBe(
+      getGalleryViewKey('anime', '?sort=title&status=paused'),
+    )
+    expect(getGalleryViewKey('anime', '')).toBe(getGalleryViewKey('anime', '?sort=added&status='))
   })
 
   it('ignores unsupported filters, sorts and unrelated parameters', () => {
-    expect(getGalleryViewKey('anime', '?status=unknown&sort=unknown&extra=value'))
-      .toBe(getGalleryViewKey('anime', ''))
+    expect(getGalleryViewKey('anime', '?status=unknown&sort=unknown&extra=value')).toBe(getGalleryViewKey('anime', ''))
   })
 
   it('separates library, category, selected filter and selected sort', () => {

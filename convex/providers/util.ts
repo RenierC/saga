@@ -1,7 +1,8 @@
 // Small pure helpers the providers share (bounded fetch, light parsing). No ctx, no provider imports.
 import type { Fetcher } from './types'
 
-export const record = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
+export const record = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 export function text(value: unknown, max = 500): string | null {
   return typeof value === 'string' && value.trim() ? value.trim().slice(0, max) : null
@@ -13,15 +14,24 @@ export function httpsUrl(value: unknown): string | undefined {
   try {
     const url = new URL(value)
     return url.protocol === 'https:' && !url.username && !url.password ? value : undefined
-  } catch { return undefined }
+  } catch {
+    return undefined
+  }
 }
 
 /** `value` without its null and undefined fields (provider output → optional Convex fields). */
 export function present<T extends Record<string, unknown>>(value: T) {
-  return Object.fromEntries(Object.entries(value).filter(([, field]) => field !== null && field !== undefined)) as { [K in keyof T]?: NonNullable<T[K]> }
+  return Object.fromEntries(Object.entries(value).filter(([, field]) => field !== null && field !== undefined)) as {
+    [K in keyof T]?: NonNullable<T[K]>
+  }
 }
 
-const GENRE_ALIASES = new Map([['sci-fi', 'Science Fiction'], ['sci fi', 'Science Fiction'], ['science-fiction', 'Science Fiction'], ['science fiction', 'Science Fiction']])
+const GENRE_ALIASES = new Map([
+  ['sci-fi', 'Science Fiction'],
+  ['sci fi', 'Science Fiction'],
+  ['science-fiction', 'Science Fiction'],
+  ['science fiction', 'Science Fiction'],
+])
 
 /** Trimmed, de-duplicated genre names, with the science-fiction spellings made one so Activity groups them together. */
 export function genreList(value: unknown): string[] {
@@ -33,7 +43,10 @@ export function genreList(value: unknown): string[] {
     const label = entry.trim().slice(0, 100)
     const genre = GENRE_ALIASES.get(label.toLocaleLowerCase()) ?? label
     const key = genre.toLocaleLowerCase()
-    if (!seen.has(key)) { seen.add(key); result.push(genre) }
+    if (!seen.has(key)) {
+      seen.add(key)
+      result.push(genre)
+    }
   }
   return result.slice(0, 50)
 }
@@ -43,7 +56,10 @@ export const MAX_BYTES = 1_000_000
 /** Reads a response body, failing once it passes `limit` bytes even when no content-length was sent. */
 export async function boundedBody(response: Response, name: string, limit = MAX_BYTES): Promise<Uint8Array> {
   const declared = Number(response.headers.get('content-length'))
-  if (Number.isFinite(declared) && declared > limit) { await response.body?.cancel(); throw new Error(`${name} response exceeds size limit`) }
+  if (Number.isFinite(declared) && declared > limit) {
+    await response.body?.cancel()
+    throw new Error(`${name} response exceeds size limit`)
+  }
   if (!response.body) return new Uint8Array()
   const reader = response.body.getReader()
   const chunks: Uint8Array[] = []
@@ -53,27 +69,55 @@ export async function boundedBody(response: Response, name: string, limit = MAX_
       const { done, value } = await reader.read()
       if (done) break
       size += value.byteLength
-      if (size > limit) { await reader.cancel(); throw new Error(`${name} response exceeds size limit`) }
+      if (size > limit) {
+        await reader.cancel()
+        throw new Error(`${name} response exceeds size limit`)
+      }
       chunks.push(value)
     }
-  } finally { reader.releaseLock() }
+  } finally {
+    reader.releaseLock()
+  }
   const bytes = new Uint8Array(size)
   let offset = 0
-  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength }
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset)
+    offset += chunk.byteLength
+  }
   return bytes
 }
 
 /** GET a JSON document: 5 s timeout, no redirects, 1 MB cap. A 404 is `null`; every other failure throws. */
-export async function fetchJson(fetcher: Fetcher, name: string, url: string, headers: Record<string, string> = {}): Promise<unknown> {
+export async function fetchJson(
+  fetcher: Fetcher,
+  name: string,
+  url: string,
+  headers: Record<string, string> = {},
+): Promise<unknown> {
   let response: Response
-  try { response = await fetcher(url, { signal: AbortSignal.timeout(5_000), redirect: 'manual', headers: { accept: 'application/json', ...headers } }) }
-  catch (error) {
-    if (error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError')) throw new Error(`${name} request timed out`, { cause: error })
+  try {
+    response = await fetcher(url, {
+      signal: AbortSignal.timeout(5_000),
+      redirect: 'manual',
+      headers: { accept: 'application/json', ...headers },
+    })
+  } catch (error) {
+    if (error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError'))
+      throw new Error(`${name} request timed out`, { cause: error })
     throw new Error(`${name} could not be reached`, { cause: error })
   }
-  if (response.status >= 300 && response.status < 400) { await response.body?.cancel(); throw new Error(`${name} redirects are not allowed`) }
-  if (!response.ok) { await response.body?.cancel(); if (response.status === 404) return null; throw new Error(`${name} request failed (HTTP ${response.status})`) }
-  try { return JSON.parse(new TextDecoder().decode(await boundedBody(response, name))) } catch (error) {
+  if (response.status >= 300 && response.status < 400) {
+    await response.body?.cancel()
+    throw new Error(`${name} redirects are not allowed`)
+  }
+  if (!response.ok) {
+    await response.body?.cancel()
+    if (response.status === 404) return null
+    throw new Error(`${name} request failed (HTTP ${response.status})`)
+  }
+  try {
+    return JSON.parse(new TextDecoder().decode(await boundedBody(response, name)))
+  } catch (error) {
     if (error instanceof Error && error.message.includes('size limit')) throw error
     throw new Error(`${name} returned invalid JSON`, { cause: error })
   }

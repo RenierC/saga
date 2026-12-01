@@ -9,16 +9,18 @@ import { Shell } from './Shell'
 
 /** The URL is the state: `/:category` is a gallery, `/:category/:id` its item, filters live in the query string. */
 export function AppRoutes() {
-  return <Routes>
-    <Route element={<Shell />}>
-      <Route path="/activity" element={<ActivityPage />} />
-      <Route path="/settings/*" element={<SettingsPage />} />
-      <Route path="/:category" element={<CategoryRoute />}>
-        <Route path=":id" element={<ItemDetail />} />
+  return (
+    <Routes>
+      <Route element={<Shell />}>
+        <Route path="/activity" element={<ActivityPage />} />
+        <Route path="/settings/*" element={<SettingsPage />} />
+        <Route path="/:category" element={<CategoryRoute />}>
+          <Route path=":id" element={<ItemDetail />} />
+        </Route>
       </Route>
-    </Route>
-    <Route path="*" element={<FirstVisibleCategory />} />
-  </Routes>
+      <Route path="*" element={<FirstVisibleCategory />} />
+    </Routes>
+  )
 }
 
 export function FirstVisibleCategory() {
@@ -31,12 +33,17 @@ export function CategoryRoute() {
   const { category } = useParams()
   const { isVisible } = useCategoryPreferences()
   if (!isCategory(category)) return <FirstVisibleCategory />
-  if (!isVisible(category)) return <div className="flex h-full min-h-0 items-center justify-center p-6 text-center">
-    <section className="max-w-md space-y-3">
-      <h1 className="text-lg font-semibold">This item’s category is hidden</h1>
-      <p>Show {getCategoryLabel(category)} in Settings to view this item again.</p>
-      <Link className="text-sm text-primary underline" to="/settings#visible-categories">Manage visible categories</Link>
-    </section>
-  </div>
+  if (!isVisible(category))
+    return (
+      <div className="flex h-full min-h-0 items-center justify-center p-6 text-center">
+        <section className="max-w-md space-y-3">
+          <h1 className="text-lg font-semibold">This item’s category is hidden</h1>
+          <p>Show {getCategoryLabel(category)} in Settings to view this item again.</p>
+          <Link className="text-sm text-primary underline" to="/settings#visible-categories">
+            Manage visible categories
+          </Link>
+        </section>
+      </div>
+    )
   return <GalleryPage key={category} category={category} />
 }

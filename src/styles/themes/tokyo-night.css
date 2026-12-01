@@ -1,7 +1,7 @@
 /* Tokyo Night (Night).
    Palette: https://github.com/folke/tokyonight.nvim/blob/main/lua/tokyonight/colors/night.lua (and storm.lua it extends)
    The first block is the upstream palette under its own names; the second maps it onto Saga's tokens. */
-[data-theme="tokyo-night"] {
+[data-theme='tokyo-night'] {
   color-scheme: dark;
 
   --tn-bg: #1a1b26;

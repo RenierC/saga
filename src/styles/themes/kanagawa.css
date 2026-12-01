@@ -2,7 +2,7 @@
    Palette: https://github.com/rebelot/kanagawa.nvim/blob/master/lua/kanagawa/colors.lua
    The first block is the upstream palette under its own names; the second maps it onto Saga's tokens. */
 :root,
-[data-theme="kanagawa"] {
+[data-theme='kanagawa'] {
   color-scheme: dark;
 
   --kanagawa-sumiInk0: #16161d;

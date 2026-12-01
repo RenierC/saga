@@ -61,7 +61,10 @@ export async function create(ctx: MutationCtx, input: NewItem): Promise<{ id: Id
   const source = input.source ? valid.source(input.source) : null
   const key = source ? sourceKey(input.category, source) : null
   if (key) {
-    const existing = await ctx.db.query('items').withIndex('by_source', q => q.eq('sourceKey', key)).first()
+    const existing = await ctx.db
+      .query('items')
+      .withIndex('by_source', (q) => q.eq('sourceKey', key))
+      .first()
     if (existing) return { id: existing._id, created: false }
   }
   const title = valid.title(input.title)
@@ -79,7 +82,12 @@ export async function create(ctx: MutationCtx, input: NewItem): Promise<{ id: Id
     description: valid.description(input.description ?? null),
     genres: valid.genres(input.genres ?? []),
     details,
-    progress: input.category === 'books' ? { kind: 'page', page: 0 } : input.category === 'games' ? { kind: 'play' } : { kind: 'none' },
+    progress:
+      input.category === 'books'
+        ? { kind: 'page', page: 0 }
+        : input.category === 'games'
+          ? { kind: 'play' }
+          : { kind: 'none' },
     providerRating: null,
     status,
     rating: null,
@@ -136,7 +144,8 @@ export async function update(ctx: MutationCtx, item: Item, change: PersonalChang
       return
     }
     case 'revisit':
-      if (item.revisit !== change.value) await ctx.db.patch('items', item._id, { revisit: change.value, updatedAt: now })
+      if (item.revisit !== change.value)
+        await ctx.db.patch('items', item._id, { revisit: change.value, updatedAt: now })
       return
   }
 }
@@ -156,7 +165,13 @@ export async function setCompletions(ctx: MutationCtx, item: Item, count: number
 
 // ── details ─────────────────────────────────────────────────────────────────
 
-export type DetailsEdit = { title: string; year: number | null; description: string | null; genres: string[]; details: Details }
+export type DetailsEdit = {
+  title: string
+  year: number | null
+  description: string | null
+  genres: string[]
+  details: Details
+}
 
 export async function editDetails(ctx: MutationCtx, item: Item, edit: DetailsEdit) {
   if (edit.details.category !== item.category) throw new Error('Details are for another category')
@@ -170,7 +185,9 @@ export async function editDetails(ctx: MutationCtx, item: Item, edit: DetailsEdi
     genres: valid.genres(edit.genres),
     details: valid.details(edit.details),
   }
-  const changed = (Object.keys(next) as (keyof typeof next)[]).some(key => canonical(item[key]) !== canonical(next[key]))
+  const changed = (Object.keys(next) as (keyof typeof next)[]).some(
+    (key) => canonical(item[key]) !== canonical(next[key]),
+  )
   if (!changed) return
   const now = Date.now()
   await ctx.db.patch('items', item._id, { ...next, updatedAt: now })
@@ -179,17 +196,19 @@ export async function editDetails(ctx: MutationCtx, item: Item, edit: DetailsEdi
 
 // Stored objects come back with sorted keys, so compare independent of key order.
 function canonical(value: unknown) {
-  return JSON.stringify(value, (_key, field: unknown) => field && typeof field === 'object' && !Array.isArray(field)
-    ? Object.fromEntries(Object.entries(field).sort(([a], [b]) => a.localeCompare(b)))
-    : field)
+  return JSON.stringify(value, (_key, field: unknown) =>
+    field && typeof field === 'object' && !Array.isArray(field)
+      ? Object.fromEntries(Object.entries(field).sort(([a], [b]) => a.localeCompare(b)))
+      : field,
+  )
 }
-
 
 /** Provider enrichment: fills only what is still empty, so user edits always win. A provider field that fails validation is skipped. */
 export async function applyMetadata(ctx: MutationCtx, item: Item, metadata: Metadata) {
-  const details = metadata.details?.category === item.category
-    ? lenient(() => valid.details({ ...metadata.details, ...stripUndefined(item.details) } as Details), item.details)
-    : item.details
+  const details =
+    metadata.details?.category === item.category
+      ? lenient(() => valid.details({ ...metadata.details, ...stripUndefined(item.details) } as Details), item.details)
+      : item.details
   const cover = metadata.coverUrl ? lenient(() => valid.httpsUrl(metadata.coverUrl!), null) : null
   await ctx.db.patch('items', item._id, {
     year: item.year ?? lenient(() => valid.year(metadata.year ?? null), null),
@@ -197,7 +216,9 @@ export async function applyMetadata(ctx: MutationCtx, item: Item, metadata: Meta
     genres: item.genres.length ? item.genres : lenient(() => valid.genres(metadata.genres ?? []), []),
     details,
     providerRating: item.providerRating ?? lenient(() => valid.providerRating(metadata.providerRating ?? null), null),
-    ...(cover && !item.providerCoverUrl ? { providerCoverUrl: cover, ...(item.cover ? {} : { cover: { kind: 'url' as const, url: cover } }) } : {}),
+    ...(cover && !item.providerCoverUrl
+      ? { providerCoverUrl: cover, ...(item.cover ? {} : { cover: { kind: 'url' as const, url: cover } }) }
+      : {}),
     enrichedAt: Date.now(),
   })
 }
@@ -227,8 +248,14 @@ export async function remove(ctx: MutationCtx, item: Item) {
 
 /** Deletes an item's events and viewings, rescheduling itself if there are more than one mutation should touch. */
 export async function removeHistory(ctx: MutationCtx, itemId: Id<'items'>) {
-  const events = await ctx.db.query('events').withIndex('by_item_at', q => q.eq('itemId', itemId)).take(CASCADE_BATCH)
-  const viewings = await ctx.db.query('viewings').withIndex('by_item_number', q => q.eq('itemId', itemId)).take(CASCADE_BATCH)
+  const events = await ctx.db
+    .query('events')
+    .withIndex('by_item_at', (q) => q.eq('itemId', itemId))
+    .take(CASCADE_BATCH)
+  const viewings = await ctx.db
+    .query('viewings')
+    .withIndex('by_item_number', (q) => q.eq('itemId', itemId))
+    .take(CASCADE_BATCH)
   for (const row of events) await ctx.db.delete('events', row._id)
   for (const row of viewings) await ctx.db.delete('viewings', row._id)
   if (events.length === CASCADE_BATCH || viewings.length === CASCADE_BATCH) {
@@ -239,32 +266,57 @@ export async function removeHistory(ctx: MutationCtx, itemId: Id<'items'>) {
 // ── reads ───────────────────────────────────────────────────────────────────
 
 export const gallerySort = v.union(v.literal('added'), v.literal('title'), v.literal('rating'), v.literal('year'))
-type GalleryArgs = { category: Item['category']; status?: Status; sort?: Infer<typeof gallerySort>; paginationOpts: PaginationOptions }
+type GalleryArgs = {
+  category: Item['category']
+  status?: Status
+  sort?: Infer<typeof gallerySort>
+  paginationOpts: PaginationOptions
+}
 
 export async function gallery(ctx: QueryCtx, { category, status, sort = 'added', paginationOpts }: GalleryArgs) {
   valid.pageSize(paginationOpts.numItems)
   const table = ctx.db.query('items')
   const ordered = status
-    ? sort === 'title' ? table.withIndex('by_category_status_title', q => q.eq('category', category).eq('status', status)).order('asc')
-      : sort === 'rating' ? table.withIndex('by_category_status_rating', q => q.eq('category', category).eq('status', status)).order('desc')
-        : sort === 'year' ? table.withIndex('by_category_status_year', q => q.eq('category', category).eq('status', status)).order('desc')
-          : table.withIndex('by_category_status_added', q => q.eq('category', category).eq('status', status)).order('desc')
-    : sort === 'title' ? table.withIndex('by_category_title', q => q.eq('category', category)).order('asc')
-      : sort === 'rating' ? table.withIndex('by_category_rating', q => q.eq('category', category)).order('desc')
-        : sort === 'year' ? table.withIndex('by_category_year', q => q.eq('category', category)).order('desc')
-          : table.withIndex('by_category_added', q => q.eq('category', category)).order('desc')
+    ? sort === 'title'
+      ? table.withIndex('by_category_status_title', (q) => q.eq('category', category).eq('status', status)).order('asc')
+      : sort === 'rating'
+        ? table
+            .withIndex('by_category_status_rating', (q) => q.eq('category', category).eq('status', status))
+            .order('desc')
+        : sort === 'year'
+          ? table
+              .withIndex('by_category_status_year', (q) => q.eq('category', category).eq('status', status))
+              .order('desc')
+          : table
+              .withIndex('by_category_status_added', (q) => q.eq('category', category).eq('status', status))
+              .order('desc')
+    : sort === 'title'
+      ? table.withIndex('by_category_title', (q) => q.eq('category', category)).order('asc')
+      : sort === 'rating'
+        ? table.withIndex('by_category_rating', (q) => q.eq('category', category)).order('desc')
+        : sort === 'year'
+          ? table.withIndex('by_category_year', (q) => q.eq('category', category)).order('desc')
+          : table.withIndex('by_category_added', (q) => q.eq('category', category)).order('desc')
   const page = await ordered.paginate(paginationOpts)
-  return { ...page, page: await Promise.all(page.page.map(item => toCard(ctx, item))) }
+  return { ...page, page: await Promise.all(page.page.map((item) => toCard(ctx, item))) }
 }
 
-export async function bySource(ctx: QueryCtx, { category, sources }: { category: Item['category']; sources: { provider: string; id: string }[] }) {
+export async function bySource(
+  ctx: QueryCtx,
+  { category, sources }: { category: Item['category']; sources: { provider: string; id: string }[] },
+) {
   if (sources.length > 50) throw new Error('Too many sources')
-  const found = await Promise.all(sources.map(async source => {
-    const key = sourceKey(category, source)
-    const item = await ctx.db.query('items').withIndex('by_source', q => q.eq('sourceKey', key)).first()
-    return item ? { ...source, itemId: item._id, status: item.status, rating: item.rating } : null
-  }))
-  return found.filter(match => match !== null)
+  const found = await Promise.all(
+    sources.map(async (source) => {
+      const key = sourceKey(category, source)
+      const item = await ctx.db
+        .query('items')
+        .withIndex('by_source', (q) => q.eq('sourceKey', key))
+        .first()
+      return item ? { ...source, itemId: item._id, status: item.status, rating: item.rating } : null
+    }),
+  )
+  return found.filter((match) => match !== null)
 }
 
 // ── read shapes ─────────────────────────────────────────────────────────────
@@ -286,7 +338,15 @@ export async function toCard(ctx: QueryCtx, item: Item) {
 
 /** What the detail page needs. */
 export async function toDetail(ctx: QueryCtx, item: Item) {
-  const { titleSort: _sort, searchText: _search, sourceKey: _key, providerCoverUrl, cover, _creationTime: _created, ...rest } = item
+  const {
+    titleSort: _sort,
+    searchText: _search,
+    sourceKey: _key,
+    providerCoverUrl,
+    cover,
+    _creationTime: _created,
+    ...rest
+  } = item
   return {
     ...rest,
     coverKind: cover?.kind ?? null,

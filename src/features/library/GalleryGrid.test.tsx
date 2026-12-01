@@ -3,10 +3,30 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import type { CategoryKey } from '@/lib/categories'
 import { GalleryGrid, type GalleryCard } from './GalleryGrid'
 
-const card = (category: CategoryKey, extra: Partial<GalleryCard> = {}): GalleryCard =>
-  ({ id: 'item', category, title: 'A title', year: 2024, status: 'active', rating: null, coverUrl: '/cover.jpg', position: null, ...extra })
-const renderGrid = (items: GalleryCard[], filtered = false) => render(<GalleryGrid items={items} category={items[0]?.category ?? 'movies'}
-  loading={false} fetchingMore={false} filtered={filtered} onOpen={() => {}} onAdd={() => {}} onClearFilter={() => {}} />)
+const card = (category: CategoryKey, extra: Partial<GalleryCard> = {}): GalleryCard => ({
+  id: 'item',
+  category,
+  title: 'A title',
+  year: 2024,
+  status: 'active',
+  rating: null,
+  coverUrl: '/cover.jpg',
+  position: null,
+  ...extra,
+})
+const renderGrid = (items: GalleryCard[], filtered = false) =>
+  render(
+    <GalleryGrid
+      items={items}
+      category={items[0]?.category ?? 'movies'}
+      loading={false}
+      fetchingMore={false}
+      filtered={filtered}
+      onOpen={() => {}}
+      onAdd={() => {}}
+      onClearFilter={() => {}}
+    />,
+  )
 
 describe('GalleryGrid', () => {
   it('contains game artwork and covers the rest', () => {
@@ -16,9 +36,16 @@ describe('GalleryGrid', () => {
     expect(screen.getByRole('img', { name: 'A book' })).toHaveClass('object-cover')
   })
 
-  it.each([['anime', 'Ep 7/12'], ['series', 'S2 · E5'], ['books', 'p. 40/400']] as const)('reads out the %s position the backend sends', (category, position) => {
+  it.each([
+    ['anime', 'Ep 7/12'],
+    ['series', 'S2 · E5'],
+    ['books', 'p. 40/400'],
+  ] as const)('reads out the %s position the backend sends', (category, position) => {
     renderGrid([card(category, { position })])
-    expect(screen.getByRole('button', { name: /A title/ })).toHaveAttribute('aria-label', expect.stringContaining(position))
+    expect(screen.getByRole('button', { name: /A title/ })).toHaveAttribute(
+      'aria-label',
+      expect.stringContaining(position),
+    )
   })
 
   it('falls back to the category icon when the cover fails to load', () => {

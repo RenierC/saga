@@ -21,7 +21,13 @@ const steam = createSteam()
 const openLibrary = createOpenLibrary()
 
 /** The provider each category searches. */
-const SEARCH: Record<Category, Provider> = { movies: cinemeta, series: tvmaze, anime: kitsu, games: steam, books: openLibrary }
+const SEARCH: Record<Category, Provider> = {
+  movies: cinemeta,
+  series: tvmaze,
+  anime: kitsu,
+  games: steam,
+  books: openLibrary,
+}
 /** Providers by the name stored in `items.source.provider`. */
 const BY_NAME: Record<string, Provider> = { cinemeta, tvmaze, kitsu, steam, openlibrary: openLibrary }
 
@@ -33,8 +39,11 @@ function failure(error: unknown, fallback: string) {
 export const search = action({
   args: { category, text: v.string() },
   handler: async (_ctx, { category, text }) => {
-    try { return await SEARCH[category].search(text) }
-    catch (error) { throw failure(error, 'Search could not complete') }
+    try {
+      return await SEARCH[category].search(text)
+    } catch (error) {
+      throw failure(error, 'Search could not complete')
+    }
   },
 })
 
@@ -56,7 +65,10 @@ export const guide = action({
   handler: async (ctx, { itemId }): Promise<Guide> => {
     const source: Source = await ctx.runQuery(internal.items.sourceOf, { id: itemId })
     if (source?.provider !== 'tvmaze') throw new ConvexError('This series has no TVmaze guide')
-    try { return await tvmaze.guide(source.id) }
-    catch (error) { throw failure(error, 'TVmaze guide failed') }
+    try {
+      return await tvmaze.guide(source.id)
+    } catch (error) {
+      throw failure(error, 'TVmaze guide failed')
+    }
   },
 })

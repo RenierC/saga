@@ -21,8 +21,12 @@ function stubStarRects(container: HTMLElement) {
 }
 
 describe('StarRating', () => {
-  beforeEach(() => { vi.useFakeTimers() })
-  afterEach(() => { vi.restoreAllMocks() })
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
 
   it('renders with a value', () => {
     render(<StarRating value={4} />)

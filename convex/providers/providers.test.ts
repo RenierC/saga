@@ -9,13 +9,21 @@ import { failures, fakeFetch, fixture, json } from './fixtures'
 import type { Fetcher, Provider } from './types'
 
 describe.each<[string, (fetcher?: Fetcher) => Provider]>([
-  ['Cinemeta', createCinemeta], ['TVmaze', createTvmaze], ['Kitsu', createKitsu], ['Steam', createSteam], ['Open Library', createOpenLibrary],
+  ['Cinemeta', createCinemeta],
+  ['TVmaze', createTvmaze],
+  ['Kitsu', createKitsu],
+  ['Steam', createSteam],
+  ['Open Library', createOpenLibrary],
 ])('%s failures', (_name, make) => {
   test('redirects, oversized bodies, HTTP errors and network errors fail instead of looking like "no results"', async () => {
     await expect(make(async () => failures.redirect()).search('x')).rejects.toThrow('redirects are not allowed')
     await expect(make(async () => failures.oversizedStream()).search('x')).rejects.toThrow('size limit')
     await expect(make(async () => failures.down()).search('x')).rejects.toThrow('HTTP 503')
-    await expect(make(async () => { throw new Error('offline') }).search('x')).rejects.toThrow('could not be reached')
+    await expect(
+      make(async () => {
+        throw new Error('offline')
+      }).search('x'),
+    ).rejects.toThrow('could not be reached')
   })
   test('a blank search makes no request', async () => {
     const { fetcher, urls } = fakeFetch({})
@@ -29,12 +37,23 @@ describe('Cinemeta (movies)', () => {
     const { fetcher, urls } = fakeFetch({ '/catalog/movie/top/search=': fixture('cinemeta-search.json') })
     const hits = await createCinemeta(fetcher).search(' arrival ')
     expect(urls[0]).toBe('https://v3-cinemeta.strem.io/catalog/movie/top/search=arrival.json')
-    expect(hits[0]).toEqual({ provider: 'cinemeta', id: 'tt2543164', title: 'Arrival', year: 2016, coverUrl: expect.stringMatching(/^https:/), url: 'https://www.imdb.com/title/tt2543164/' })
+    expect(hits[0]).toEqual({
+      provider: 'cinemeta',
+      id: 'tt2543164',
+      title: 'Arrival',
+      year: 2016,
+      coverUrl: expect.stringMatching(/^https:/),
+      url: 'https://www.imdb.com/title/tt2543164/',
+    })
   })
   test('lookup fills year, plot, genres, runtime, director and the IMDb rating', async () => {
     const { fetcher } = fakeFetch({ '/meta/movie/tt2543164.json': fixture('cinemeta-meta.json') })
     const metadata = await createCinemeta(fetcher).lookup('tt2543164')
-    expect(metadata).toMatchObject({ year: 2016, details: { category: 'movies', runtime: 116, director: expect.any(String) }, providerRating: { label: 'IMDb', value: 7.9 } })
+    expect(metadata).toMatchObject({
+      year: 2016,
+      details: { category: 'movies', runtime: 116, director: expect.any(String) },
+      providerRating: { label: 'IMDb', value: 7.9 },
+    })
     expect(metadata?.genres?.length).toBeGreaterThan(0)
   })
   test('lookup refuses an unsupported id before any request, and a different movie than asked for', async () => {
@@ -46,8 +65,18 @@ describe('Cinemeta (movies)', () => {
   test('sparse or malformed fields are dropped rather than stored', async () => {
     const meta = (extra: object) => json({ meta: { id: 'tt0000001', type: 'movie', name: 'Odd', ...extra } })
     const lookup = async (extra: object) => createCinemeta(async () => meta(extra)).lookup('tt0000001')
-    expect(await lookup({ runtime: 'about two hours', imdbRating: '11', releaseInfo: '2016–2019', poster: 'http://insecure.example/p.jpg' })).toEqual({ details: { category: 'movies' } })
-    expect((await lookup({ genres: ['Sci-Fi', 'science fiction', 'Drama'], director: ['A', 'B'] }))?.genres).toEqual(['Science Fiction', 'Drama'])
+    expect(
+      await lookup({
+        runtime: 'about two hours',
+        imdbRating: '11',
+        releaseInfo: '2016–2019',
+        poster: 'http://insecure.example/p.jpg',
+      }),
+    ).toEqual({ details: { category: 'movies' } })
+    expect((await lookup({ genres: ['Sci-Fi', 'science fiction', 'Drama'], director: ['A', 'B'] }))?.genres).toEqual([
+      'Science Fiction',
+      'Drama',
+    ])
   })
   test('an invalid candidate fails the whole search', async () => {
     const { fetcher } = fakeFetch({ '/catalog': { metas: [{ id: 'bad', type: 'movie', name: 'x' }] } })
@@ -60,11 +89,19 @@ describe('TVmaze (series)', () => {
     const { fetcher, urls } = fakeFetch({ '/search/shows': fixture('tvmaze-search.json') })
     const [hit] = await createTvmaze(fetcher).search('Severance')
     expect(urls[0]).toBe('https://api.tvmaze.com/search/shows?q=Severance')
-    expect(hit).toMatchObject({ provider: 'tvmaze', id: '44933', title: 'Severance', year: 2022, url: expect.stringMatching(/^https:\/\/www\.tvmaze\.com\/shows\/44933\//) })
+    expect(hit).toMatchObject({
+      provider: 'tvmaze',
+      id: '44933',
+      title: 'Severance',
+      year: 2022,
+      url: expect.stringMatching(/^https:\/\/www\.tvmaze\.com\/shows\/44933\//),
+    })
   })
   test('genres are trimmed, de-duplicated and spelled like the other providers', async () => {
     const show = fixture('tvmaze-show.json') as Record<string, unknown>
-    const metadata = await createTvmaze(async () => json({ ...show, genres: [' Science-Fiction ', 'Drama', 'drama', ''] })).lookup('44933')
+    const metadata = await createTvmaze(async () =>
+      json({ ...show, genres: [' Science-Fiction ', 'Drama', 'drama', ''] }),
+    ).lookup('44933')
     expect(metadata?.genres).toEqual(['Science Fiction', 'Drama'])
   })
   test('lookup normalises description text and reads the TVmaze rating', async () => {
@@ -78,19 +115,33 @@ describe('TVmaze (series)', () => {
     expect(await createTvmaze(async () => new Response(null, { status: 404 })).lookup('42')).toBeNull()
     const show = fixture('tvmaze-show.json') as Record<string, unknown>
     await expect(createTvmaze(async () => json({ ...show, id: 43 })).lookup('44933')).rejects.toThrow('identity')
-    for (const url of ['https://evil.example/shows/44933/x', 'https://www.tvmaze.com/shows/44933/x?next=1', 'https://www.tvmaze.com:444/shows/44933/x']) {
-      await expect(createTvmaze(async () => json([{ show: { ...show, url } }])).search('x')).rejects.toThrow('canonical URL')
+    for (const url of [
+      'https://evil.example/shows/44933/x',
+      'https://www.tvmaze.com/shows/44933/x?next=1',
+      'https://www.tvmaze.com:444/shows/44933/x',
+    ]) {
+      await expect(createTvmaze(async () => json([{ show: { ...show, url } }])).search('x')).rejects.toThrow(
+        'canonical URL',
+      )
     }
   })
   test('guide keeps episode names by season and number, and ignores season 0', async () => {
-    const { fetcher, urls } = fakeFetch({ '/seasons': fixture('tvmaze-seasons.json'), '/episodes': fixture('tvmaze-episodes.json') })
+    const { fetcher, urls } = fakeFetch({
+      '/seasons': fixture('tvmaze-seasons.json'),
+      '/episodes': fixture('tvmaze-episodes.json'),
+    })
     const guide = await createTvmaze(fetcher).guide('44933')
-    expect(urls.sort()).toEqual(['https://api.tvmaze.com/shows/44933/episodes', 'https://api.tvmaze.com/shows/44933/seasons'])
+    expect(urls.sort()).toEqual([
+      'https://api.tvmaze.com/shows/44933/episodes',
+      'https://api.tvmaze.com/shows/44933/seasons',
+    ])
     expect(guide.episodes[0]).toMatchObject({ season: 1, number: 1, name: expect.any(String) })
-    expect(guide.seasons.every(row => row.season > 0)).toBe(true)
+    expect(guide.seasons.every((row) => row.season > 0)).toBe(true)
   })
   test('guide survives one failing half but not both', async () => {
-    const half = createTvmaze(async url => url.endsWith('/seasons') ? failures.down() : json(fixture('tvmaze-episodes.json')))
+    const half = createTvmaze(async (url) =>
+      url.endsWith('/seasons') ? failures.down() : json(fixture('tvmaze-episodes.json')),
+    )
     expect((await half.guide('44933')).seasons).toEqual([])
     await expect(createTvmaze(async () => failures.down()).guide('44933')).rejects.toThrow('could not be loaded')
     await expect(half.guide('../../bad')).rejects.toThrow('Invalid TVmaze show ID')
@@ -102,14 +153,26 @@ describe('Kitsu (anime)', () => {
     const { fetcher, urls } = fakeFetch({ '/anime?': fixture('kitsu-search.json') })
     const hits = await createKitsu(fetcher).search(' cowboy bebop ')
     expect(urls[0]).toContain('filter%5Btext%5D=cowboy+bebop')
-    expect(hits[0]).toMatchObject({ provider: 'kitsu', id: '1', title: 'Cowboy Bebop', year: 1998, url: 'https://kitsu.io/anime/1', totalEpisodes: 26 })
+    expect(hits[0]).toMatchObject({
+      provider: 'kitsu',
+      id: '1',
+      title: 'Cowboy Bebop',
+      year: 1998,
+      url: 'https://kitsu.io/anime/1',
+      totalEpisodes: 26,
+    })
     const zero = (fixture('kitsu-anime.json') as { data: { attributes: object } }).data
-    const [movie] = await createKitsu(async () => json({ data: [{ ...zero, attributes: { ...zero.attributes, episodeCount: 0 } }] })).search('x')
+    const [movie] = await createKitsu(async () =>
+      json({ data: [{ ...zero, attributes: { ...zero.attributes, episodeCount: 0 } }] }),
+    ).search('x')
     expect(movie?.totalEpisodes).toBe(0)
   })
   test('lookup turns the percentage rating into 0–10, and drops missing or impossible ratings', async () => {
     const anime = (fixture('kitsu-anime.json') as { data: { attributes: object } }).data
-    const rated = (averageRating: unknown) => createKitsu(async () => json({ data: { ...anime, id: '1', attributes: { ...anime.attributes, averageRating } } })).lookup('1')
+    const rated = (averageRating: unknown) =>
+      createKitsu(async () =>
+        json({ data: { ...anime, id: '1', attributes: { ...anime.attributes, averageRating } } }),
+      ).lookup('1')
     expect((await rated('82.5'))?.providerRating).toEqual({ label: 'Kitsu', value: 8.3 })
     expect((await rated(null))?.providerRating).toBeUndefined()
     expect((await rated('250'))?.providerRating).toBeUndefined()
@@ -121,7 +184,11 @@ describe('Kitsu (anime)', () => {
   })
   test('a cover that is not https is not used', async () => {
     const anime = (fixture('kitsu-anime.json') as { data: { attributes: object } }).data
-    const [hit] = await createKitsu(async () => json({ data: [{ ...anime, attributes: { ...anime.attributes, posterImage: { original: 'http://example.com/a' } } }] })).search('x')
+    const [hit] = await createKitsu(async () =>
+      json({
+        data: [{ ...anime, attributes: { ...anime.attributes, posterImage: { original: 'http://example.com/a' } } }],
+      }),
+    ).search('x')
     expect(hit?.coverUrl).toBeNull()
   })
 })
@@ -129,33 +196,60 @@ describe('Kitsu (anime)', () => {
 describe('Steam (games)', () => {
   const details = fixture('steam-details.json') as Record<string, { success: boolean; data: Record<string, unknown> }>
   // Answers appdetails from the recording for Hades, "not found" for other apps, and no vertical art.
-  const store = (portrait: () => Response = () => new Response(null, { status: 404 })): Fetcher => async url => {
-    if (url.includes('library_600x900')) return portrait()
-    if (url.includes('storesearch')) return json(fixture('steam-search.json'))
-    const id = new URL(url).searchParams.get('appids')!
-    return json(details[id] ? { [id]: details[id] } : { [id]: { success: false } })
-  }
-  const jpeg = (width: number, height: number) => () => new Response(new Uint8Array([0xff, 0xd8, 0xff, 0xc0, 0, 7, 8, height >> 8, height & 255, width >> 8, width & 255, 1, 17, 0]), { headers: { 'content-type': 'image/jpeg' } })
+  const store =
+    (portrait: () => Response = () => new Response(null, { status: 404 })): Fetcher =>
+    async (url) => {
+      if (url.includes('library_600x900')) return portrait()
+      if (url.includes('storesearch')) return json(fixture('steam-search.json'))
+      const id = new URL(url).searchParams.get('appids')!
+      return json(details[id] ? { [id]: details[id] } : { [id]: { success: false } })
+    }
+  const jpeg = (width: number, height: number) => () =>
+    new Response(
+      new Uint8Array([0xff, 0xd8, 0xff, 0xc0, 0, 7, 8, height >> 8, height & 255, width >> 8, width & 255, 1, 17, 0]),
+      { headers: { 'content-type': 'image/jpeg' } },
+    )
 
   test('search returns real games only, with the store link, year and the wide header as the fallback cover', async () => {
     const hits = await createSteam(store()).search('hades')
     expect(hits).toHaveLength(1)
-    expect(hits[0]).toMatchObject({ provider: 'steam', id: '1145360', title: 'Hades', year: 2020, url: 'https://store.steampowered.com/app/1145360/' })
+    expect(hits[0]).toMatchObject({
+      provider: 'steam',
+      id: '1145360',
+      title: 'Hades',
+      year: 2020,
+      url: 'https://store.steampowered.com/app/1145360/',
+    })
     expect(hits[0]?.coverUrl).toContain('header')
   })
   test('search prefers Steam vertical art when it exists, and ignores landscape images', async () => {
-    expect((await createSteam(store(jpeg(600, 900))).search('hades'))[0]?.coverUrl).toBe('https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1145360/library_600x900.jpg')
+    expect((await createSteam(store(jpeg(600, 900))).search('hades'))[0]?.coverUrl).toBe(
+      'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1145360/library_600x900.jpg',
+    )
     expect((await createSteam(store(jpeg(900, 600))).search('hades'))[0]?.coverUrl).toContain('header')
   })
   test('a soundtrack or other non-game app is skipped without losing the games around it', async () => {
     const music = { success: true, data: { type: 'music', steam_appid: 1145350, name: 'Hades II OST' } }
-    const fetcher: Fetcher = async url => url.includes('storesearch') ? json(fixture('steam-search.json')) : url.includes('library_600x900') ? new Response(null, { status: 404 }) : (() => { const id = new URL(url).searchParams.get('appids')!; return json(id === '1145350' ? { [id]: music } : details[id] ? { [id]: details[id] } : { [id]: { success: false } }) })()
-    expect((await createSteam(fetcher).search('hades')).map(hit => hit.id)).toEqual(['1145360'])
+    const fetcher: Fetcher = async (url) =>
+      url.includes('storesearch')
+        ? json(fixture('steam-search.json'))
+        : url.includes('library_600x900')
+          ? new Response(null, { status: 404 })
+          : (() => {
+              const id = new URL(url).searchParams.get('appids')!
+              return json(
+                id === '1145350' ? { [id]: music } : details[id] ? { [id]: details[id] } : { [id]: { success: false } },
+              )
+            })()
+    expect((await createSteam(fetcher).search('hades')).map((hit) => hit.id)).toEqual(['1145360'])
     expect(await createSteam(async () => json({ 1145350: music })).lookup('1145350')).toBeNull()
   })
   test('lookup fills year, description, genres and platform; an app that is gone is null', async () => {
     const metadata = await createSteam(store()).lookup('1145360')
-    expect(metadata).toMatchObject({ year: 2020, details: { category: 'games', platform: expect.stringContaining('windows') } })
+    expect(metadata).toMatchObject({
+      year: 2020,
+      details: { category: 'games', platform: expect.stringContaining('windows') },
+    })
     expect(metadata?.genres?.length).toBeGreaterThan(0)
     expect(await createSteam(store()).lookup('999')).toBeNull()
   })
@@ -165,11 +259,19 @@ describe('Steam (games)', () => {
     await expect(createSteam(async () => json(wrong)).lookup('1145360')).rejects.toThrow('identity')
   })
   test('a failed portrait lookup falls back to the header instead of failing the search', async () => {
-    expect((await createSteam(store(() => new Response(null, { status: 503 }))).search('hades'))[0]?.coverUrl).toContain('header')
+    expect(
+      (await createSteam(store(() => new Response(null, { status: 503 }))).search('hades'))[0]?.coverUrl,
+    ).toContain('header')
   })
   test('malformed search and detail payloads are errors, not empty results', async () => {
-    await expect(createSteam(async () => json({ items: [{ id: 'x' }] })).search('x')).rejects.toThrow('invalid game candidate')
-    await expect(createSteam(async url => url.includes('storesearch') ? json(fixture('steam-search.json')) : json({ nope: true })).search('x')).rejects.toThrow('invalid game details')
+    await expect(createSteam(async () => json({ items: [{ id: 'x' }] })).search('x')).rejects.toThrow(
+      'invalid game candidate',
+    )
+    await expect(
+      createSteam(async (url) =>
+        url.includes('storesearch') ? json(fixture('steam-search.json')) : json({ nope: true }),
+      ).search('x'),
+    ).rejects.toThrow('invalid game details')
   })
 })
 
@@ -180,18 +282,33 @@ describe('Open Library (books)', () => {
     const url = new URL(urls[0]!)
     expect(url.searchParams.get('q')).toBe('left hand of darkness')
     expect(url.searchParams.get('limit')).toBe('10')
-    expect(hit).toEqual({ provider: 'openlibrary', id: '/works/OL59800W', title: 'The Left Hand of Darkness', year: 1969, author: 'Ursula K. Le Guin', coverUrl: 'https://covers.openlibrary.org/b/id/10618463-L.jpg', url: 'https://openlibrary.org/works/OL59800W' })
+    expect(hit).toEqual({
+      provider: 'openlibrary',
+      id: '/works/OL59800W',
+      title: 'The Left Hand of Darkness',
+      year: 1969,
+      author: 'Ursula K. Le Guin',
+      coverUrl: 'https://covers.openlibrary.org/b/id/10618463-L.jpg',
+      url: 'https://openlibrary.org/works/OL59800W',
+    })
   })
   test('every spelling of a work key becomes one canonical id; other keys are refused', async () => {
     const search = (key: string) => createOpenLibrary(async () => json({ docs: [{ key, title: 'T' }] })).search('t')
-    for (const key of ['OL123W', 'works/OL123W', '/works/OL123W']) expect((await search(key))[0]?.id).toBe('/works/OL123W')
-    for (const key of ['/books/OL123M', 'works/OL123W/extra', 'OLabcW', '//works/OL123W']) await expect(search(key)).rejects.toThrow('invalid work identifier')
+    for (const key of ['OL123W', 'works/OL123W', '/works/OL123W'])
+      expect((await search(key))[0]?.id).toBe('/works/OL123W')
+    for (const key of ['/books/OL123M', 'works/OL123W/extra', 'OLabcW', '//works/OL123W'])
+      await expect(search(key)).rejects.toThrow('invalid work identifier')
   })
   test('missing optional fields are fine; a bad cover id or an overlong query is an error', async () => {
     const [bare] = await createOpenLibrary(async () => json({ docs: [{ key: 'OL1W', title: 'Bare' }] })).search('bare')
-    expect(bare).toMatchObject({ year: null, coverUrl: null }); expect(bare).not.toHaveProperty('author')
-    await expect(createOpenLibrary(async () => json({ docs: [{ key: 'OL1W', title: 'T', cover_i: -4 }] })).search('t')).rejects.toThrow('invalid cover')
-    await expect(createOpenLibrary(async () => json({ docs: [] })).search('x'.repeat(121))).rejects.toThrow('120 characters')
+    expect(bare).toMatchObject({ year: null, coverUrl: null })
+    expect(bare).not.toHaveProperty('author')
+    await expect(
+      createOpenLibrary(async () => json({ docs: [{ key: 'OL1W', title: 'T', cover_i: -4 }] })).search('t'),
+    ).rejects.toThrow('invalid cover')
+    await expect(createOpenLibrary(async () => json({ docs: [] })).search('x'.repeat(121))).rejects.toThrow(
+      '120 characters',
+    )
   })
   test('there is no richer lookup for a work yet', async () => {
     expect(await createOpenLibrary().lookup('/works/OL59800W')).toBeNull()

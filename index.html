@@ -1,16 +1,37 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en" data-theme="kanagawa">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Saga</title>
     <!-- Apply the saved theme before first paint (lib/theme.tsx owns it after that). -->
-    <script>try { document.documentElement.dataset.theme = localStorage.getItem('saga-theme') || 'kanagawa' } catch {}</script>
-    <style>html,body{margin:0;padding:0;overflow:hidden;height:100%} html{height:100%} body{height:100%;overflow-y:auto}</style>
+    <script>
+      try {
+        document.documentElement.dataset.theme = localStorage.getItem('saga-theme') || 'kanagawa'
+      } catch {}
+    </script>
+    <style>
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        overflow: hidden;
+        height: 100%;
+      }
+      html {
+        height: 100%;
+      }
+      body {
+        height: 100%;
+        overflow-y: auto;
+      }
+    </style>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   </head>
-    <body style="margin:0;padding:0;background:var(--background);min-height:100%;overflow-x:hidden;overflow-y:auto">
-    <div id="root" style="min-height:100%;display:flex;flex-direction:column"></div>
+  <body
+    style="margin: 0; padding: 0; background: var(--background); min-height: 100%; overflow-x: hidden; overflow-y: auto"
+  >
+    <div id="root" style="min-height: 100%; display: flex; flex-direction: column"></div>
     <script type="module" src="/src/app/main.tsx"></script>
   </body>
 </html>

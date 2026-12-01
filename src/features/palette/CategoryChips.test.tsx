@@ -4,9 +4,29 @@ import { describe, expect, it, vi } from 'vitest'
 import { useState } from 'react'
 import { CategoryChips } from './CategoryChips'
 
-function Controlled({ mode, initial = [], disabled = false, onChange }: { mode: 'search' | 'provider' | 'manual'; initial?: ('anime' | 'movies' | 'series' | 'books' | 'games')[]; disabled?: boolean; onChange?: (categories: ('anime' | 'movies' | 'series' | 'books' | 'games')[]) => void }) {
+function Controlled({
+  mode,
+  initial = [],
+  disabled = false,
+  onChange,
+}: {
+  mode: 'search' | 'provider' | 'manual'
+  initial?: ('anime' | 'movies' | 'series' | 'books' | 'games')[]
+  disabled?: boolean
+  onChange?: (categories: ('anime' | 'movies' | 'series' | 'books' | 'games')[]) => void
+}) {
   const [value, setValue] = useState(initial)
-  return <CategoryChips mode={mode} value={value} disabled={disabled} onChange={next => { setValue(next); onChange?.(next) }} />
+  return (
+    <CategoryChips
+      mode={mode}
+      value={value}
+      disabled={disabled}
+      onChange={(next) => {
+        setValue(next)
+        onChange?.(next)
+      }}
+    />
+  )
 }
 
 describe('CategoryChips', () => {
@@ -15,7 +35,7 @@ describe('CategoryChips', () => {
     render(<CategoryChips mode="manual" categories={['books', 'movies']} value={['movies']} onChange={onChange} />)
     const group = screen.getByRole('radiogroup', { name: 'Category' })
     const radios = within(group).getAllByRole('radio')
-    expect(radios.map(radio => radio.textContent?.trim())).toEqual(['📚Books', '🎬Movies'])
+    expect(radios.map((radio) => radio.textContent?.trim())).toEqual(['📚Books', '🎬Movies'])
     radios[1].focus()
     fireEvent.keyDown(radios[1], { key: 'ArrowRight' })
     expect(onChange).toHaveBeenLastCalledWith(['books'])
@@ -35,25 +55,29 @@ describe('CategoryChips', () => {
     expect(onChange).toHaveBeenLastCalledWith([])
   })
 
-  it.each(['provider', 'manual'] as const)('keeps %s selection single, disabled-safe, and roving-keyboard accessible', async mode => {
-    const onChange = vi.fn()
-    const user = userEvent.setup()
-    const renderChips = (disabled = false) => render(<Controlled mode={mode} initial={['movies']} disabled={disabled} onChange={onChange} />)
-    const view = renderChips()
-    const group = screen.getByRole('radiogroup', { name: mode === 'provider' ? 'Choose one category' : 'Category' })
-    const movies = within(group).getByRole('radio', { name: 'Movies' })
-    const books = within(group).getByRole('radio', { name: 'Books' })
-    expect(movies).toHaveAttribute('aria-checked', 'true')
-    expect(movies).toHaveAttribute('tabindex', '0')
-    expect(books).toHaveAttribute('tabindex', '-1')
-    movies.focus()
-    fireEvent.keyDown(movies, { key: 'ArrowRight' })
-    expect(document.activeElement).toBe(books)
-    expect(books).toHaveAttribute('aria-checked', 'true')
-    expect(onChange).toHaveBeenLastCalledWith(['books'])
-    view.unmount()
-    renderChips(true)
-    await user.click(screen.getByRole('radio', { name: 'Movies' }))
-    expect(onChange).toHaveBeenCalledTimes(1)
-  })
+  it.each(['provider', 'manual'] as const)(
+    'keeps %s selection single, disabled-safe, and roving-keyboard accessible',
+    async (mode) => {
+      const onChange = vi.fn()
+      const user = userEvent.setup()
+      const renderChips = (disabled = false) =>
+        render(<Controlled mode={mode} initial={['movies']} disabled={disabled} onChange={onChange} />)
+      const view = renderChips()
+      const group = screen.getByRole('radiogroup', { name: mode === 'provider' ? 'Choose one category' : 'Category' })
+      const movies = within(group).getByRole('radio', { name: 'Movies' })
+      const books = within(group).getByRole('radio', { name: 'Books' })
+      expect(movies).toHaveAttribute('aria-checked', 'true')
+      expect(movies).toHaveAttribute('tabindex', '0')
+      expect(books).toHaveAttribute('tabindex', '-1')
+      movies.focus()
+      fireEvent.keyDown(movies, { key: 'ArrowRight' })
+      expect(document.activeElement).toBe(books)
+      expect(books).toHaveAttribute('aria-checked', 'true')
+      expect(onChange).toHaveBeenLastCalledWith(['books'])
+      view.unmount()
+      renderChips(true)
+      await user.click(screen.getByRole('radio', { name: 'Movies' }))
+      expect(onChange).toHaveBeenCalledTimes(1)
+    },
+  )
 })

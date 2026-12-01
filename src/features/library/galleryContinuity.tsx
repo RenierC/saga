@@ -19,11 +19,19 @@ export function GalleryContinuityProvider({ children }: { children: ReactNode })
   const [category, id] = location.pathname.split('/').filter(Boolean)
   const key = useMemo(() => getGalleryViewKey(category, location.search), [category, location.search])
   const wasDetail = useRef(Boolean(id))
-  const capture = useCallback((itemId: string) => {
-    const scrollport = root.current?.querySelector<HTMLElement>('[data-gallery-scrollport]')
-    const cards = [...(scrollport?.querySelectorAll<HTMLElement>('[data-item-id]') ?? [])]
-    snapshot.current = { key, itemId, index: cards.findIndex(card => card.dataset.itemId === itemId), scrollTop: scrollport?.scrollTop ?? 0 }
-  }, [key])
+  const capture = useCallback(
+    (itemId: string) => {
+      const scrollport = root.current?.querySelector<HTMLElement>('[data-gallery-scrollport]')
+      const cards = [...(scrollport?.querySelectorAll<HTMLElement>('[data-item-id]') ?? [])]
+      snapshot.current = {
+        key,
+        itemId,
+        index: cards.findIndex((card) => card.dataset.itemId === itemId),
+        scrollTop: scrollport?.scrollTop ?? 0,
+      }
+    },
+    [key],
+  )
 
   useLayoutEffect(() => {
     const saved = snapshot.current
@@ -31,7 +39,10 @@ export function GalleryContinuityProvider({ children }: { children: ReactNode })
     wasDetail.current = Boolean(id)
     if (id || !returnedFromDetail || !saved) return
     // Consume only an actual detail→gallery return; unrelated navigation/renders must not steal focus.
-    if (saved.key !== key) { snapshot.current = null; return }
+    if (saved.key !== key) {
+      snapshot.current = null
+      return
+    }
     const container = root.current
     if (!container) return
     let frame: number | undefined
@@ -48,7 +59,12 @@ export function GalleryContinuityProvider({ children }: { children: ReactNode })
       if (restoreWhenReady()) observer.disconnect()
     })
     if (!restoreWhenReady()) {
-      observer.observe(container, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-gallery-ready'] })
+      observer.observe(container, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ['data-gallery-ready'],
+      })
     }
     return () => {
       observer.disconnect()
@@ -56,13 +72,20 @@ export function GalleryContinuityProvider({ children }: { children: ReactNode })
     }
   }, [id, key, location.pathname])
 
-  return <Context.Provider value={{ capture }}><div ref={root} className="contents">{children}</div></Context.Provider>
+  return (
+    <Context.Provider value={{ capture }}>
+      <div ref={root} className="contents">
+        {children}
+      </div>
+    </Context.Provider>
+  )
 }
 
 function restoreSnapshot(saved: Snapshot, scrollport: HTMLElement) {
   const cards = [...scrollport.querySelectorAll<HTMLElement>('[data-item-id]')]
-  const target = cards.find(card => card.dataset.itemId === saved.itemId)
-    ?? (cards.length ? cards[Math.max(0, Math.min(saved.index, cards.length - 1))] : null)
+  const target =
+    cards.find((card) => card.dataset.itemId === saved.itemId) ??
+    (cards.length ? cards[Math.max(0, Math.min(saved.index, cards.length - 1))] : null)
   scrollport.scrollTop = saved.scrollTop
   return requestAnimationFrame(() => {
     scrollport.scrollTop = saved.scrollTop
@@ -71,4 +94,6 @@ function restoreSnapshot(saved: Snapshot, scrollport: HTMLElement) {
   })
 }
 
-export function useGalleryContinuity() { return useContext(Context) }
+export function useGalleryContinuity() {
+  return useContext(Context)
+}

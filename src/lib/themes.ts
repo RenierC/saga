@@ -9,5 +9,5 @@ export const THEMES = [
 export type ThemeId = (typeof THEMES)[number]['id']
 /** The theme with this id, or the default (the first) for an unknown or missing id. */
 export function themeOf(id: string | null | undefined) {
-  return THEMES.find(theme => theme.id === id) ?? THEMES[0]
+  return THEMES.find((theme) => theme.id === id) ?? THEMES[0]
 }

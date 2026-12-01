@@ -34,7 +34,11 @@ export const episodeCommand = mutation({
     id: v.id('items'),
     command: v.union(
       v.object({ type: v.literal('next') }),
-      v.object({ type: v.union(v.literal('only'), v.literal('through'), v.literal('unmark')), episode: v.number(), season: v.optional(v.number()) }),
+      v.object({
+        type: v.union(v.literal('only'), v.literal('through'), v.literal('unmark')),
+        episode: v.number(),
+        season: v.optional(v.number()),
+      }),
       v.object({ type: v.literal('newViewing') }),
       v.object({ type: v.literal('undo') }),
     ),

@@ -36,7 +36,8 @@ export function periodBounds(mode: PeriodMode, key: string) {
 
 export function periodLabel(mode: PeriodMode, key: string) {
   const start = periodStart(mode, localDate(key))
-  if (mode === 'week') return `${start.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })} – ${addDays(start, 6).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}`
+  if (mode === 'week')
+    return `${start.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })} – ${addDays(start, 6).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}`
   if (mode === 'month') return start.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })
   return String(start.getFullYear())
 }

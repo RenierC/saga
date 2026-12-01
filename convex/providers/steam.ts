@@ -9,7 +9,14 @@ const PORTRAIT_HOST = 'shared.akamai.steamstatic.com'
 const PORTRAIT_MAX_BYTES = 65_536
 const APP_ID = /^[1-9][0-9]{0,9}$/
 
-type Game = { id: string; title: string; year: number | null; url: string; headerImage: string | null; metadata: Metadata }
+type Game = {
+  id: string
+  title: string
+  year: number | null
+  url: string
+  headerImage: string | null
+  metadata: Metadata
+}
 
 function yearOf(value: unknown): number | null {
   if (!record(value) || typeof value.date !== 'string') return null
@@ -18,19 +25,59 @@ function yearOf(value: unknown): number | null {
 }
 
 function isOtherKind(id: string, value: unknown): boolean {
-  return record(value) && value.steam_appid === Number(id) && typeof value.type === 'string' && value.type !== 'game' && typeof value.name === 'string' && !!value.name.trim()
+  return (
+    record(value) &&
+    value.steam_appid === Number(id) &&
+    typeof value.type === 'string' &&
+    value.type !== 'game' &&
+    typeof value.name === 'string' &&
+    !!value.name.trim()
+  )
 }
 
 function parseGame(id: string, value: unknown): Game | null {
-  if (!record(value) || value.type !== 'game' || value.steam_appid !== Number(id) || typeof value.name !== 'string' || !value.name.trim()) return null
+  if (
+    !record(value) ||
+    value.type !== 'game' ||
+    value.steam_appid !== Number(id) ||
+    typeof value.name !== 'string' ||
+    !value.name.trim()
+  )
+    return null
   const platforms = record(value.platforms) ? value.platforms : null
-  const platform = platforms ? ['windows', 'mac', 'linux'].filter(key => platforms[key] === true).join(', ') || null : null
-  const source = typeof value.short_description === 'string' && value.short_description.trim() ? value.short_description : typeof value.about_the_game === 'string' ? value.about_the_game : ''
-  const description = source.replace(/<[^>]*>/g, ' ').replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&').replace(/\s+/g, ' ').trim().slice(0, 10_000) || null
-  const genres = Array.isArray(value.genres) ? value.genres.slice(0, 50).flatMap(genre => record(genre) && typeof genre.description === 'string' && genre.description.trim() ? [genre.description.trim().slice(0, 100)] : []) : []
+  const platform = platforms
+    ? ['windows', 'mac', 'linux'].filter((key) => platforms[key] === true).join(', ') || null
+    : null
+  const source =
+    typeof value.short_description === 'string' && value.short_description.trim()
+      ? value.short_description
+      : typeof value.about_the_game === 'string'
+        ? value.about_the_game
+        : ''
+  const description =
+    source
+      .replace(/<[^>]*>/g, ' ')
+      .replace(/&nbsp;/gi, ' ')
+      .replace(/&amp;/gi, '&')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 10_000) || null
+  const genres = Array.isArray(value.genres)
+    ? value.genres
+        .slice(0, 50)
+        .flatMap((genre) =>
+          record(genre) && typeof genre.description === 'string' && genre.description.trim()
+            ? [genre.description.trim().slice(0, 100)]
+            : [],
+        )
+    : []
   const year = yearOf(value.release_date)
   return {
-    id, title: value.name.trim().slice(0, 500), year, url: `${STORE}/app/${id}/`, headerImage: httpsUrl(value.header_image) ?? null,
+    id,
+    title: value.name.trim().slice(0, 500),
+    year,
+    url: `${STORE}/app/${id}/`,
+    headerImage: httpsUrl(value.header_image) ?? null,
     metadata: {
       ...present({ year, description }),
       ...(genres.length ? { genres } : {}),
@@ -57,7 +104,15 @@ function imageSize(bytes: Uint8Array, mime: string | undefined) {
       }
       at += length
     }
-  } else if (mime === 'image/png' && bytes.length >= 33 && [137, 80, 78, 71, 13, 10, 26, 10].every((b, i) => bytes[i] === b) && bytes[12] === 73 && bytes[13] === 72 && bytes[14] === 68 && bytes[15] === 82) {
+  } else if (
+    mime === 'image/png' &&
+    bytes.length >= 33 &&
+    [137, 80, 78, 71, 13, 10, 26, 10].every((b, i) => bytes[i] === b) &&
+    bytes[12] === 73 &&
+    bytes[13] === 72 &&
+    bytes[14] === 68 &&
+    bytes[15] === 82
+  ) {
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
     return { width: view.getUint32(16), height: view.getUint32(20) }
   }
@@ -71,9 +126,14 @@ export function createSteam(fetcher: Fetcher = fetch): Provider {
   /** Steam's vertical art, which fits a gallery card better than the wide header. Null when there is none. */
   async function portrait(id: string): Promise<string | null> {
     const url = `https://${PORTRAIT_HOST}/store_item_assets/steam/apps/${id}/library_600x900.jpg`
-    const response = await fetcher(url, { signal: AbortSignal.timeout(5_000), redirect: 'manual', headers: { Range: `bytes=0-${PORTRAIT_MAX_BYTES - 1}` } })
+    const response = await fetcher(url, {
+      signal: AbortSignal.timeout(5_000),
+      redirect: 'manual',
+      headers: { Range: `bytes=0-${PORTRAIT_MAX_BYTES - 1}` },
+    })
     if (response.status === 404 || response.status === 410) return null
-    if (response.status < 200 || response.status >= 300) throw new Error(`Steam portrait request failed (HTTP ${response.status})`)
+    if (response.status < 200 || response.status >= 300)
+      throw new Error(`Steam portrait request failed (HTTP ${response.status})`)
     const type = response.headers.get('content-type')?.toLowerCase()
     if (!type?.startsWith('image/')) throw new Error('Steam portrait response is not an image')
     const bytes = await boundedBody(response, 'Steam', PORTRAIT_MAX_BYTES)
@@ -86,7 +146,8 @@ export function createSteam(fetcher: Fetcher = fetch): Provider {
   /** One app's details: the game, or null when it is missing or not a game. */
   async function game(id: string): Promise<Game | null> {
     const payload = await details(id)
-    if (!record(payload) || !record(payload[id]) || typeof payload[id].success !== 'boolean') throw new Error('Steam returned invalid game details')
+    if (!record(payload) || !record(payload[id]) || typeof payload[id].success !== 'boolean')
+      throw new Error('Steam returned invalid game details')
     if (!payload[id].success || isOtherKind(id, payload[id].data)) return null
     const found = parseGame(id, payload[id].data)
     if (!found) throw new Error('Steam game identity did not match the selected result')
@@ -99,19 +160,41 @@ export function createSteam(fetcher: Fetcher = fetch): Provider {
       if (!query) return []
       if (query.length > 120) throw new Error('Search text must be 120 characters or fewer')
       const payload = await get(`/api/storesearch/?${new URLSearchParams({ term: query, cc: 'US', l: 'english' })}`)
-      if (!record(payload) || !Array.isArray(payload.items)) throw new Error('Steam returned an invalid search response')
+      if (!record(payload) || !Array.isArray(payload.items))
+        throw new Error('Steam returned an invalid search response')
       const candidates = payload.items.slice(0, 50)
-      if (candidates.some(row => !record(row) || !Number.isSafeInteger(row.id) || Number(row.id) <= 0 || typeof row.type !== 'string' || typeof row.name !== 'string')) throw new Error('Steam returned an invalid game candidate')
+      if (
+        candidates.some(
+          (row) =>
+            !record(row) ||
+            !Number.isSafeInteger(row.id) ||
+            Number(row.id) <= 0 ||
+            typeof row.type !== 'string' ||
+            typeof row.name !== 'string',
+        )
+      )
+        throw new Error('Steam returned an invalid game candidate')
       const games: Game[] = []
-      for (const candidate of candidates.filter((row): row is Record<string, unknown> => record(row) && row.type === 'app').slice(0, SEARCH_LIMIT)) {
+      for (const candidate of candidates
+        .filter((row): row is Record<string, unknown> => record(row) && row.type === 'app')
+        .slice(0, SEARCH_LIMIT)) {
         const found = await game(String(candidate.id))
         if (found) games.push(found)
         if (games.length >= RESULT_LIMIT) break
       }
-      return Promise.all(games.map(async (found): Promise<Hit> => {
-        const art = await portrait(found.id).catch(() => null)
-        return { provider: 'steam', id: found.id, title: found.title, year: found.year, coverUrl: art ?? found.headerImage, url: found.url }
-      }))
+      return Promise.all(
+        games.map(async (found): Promise<Hit> => {
+          const art = await portrait(found.id).catch(() => null)
+          return {
+            provider: 'steam',
+            id: found.id,
+            title: found.title,
+            year: found.year,
+            coverUrl: art ?? found.headerImage,
+            url: found.url,
+          }
+        }),
+      )
     },
     async lookup(id) {
       if (!APP_ID.test(id)) throw new Error('Invalid Steam app ID')

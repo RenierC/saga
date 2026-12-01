@@ -7,32 +7,69 @@ import { Palette } from './Palette'
 import type { PaletteRow, ProviderHit } from './usePaletteData'
 
 const state = vi.hoisted(() => ({
-  navigate: vi.fn(), library: vi.fn(), providerSearch: vi.fn(), fromProvider: vi.fn(), manual: vi.fn(),
+  navigate: vi.fn(),
+  library: vi.fn(),
+  providerSearch: vi.fn(),
+  fromProvider: vi.fn(),
+  manual: vi.fn(),
   matches: new Map<string, { itemId: string; status: 'queued'; rating: null }>(),
 }))
-vi.mock('./usePaletteData', async importOriginal => ({
+vi.mock('./usePaletteData', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./usePaletteData')>()),
   useLibrarySearch: (text: string, categories: string[]) => state.library(text, categories),
   useLibraryMatches: () => state.matches,
   useProviderSearch: () => state.providerSearch,
   useAddItem: () => ({ fromProvider: state.fromProvider, manual: state.manual }),
 }))
-vi.mock('react-router-dom', async importOriginal => ({ ...(await importOriginal<typeof import('react-router-dom')>()), useNavigate: () => state.navigate }))
-vi.mock('@/components/ui/command', () => ({ CommandDialog: ({ children, open }: { children: React.ReactNode; open: boolean }) => open ? <div>{children}</div> : null }))
+vi.mock('react-router-dom', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('react-router-dom')>()),
+  useNavigate: () => state.navigate,
+}))
+vi.mock('@/components/ui/command', () => ({
+  CommandDialog: ({ children, open }: { children: React.ReactNode; open: boolean }) =>
+    open ? <div>{children}</div> : null,
+}))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
-const book: PaletteRow = { key: 'saved-id', itemId: 'saved-id', category: 'books', title: 'Stored book', year: null, coverUrl: null, status: 'queued', rating: null }
-const dune: ProviderHit = { category: 'movies', provider: 'cinemeta', id: 'tt1160419', title: 'Dune', year: 2021, coverUrl: 'https://img.test/dune.jpg', url: 'https://www.imdb.com/title/tt1160419/' }
+const book: PaletteRow = {
+  key: 'saved-id',
+  itemId: 'saved-id',
+  category: 'books',
+  title: 'Stored book',
+  year: null,
+  coverUrl: null,
+  status: 'queued',
+  rating: null,
+}
+const dune: ProviderHit = {
+  category: 'movies',
+  provider: 'cinemeta',
+  id: 'tt1160419',
+  title: 'Dune',
+  year: 2021,
+  coverUrl: 'https://img.test/dune.jpg',
+  url: 'https://www.imdb.com/title/tt1160419/',
+}
 
 function Open({ mode }: { mode: 'default' | 'add' }) {
   const { openCmdK } = useCommandPalette()
   return <button onClick={() => openCmdK({ mode })}>open {mode}</button>
 }
 function renderPalette(mode: 'default' | 'add') {
-  render(<MemoryRouter><CategoryPreferencesProvider><PaletteProvider><Open mode={mode} /><Palette /></PaletteProvider></CategoryPreferencesProvider></MemoryRouter>)
+  render(
+    <MemoryRouter>
+      <CategoryPreferencesProvider>
+        <PaletteProvider>
+          <Open mode={mode} />
+          <Palette />
+        </PaletteProvider>
+      </CategoryPreferencesProvider>
+    </MemoryRouter>,
+  )
   fireEvent.click(screen.getByRole('button', { name: `open ${mode}` }))
 }
-const typeQuery = (text: string) => fireEvent.change(screen.getByRole('textbox', { name: /Search/ }), { target: { value: text } })
+const typeQuery = (text: string) =>
+  fireEvent.change(screen.getByRole('textbox', { name: /Search/ }), { target: { value: text } })
 
 beforeEach(() => {
   vi.useRealTimers()
@@ -48,7 +85,13 @@ beforeEach(() => {
 
 describe('palette Search', () => {
   it('searches only visible categories and opens the chosen item with Enter', () => {
-    localStorage.setItem('saga-category-preferences', JSON.stringify({ categoryOrder: ['books', 'movies', 'anime', 'series', 'games'], visibleCategories: ['books', 'movies'] }))
+    localStorage.setItem(
+      'saga-category-preferences',
+      JSON.stringify({
+        categoryOrder: ['books', 'movies', 'anime', 'series', 'games'],
+        visibleCategories: ['books', 'movies'],
+      }),
+    )
     renderPalette('default')
     expect(state.library).toHaveBeenLastCalledWith('', ['books', 'movies'])
     typeQuery('stored')
@@ -102,11 +145,20 @@ describe('palette Add', () => {
   it('adds by hand with the typed title, without any provider', async () => {
     renderPalette('add')
     typeQuery('Pokémon Yellow')
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Add manually/ })) })
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /Add manually/ }))
+    })
     fireEvent.click(screen.getByRole('radio', { name: 'Games' }))
     expect(screen.getByLabelText(/Title/)).toHaveValue('Pokémon Yellow')
     fireEvent.click(screen.getByRole('button', { name: 'Add to library' }))
     await waitFor(() => expect(state.navigate).toHaveBeenCalledWith('/games/manual-id'))
-    expect(state.manual).toHaveBeenCalledWith({ category: 'games', title: 'Pokémon Yellow', year: null, status: 'queued', note: '', coverUrl: null })
+    expect(state.manual).toHaveBeenCalledWith({
+      category: 'games',
+      title: 'Pokémon Yellow',
+      year: null,
+      status: 'queued',
+      note: '',
+      coverUrl: null,
+    })
   })
 })

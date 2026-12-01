@@ -5,11 +5,25 @@ import { Notes } from './Notes'
 const save = vi.fn<(text: string) => Promise<void>>()
 const note = () => screen.getByRole('textbox', { name: 'Personal note' })
 const type = (value: string) => fireEvent.change(note(), { target: { value } })
-const wait = async (ms = 500) => { await act(async () => { await vi.advanceTimersByTimeAsync(ms) }) }
-const unloadBlocked = () => { const event = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(event); return event.defaultPrevented }
+const wait = async (ms = 500) => {
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(ms)
+  })
+}
+const unloadBlocked = () => {
+  const event = new Event('beforeunload', { cancelable: true })
+  window.dispatchEvent(event)
+  return event.defaultPrevented
+}
 
-beforeEach(() => { vi.useFakeTimers(); save.mockReset().mockResolvedValue() })
-afterEach(() => { cleanup(); vi.useRealTimers() })
+beforeEach(() => {
+  vi.useFakeTimers()
+  save.mockReset().mockResolvedValue()
+})
+afterEach(() => {
+  cleanup()
+  vi.useRealTimers()
+})
 
 describe('Notes', () => {
   it('saves half a second after typing stops', async () => {

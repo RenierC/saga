@@ -43,8 +43,8 @@ export function diff(before: Range[], after: Range[]) {
   const was = toSet(before)
   const now = toSet(after)
   return {
-    added: fromSet(new Set([...now].filter(episode => !was.has(episode)))),
-    removed: fromSet(new Set([...was].filter(episode => !now.has(episode)))),
+    added: fromSet(new Set([...now].filter((episode) => !was.has(episode)))),
+    removed: fromSet(new Set([...was].filter((episode) => !now.has(episode)))),
   }
 }
 
@@ -62,11 +62,11 @@ export function frontier(ranges: Range[]) {
 }
 
 export function rangesOf(marks: Marks, season: number): Range[] {
-  return marks.find(entry => entry.season === season)?.ranges ?? []
+  return marks.find((entry) => entry.season === season)?.ranges ?? []
 }
 
 export function withRanges(marks: Marks, season: number, ranges: Range[]): Marks {
-  const others = marks.filter(entry => entry.season !== season)
+  const others = marks.filter((entry) => entry.season !== season)
   return (ranges.length ? [...others, { season, ranges }] : others).sort((a, b) => a.season - b.season)
 }
 
@@ -76,7 +76,11 @@ export function isEpisodic(category: Doc<'items'>['category']) {
 
 /** The newest viewing of an item. */
 export async function latest(ctx: QueryCtx, itemId: Id<'items'>) {
-  return ctx.db.query('viewings').withIndex('by_item_number', q => q.eq('itemId', itemId)).order('desc').first()
+  return ctx.db
+    .query('viewings')
+    .withIndex('by_item_number', (q) => q.eq('itemId', itemId))
+    .order('desc')
+    .first()
 }
 
 /** The position shown on a gallery card, e.g. "S1 · E3", "Ep 3/12" or "p. 40/300". */
@@ -89,6 +93,7 @@ export async function positionLabel(ctx: QueryCtx, item: Doc<'items'>) {
   const viewing = await latest(ctx, item._id)
   const watched = viewing ? frontier(rangesOf(viewing.marks, viewing.season)) : 0
   if (!viewing || watched === 0) return null
-  if (item.details.category === 'anime') return item.details.totalEpisodes ? `Ep ${watched}/${item.details.totalEpisodes}` : `Ep ${watched}`
+  if (item.details.category === 'anime')
+    return item.details.totalEpisodes ? `Ep ${watched}/${item.details.totalEpisodes}` : `Ep ${watched}`
   return `S${viewing.season} · E${watched}`
 }

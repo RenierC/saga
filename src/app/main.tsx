@@ -13,19 +13,27 @@ const LOCAL_LIBRARY = 'http://127.0.0.1:3220'
 const root = createRoot(document.getElementById('root')!)
 
 if (import.meta.env.VITE_CONVEX_URL !== LOCAL_LIBRARY) {
-  root.render(<p role="alert" className="p-6 text-sm">Saga needs its local library. Start it with `bun dev`.</p>)
+  root.render(
+    <p role="alert" className="p-6 text-sm">
+      Saga needs its local library. Start it with `bun dev`.
+    </p>,
+  )
 } else {
-  root.render(<StrictMode>
-    <ThemeProvider>
-      <ConvexProvider client={new ConvexReactClient(LOCAL_LIBRARY)}>
-        <BrowserRouter>
-          <CategoryPreferencesProvider>
-            <PaletteProvider>
-              <ErrorBoundary message="Could not load the library."><AppRoutes /></ErrorBoundary>
-            </PaletteProvider>
-          </CategoryPreferencesProvider>
-        </BrowserRouter>
-      </ConvexProvider>
-    </ThemeProvider>
-  </StrictMode>)
+  root.render(
+    <StrictMode>
+      <ThemeProvider>
+        <ConvexProvider client={new ConvexReactClient(LOCAL_LIBRARY)}>
+          <BrowserRouter>
+            <CategoryPreferencesProvider>
+              <PaletteProvider>
+                <ErrorBoundary message="Could not load the library.">
+                  <AppRoutes />
+                </ErrorBoundary>
+              </PaletteProvider>
+            </CategoryPreferencesProvider>
+          </BrowserRouter>
+        </ConvexProvider>
+      </ThemeProvider>
+    </StrictMode>,
+  )
 }

@@ -24,11 +24,32 @@ export function GalleryPage({ category }: { category: CategoryKey }) {
     next.delete('status')
     void navigate({ pathname: `/${category}`, search: next.size ? `?${next}` : '' }, { replace: true })
   }
-  return <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col">
-    <GalleryGrid category={category} filtered={status !== undefined && hasItems === true}
-      items={page.results.map(row => ({ id: row._id, category: row.category, title: row.title, year: row.year, status: row.status, rating: row.rating, coverUrl: row.coverUrl, position: row.position }))}
-      loading={page.status === 'LoadingFirstPage' || (status !== undefined && hasItems === undefined)} fetchingMore={page.status === 'LoadingMore'}
-      onOpen={item => navigate(`/${category}/${item.id}${search}`)} onAdd={() => openCmdK({ mode: 'add', addCategory: category })} onClearFilter={clearFilter} />
-    {page.status === 'CanLoadMore' && <Button variant="outline" size="sm" className="mx-auto my-3" onClick={() => page.loadMore(50)}>Load more {getCategoryLabel(category).toLowerCase()}</Button>}
-  </div>
+  return (
+    <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col">
+      <GalleryGrid
+        category={category}
+        filtered={status !== undefined && hasItems === true}
+        items={page.results.map((row) => ({
+          id: row._id,
+          category: row.category,
+          title: row.title,
+          year: row.year,
+          status: row.status,
+          rating: row.rating,
+          coverUrl: row.coverUrl,
+          position: row.position,
+        }))}
+        loading={page.status === 'LoadingFirstPage' || (status !== undefined && hasItems === undefined)}
+        fetchingMore={page.status === 'LoadingMore'}
+        onOpen={(item) => navigate(`/${category}/${item.id}${search}`)}
+        onAdd={() => openCmdK({ mode: 'add', addCategory: category })}
+        onClearFilter={clearFilter}
+      />
+      {page.status === 'CanLoadMore' && (
+        <Button variant="outline" size="sm" className="mx-auto my-3" onClick={() => page.loadMore(50)}>
+          Load more {getCategoryLabel(category).toLowerCase()}
+        </Button>
+      )}
+    </div>
+  )
 }

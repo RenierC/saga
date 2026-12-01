@@ -4,10 +4,7 @@
     "module": "ESNext",
     "moduleResolution": "bundler",
     "strict": true,
-    "types": [
-      "bun-types",
-      "node"
-    ],
+    "types": ["bun-types", "node"],
     "skipLibCheck": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
@@ -15,9 +12,5 @@
     "allowImportingTsExtensions": true,
     "noEmit": true
   },
-  "include": [
-    "scripts/**/*.ts",
-    "*.config.ts",
-    "e2e/**/*.ts"
-  ]
+  "include": ["scripts/**/*.ts", "*.config.ts", "e2e/**/*.ts"]
 }

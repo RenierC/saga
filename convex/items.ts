@@ -11,7 +11,12 @@ const source = v.object({ provider: v.string(), id: v.string(), url: v.optional(
 
 /** One category's gallery, filtered by status and ordered by an index. */
 export const gallery = query({
-  args: { category: category, status: v.optional(status), sort: v.optional(items.gallerySort), paginationOpts: paginationOptsValidator },
+  args: {
+    category: category,
+    status: v.optional(status),
+    sort: v.optional(items.gallerySort),
+    paginationOpts: paginationOptsValidator,
+  },
   handler: (ctx, args) => items.gallery(ctx, args),
 })
 
@@ -84,7 +89,7 @@ export const setCover = mutation({
 
 export const generateCoverUploadUrl = mutation({
   args: {},
-  handler: ctx => ctx.storage.generateUploadUrl(),
+  handler: (ctx) => ctx.storage.generateUploadUrl(),
 })
 
 export const remove = mutation({

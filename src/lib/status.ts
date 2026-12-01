@@ -32,7 +32,9 @@ export const STATUS_UI = {
 
 export { STATUSES, type Status }
 
-export function statusLabel(status: Status) { return STATUS_UI[status].label }
+export function statusLabel(status: Status) {
+  return STATUS_UI[status].label
+}
 
 export function isStatus(value: unknown): value is Status {
   return (STATUSES as readonly unknown[]).includes(value)

@@ -3,14 +3,23 @@ import { isStatus, statusLabel } from './status'
 type Range = { from: number; to: number }
 
 type Event = {
-  type: string; from?: string; to?: string | number | null; action?: string; page?: number; playtimeHours?: number
-  season?: number; added?: Range[]; removed?: Range[]; viewing?: number; count?: number
+  type: string
+  from?: string
+  to?: string | number | null
+  action?: string
+  page?: number
+  playtimeHours?: number
+  season?: number
+  added?: Range[]
+  removed?: Range[]
+  viewing?: number
+  count?: number
 }
 
-const label = (value: unknown) => isStatus(value) ? statusLabel(value) : String(value)
+const label = (value: unknown) => (isStatus(value) ? statusLabel(value) : String(value))
 
 function episodeRanges(ranges: Range[]) {
-  return ranges.map(({ from, to }) => from === to ? `E${from}` : `E${from}–${to}`).join(', ')
+  return ranges.map(({ from, to }) => (from === to ? `E${from}` : `E${from}–${to}`)).join(', ')
 }
 
 export function plural(count: number, one: string, many = `${one}s`) {
@@ -25,20 +34,39 @@ export function timesLabel(done: string, count: number) {
 /** One plain sentence for an Activity event on the item's history. */
 export function describeEvent(change: Event, category: string) {
   switch (change.type) {
-    case 'added': return 'Added to the library'
-    case 'status': return `Status: ${label(change.from)} → ${label(change.to)}`
-    case 'rating': return change.to === null ? 'Rating cleared' : `Rated ${change.to}/10`
-    case 'note': return change.action === 'added' ? 'Added a note' : change.action === 'removed' ? 'Removed the note' : 'Edited the note'
-    case 'details': return 'Edited details'
+    case 'added':
+      return 'Added to the library'
+    case 'status':
+      return `Status: ${label(change.from)} → ${label(change.to)}`
+    case 'rating':
+      return change.to === null ? 'Rating cleared' : `Rated ${change.to}/10`
+    case 'note':
+      return change.action === 'added'
+        ? 'Added a note'
+        : change.action === 'removed'
+          ? 'Removed the note'
+          : 'Edited the note'
+    case 'details':
+      return 'Edited details'
     case 'progress':
       if (change.page !== undefined) return `Reached page ${change.page}`
-      return change.playtimeHours !== undefined ? `Logged ${plural(change.playtimeHours, 'hour')} played` : 'Updated the play log'
+      return change.playtimeHours !== undefined
+        ? `Logged ${plural(change.playtimeHours, 'hour')} played`
+        : 'Updated the play log'
     case 'episodes': {
       const where = category === 'series' ? `S${change.season} ` : ''
-      return [change.added?.length ? `Watched ${where}${episodeRanges(change.added)}` : '', change.removed?.length ? `Unmarked ${where}${episodeRanges(change.removed)}` : ''].filter(Boolean).join('; ')
+      return [
+        change.added?.length ? `Watched ${where}${episodeRanges(change.added)}` : '',
+        change.removed?.length ? `Unmarked ${where}${episodeRanges(change.removed)}` : '',
+      ]
+        .filter(Boolean)
+        .join('; ')
     }
-    case 'viewing_started': return `Started viewing ${change.viewing}`
-    case 'completed': return `Completion logged (${change.count} in total)`
-    default: return change.type
+    case 'viewing_started':
+      return `Started viewing ${change.viewing}`
+    case 'completed':
+      return `Completion logged (${change.count} in total)`
+    default:
+      return change.type
   }
 }

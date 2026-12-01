@@ -7,30 +7,27 @@ function clamp(n: number, min: number, max: number) {
   return Math.max(min, Math.min(max, n))
 }
 
-const starVariants = cva(
-  'relative shrink-0 rounded-sm transition-transform duration-150',
-  {
-    variants: {
-      readOnly: {
-        true: '',
-        false: 'cursor-pointer',
-      },
-      hover: {
-        true: 'hover:scale-[1.08]',
-        false: '',
-      },
-      pressed: {
-        true: 'scale-[1.12] drop-shadow-md drop-shadow-primary',
-        false: '',
-      },
+const starVariants = cva('relative shrink-0 rounded-sm transition-transform duration-150', {
+  variants: {
+    readOnly: {
+      true: '',
+      false: 'cursor-pointer',
     },
-    defaultVariants: {
-      readOnly: false,
-      hover: false,
-      pressed: false,
+    hover: {
+      true: 'hover:scale-[1.08]',
+      false: '',
+    },
+    pressed: {
+      true: 'scale-[1.12] drop-shadow-md drop-shadow-primary',
+      false: '',
     },
   },
-)
+  defaultVariants: {
+    readOnly: false,
+    hover: false,
+    pressed: false,
+  },
+})
 
 const SIZE_MAP = { sm: 12, md: 14, lg: 18 } as const
 
@@ -49,7 +46,16 @@ interface StarRatingProps {
   placeholder?: string
 }
 
-export function StarRating({ value, onChange, size = 'md', readOnly = false, className, showValue = false, showScaleLabel = showValue, placeholder = '—' }: StarRatingProps) {
+export function StarRating({
+  value,
+  onChange,
+  size = 'md',
+  readOnly = false,
+  className,
+  showValue = false,
+  showScaleLabel = showValue,
+  placeholder = '—',
+}: StarRatingProps) {
   const [hover, setHover] = React.useState<number | null>(null)
   const [pressedValue, setPressedValue] = React.useState<number | null>(null)
   const [valuePulse, setValuePulse] = React.useState(false)
@@ -87,23 +93,16 @@ export function StarRating({ value, onChange, size = 'md', readOnly = false, cla
   const h = pixelSize
 
   return (
-    <div
-      aria-label="Personal rating"
-      className={cn('inline-flex items-center gap-2', className)}
-      role="group"
-    >
-      <div
-        className="inline-flex items-center gap-0.5"
-        onPointerLeave={() => !readOnly && setHover(null)}
-      >
+    <div aria-label="Personal rating" className={cn('inline-flex items-center gap-2', className)} role="group">
+      <div className="inline-flex items-center gap-0.5" onPointerLeave={() => !readOnly && setHover(null)}>
         {/* Invisible hit area before star 1 — lets user hover to 0 */}
         <div
           className="shrink-0 cursor-pointer"
           style={{ width: 4, height: pixelSize }}
           onPointerEnter={() => !readOnly && setHover(0)}
-          onClick={e => !readOnly && commit(getValue(e, 1))}
+          onClick={(e) => !readOnly && commit(getValue(e, 1))}
         />
-        {[1, 2, 3, 4, 5].map(i => {
+        {[1, 2, 3, 4, 5].map((i) => {
           const fullThreshold = i * 2
           const halfThreshold = fullThreshold - 1
           const isFull = displayValue !== null && displayValue >= fullThreshold
@@ -119,21 +118,17 @@ export function StarRating({ value, onChange, size = 'md', readOnly = false, cla
               role="button"
               tabIndex={readOnly ? -1 : 0}
               style={{ width: w, height: h }}
-              onPointerEnter={e => !readOnly && setHover(getValue(e, i))}
-              onPointerMove={e => !readOnly && setHover(getValue(e, i))}
-              onClick={e => !readOnly && commit(getValue(e, i))}
-              onKeyDown={e => {
+              onPointerEnter={(e) => !readOnly && setHover(getValue(e, i))}
+              onPointerMove={(e) => !readOnly && setHover(getValue(e, i))}
+              onClick={(e) => !readOnly && commit(getValue(e, i))}
+              onKeyDown={(e) => {
                 if (readOnly || (e.key !== 'Enter' && e.key !== ' ')) return
                 e.preventDefault()
                 commit(fullThreshold)
               }}
             >
               {/* Empty / background star */}
-              <Star
-                size={w}
-                className="absolute inset-0 text-muted-foreground"
-                style={{ width: w, height: h }}
-              />
+              <Star size={w} className="absolute inset-0 text-muted-foreground" style={{ width: w, height: h }} />
               {/* Filled overlay — clipped to fill proportion */}
               {fillPct > 0 && (
                 <span
@@ -172,7 +167,6 @@ export function StarRating({ value, onChange, size = 'md', readOnly = false, cla
         </div>
       )}
       {!showValue && showScaleLabel && <span className="text-sm text-muted-foreground leading-none">/ 10</span>}
-      
     </div>
   )
 }

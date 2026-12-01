@@ -24,7 +24,10 @@ test('add a movie, a series and a game, track them, see Activity', async ({ page
 
   // Partner asks what to watch: a series, one episode marked.
   await addFromProvider(page, 'series', 'Severance', 'Severance')
-  await page.getByRole('button', { name: /^Mark next/ }).first().click()
+  await page
+    .getByRole('button', { name: /^Mark next/ })
+    .first()
+    .click()
   await expect(page.getByText(/^Watched /).first()).toBeVisible()
 
   // Finish a game and review it: manual entry, no provider needed.

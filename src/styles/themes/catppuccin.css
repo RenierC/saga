@@ -1,7 +1,7 @@
 /* Catppuccin Mocha (dark) and Latte (light).
    Palette: https://github.com/catppuccin/palette/blob/main/palette.json
    Each flavour sets the upstream palette under its own names; the shared mapping below turns it into Saga's tokens. */
-[data-theme="catppuccin"] {
+[data-theme='catppuccin'] {
   color-scheme: dark;
   --ctp-rosewater: #f5e0dc;
   --ctp-pink: #f5c2e7;
@@ -24,7 +24,7 @@
   --ctp-crust: #11111b;
 }
 
-[data-theme="catppuccin-latte"] {
+[data-theme='catppuccin-latte'] {
   color-scheme: light;
   --ctp-rosewater: #dc8a78;
   --ctp-pink: #ea76cb;
@@ -47,8 +47,8 @@
   --ctp-crust: #dce0e8;
 }
 
-[data-theme="catppuccin"],
-[data-theme="catppuccin-latte"] {
+[data-theme='catppuccin'],
+[data-theme='catppuccin-latte'] {
   --background: var(--ctp-base);
   --surface: var(--ctp-surface0);
   --surface-raised: var(--ctp-surface1);

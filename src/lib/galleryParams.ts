@@ -12,7 +12,7 @@ export type Sort = (typeof SORTS)[number]['value']
 export function parseGalleryParams(search: string | URLSearchParams): { status: Status | undefined; sort: Sort } {
   const params = typeof search === 'string' ? new URLSearchParams(search) : search
   const status = params.get('status')
-  const sort = SORTS.find(option => option.value === params.get('sort'))?.value ?? 'added'
+  const sort = SORTS.find((option) => option.value === params.get('sort'))?.value ?? 'added'
   return { status: isStatus(status) ? status : undefined, sort }
 }
 

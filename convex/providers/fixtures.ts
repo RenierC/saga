@@ -13,20 +13,29 @@ import tvmazeSeasons from './__fixtures__/tvmaze-seasons.json'
 import tvmazeShow from './__fixtures__/tvmaze-show.json'
 
 const FIXTURES: Record<string, unknown> = {
-  'cinemeta-meta.json': cinemetaMeta, 'cinemeta-search.json': cinemetaSearch, 'kitsu-anime.json': kitsuAnime, 'kitsu-search.json': kitsuSearch,
-  'openlibrary-search.json': openlibrarySearch, 'steam-details.json': steamDetails, 'steam-search.json': steamSearch, 'tvmaze-episodes.json': tvmazeEpisodes,
-  'tvmaze-search.json': tvmazeSearch, 'tvmaze-seasons.json': tvmazeSeasons, 'tvmaze-show.json': tvmazeShow,
+  'cinemeta-meta.json': cinemetaMeta,
+  'cinemeta-search.json': cinemetaSearch,
+  'kitsu-anime.json': kitsuAnime,
+  'kitsu-search.json': kitsuSearch,
+  'openlibrary-search.json': openlibrarySearch,
+  'steam-details.json': steamDetails,
+  'steam-search.json': steamSearch,
+  'tvmaze-episodes.json': tvmazeEpisodes,
+  'tvmaze-search.json': tvmazeSearch,
+  'tvmaze-seasons.json': tvmazeSeasons,
+  'tvmaze-show.json': tvmazeShow,
 }
 /** A recorded response, as a fresh copy so a test can alter it. */
 export const fixture = (name: string): unknown => structuredClone(FIXTURES[name])
-export const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+export const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 
 /** A fetch that answers each request from `routes` (first key contained in the URL) and records the URLs it saw. */
 export function fakeFetch(routes: Record<string, unknown | (() => Response)>) {
   const urls: string[] = []
-  const fetcher: Fetcher = async url => {
+  const fetcher: Fetcher = async (url) => {
     urls.push(url)
-    const key = Object.keys(routes).find(route => url.includes(route))
+    const key = Object.keys(routes).find((route) => url.includes(route))
     if (!key) return new Response(null, { status: 404 })
     const route = routes[key]
     return typeof route === 'function' ? (route as () => Response)() : json(route)
@@ -37,6 +46,14 @@ export function fakeFetch(routes: Record<string, unknown | (() => Response)>) {
 /** One failure case per provider: redirects, oversized bodies and network errors are all refused. */
 export const failures = {
   redirect: () => new Response(null, { status: 302, headers: { location: 'https://evil.example' } }),
-  oversizedStream: () => new Response(new ReadableStream({ start(controller) { controller.enqueue(new Uint8Array(1_000_001)); controller.close() } })),
+  oversizedStream: () =>
+    new Response(
+      new ReadableStream({
+        start(controller) {
+          controller.enqueue(new Uint8Array(1_000_001))
+          controller.close()
+        },
+      }),
+    ),
   down: () => new Response('down', { status: 503 }),
 }

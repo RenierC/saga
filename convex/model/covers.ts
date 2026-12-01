@@ -7,10 +7,7 @@ import * as valid from './validators'
 
 export type Cover = Infer<typeof cover>
 export type CoverChoice =
-  | { kind: 'url'; url: string }
-  | { kind: 'upload'; storageId: Id<'_storage'> }
-  | { kind: 'provider' }
-  | { kind: 'none' }
+  { kind: 'url'; url: string } | { kind: 'upload'; storageId: Id<'_storage'> } | { kind: 'provider' } | { kind: 'none' }
 
 const MAX_UPLOAD_BYTES = 2 * 1024 * 1024
 
@@ -30,7 +27,8 @@ async function resolve(ctx: MutationCtx, item: Item, choice: CoverChoice): Promi
       return null
     case 'upload': {
       const file = await ctx.db.system.get('_storage', choice.storageId)
-      if (!file || !file.contentType?.startsWith('image/') || file.size > MAX_UPLOAD_BYTES) throw new Error('Upload an image of 2 MB or less')
+      if (!file || !file.contentType?.startsWith('image/') || file.size > MAX_UPLOAD_BYTES)
+        throw new Error('Upload an image of 2 MB or less')
       return { kind: 'upload', storageId: choice.storageId }
     }
   }

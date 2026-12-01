@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { CATEGORIES, type CategoryKey } from './categories'
 
 const STORAGE_KEY = 'saga-category-preferences'
-const DEFAULT_ORDER = CATEGORIES.map(category => category.key)
+const DEFAULT_ORDER = CATEGORIES.map((category) => category.key)
 type Snapshot = { categoryOrder: CategoryKey[]; visibleCategories: CategoryKey[] }
 type CategoryPreferencesValue = Snapshot & {
   isVisible: (category: string) => boolean
@@ -14,7 +14,7 @@ const defaultSnapshot: Snapshot = { categoryOrder: DEFAULT_ORDER, visibleCategor
 const noop = () => {}
 const defaultValue: CategoryPreferencesValue = {
   ...defaultSnapshot,
-  isVisible: category => DEFAULT_ORDER.includes(category as CategoryKey),
+  isVisible: (category) => DEFAULT_ORDER.includes(category as CategoryKey),
   setVisible: noop,
   moveCategory: noop,
   restoreDefaults: noop,
@@ -30,7 +30,7 @@ function normalize(value: unknown): Snapshot {
   for (const category of DEFAULT_ORDER) if (!order.includes(category)) order.push(category)
   const rawVisible = Array.isArray(record.visibleCategories) ? record.visibleCategories : DEFAULT_ORDER
   const visibleSet = new Set(rawVisible.filter(valid))
-  const visibleCategories = order.filter(category => visibleSet.has(category))
+  const visibleCategories = order.filter((category) => visibleSet.has(category))
   if (visibleCategories.length === 0) visibleCategories.push(order[0] ?? DEFAULT_ORDER[0])
   return { categoryOrder: order, visibleCategories }
 }
@@ -41,11 +41,17 @@ function readStorage(): Snapshot {
     if (!stored) return defaultSnapshot
     const parsed = normalize(JSON.parse(stored))
     return parsed
-  } catch { return defaultSnapshot }
+  } catch {
+    return defaultSnapshot
+  }
 }
 
 function persist(snapshot: Snapshot) {
-  try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, ...snapshot })) } catch { /* keep this tab usable */ }
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, ...snapshot }))
+  } catch {
+    /* keep this tab usable */
+  }
 }
 
 export function CategoryPreferencesProvider({ children }: { children: ReactNode }) {
@@ -56,26 +62,31 @@ export function CategoryPreferencesProvider({ children }: { children: ReactNode 
       if (event.key === null) setSnapshot(defaultSnapshot)
       else if (event.newValue == null) setSnapshot(defaultSnapshot)
       else {
-        try { setSnapshot(normalize(JSON.parse(event.newValue))) } catch { setSnapshot(defaultSnapshot) }
+        try {
+          setSnapshot(normalize(JSON.parse(event.newValue)))
+        } catch {
+          setSnapshot(defaultSnapshot)
+        }
       }
     }
     window.addEventListener('storage', onStorage)
     return () => window.removeEventListener('storage', onStorage)
   }, [])
   const setVisible = useCallback((category: CategoryKey, visible: boolean) => {
-    setSnapshot(current => {
+    setSnapshot((current) => {
       if (!current.categoryOrder.includes(category)) return current
       const selected = current.visibleCategories.includes(category)
       if (selected === visible || (!visible && current.visibleCategories.length <= 1)) return current
       const visibleSet = new Set(current.visibleCategories)
-      if (visible) visibleSet.add(category); else visibleSet.delete(category)
-      const next = { ...current, visibleCategories: current.categoryOrder.filter(key => visibleSet.has(key)) }
+      if (visible) visibleSet.add(category)
+      else visibleSet.delete(category)
+      const next = { ...current, visibleCategories: current.categoryOrder.filter((key) => visibleSet.has(key)) }
       persist(next)
       return next
     })
   }, [])
   const moveCategory = useCallback((category: CategoryKey, targetIndex: number) => {
-    setSnapshot(current => {
+    setSnapshot((current) => {
       const sourceIndex = current.categoryOrder.indexOf(category)
       if (sourceIndex < 0) return current
       const order = [...current.categoryOrder]
@@ -83,7 +94,7 @@ export function CategoryPreferencesProvider({ children }: { children: ReactNode 
       order.splice(Math.max(0, Math.min(order.length, targetIndex)), 0, category)
       if (order.every((key, index) => key === current.categoryOrder[index])) return current
       const visible = new Set(current.visibleCategories)
-      const next = { categoryOrder: order, visibleCategories: order.filter(key => visible.has(key)) }
+      const next = { categoryOrder: order, visibleCategories: order.filter((key) => visible.has(key)) }
       persist(next)
       return next
     })
@@ -92,9 +103,17 @@ export function CategoryPreferencesProvider({ children }: { children: ReactNode 
     setSnapshot(defaultSnapshot)
     persist(defaultSnapshot)
   }, [])
-  const isVisible = useCallback((category: string) => snapshot.visibleCategories.includes(category as CategoryKey), [snapshot.visibleCategories])
-  const value = useMemo(() => ({ ...snapshot, isVisible, setVisible, moveCategory, restoreDefaults }), [snapshot, isVisible, setVisible, moveCategory, restoreDefaults])
+  const isVisible = useCallback(
+    (category: string) => snapshot.visibleCategories.includes(category as CategoryKey),
+    [snapshot.visibleCategories],
+  )
+  const value = useMemo(
+    () => ({ ...snapshot, isVisible, setVisible, moveCategory, restoreDefaults }),
+    [snapshot, isVisible, setVisible, moveCategory, restoreDefaults],
+  )
   return <CategoryPreferencesContext.Provider value={value}>{children}</CategoryPreferencesContext.Provider>
 }
 
-export function useCategoryPreferences() { return useContext(CategoryPreferencesContext) }
+export function useCategoryPreferences() {
+  return useContext(CategoryPreferencesContext)
+}
