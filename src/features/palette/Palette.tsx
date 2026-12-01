@@ -83,7 +83,7 @@ export function Palette() {
   useEffect(() => { setSelectedIndex(0) }, [mode, searchQuery])
 
   // An add that finishes after the palette was dismissed doesn't pull the user to the new item.
-  const open = (category: CategoryKey, itemId: string) => { if (!stillOpen.current) return; closeCmdK(); navigate(`/${category}/${itemId}`) }
+  const open = (category: CategoryKey, itemId: string) => { if (!stillOpen.current) return; closeCmdK(); void navigate(`/${category}/${itemId}`) }
   const addHit = async (hit: ProviderHit) => {
     if (adding) return
     setAdding(true); setAddError(null)

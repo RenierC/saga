@@ -17,7 +17,8 @@ const NARROW_DESKTOP = '(min-width: 768px) and (max-width: 1100px)'
 
 function useCategoryCount(category: CategoryKey) {
   const page = usePaginatedQuery(api.runtime.categoryCountPage, { category }, { initialNumItems: 200 })
-  useEffect(() => { if (page.status === 'CanLoadMore') page.loadMore(200) }, [page.status, page.loadMore])
+  const { status, loadMore } = page
+  useEffect(() => { if (status === 'CanLoadMore') loadMore(200) }, [status, loadMore])
   return page.status === 'Exhausted' ? page.results.reduce((sum, count) => sum + count, 0) : undefined
 }
 

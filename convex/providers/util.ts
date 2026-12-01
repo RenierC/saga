@@ -68,13 +68,13 @@ export async function fetchJson(fetcher: Fetcher, name: string, url: string, hea
   let response: Response
   try { response = await fetcher(url, { signal: AbortSignal.timeout(5_000), redirect: 'manual', headers: { accept: 'application/json', ...headers } }) }
   catch (error) {
-    if (error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError')) throw new Error(`${name} request timed out`)
-    throw new Error(`${name} could not be reached`)
+    if (error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError')) throw new Error(`${name} request timed out`, { cause: error })
+    throw new Error(`${name} could not be reached`, { cause: error })
   }
   if (response.status >= 300 && response.status < 400) { await response.body?.cancel(); throw new Error(`${name} redirects are not allowed`) }
   if (!response.ok) { await response.body?.cancel(); if (response.status === 404) return null; throw new Error(`${name} request failed (HTTP ${response.status})`) }
   try { return JSON.parse(new TextDecoder().decode(await boundedBody(response, name))) } catch (error) {
     if (error instanceof Error && error.message.includes('size limit')) throw error
-    throw new Error(`${name} returned invalid JSON`)
+    throw new Error(`${name} returned invalid JSON`, { cause: error })
   }
 }

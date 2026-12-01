@@ -36,7 +36,7 @@ export function ItemDetail() {
   const { search } = useLocation()
   const [overlay, setOverlay] = useState<'cover' | 'lightbox' | 'details' | null>(null)
   const coverButtonRef = useRef<HTMLButtonElement | null>(null)
-  const back = () => navigate(`/${category}${search}`)
+  const back = () => { void navigate(`/${category}${search}`) }
 
   if (item === undefined) return <div className="space-y-4 p-5"><Skeleton className="h-5 w-24" /><Skeleton className="h-8 w-48" /><Skeleton className="h-4 w-32" /></div>
   if (!item || item.category !== category) return <DetailPageFrame onBack={back}><EmptyState title="Item not found" /></DetailPageFrame>

@@ -1,0 +1,3 @@
+#!/bin/sh
+# Runs lint, knip, typecheck, tests and the format check before each commit. Install: bun install (prepare sets core.hooksPath).
+exec bun run check

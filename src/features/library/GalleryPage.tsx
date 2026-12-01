@@ -22,7 +22,7 @@ export function GalleryPage({ category }: { category: CategoryKey }) {
   const clearFilter = () => {
     const next = new URLSearchParams(search)
     next.delete('status')
-    navigate({ pathname: `/${category}`, search: next.size ? `?${next}` : '' }, { replace: true })
+    void navigate({ pathname: `/${category}`, search: next.size ? `?${next}` : '' }, { replace: true })
   }
   return <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col">
     <GalleryGrid category={category} filtered={status !== undefined && hasItems === true}

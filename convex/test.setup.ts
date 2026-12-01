@@ -1,7 +1,7 @@
 import { convexTest } from 'convex-test'
 import schema from './schema'
 
-declare global { interface ImportMeta { glob(pattern: string): Record<string, () => Promise<any>> } }
+declare global { interface ImportMeta { glob(pattern: string): Record<string, () => Promise<unknown>> } }
 const modules = Object.fromEntries(Object.entries(import.meta.glob('./**/*.ts')).filter(([path]) => !path.includes('test.') && !path.endsWith('vitest.config.ts')))
 
 /** A fresh in-memory backend. Scheduled functions (provider enrichment) only run when a test advances fake timers. */

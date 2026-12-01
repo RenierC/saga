@@ -2,7 +2,7 @@ import { BookOpen, Clapperboard, Film, Gamepad2, Sparkles, type LucideIcon } fro
 import type { Category } from '@convex/shared/categories'
 
 export type CategoryKey = Category
-export type DetailField = { key: string; label: string; number?: boolean }
+type DetailField = { key: string; label: string; number?: boolean }
 
 type CategoryUI = {
   key: CategoryKey; label: string; emoji: string; icon: LucideIcon

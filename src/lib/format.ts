@@ -9,7 +9,7 @@ type Event = {
 
 const label = (value: unknown) => isStatus(value) ? statusLabel(value) : String(value)
 
-export function episodeRanges(ranges: Range[]) {
+function episodeRanges(ranges: Range[]) {
   return ranges.map(({ from, to }) => from === to ? `E${from}` : `E${from}–${to}`).join(', ')
 }
 

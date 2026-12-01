@@ -55,7 +55,7 @@ export function TopBar({ category, collapsed, count, showFilters, onMenuToggle, 
     const params = new URLSearchParams(searchParams)
     if (value === defaultValue) params.delete(key)
     else params.set(key, value)
-    navigate(`/${category}?${params}`, { replace: true })
+    void navigate(`/${category}?${params}`, { replace: true })
   }
   const activeIndex = Math.max(0, VIEWS.findIndex(view => view.value === status))
   const visible = new Set(VIEWS.map((_, i) => i))

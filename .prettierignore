@@ -1,0 +1,12 @@
+node_modules
+dist
+bun.lock
+convex/_generated
+src/components/ui
+public
+docs
+.convex
+.saga-data
+test-results
+playwright-report
+patches
