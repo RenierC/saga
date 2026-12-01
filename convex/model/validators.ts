@@ -73,3 +73,34 @@ export function details<T extends { category: string }>(value: T): T {
   }
   return value
 }
+
+export function page(value: number) {
+  if (!Number.isSafeInteger(value) || value < 0 || value > 100_000) fail('Page must be a whole number of zero or more')
+  return value
+}
+
+export function playtimeHours(value: number | null) {
+  if (value !== null && (!Number.isFinite(value) || value < 0 || value > 100_000)) fail('Playtime must be between 0 and 100,000 hours')
+  return value
+}
+
+export function playedOn(value: string | null) {
+  const trimmed = value?.trim() || null
+  if (trimmed && trimmed.length > 100) fail('Played on is too long')
+  return trimmed
+}
+
+export function episode(value: number) {
+  if (!Number.isSafeInteger(value) || value < 1 || value > 10_000) fail('Episode must be a whole number from 1 to 10,000')
+  return value
+}
+
+export function season(value: number) {
+  if (!Number.isSafeInteger(value) || value < 1 || value > 1_000) fail('Season must be a whole number from 1 to 1,000')
+  return value
+}
+
+export function providerRating<T extends { label: string; value: number } | null>(value: T): T {
+  if (value && (!value.label || value.label.length > 50 || !Number.isFinite(value.value) || value.value < 0 || value.value > 10)) fail('Invalid provider rating')
+  return value
+}

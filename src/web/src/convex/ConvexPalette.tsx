@@ -19,10 +19,6 @@ function ConvexPaletteForm(props: PickedFormProps) {
   return <PickedForm {...props} create={create} preflight={validatePaletteManual} navigateOwned={navigateOwned} />
 }
 
-function sourceOf(selection: ProviderSelection) {
-  return selection.category === 'books' ? selection.row.provider : selection.category === 'anime' ? 'kitsu' : selection.category === 'movies' ? 'cinemeta' : selection.category === 'series' ? 'tvmaze' : 'steam'
-}
-
 export function ConvexPalette() {
   const { visibleCategories } = useCategoryPreferences()
   const visibleCategoriesRef = useRef(visibleCategories)
@@ -46,8 +42,8 @@ export function ConvexPalette() {
       setSelections(selected)
       return { results: selected.map(selection => {
         const hit = providerHit(selection)
-        const source = sourceOf(selection)
-        return { ...hit, source, externalId: selection.row.id, canonicalUrl: 'canonicalUrl' in selection.row ? selection.row.canonicalUrl : null, details: null }
+        const source = selection.provider
+        return { ...hit, source, externalId: selection.id, canonicalUrl: selection.url, details: null }
       }), outcomes: [{ category, status: 'success' as const }] }
     }
     return {
@@ -64,17 +60,17 @@ export function ConvexPalette() {
     useCreateItem: () => {
       const selectedRows = rows.current
       return { mutateAsync: async payload => {
-      const selection = selectedRows.find(row => row.category === payload.category && row.row.id === payload.providerIdentity?.externalId && sourceOf(row) === payload.providerIdentity.source)
+      const selection = selectedRows.find(row => row.category === payload.category && row.id === payload.providerIdentity?.externalId && row.provider === payload.providerIdentity.source)
       if (!selection) throw new Error('The selected provider result is no longer available. Search again.')
       if (!visibleCategoriesRef.current.includes(selection.category)) throw new Error('That category is hidden. Search again after showing it.')
-      const result = await current.current.create(selection, payload.submissionToken)
+      const result = await current.current.create(selection)
       return { item: { id: String(result.id) } }
       } }
     },
     }
   }, [visibleCategories])
   const findMatch = (hit: { category: string; source?: string; externalId?: string | null }): RecentLibraryItem | null => {
-    const selection = visibleCategories.includes(hit.category as typeof visibleCategories[number]) && rows.current.find(row => row.category === hit.category && row.row.id === hit.externalId && sourceOf(row) === hit.source)
+    const selection = visibleCategories.includes(hit.category as typeof visibleCategories[number]) && rows.current.find(row => row.category === hit.category && row.id === hit.externalId && row.provider === hit.source)
     const id = selection && providers.match(selection)
     return id && selection ? { ...providerHit(selection), id: String(id), createdAt: '' } : null
   }

@@ -220,6 +220,7 @@ export const enrich = internalAction({ args: { id: v.id("items") }, handler: asy
   if (source?.provider !== "cinemeta") return;
   const { year, runtime, director, plot, genres, imdbRating, posterUrl } = await provider.enrich(source.id);
   await ctx.runMutation(internal.items.applyMetadata, { id, metadata: {
-    year, description: plot, genres, coverUrl: posterUrl, details: { category: "movies", runtime, director, imdbRating },
+    year, description: plot, genres, coverUrl: posterUrl, details: { category: "movies", runtime, director },
+    ...(imdbRating === undefined ? {} : { providerRating: { label: "IMDb", value: imdbRating } }),
   } });
 } });

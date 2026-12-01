@@ -1,20 +1,15 @@
-import type { FunctionReturnType } from 'convex/server'
-import { api } from '../../../../convex/_generated/api'
+import type { CategoryKey } from '@/lib/categories'
+import { PROVIDER_LABELS } from '@/lib/categories'
 
-export type ProviderSelection =
-  | { category: 'books'; row: FunctionReturnType<typeof api.books.providerSearch>[number] }
-  | { category: 'anime'; row: FunctionReturnType<typeof api.animeProvider.search>[number] }
-  | { category: 'movies'; row: FunctionReturnType<typeof api.movieProvider.search>[number] }
-  | { category: 'series'; row: FunctionReturnType<typeof api.seriesProvider.search>[number] }
-  | { category: 'games'; row: FunctionReturnType<typeof api.gameProvider.search>[number] }
+/** A provider search result, in the one shape the palette shows and `items.create` takes. */
+export type ProviderSelection = {
+  category: CategoryKey; provider: string; id: string; title: string; year: number | null
+  coverUrl: string | null; url: string | null; author?: string; totalEpisodes?: number
+}
 
 export function providerHit(selection: ProviderSelection) {
-  const { category, row } = selection
-  const source = category === 'books' ? 'Open Library' : category === 'anime' ? 'Kitsu' : category === 'movies' ? 'Cinemeta' : category === 'series' ? 'TVmaze' : 'Steam'
   return {
-    id: `${category}:${row.id}`, category, title: row.title,
-    year: category === 'books' ? row.publishedYear ?? null : row.year,
-    coverImage: category === 'books' ? null : row.posterUrl ?? null,
-    subtitle: source,
+    id: `${selection.category}:${selection.id}`, category: selection.category, title: selection.title, year: selection.year,
+    coverImage: selection.coverUrl, subtitle: PROVIDER_LABELS[selection.provider] ?? selection.provider,
   }
 }

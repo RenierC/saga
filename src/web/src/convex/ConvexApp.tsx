@@ -1,24 +1,9 @@
-import { SafeSelection } from './SafeSelection'
-import { useQuery } from 'convex/react'
-import { useGalleryParams } from './galleryParams'
-import { usePaginatedQuery } from 'convex/react'
-import { api } from '../../../../convex/_generated/api'
-import { useNavigate } from 'react-router-dom'
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { Link, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom'
+import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import type { ReactNode } from 'react'
 import { ConvexClientGate } from './ConvexClientGate'
-import { useBooksPort } from './BooksContext'
-import { BooksDetailRoute } from './BooksDetailRoute'
-import { ConvexLayout as Layout } from './ConvexLayout'
-import { HubProvider, useHub } from '@/lib/HubContext'
-import { CommandPaletteProvider, useCommandPalette } from '@/components/CommandPalette/useCommandPalette'
-import { GalleryResultsView } from '@/components/GalleryPresentation'
-import { mapBookToGallery } from './booksPresentation'
-import { useGalleryContinuity } from '@/lib/galleryContinuity'
-import { AnimeRoute } from './AnimeRoutes'
-import { MoviesRoute } from './MoviesRoute'
-import { GamesRoute } from './GamesRoute'
-import { SeriesRoute } from './SeriesRoutes'
+import { HubProvider } from '@/lib/HubContext'
+import { CommandPaletteProvider } from '@/components/CommandPalette/useCommandPalette'
+import { ItemsRoute } from '@/features/item/ItemsRoute'
 import { ActivityOverviewRoute } from './ActivityOverviewRoute'
 import { ConvexReactClient } from 'convex/react'
 import { ConvexPalette } from './ConvexPalette'
@@ -26,57 +11,6 @@ import { SettingsRoute } from './SettingsRoute'
 import { useCategoryPreferences } from '@/lib/CategoryPreferences'
 import { getCategoryLabel, PRIMARY_CATEGORIES } from '@/lib/categories'
 import { Layout as AppLayout, type ConvexBooksShellData } from '@/components/Layout'
-
-type BooksPage = ReturnType<typeof usePaginatedQuery<typeof api.books.list>>
-
-function BooksGallery({ onAdd, page }: { onAdd: () => void; page: BooksPage }) {
-  const books = page.results
-  const loading = page.status === 'LoadingFirstPage'
-  const onLoadMore = page.status === 'CanLoadMore' ? () => page.loadMore(50) : undefined
-  const location = useLocation()
-  const navigate = useNavigate()
-  const [searchParams] = useSearchParamsCompat()
-  const { selectedItemId, setSelectedItemId, setItemCount, viewMode } = useHub()
-  const { capture } = useGalleryContinuity()
-  const [imgErrors, setImgErrors] = useState<Set<string>>(new Set())
-  const statusFilter = searchParams.get('status') ?? ''
-  const allBooks = books ?? []
-  const visible = useMemo(() => allBooks.map(mapBookToGallery), [allBooks])
-  useEffect(() => { setItemCount(books?.length ?? null) }, [books?.length, setItemCount])
-  const hasStatusFilter = ['queued', 'active', 'completed', 'dropped', 'paused'].includes(statusFilter)
-  const hasItems = useQuery(api.runtime.categoryHasItems, hasStatusFilter ? {category:'books'} : 'skip')
-  const showFilteredEmpty = hasStatusFilter && hasItems === true
-  return <div className="flex h-full min-h-0 flex-1 flex-col min-w-0">
-    <GalleryResultsView items={visible} isLoading={loading || (hasStatusFilter && hasItems === undefined)} isFetching={false} error={null} viewMode={viewMode}
-      selectedItemId={selectedItemId} activeCategory="books" showFilteredEmpty={showFilteredEmpty} imgErrors={imgErrors}
-      onOpen={item => { capture(item.id); setSelectedItemId(item.id); navigate(`/books/${item.id}${location.search}`) }}
-      onImgError={id => setImgErrors(current => new Set(current).add(id))} onRetry={() => {}}
-      onAdd={onAdd} onClearFilter={() => { const params = new URLSearchParams(location.search); params.delete('status'); navigate({ pathname: '/books', search: params.toString() ? `?${params}` : '' }) }} />
-    {onLoadMore && <button type="button" className="cmd-detail-disclosure mx-auto my-3" onClick={onLoadMore}>Load more books</button>}
-  </div>
-}
-
-function useSearchParamsCompat() {
-  const location = useLocation()
-  return [useMemo(() => new URLSearchParams(location.search), [location.search])] as const
-}
-
-export function BooksRoute() {
-  const gallery = useGalleryParams()
-  const page = usePaginatedQuery(api.books.list, gallery, { initialNumItems: 50 })
-  const { id } = useParams<{ id: string }>()
-  const port = useBooksPort()
-  const { setSelectedItemId } = useHub()
-  const { openCmdK } = useCommandPalette()
-  useEffect(() => { setSelectedItemId(id ?? null) }, [id, setSelectedItemId])
-  const shell: ConvexBooksShellData = {
-    itemCount: port.books?.length ?? 0,
-    categoryCounts: { books: port.books?.length ?? 0, anime: 0, movies: 0, series: 0, games: 0 },
-  }
-  return <Layout convexBooks={shell}
-      overrideContent={<BooksGallery page={page} onAdd={() => openCmdK({ mode: 'add' })} />}
-      detailContent={id ? <SafeSelection key={id} id={id} category="books"><BooksDetailRoute id={id} /></SafeSelection> : undefined} />
-}
 
 export function FirstVisibleCategory() {
   const { visibleCategories } = useCategoryPreferences()
@@ -100,16 +34,16 @@ function CategoryRoute({ children }: { children: ReactNode }) { return <Category
 function ConvexRoutes() {
   return <Routes>
     <Route path="/" element={<FirstVisibleCategory />} />
-    <Route path="/books" element={<CategoryRoute><BooksRoute /></CategoryRoute>} />
-    <Route path="/books/:id" element={<CategoryRoute><BooksRoute /></CategoryRoute>} />
-    <Route path="/anime" element={<CategoryRoute><AnimeRoute /></CategoryRoute>} />
-    <Route path="/anime/:id" element={<CategoryRoute><AnimeRoute /></CategoryRoute>} />
-    <Route path="/movies" element={<CategoryRoute><MoviesRoute /></CategoryRoute>} />
-    <Route path="/movies/:id" element={<CategoryRoute><MoviesRoute /></CategoryRoute>} />
-    <Route path="/games" element={<CategoryRoute><GamesRoute /></CategoryRoute>} />
-    <Route path="/games/:id" element={<CategoryRoute><GamesRoute /></CategoryRoute>} />
-    <Route path="/series" element={<CategoryRoute><SeriesRoute /></CategoryRoute>} />
-    <Route path="/series/:id" element={<CategoryRoute><SeriesRoute /></CategoryRoute>} />
+    <Route path="/books" element={<CategoryRoute><ItemsRoute category="books" /></CategoryRoute>} />
+    <Route path="/books/:id" element={<CategoryRoute><ItemsRoute category="books" /></CategoryRoute>} />
+    <Route path="/anime" element={<CategoryRoute><ItemsRoute category="anime" /></CategoryRoute>} />
+    <Route path="/anime/:id" element={<CategoryRoute><ItemsRoute category="anime" /></CategoryRoute>} />
+    <Route path="/movies" element={<CategoryRoute><ItemsRoute category="movies" /></CategoryRoute>} />
+    <Route path="/movies/:id" element={<CategoryRoute><ItemsRoute category="movies" /></CategoryRoute>} />
+    <Route path="/games" element={<CategoryRoute><ItemsRoute category="games" /></CategoryRoute>} />
+    <Route path="/games/:id" element={<CategoryRoute><ItemsRoute category="games" /></CategoryRoute>} />
+    <Route path="/series" element={<CategoryRoute><ItemsRoute category="series" /></CategoryRoute>} />
+    <Route path="/series/:id" element={<CategoryRoute><ItemsRoute category="series" /></CategoryRoute>} />
     <Route path="/activity" element={<ActivityOverviewRoute />} />
     <Route path="/settings" element={<SettingsRoute />} />
     <Route path="/settings/*" element={<SettingsRoute />} />

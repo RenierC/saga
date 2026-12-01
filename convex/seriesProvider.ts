@@ -1,6 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
-import { action } from "./_generated/server";
+import { action, internalAction } from "./_generated/server";
+import { present } from "./shared/present";
 
 export const TVMAZE = "https://api.tvmaze.com";
 const TIMEOUT_MS = 5_000;
@@ -101,10 +102,16 @@ export function createTvmazeProvider(fetcher: Fetcher = (input, init) => fetch(i
 const provider = createTvmazeProvider();
 export const search = action({ args: { text: v.string() }, handler: async (_ctx, { text }) => { try { return await provider.search(text); } catch (error) { throw new ConvexError(error instanceof Error ? error.message : "TVmaze search failed"); } } });
 export const guide = action({ args: { id: v.string() }, handler: async (_ctx, { id }) => { try { return await provider.guide(id); } catch (error) { throw new ConvexError(error instanceof Error ? error.message : "TVmaze guide failed"); } } });
-export const enrich = action({ args: { id: v.id("items") }, handler: async (ctx, { id }): Promise<{ enriched: true; id: string } | { stale: true } | { absent: true } | null> => {
-  const target = await ctx.runQuery(internal.series.enrichmentTarget, { id }); if (!target) return null;
-  let selected: SearchRow | null; try { selected = await provider.enrich(target.providerId); } catch (error) { throw new ConvexError(error instanceof Error ? error.message : "TVmaze details failed"); }
-  if (!selected) return { absent: true };
-  const applied: boolean = await ctx.runMutation(internal.series.applyEnrichment, { id, providerId: target.providerId, revision: target.revision, coverRevision: target.coverRevision, details: { ...selected.details, descriptionChecked: true, genresChecked: true }, year: selected.year, posterUrl: selected.posterUrl ?? null });
-  return applied ? { enriched: true, id: selected.id } : { stale: true };
+/** Scheduled once after a TVmaze series is added; fills only empty fields. */
+export const enrich = internalAction({ args: { id: v.id("items") }, handler: async (ctx, { id }) => {
+  const source = await ctx.runQuery(internal.items.enrichTarget, { id });
+  if (source?.provider !== "tvmaze") return;
+  const show = await provider.enrich(source.id);
+  if (!show) return;
+  const { description, genres, network, showStatus, tvmazeRating } = show.details;
+  await ctx.runMutation(internal.items.applyMetadata, { id, metadata: {
+    ...present({ year: show.year, description, coverUrl: show.posterUrl }), genres,
+    details: { category: "series", ...present({ network, airingStatus: showStatus }) },
+    ...(tvmazeRating === null ? {} : { providerRating: { label: "TVmaze", value: tvmazeRating } }),
+  } });
 } });

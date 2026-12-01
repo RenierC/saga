@@ -60,3 +60,25 @@ const CATEGORY_EMOJI: Record<string, string> = {
 export function getCategoryEmoji(key?: string | null) {
   return key ? (CATEGORY_EMOJI[key] ?? '📁') : '📁'
 }
+
+export type DetailField = { key: string; label: string; number?: boolean }
+
+/** The metadata each category keeps, in the order "Edit details" and the About facts show it. */
+export const DETAIL_FIELDS: Record<CategoryKey, DetailField[]> = {
+  movies: [{ key: 'runtime', label: 'Runtime (minutes)', number: true }, { key: 'director', label: 'Director' }],
+  series: [{ key: 'network', label: 'Network / platform' }, { key: 'airingStatus', label: 'Release status' }, { key: 'totalSeasons', label: 'Total seasons', number: true }, { key: 'totalEpisodes', label: 'Total episodes', number: true }],
+  anime: [{ key: 'studio', label: 'Studio' }, { key: 'format', label: 'Type' }, { key: 'airingStatus', label: 'Airing status' }, { key: 'totalEpisodes', label: 'Total episodes', number: true }],
+  books: [{ key: 'author', label: 'Author' }, { key: 'publisher', label: 'Publisher' }, { key: 'totalPages', label: 'Total pages', number: true }, { key: 'isbn', label: 'ISBN' }],
+  games: [{ key: 'platform', label: 'Platform availability' }],
+}
+
+/** How "finishing" reads per category: "Watched twice" and its log button. */
+export const COMPLETION_COPY: Record<CategoryKey, { done: string; log: string; none: string }> = {
+  movies: { done: 'Watched', log: 'Log watch', none: 'No watches logged' },
+  series: { done: 'Watched', log: 'Log watch', none: 'No watches logged' },
+  anime: { done: 'Watched', log: 'Log watch', none: 'No watches logged' },
+  books: { done: 'Read', log: 'Log read', none: 'No reads logged' },
+  games: { done: 'Finished', log: 'Log finish', none: 'No finishes logged' },
+}
+
+export const PROVIDER_LABELS: Record<string, string> = { cinemeta: 'IMDb', tvmaze: 'TVmaze', kitsu: 'Kitsu', steam: 'Steam', openlibrary: 'Open Library' }

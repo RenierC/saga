@@ -177,3 +177,40 @@ test('invalid input is rejected', async () => {
   const { id } = await t.mutation(api.items.create, { category: 'movies', title: 'X' })
   await expect(t.mutation(api.items.update, { id, change: { field: 'rating', value: 11 } })).rejects.toThrow('Rating')
 })
+
+test('a book is found by its author and starts at page zero', async () => {
+  const t = backend()
+  const { id } = await t.mutation(api.items.create, { category: 'books', title: 'Dune', details: { category: 'books', author: 'Frank Herbert' } })
+  await t.mutation(api.items.create, { category: 'movies', title: 'Dune Part Two' })
+  const found = (author: string) => t.query(api.runtime.paletteLibrary, { text: author, categories: ['books'] })
+  expect((await found('herbert')).map(row => row.id)).toEqual([id])
+  expect(await t.query(api.items.get, { id })).toMatchObject({ progress: { kind: 'page', page: 0 }, details: { author: 'Frank Herbert' } })
+})
+
+test('an item in another category cannot take these details', async () => {
+  const t = backend()
+  await expect(t.mutation(api.items.create, { category: 'games', title: 'Celeste', details: { category: 'books' } })).rejects.toThrow('another category')
+})
+
+test('the provider rating is kept apart from the personal rating and never overwritten', async () => {
+  const t = backend()
+  const { id } = await t.mutation(api.items.create, arrival)
+  await t.mutation(internal.items.applyMetadata, { id, metadata: { providerRating: { label: 'IMDb', value: 7.9 } } })
+  await t.mutation(internal.items.applyMetadata, { id, metadata: { providerRating: { label: 'IMDb', value: 8.5 } } })
+  expect(await t.query(api.items.get, { id })).toMatchObject({ rating: null, providerRating: { label: 'IMDb', value: 7.9 } })
+  await t.mutation(api.items.update, { id, change: { field: 'rating', value: 6 } })
+  expect(await t.query(api.items.get, { id })).toMatchObject({ rating: 6, providerRating: { label: 'IMDb', value: 7.9 } })
+})
+
+test('every category adds from its provider, and sources stay separate per category', async () => {
+  const t = backend()
+  const added = await Promise.all([
+    t.mutation(api.items.create, { category: 'series', title: 'Severance', source: { provider: 'tvmaze', id: '1' } }),
+    t.mutation(api.items.create, { category: 'anime', title: 'Cowboy Bebop', source: { provider: 'kitsu', id: '1' } }),
+    t.mutation(api.items.create, { category: 'games', title: 'Celeste', source: { provider: 'steam', id: '504230' } }),
+    t.mutation(api.items.create, { category: 'books', title: 'Dune', source: { provider: 'openlibrary', id: '/works/OL893415W' } }),
+  ])
+  expect(added.every(row => row.created)).toBe(true)
+  expect(await t.query(api.items.bySource, { category: 'series', sources: [{ provider: 'tvmaze', id: '1' }] })).toHaveLength(1)
+  expect(await t.query(api.items.bySource, { category: 'books', sources: [{ provider: 'tvmaze', id: '1' }] })).toHaveLength(0)
+})

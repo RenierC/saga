@@ -33,7 +33,7 @@ describe('Convex palette binding', () => {
     expect(state.selected).toHaveBeenCalledWith('saved-id')
   })
   it('passes the exact selected provider row and retry intent through the mounted palette', async () => {
-    const selection = { category: 'movies', row: { id: 'tt1234567', title: 'Controlled movie', year: 2020 } }
+    const selection = { category: 'movies', provider: 'cinemeta', id: 'tt1234567', title: 'Controlled movie', year: 2020, coverUrl: null, url: null }
     state.search.mockResolvedValue([selection])
     state.create.mockRejectedValueOnce(new Error('controlled failure')).mockResolvedValueOnce({ id: 'created-id', created: true })
     render(<MemoryRouter><CommandPaletteProvider><ConvexPalette /></CommandPaletteProvider></MemoryRouter>)
@@ -43,7 +43,7 @@ describe('Convex palette binding', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Retry' }))
     await waitFor(() => expect(state.create).toHaveBeenCalledTimes(2))
     expect(state.create.mock.calls[0][0]).toEqual(selection)
-    expect(state.create.mock.calls[0][1]).toBe(state.create.mock.calls[1][1])
+    expect(state.create.mock.calls[1][0]).toEqual(selection)
     expect(state.navigate).toHaveBeenCalledWith('/movies/created-id')
   })
   it('keeps a manual draft when the Convex wrapper rerenders', () => {

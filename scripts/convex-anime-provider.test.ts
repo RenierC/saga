@@ -5,10 +5,16 @@ const anime = { type: 'anime', id: '42', attributes: { canonicalTitle: 'Fixture 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 
 describe('Kitsu provider', () => {
+  test('averageRating becomes a 0–10 score, and missing or invalid ratings are null', async () => {
+    const rated = (averageRating: unknown) => createKitsuProvider(async () => json({ data: [{ ...anime, attributes: { ...anime.attributes, averageRating } }] }))
+    expect((await rated('82.5').search('x'))[0]!.details.rating).toBe(8.3)
+    expect((await rated(null).search('x'))[0]!.details.rating).toBeNull()
+    expect((await rated('250').search('x'))[0]!.details.rating).toBeNull()
+  })
   test('search maps identity and preserves known zero', async () => {
     let url = ''
     const provider = createKitsuProvider(async input => { url = String(input); return json({ data: [anime] }) })
-    expect(await provider.search(' Fixture ')).toEqual([{ id: '42', title: 'Fixture anime', year: 2001, canonicalUrl: 'https://kitsu.io/anime/42', posterUrl: 'https://img.example/cover.jpg', details: { description: 'Reference synopsis', totalEpisodes: 0, animeType: 'movie', airingStatus: 'finished' } }])
+    expect(await provider.search(' Fixture ')).toEqual([{ id: '42', title: 'Fixture anime', year: 2001, canonicalUrl: 'https://kitsu.io/anime/42', posterUrl: 'https://img.example/cover.jpg', details: { description: 'Reference synopsis', totalEpisodes: 0, animeType: 'movie', airingStatus: 'finished', rating: null } }])
     expect(url).toContain('filter%5Btext%5D=Fixture')
   })
   test('exact lookup rejects a different identity and invalid IDs', async () => {

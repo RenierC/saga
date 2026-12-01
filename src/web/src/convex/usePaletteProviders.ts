@@ -1,50 +1,38 @@
 import { useAction, useMutation, useQuery } from 'convex/react'
 import { api } from '../../../../convex/_generated/api'
-import type { CategoryKey } from '@/lib/categories'
+import { CATEGORIES, type CategoryKey } from '@/lib/categories'
 import type { ProviderSelection } from './paletteProviders'
 
+const openLibraryCover = (coverId: string | undefined) => coverId ? `https://covers.openlibrary.org/b/id/${coverId}-L.jpg` : null
+
 export function usePaletteProviders(selections: ProviderSelection[]) {
-  const bookSearch = useAction(api.books.providerSearch)
+  const booksSearch = useAction(api.openLibrary.search)
   const animeSearch = useAction(api.animeProvider.search)
-  const movieSearch = useAction(api.movieProvider.search)
+  const moviesSearch = useAction(api.movieProvider.search)
   const seriesSearch = useAction(api.seriesProvider.search)
-  const gameSearch = useAction(api.gameProvider.search)
-  const bookCreate = useMutation(api.books.create)
-  const animeCreate = useMutation(api.anime.create)
-  const movieCreate = useMutation(api.items.create)
-  const seriesCreate = useMutation(api.series.create)
-  const gameCreate = useMutation(api.games.create)
-  const books = useQuery(api.books.providerMatches, { records: selections.flatMap(s => s.category === 'books' ? [{ provider: s.row.provider, id: s.row.id }] : []) })
-  const anime = useQuery(api.anime.providerMatches, { ids: selections.flatMap(s => s.category === 'anime' ? [s.row.id] : []) })
-  const movies = useQuery(api.items.bySource, { category: 'movies', sources: selections.flatMap(s => s.category === 'movies' ? [{ provider: 'cinemeta', id: s.row.id }] : []) })
-  const series = useQuery(api.series.providerMatches, { ids: selections.flatMap(s => s.category === 'series' ? [s.row.id] : []) })
-  const games = useQuery(api.games.providerMatches, { ids: selections.flatMap(s => s.category === 'games' ? [s.row.id] : []) })
-  const matches = { books, anime, movies, series, games }
+  const gamesSearch = useAction(api.gameProvider.search)
+  const create = useMutation(api.items.create)
+  // One library lookup per category (a fixed list, so the hooks never change order).
+  const matches = CATEGORIES.map(({ key }) => useQuery(api.items.bySource, { category: key, sources: selections.filter(s => s.category === key).map(({ provider, id }) => ({ provider, id })) })) // eslint-disable-line react-hooks/rules-of-hooks
+
   async function search(category: CategoryKey, text: string): Promise<ProviderSelection[]> {
     switch (category) {
-      case 'books': return (await bookSearch({ query: text })).map(row => ({ category, row }))
-      case 'anime': return (await animeSearch({ text })).map(row => ({ category, row }))
-      case 'movies': return (await movieSearch({ text })).map(row => ({ category, row }))
-      case 'series': return (await seriesSearch({ text })).map(row => ({ category, row }))
-      case 'games': return (await gameSearch({ text })).map(row => ({ category, row }))
+      case 'books': return (await booksSearch({ text })).map(row => ({ category, provider: row.provider, id: row.id, title: row.title, year: row.publishedYear ?? null, coverUrl: openLibraryCover(row.coverId), url: row.canonicalUrl, author: row.author }))
+      case 'anime': return (await animeSearch({ text })).map(row => ({ category, provider: 'kitsu', id: row.id, title: row.title, year: row.year, coverUrl: row.posterUrl ?? null, url: row.canonicalUrl, ...(row.details.totalEpisodes === null ? {} : { totalEpisodes: row.details.totalEpisodes }) }))
+      case 'movies': return (await moviesSearch({ text })).map(row => ({ category, provider: 'cinemeta', id: row.id, title: row.title, year: row.year, coverUrl: row.posterUrl ?? null, url: `https://www.imdb.com/title/${row.id}/` }))
+      case 'series': return (await seriesSearch({ text })).map(row => ({ category, provider: 'tvmaze', id: row.id, title: row.title, year: row.year, coverUrl: row.posterUrl ?? null, url: row.canonicalUrl }))
+      case 'games': return (await gamesSearch({ text })).map(row => ({ category, provider: 'steam', id: row.id, title: row.title, year: row.year, coverUrl: row.posterUrl ?? null, url: row.canonicalUrl }))
     }
   }
-  async function create(selection: ProviderSelection, intentId: string) {
-    switch (selection.category) {
-      case 'books': {
-        const row = selection.row
-        const result = await bookCreate({ title: row.title, author: row.author, ...(row.publishedYear === undefined ? {} : { publishedYear: row.publishedYear }), retryKey: intentId, source: { provider: row.provider, id: row.id, summary: row.summary, canonicalUrl: row.canonicalUrl, ...(row.coverId ? { coverId: row.coverId } : {}) } })
-        return result
-      }
-      case 'anime': { const row = selection.row; return animeCreate({ intentId, title: row.title, year: row.year, totalEpisodes: row.details.totalEpisodes, provider: { id: row.id, canonicalUrl: row.canonicalUrl, ...(row.posterUrl ? { posterUrl: row.posterUrl } : {}), details: row.details } }) }
-      case 'movies': { const row = selection.row; return movieCreate({ category: 'movies', title: row.title, year: row.year, source: { provider: 'cinemeta', id: row.id, url: `https://www.imdb.com/title/${row.id}/` }, ...(row.posterUrl ? { coverUrl: row.posterUrl } : {}) }) }
-      case 'series': { const row = selection.row; return seriesCreate({ intentId, title: row.title, year: row.year, provider: { id: row.id, canonicalUrl: row.canonicalUrl, ...(row.posterUrl ? { posterUrl: row.posterUrl } : {}), details: row.details } }) }
-      case 'games': { const row = selection.row; return gameCreate({ intentId, title: row.title, year: row.year, provider: { id: row.id, canonicalUrl: row.canonicalUrl, ...(row.posterUrl ? { posterUrl: row.posterUrl } : {}), platform: row.platform, description: row.description, genres: row.genres } }) }
-    }
+  function add(selection: ProviderSelection) {
+    const { category, provider, id, title, year, coverUrl, url } = selection
+    const details = category === 'books' && selection.author ? { category, author: selection.author } as const
+      : category === 'anime' && selection.totalEpisodes ? { category, totalEpisodes: selection.totalEpisodes } as const
+        : undefined
+    return create({ category, title, year, source: { provider, id, ...(url ? { url } : {}) }, ...(coverUrl ? { coverUrl } : {}), ...(details ? { details } : {}) })
   }
   function match(selection: ProviderSelection) {
-    if (selection.category === 'books') return matches.books?.find(row => row.id === selection.row.id && row.provider === selection.row.provider)?.itemId
-    return matches[selection.category]?.find(row => row.id === selection.row.id)?.itemId
+    return matches[CATEGORIES.findIndex(({ key }) => key === selection.category)]?.find(row => row.id === selection.id && row.provider === selection.provider)?.itemId
   }
-  return { search, create, match }
+  return { search, create: add, match }
 }

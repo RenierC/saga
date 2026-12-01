@@ -1,3 +1,6 @@
+import { ConvexError, v } from "convex/values";
+import { action } from "./_generated/server";
+
 export const OPEN_LIBRARY_SEARCH_URL = "https://openlibrary.org/search.json";
 export const OPEN_LIBRARY_TIMEOUT_MS = 5_000;
 export const OPEN_LIBRARY_RESULT_LIMIT = 10;
@@ -367,3 +370,8 @@ export async function resolveOpenLibraryIsbn(
   }
   return editionError("malformed", "Open Library edition redirect limit exceeded.");
 }
+
+export const search = action({ args: { text: v.string() }, handler: async (_ctx, { text }) => {
+  try { return await searchOpenLibrary({ query: text }); }
+  catch (error) { throw new ConvexError(error instanceof Error ? error.message : "Open Library search failed"); }
+} });

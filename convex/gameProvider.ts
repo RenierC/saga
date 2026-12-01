@@ -1,6 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
-import { action } from "./_generated/server";
+import { action, internalAction } from "./_generated/server";
+import { present } from "./shared/present";
 
 const STORE = "https://store.steampowered.com";
 const SEARCH_LIMIT = 8;
@@ -104,11 +105,16 @@ export function createSteamProvider(fetcher: Fetcher = (url, init) => fetch(url,
 
 const steam = createSteamProvider();
 export const search = action({ args: { text: v.string() }, handler: async (_ctx, { text }) => { try { return await steam.search(text); } catch (error) { throw new ConvexError(error instanceof Error ? error.message : "Steam search failed"); } } });
-export const enrich = action({ args: { id: v.id("items") }, handler: async (ctx, { id }) => {
-  const target: { providerId: string; revision: number; coverRevision: number } | null = await ctx.runQuery(internal.games.enrichmentTarget, { id }); if (!target) return null;
-  let game: SteamResult | null; try { game = await steam.getById(target.providerId); } catch (error) { throw new ConvexError(error instanceof Error ? error.message : "Steam details failed"); }
-  if (!game) return { absent: true };
-  let portrait: { url: string } | null = null; let portraitChecked: boolean | undefined;
-  try { portrait = await steam.fetchPortrait(target.providerId); portraitChecked = true } catch { /* Keep absence unchecked so the same selected game can retry. */ }
-  await ctx.runMutation(internal.games.applyEnrichment, { id, providerId: target.providerId, revision: target.revision, coverRevision: target.coverRevision, details: { platform: game.platform, description: game.description, genres: game.genres, descriptionChecked: true, genresChecked: true, ...(portraitChecked === undefined ? {} : { steamPortraitChecked: true }) }, year: game.year, posterUrl: portrait?.url ?? game.posterUrl ?? null }); return { enriched: true, portrait: portrait ? "ready" : portraitChecked ? "absent" : "retryable_failure" };
+/** Scheduled once after a Steam game is added; fills only empty fields. */
+export const enrich = internalAction({ args: { id: v.id("items") }, handler: async (ctx, { id }) => {
+  const source = await ctx.runQuery(internal.items.enrichTarget, { id });
+  if (source?.provider !== "steam") return;
+  const game = await steam.getById(source.id);
+  if (!game) return;
+  // The portrait is a nicer cover than the wide header image, but it is optional.
+  const portrait = await steam.fetchPortrait(source.id).catch(() => null);
+  await ctx.runMutation(internal.items.applyMetadata, { id, metadata: {
+    ...present({ year: game.year, description: game.description, coverUrl: portrait?.url ?? game.posterUrl }), genres: game.genres,
+    details: { category: "games", ...present({ platform: game.platform }) },
+  } });
 } });

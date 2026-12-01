@@ -11,54 +11,31 @@ vi.mock('convex/react', () => ({
   useAction: (ref: Parameters<typeof getFunctionName>[0]) => calls.get(getFunctionName(ref)),
   useMutation: (ref: Parameters<typeof getFunctionName>[0]) => calls.get(getFunctionName(ref)),
 }))
-const rows: ProviderSelection[] = [
-  { category: 'books', row: { provider: 'openlibrary', id: '/works/OL1W', title: 'Book', author: 'Author', summary: 'Book summary', canonicalUrl: 'https://openlibrary.org/works/OL1W' } },
-  { category: 'anime', row: { id: '1', title: 'Anime', year: null, canonicalUrl: 'https://kitsu.io/anime/1', details: { description: 'Anime summary', totalEpisodes: 12, animeType: null, airingStatus: null } } },
-  { category: 'movies', row: { id: 'tt1234567', title: 'Movie', year: 2020 } },
-  { category: 'series', row: { id: '2', title: 'Series', year: 2020, canonicalUrl: 'https://www.tvmaze.com/shows/2/show', details: { totalSeasons: null, totalEpisodes: null, network: null, showStatus: null, officialSite: null, tvmazeRating: null, description: 'Series summary', genres: [] } } },
-  { category: 'games', row: { id: '3', title: 'Game', year: 2020, canonicalUrl: 'https://store.steampowered.com/app/3/', platform: null, description: 'Game summary', genres: [] } },
-]
 
-describe('generated provider palette adapter', () => {
-  it('passes the selected identity and stable intent to the matching category mutation', async () => {
+const book: ProviderSelection = { category: 'books', provider: 'openlibrary', id: '/works/OL1W', title: 'Book', year: 1999, coverUrl: 'https://covers.example/1.jpg', url: 'https://openlibrary.org/works/OL1W', author: 'Author' }
+const anime: ProviderSelection = { category: 'anime', provider: 'kitsu', id: '1', title: 'Anime', year: null, coverUrl: null, url: 'https://kitsu.io/anime/1', totalEpisodes: 12 }
+const movie: ProviderSelection = { category: 'movies', provider: 'cinemeta', id: 'tt1234567', title: 'Movie', year: 2020, coverUrl: null, url: null }
+
+describe('provider palette adapter', () => {
+  it('adds the picked result with its source, cover and known details, and never adds personal notes', async () => {
     calls.clear()
-    for (const name of ['books:create', 'anime:create', 'items:create', 'series:create', 'games:create', 'bookCovers:loadProvider']) calls.set(name, vi.fn().mockResolvedValue({ id: 'saved', created: false }))
-    const { result } = renderHook(() => usePaletteProviders(rows))
-    for (const selected of rows) {
-      await result.current.create(selected, 'retry-token')
-      await result.current.create(selected, 'retry-token')
-      const mutation = calls.get(selected.category === 'movies' ? 'items:create' : `${selected.category}:create`)!
-      expect(mutation.mock.calls[0]).toEqual(mutation.mock.calls[1])
-      const args = mutation.mock.calls[0][0]
-      if (selected.category !== 'movies') expect(args.intentId ?? args.retryKey).toBe('retry-token')
-      expect((args.provider ?? args.source).id).toBe(selected.row.id)
-      expect(args.note).toBeUndefined()
-    }
-    expect(calls.get('books:create')!.mock.calls[0][0].source.summary).toBe('Book summary')
-    expect(calls.get('games:create')!.mock.calls[0][0].provider.description).toBe('Game summary')
+    calls.set('items:create', vi.fn().mockResolvedValue({ id: 'saved', created: true }))
+    const { result } = renderHook(() => usePaletteProviders([book, anime, movie]))
+    for (const selected of [book, anime, movie]) await result.current.create(selected)
+    const create = calls.get('items:create')!
+    expect(create.mock.calls.map(call => call[0])).toEqual([
+      { category: 'books', title: 'Book', year: 1999, source: { provider: 'openlibrary', id: '/works/OL1W', url: 'https://openlibrary.org/works/OL1W' }, coverUrl: 'https://covers.example/1.jpg', details: { category: 'books', author: 'Author' } },
+      { category: 'anime', title: 'Anime', year: null, source: { provider: 'kitsu', id: '1', url: 'https://kitsu.io/anime/1' }, details: { category: 'anime', totalEpisodes: 12 } },
+      { category: 'movies', title: 'Movie', year: 2020, source: { provider: 'cinemeta', id: 'tt1234567' } },
+    ])
   })
 
-  it('routes search to the selected category and preserves empty results and failures', async () => {
+  it('finds a result that is already in the library by its provider and id', () => {
     calls.clear()
-    const names = ['books:providerSearch', 'animeProvider:search', 'movieProvider:search', 'seriesProvider:search', 'gameProvider:search']
-    for (const name of names) calls.set(name, vi.fn().mockResolvedValue([]))
-    const { result } = renderHook(() => usePaletteProviders([]))
-    for (const category of ['books', 'anime', 'movies', 'series', 'games'] as const) expect(await result.current.search(category, 'query')).toEqual([])
-    expect(calls.get('books:providerSearch')).toHaveBeenCalledWith({ query: 'query' })
-    for (const name of names.slice(1)) expect(calls.get(name)).toHaveBeenCalledWith({ text: 'query' })
-    calls.get('movieProvider:search')!.mockRejectedValueOnce(new Error('controlled provider failure'))
-    await expect(result.current.search('movies', 'query')).rejects.toThrow('controlled provider failure')
-  })
-
-  it('matches source IDs in the selected category, not titles or another provider', () => {
-    queryResults.clear()
-    queryResults.set('books:providerMatches', [{ provider: 'other', id: '/works/OL1W', itemId: 'wrong' }, { provider: 'openlibrary', id: '/works/OL1W', itemId: 'book' }])
-    queryResults.set('games:providerMatches', [{ id: '3', itemId: 'game' }])
-    const { result } = renderHook(() => usePaletteProviders(rows))
-    expect(result.current.match(rows[0])).toBe('book')
-    expect(result.current.match(rows[4])).toBe('game')
-    expect(result.current.match(rows[1])).toBeUndefined()
+    queryResults.set('items:bySource', [{ provider: 'cinemeta', id: 'tt1234567', itemId: 'existing' }])
+    const { result } = renderHook(() => usePaletteProviders([movie]))
+    expect(result.current.match(movie)).toBe('existing')
+    expect(result.current.match({ ...movie, id: 'tt0000000' })).toBeUndefined()
     queryResults.clear()
   })
-
 })

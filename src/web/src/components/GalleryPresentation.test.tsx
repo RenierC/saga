@@ -3,8 +3,8 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { GalleryResultsView, type GalleryCardItem } from './GalleryPresentation'
 
 const base = { id: 'item', title: 'A title', year: 2024, status: 'active' as const, rating: null, coverImage: '/cover.jpg' }
-const renderGallery = (category: GalleryCardItem['category'], viewMode: 'grid' | 'list', galleryProgress?: GalleryCardItem['galleryProgress']) => render(
-  <GalleryResultsView items={[{ ...base, category, galleryProgress }]} isLoading={false} isFetching={false} error={null}
+const renderGallery = (category: GalleryCardItem['category'], viewMode: 'grid' | 'list', progress?: GalleryCardItem['progress']) => render(
+  <GalleryResultsView items={[{ ...base, category, progress }]} isLoading={false} isFetching={false} error={null}
     viewMode={viewMode} selectedItemId={null} activeCategory={category} showFilteredEmpty={false}
     imgErrors={new Set()} onOpen={() => {}} onImgError={() => {}} onRetry={() => {}} onAdd={() => {}} onClearFilter={() => {}} />,
 )
@@ -20,12 +20,8 @@ describe('GalleryResultsView artwork fitting', () => {
     expect(screen.getByRole('img', { name: 'A title' })).toHaveStyle({ objectFit: 'cover' })
   })
 
-  it.each([
-    ['anime', { category: 'anime', currentEpisode: 7, totalEpisodes: 12 }, 'Ep 7/12'],
-    ['series', { category: 'series', currentSeason: 2, currentEpisode: 5 }, 'S2 · E5'],
-    ['books', { category: 'books', currentPage: 0, totalPages: 400, currentChapter: 1, totalChapters: 20 }, 'Ch. 1/20'],
-  ] as const)('preserves %s progress in the shared contract', (category, progress, label) => {
-    renderGallery(category, 'grid', progress)
+  it.each([['anime', 'Ep 7/12'], ['series', 'S2 · E5'], ['books', 'p. 40/400']] as const)('shows the %s position the backend sends', (category, label) => {
+    renderGallery(category, 'grid', label)
     expect(screen.getByRole('button', { name: /A title/ })).toHaveAttribute('aria-label', expect.stringContaining(label))
   })
 })
@@ -35,7 +31,7 @@ describe('Books cover feedback', () => {
     const { rerender, container } = renderGalleryWith({ category: 'books', coverImage: null, coverState: 'loading' }, viewMode)
     expect(screen.getByLabelText('Loading cover')).toBeInTheDocument()
     expect(container.querySelector('[aria-busy="true"]')).toBeInTheDocument()
-    rerender(<GalleryResultsView items={[{ ...base, category: 'books', galleryProgress: undefined, coverImage: null, coverState: 'absent' }]} isLoading={false} isFetching={false} error={null}
+    rerender(<GalleryResultsView items={[{ ...base, category: 'books', coverImage: null, coverState: 'absent' }]} isLoading={false} isFetching={false} error={null}
       viewMode={viewMode} selectedItemId={null} activeCategory="books" showFilteredEmpty={false} imgErrors={new Set()} onOpen={() => {}} onImgError={() => {}} onRetry={() => {}} onAdd={() => {}} onClearFilter={() => {}} />)
     expect(screen.queryByLabelText('Loading cover')).not.toBeInTheDocument()
   })
@@ -47,7 +43,7 @@ describe('Books cover feedback', () => {
     expect(oldNode).toHaveAttribute('src', '/old.jpg')
     expect(screen.getByLabelText('Updating cover')).toBeInTheDocument()
     fireEvent.load(screen.getByRole('img', { name: 'A title' }))
-    view.rerender(<GalleryResultsView items={[{ ...base, ...old, galleryProgress: undefined, coverImage: '/new.jpg', coverState: 'ready' }]} isLoading={false} isFetching={false} error={null}
+    view.rerender(<GalleryResultsView items={[{ ...base, ...old, coverImage: '/new.jpg', coverState: 'ready' }]} isLoading={false} isFetching={false} error={null}
       viewMode="grid" selectedItemId={null} activeCategory="books" showFilteredEmpty={false} imgErrors={new Set()} onOpen={() => {}} onImgError={() => {}} onRetry={() => {}} onAdd={() => {}} onClearFilter={() => {}} />)
     const replacement = view.container.querySelector('img[data-cover-src="/new.jpg"]')!
     expect(view.container.querySelector('img[data-cover-src="/old.jpg"]')).toBe(oldNode)
@@ -58,12 +54,12 @@ describe('Books cover feedback', () => {
     fireEvent.load(replacement)
     expect(screen.queryByLabelText('Loading cover')).not.toBeInTheDocument()
     expect(screen.getByRole('img', { name: 'A title' })).toHaveAttribute('src', '/new.jpg')
-    view.rerender(<GalleryResultsView items={[{ ...base, ...old, galleryProgress: undefined, coverImage: '/broken.jpg', coverState: 'ready' }]} isLoading={false} isFetching={false} error={null}
+    view.rerender(<GalleryResultsView items={[{ ...base, ...old, coverImage: '/broken.jpg', coverState: 'ready' }]} isLoading={false} isFetching={false} error={null}
       viewMode="grid" selectedItemId={null} activeCategory="books" showFilteredEmpty={false} imgErrors={new Set()} onOpen={() => {}} onImgError={() => {}} onRetry={() => {}} onAdd={() => {}} onClearFilter={() => {}} />)
     fireEvent.error(view.container.querySelector('img[data-cover-src="/broken.jpg"]')!)
     expect(screen.queryByLabelText('Loading cover')).not.toBeInTheDocument()
     expect(view.container.querySelector('img[data-cover-src="/new.jpg"]')).toHaveAttribute('src', '/new.jpg')
-    view.rerender(<GalleryResultsView items={[{ ...base, ...old, galleryProgress: undefined, coverImage: '/after-error.jpg', coverState: 'ready' }]} isLoading={false} isFetching={false} error={null}
+    view.rerender(<GalleryResultsView items={[{ ...base, ...old, coverImage: '/after-error.jpg', coverState: 'ready' }]} isLoading={false} isFetching={false} error={null}
       viewMode="grid" selectedItemId={null} activeCategory="books" showFilteredEmpty={false} imgErrors={new Set()} onOpen={() => {}} onImgError={() => {}} onRetry={() => {}} onAdd={() => {}} onClearFilter={() => {}} />)
     const afterError = view.container.querySelector('img[data-cover-src="/after-error.jpg"]')!
     expect(view.container.querySelector('img[data-cover-src="/new.jpg"]')).toHaveAttribute('src', '/new.jpg')
@@ -77,7 +73,7 @@ describe('Books cover feedback', () => {
     const view = renderGalleryWith({ category: 'books', coverImage: '/removed.jpg', coverState: 'ready' }, 'grid')
     const original = view.container.querySelector('img[data-cover-src="/removed.jpg"]')!
     fireEvent.load(original)
-    view.rerender(<GalleryResultsView items={[{ ...base, category: 'books', galleryProgress: undefined, coverImage: null, coverState: 'absent' }]} isLoading={false} isFetching={false} error={null}
+    view.rerender(<GalleryResultsView items={[{ ...base, category: 'books', coverImage: null, coverState: 'absent' }]} isLoading={false} isFetching={false} error={null}
       viewMode="grid" selectedItemId={null} activeCategory="books" showFilteredEmpty={false} imgErrors={new Set()} onOpen={() => {}} onImgError={() => {}} onRetry={() => {}} onAdd={() => {}} onClearFilter={() => {}} />)
     expect(view.container.querySelector('img[data-cover-src="/removed.jpg"]')).toBeNull()
     expect(screen.getByLabelText('Books cover unavailable')).toBeInTheDocument()
@@ -88,7 +84,7 @@ describe('Books cover feedback', () => {
     const view = renderGalleryWith(old, 'grid')
     const oldNode = view.container.querySelector('img[data-cover-src="/same-book-old.jpg"]')!
     fireEvent.load(oldNode)
-    view.rerender(<GalleryResultsView items={[{ ...base, ...old, galleryProgress: undefined, coverImage: '/same-book-new.jpg', coverState: 'ready' }]} isLoading={false} isFetching={false} error={null}
+    view.rerender(<GalleryResultsView items={[{ ...base, ...old, coverImage: '/same-book-new.jpg', coverState: 'ready' }]} isLoading={false} isFetching={false} error={null}
       viewMode="grid" selectedItemId={null} activeCategory="books" showFilteredEmpty={false} imgErrors={new Set()} onOpen={() => {}} onImgError={() => {}} onRetry={() => {}} onAdd={() => {}} onClearFilter={() => {}} />)
     const newNode = view.container.querySelector('img[data-cover-src="/same-book-new.jpg"]')!
     expect(oldNode).not.toBe(newNode)
@@ -101,7 +97,7 @@ describe('Books cover feedback', () => {
   })
 
   it('does not carry decoded art into a different book identity', () => {
-    const first = { ...base, id: 'book-a', category: 'books' as const, galleryProgress: undefined, coverImage: '/book-a.jpg', coverState: 'ready' as const }
+    const first = { ...base, id: 'book-a', category: 'books' as const, coverImage: '/book-a.jpg', coverState: 'ready' as const }
     const view = render(<GalleryResultsView items={[first]} isLoading={false} isFetching={false} error={null}
       viewMode="grid" selectedItemId={null} activeCategory="books" showFilteredEmpty={false} imgErrors={new Set()} onOpen={() => {}} onImgError={() => {}} onRetry={() => {}} onAdd={() => {}} onClearFilter={() => {}} />)
     fireEvent.load(view.container.querySelector('img[data-cover-src="/book-a.jpg"]')!)
@@ -118,7 +114,7 @@ describe('Books cover feedback', () => {
 })
 
 function renderGalleryWith(overrides: Partial<GalleryCardItem>, viewMode: 'grid' | 'list') {
-  const item = { ...base, category: 'books' as const, galleryProgress: undefined, ...overrides }
+  const item = { ...base, category: 'books' as const, ...overrides }
   return render(<GalleryResultsView items={[item]} isLoading={false} isFetching={false} error={null}
     viewMode={viewMode} selectedItemId={null} activeCategory="books" showFilteredEmpty={false}
     imgErrors={new Set()} onOpen={() => {}} onImgError={() => {}} onRetry={() => {}} onAdd={() => {}} onClearFilter={() => {}} />)

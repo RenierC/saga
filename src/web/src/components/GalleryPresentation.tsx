@@ -4,14 +4,12 @@ import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { formatTenPointRating, formatStatusLabel } from '@/lib/itemPresentation'
 import { getCategoryMeta, type CategoryKey } from '@/lib/categories'
-import { formatGalleryProgress } from '@/lib/galleryProgress'
 import { BookCoverArtwork } from '@/components/BookCoverArtwork'
 import { useGalleryContinuity } from '@/lib/galleryContinuity'
-import type { GalleryProgress } from '@/lib/domain'
 
 export type GalleryCardItem = {
   id: string; category: CategoryKey; title: string; year: number | null; status: 'queued' | 'active' | 'completed' | 'dropped' | 'paused'
-  rating: number | null; coverImage: string | null; galleryProgress?: GalleryProgress
+  rating: number | null; coverImage: string | null; progress?: string | null
 } & { coverState?: 'none' | 'loading' | 'failed' | 'absent' | 'ready' | 'custom_loading' | 'custom_failed' }
 
 function PosterFallback({ category }: { category: string }) {
@@ -26,7 +24,7 @@ function GridCard({ item, imgErrors, onImgError, onOpen, selected }: {
   onOpen: (item: GalleryCardItem) => void
   selected: boolean
 }) {
-  const progress = formatGalleryProgress(item.galleryProgress)
+  const progress = item.progress ?? null
   const coverKey = item.category === 'books' ? `${item.id}\u0000${item.coverImage ?? ''}` : item.id
   const failed = imgErrors.has(coverKey)
   return <button type="button" data-item-id={item.id}

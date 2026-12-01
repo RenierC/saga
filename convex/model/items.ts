@@ -9,20 +9,15 @@ import type { Status } from '../shared/status'
 import type { details as detailsValidator } from '../schema'
 import { record } from './events'
 import { coverUrl, deleteUpload } from './covers'
+import { positionLabel } from './episodes'
 import * as valid from './validators'
 
-/** An item in the new shape. Session 3 migrates the other categories and this becomes `Doc<'items'>`. */
-export type Item = Extract<Doc<'items'>, { addedAt: number }>
+export type Item = Doc<'items'>
 export type Details = Infer<typeof detailsValidator>
 export type Source = { provider: string; id: string; url?: string }
 
-export function isItem(doc: Doc<'items'> | null): doc is Item {
-  return doc !== null && 'addedAt' in doc
-}
-
 export async function getItem(ctx: QueryCtx, id: Id<'items'>) {
-  const doc = await ctx.db.get('items', id)
-  return isItem(doc) ? doc : null
+  return ctx.db.get('items', id)
 }
 
 export async function requireItem(ctx: QueryCtx, id: Id<'items'>) {
@@ -34,6 +29,11 @@ export async function requireItem(ctx: QueryCtx, id: Id<'items'>) {
 /** Accent- and case-insensitive key for title ordering. */
 export function titleSort(title: string) {
   return title.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase()
+}
+
+/** What the library search matches: the title, plus the author for books. */
+function searchText(title: string, details: Details) {
+  return details.category === 'books' && details.author ? `${title} ${details.author}` : title
 }
 
 function sourceKey(category: Item['category'], source: { provider: string; id: string }) {
@@ -64,6 +64,8 @@ export async function create(ctx: MutationCtx, input: NewItem): Promise<{ id: Id
     if (existing) return { id: existing._id, created: false }
   }
   const title = valid.title(input.title)
+  const details = valid.details(input.details ?? { category: input.category })
+  if (details.category !== input.category) throw new Error('Details are for another category')
   const status = input.status ?? 'queued'
   const cover = input.coverUrl ? valid.httpsUrl(input.coverUrl) : null
   const now = Date.now()
@@ -71,12 +73,13 @@ export async function create(ctx: MutationCtx, input: NewItem): Promise<{ id: Id
     category: input.category,
     title,
     titleSort: titleSort(title),
-    searchText: title,
+    searchText: searchText(title, details),
     year: valid.year(input.year ?? null),
     description: valid.description(input.description ?? null),
     genres: valid.genres(input.genres ?? []),
-    details: valid.details(input.details ?? { category: input.category }),
-    progress: { kind: 'none' },
+    details,
+    progress: input.category === 'books' ? { kind: 'page', page: 0 } : input.category === 'games' ? { kind: 'play' } : { kind: 'none' },
+    providerRating: null,
     status,
     rating: null,
     revisit: null,
@@ -93,8 +96,11 @@ export async function create(ctx: MutationCtx, input: NewItem): Promise<{ id: Id
   const item = { _id: id, category: input.category }
   await record(ctx, item, { type: 'added' }, now)
   if (status === 'completed') await record(ctx, item, { type: 'completed', count: 1 }, now)
-  // Session 3 replaces this with the providers module's enrich(category).
-  if (source?.provider === 'cinemeta') await ctx.scheduler.runAfter(0, internal.movieProvider.enrich, { id })
+  // The providers module replaces this switch.
+  if (source) {
+    const enrich = { movies: internal.movieProvider.enrich, series: internal.seriesProvider.enrich, anime: internal.animeProvider.enrich, games: internal.gameProvider.enrich, books: null }[input.category]
+    if (enrich) await ctx.scheduler.runAfter(0, enrich, { id })
+  }
   return { id, created: true }
 }
 
@@ -161,7 +167,7 @@ export async function editDetails(ctx: MutationCtx, item: Item, edit: DetailsEdi
   const next = {
     title,
     titleSort: titleSort(title),
-    searchText: title,
+    searchText: searchText(title, edit.details),
     year: valid.year(edit.year),
     description: valid.description(edit.description),
     genres: valid.genres(edit.genres),
@@ -181,7 +187,7 @@ function canonical(value: unknown) {
     : field)
 }
 
-export type Metadata = { year?: number; description?: string; genres?: string[]; coverUrl?: string; details?: Details }
+export type Metadata = { year?: number; description?: string; genres?: string[]; coverUrl?: string; details?: Details; providerRating?: { label: string; value: number } }
 
 /** Provider enrichment: fills only what is still empty, so user edits always win. A provider field that fails validation is skipped. */
 export async function applyMetadata(ctx: MutationCtx, item: Item, metadata: Metadata) {
@@ -194,6 +200,7 @@ export async function applyMetadata(ctx: MutationCtx, item: Item, metadata: Meta
     description: item.description ?? lenient(() => valid.description(metadata.description ?? null), null),
     genres: item.genres.length ? item.genres : lenient(() => valid.genres(metadata.genres ?? []), []),
     details,
+    providerRating: item.providerRating ?? lenient(() => valid.providerRating(metadata.providerRating ?? null), null),
     ...(cover && !item.providerCoverUrl ? { providerCoverUrl: cover, ...(item.cover ? {} : { cover: { kind: 'url' as const, url: cover } }) } : {}),
     enrichedAt: Date.now(),
   })
@@ -251,7 +258,7 @@ export async function gallery(ctx: QueryCtx, { category, status, sort = 'added',
         : sort === 'year' ? table.withIndex('by_category_year', q => q.eq('category', category)).order('desc')
           : table.withIndex('by_category_added', q => q.eq('category', category)).order('desc')
   const page = await ordered.paginate(paginationOpts)
-  return { ...page, page: await Promise.all(page.page.filter(isItem).map(item => toCard(ctx, item))) }
+  return { ...page, page: await Promise.all(page.page.map(item => toCard(ctx, item))) }
 }
 
 export async function bySource(ctx: QueryCtx, { category, sources }: { category: Item['category']; sources: { provider: string; id: string }[] }) {
@@ -277,6 +284,7 @@ export async function toCard(ctx: QueryCtx, item: Item) {
     rating: item.rating,
     completions: item.completions,
     coverUrl: await coverUrl(ctx, item.cover),
+    position: await positionLabel(ctx, item),
   }
 }
 

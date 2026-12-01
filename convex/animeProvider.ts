@@ -1,17 +1,24 @@
 import { ConvexError, v } from "convex/values";
-import { action } from "./_generated/server";
+import { internal } from "./_generated/api";
+import { action, internalAction } from "./_generated/server";
+import { present } from "./shared/present";
 
 const BASE = "https://kitsu.io/api/edge";
 const ID = /^[0-9]{1,20}$/;
 const MAX_BYTES = 1_000_000;
 type Fetcher = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
-type Details = { description: string | null; totalEpisodes: number | null; animeType: string | null; airingStatus: string | null };
+type Details = { description: string | null; totalEpisodes: number | null; animeType: string | null; airingStatus: string | null; rating: number | null };
 export type AnimeCandidate = { id: string; title: string; year: number | null; canonicalUrl: string; posterUrl?: string; details: Details };
 const record = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const text = (v: unknown, max = 500): string | null => typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null;
 function image(v: unknown): string | undefined {
   if (typeof v !== "string" || v.length > 2000) return;
   try { const u = new URL(v); return u.protocol === "https:" && !u.username && !u.password ? v : undefined; } catch { return; }
+}
+/** Kitsu's `averageRating` is a percentage string such as "82.5"; the app shows 0–10. */
+function kitsuRating(value: unknown): number | null {
+  const percent = typeof value === "string" ? Number(value) : NaN;
+  return Number.isFinite(percent) && percent > 0 && percent <= 100 ? Math.round(percent) / 10 : null;
 }
 function normalize(value: unknown): AnimeCandidate {
   if (!record(value) || value.type !== "anime" || typeof value.id !== "string" || !ID.test(value.id) || !record(value.attributes)) throw new Error("Kitsu returned an invalid anime record");
@@ -22,7 +29,7 @@ function normalize(value: unknown): AnimeCandidate {
   const poster = record(a.posterImage) ? a.posterImage : {};
   const posterUrl = image(poster.original) ?? image(poster.large) ?? image(poster.medium) ?? image(poster.small);
   const totalEpisodes = typeof a.episodeCount === "number" && Number.isSafeInteger(a.episodeCount) && a.episodeCount >= 0 && a.episodeCount <= 10_000 ? a.episodeCount : null;
-  return { id: value.id, title, year: year !== null && year >= 1 && year <= 9999 ? year : null, canonicalUrl: `https://kitsu.io/anime/${value.id}`, ...(posterUrl ? { posterUrl } : {}), details: { description: text(a.synopsis, 10_000), totalEpisodes, animeType: text(a.showType), airingStatus: text(a.status) } };
+  return { id: value.id, title, year: year !== null && year >= 1 && year <= 9999 ? year : null, canonicalUrl: `https://kitsu.io/anime/${value.id}`, ...(posterUrl ? { posterUrl } : {}), details: { description: text(a.synopsis, 10_000), totalEpisodes, animeType: text(a.showType), airingStatus: text(a.status), rating: kitsuRating(a.averageRating) } };
 }
 async function request(fetcher: Fetcher, path: string): Promise<unknown> {
   let response: Response;
@@ -57,3 +64,16 @@ export function createKitsuProvider(fetcher: Fetcher = (input, init) => fetch(in
 }
 const provider = createKitsuProvider();
 export const search = action({ args: { text: v.string() }, handler: async (_ctx, { text }) => { try { return await provider.search(text); } catch (error) { throw new ConvexError(error instanceof Error ? error.message : "Kitsu search failed"); } } });
+/** Scheduled once after a Kitsu anime is added; fills only empty fields. */
+export const enrich = internalAction({ args: { id: v.id("items") }, handler: async (ctx, { id }) => {
+  const source = await ctx.runQuery(internal.items.enrichTarget, { id });
+  if (source?.provider !== "kitsu") return;
+  const anime = await provider.exact(source.id);
+  if (!anime) return;
+  const { description, totalEpisodes, animeType, airingStatus, rating } = anime.details;
+  await ctx.runMutation(internal.items.applyMetadata, { id, metadata: {
+    ...present({ year: anime.year, description, coverUrl: anime.posterUrl }),
+    details: { category: "anime", ...present({ totalEpisodes, format: animeType, airingStatus }) },
+    ...(rating === null ? {} : { providerRating: { label: "Kitsu", value: rating } }),
+  } });
+} });

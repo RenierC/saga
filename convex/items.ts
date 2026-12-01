@@ -1,7 +1,8 @@
 import { paginationOptsValidator } from 'convex/server'
 import { v } from 'convex/values'
 import { internalMutation, internalQuery, mutation, query } from './_generated/server'
-import { details, migratedCategory } from './schema'
+import { details } from './schema'
+import { category } from './shared/categories'
 import { status } from './shared/status'
 import * as items from './model/items'
 import * as covers from './model/covers'
@@ -10,7 +11,7 @@ const source = v.object({ provider: v.string(), id: v.string(), url: v.optional(
 
 /** One category's gallery, filtered by status and ordered by an index. */
 export const gallery = query({
-  args: { category: migratedCategory, status: v.optional(status), sort: v.optional(items.gallerySort), paginationOpts: paginationOptsValidator },
+  args: { category: category, status: v.optional(status), sort: v.optional(items.gallerySort), paginationOpts: paginationOptsValidator },
   handler: (ctx, args) => items.gallery(ctx, args),
 })
 
@@ -25,19 +26,20 @@ export const get = query({
 
 /** Which provider results are already in the library. */
 export const bySource = query({
-  args: { category: migratedCategory, sources: v.array(v.object({ provider: v.string(), id: v.string() })) },
+  args: { category: category, sources: v.array(v.object({ provider: v.string(), id: v.string() })) },
   handler: (ctx, args) => items.bySource(ctx, args),
 })
 
 export const create = mutation({
   args: {
-    category: migratedCategory,
+    category: category,
     title: v.string(),
     year: v.optional(v.union(v.number(), v.null())),
     status: v.optional(status),
     note: v.optional(v.string()),
     source: v.optional(source),
     coverUrl: v.optional(v.string()),
+    details: v.optional(details),
   },
   handler: (ctx, args) => items.create(ctx, args),
 })
@@ -114,6 +116,7 @@ export const applyMetadata = internalMutation({
       genres: v.optional(v.array(v.string())),
       coverUrl: v.optional(v.string()),
       details: v.optional(details),
+      providerRating: v.optional(v.object({ label: v.string(), value: v.number() })),
     }),
   },
   handler: async (ctx, { id, metadata }) => {

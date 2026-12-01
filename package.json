@@ -1,25 +1,6 @@
 {
   "name": "saga-public",
   "version": "0.1.0",
-  "license": "MIT",
-  "type": "module",
-  "private": true,
-  "workspaces": [
-    "src/web"
-  ],
-  "scripts": {
-    "dev": "bun --no-env-file scripts/saga-dev.ts",
-    "build": "VITE_CONVEX_URL=http://127.0.0.1:3220 bun run build:client",
-    "build:client": "cd src/web && bunx --bun vite build --config ../../vite.config.ts",
-    "typecheck": "tsc -p tsconfig.json && bunx --bun tsc -p convex/tsconfig.json && bun run --cwd src/web typecheck",
-    "test": "bun run test:convex && bun run test:providers && bun run test:web",
-    "test:convex": "bunx --bun vitest run --config convex/vitest.config.ts",
-    "test:providers": "bun test scripts/",
-    "test:web": "bun run --cwd src/web test"
-  },
-  "dependencies": {
-    "jpeg-js": "0.4.4"
-  },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.3",
     "@types/bun": "^1.4.4",
@@ -36,10 +17,26 @@
     "vite": "^8.3.5",
     "vitest": "5.0.5"
   },
+  "license": "MIT",
   "overrides": {
     "@tailwindcss/typography>postcss-selector-parser": "6.1.5"
   },
   "patchedDependencies": {
     "convex@1.50.0": "patches/convex@1.50.0.patch"
-  }
+  },
+  "private": true,
+  "scripts": {
+    "dev": "bun --no-env-file scripts/saga-dev.ts",
+    "build": "VITE_CONVEX_URL=http://127.0.0.1:3220 bun run build:client",
+    "build:client": "cd src/web && bunx --bun vite build --config ../../vite.config.ts",
+    "typecheck": "tsc -p tsconfig.json && bunx --bun tsc -p convex/tsconfig.json && bun run --cwd src/web typecheck",
+    "test": "bun run test:convex && bun run test:providers && bun run test:web",
+    "test:convex": "bunx --bun vitest run --config convex/vitest.config.ts",
+    "test:providers": "bun test scripts/",
+    "test:web": "bun run --cwd src/web test"
+  },
+  "type": "module",
+  "workspaces": [
+    "src/web"
+  ]
 }
