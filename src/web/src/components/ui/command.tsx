@@ -38,6 +38,7 @@ function CommandDialog({
   className,
   showCloseButton = false,
   onCloseAutoFocus,
+  onOpenAutoFocus,
   ...props
 }: React.ComponentProps<typeof Dialog> & {
   title?: string
@@ -45,6 +46,7 @@ function CommandDialog({
   className?: string
   showCloseButton?: boolean
   onCloseAutoFocus?: React.ComponentProps<typeof DialogContent>['onCloseAutoFocus']
+  onOpenAutoFocus?: React.ComponentProps<typeof DialogContent>['onOpenAutoFocus']
 }) {
   return (
     <Dialog {...props}>
@@ -59,6 +61,7 @@ function CommandDialog({
         )}
         showCloseButton={showCloseButton}
         onCloseAutoFocus={onCloseAutoFocus}
+        onOpenAutoFocus={onOpenAutoFocus}
       >
         {children}
       </DialogContent>

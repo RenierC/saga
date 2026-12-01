@@ -1,108 +1,51 @@
-/* Tokyo Night theme — overrides saga semantic tokens with Tokyo Night palette.
-   Only contains CSS custom property declarations — no selectors, no rules.
-   Load this file AFTER command.css so it overrides the defaults.
-   =========================================================================== */
-
+/* Tokyo Night (Night).
+   Palette: https://github.com/folke/tokyonight.nvim/blob/main/lua/tokyonight/colors/night.lua (and storm.lua it extends)
+   The first block is the upstream palette under its own names; the second maps it onto Saga's tokens. */
 [data-theme="tokyo-night"] {
+  color-scheme: dark;
 
-  /* ── Background & foreground ─────────────────────────────── */
-  --background:       #1a1b26;  /* tokyo-night-bg (deep blue-black) */
-  --foreground:       #c0caf5;  /* tokyo-night-fg (off-white) */
+  --tn-bg: #1a1b26;
+  --tn-bg-dark: #16161e;
+  --tn-bg-highlight: #292e42;
+  --tn-fg: #c0caf5;
+  --tn-fg-dark: #a9b1d6;
+  --tn-comment: #565f89;
+  --tn-blue: #7aa2f7;
+  --tn-cyan: #7dcfff;
+  --tn-magenta: #bb9af7;
+  --tn-green: #9ece6a;
+  --tn-yellow: #e0af68;
+  --tn-red: #f7768e;
+  --tn-teal: #1abc9c;
 
-  /* ── Cards & surfaces ──────────────────────────────────── */
-  --card:             #16161e;  /* one shade darker than bg */
-  --secondary:        #1f2335;  /* subtle elevation */
-  --muted:            #1f2335;  /* panel bg */
-  --accent:           #292e42;  /* hover bg */
-
-  /* ── Borders & inputs ─────────────────────────────────── */
-  --border:           rgba(192, 202, 245, 0.07);  /* foreground at low alpha */
-  --input:            rgba(192, 202, 245, 0.08);
-
-  /* ── Status colors (bg + fg + border) ──────────────────── */
-  --status-completed-bg:     #9ece6a;  /* green */
-  --status-completed-fg:     #1a1b26;
-  --status-completed-border: #7fb85a;
-  --status-dropped-bg:      #f7768e;  /* red */
-  --status-dropped-fg:      #1a1b26;
-  --status-dropped-border:   #d46379;
-  --status-active-bg:  #bb9af7;  /* purple */
-  --status-active-fg:   #1a1b26;
-  --status-active-border: #9b7cd5;
-  --status-queued-bg:    #e0af68;  /* yellow */
-  --status-queued-fg:    #1a1b26;
-  --status-queued-border: #c4985a;
-  --status-paused-bg:       #7dcfff;  /* cyan */
-  --status-paused-fg:       #1a1b26;
-  --status-paused-border:    #64b5d4;
-
-  /* ── Dialog accents ──────────────────────────────────────── */
-  --dialog-accent:    #7aa2f7;  /* Tokyo Night blue */
-  --dialog-background: #1a1b26;
-  --field-label-color:      #7aa2f7;  /* blue */
-
-  /* ── Text palette ───────────────────────────────────────── */
-  --text-muted:   #565f89;
-  --text-bright:  #c0caf5;
-  --text-section: #414868;
-  --text-hint:    #363a52;
-
-  /* ── Misc tokens ────────────────────────────────────────── */
-  --star-color:       #e0af68;  /* Tokyo Night yellow */
-  --status-connected: #9ece6a;  /* green (completed) */
-
-  /* ── Sidebar ───────────────────────────────────────────── */
-  --sidebar:                #1a1b26;  /* match bg */
-  --sidebar-accent:          #292e42;  /* one shade lighter */
-  --sidebar-foreground:     #c0caf5;  /* fg */
-  --sidebar-primary:        #7aa2f7;  /* Tokyo Night blue */
-  --sidebar-primary-foreground: #1a1b26;
-  --sidebar-accent-foreground: #c0caf5;
-  --sidebar-border: rgba(192, 202, 245, 0.06);
-  --sidebar-ring: #7aa2f7;
-
-  /* ── Primary (brand accent — Tokyo Night blue) ── */
-  --primary: #7aa2f7;
-  --primary-foreground: #1a1b26;
-  --popover: var(--background);
-  --popover-foreground: var(--foreground);
-  --card-foreground: var(--foreground);
-  --muted-foreground: #565f89;
-  --secondary-foreground: #c0caf5;
-  --accent-foreground: #c0caf5;
-
-  /* ── Locked category chip ── */
-  --cmd-locked-bg: color-mix(in oklch, var(--primary) 32%, var(--background));
-  --cmd-locked-border: var(--primary);
-
-  /* ── Interactive ── */
-  --ring: var(--primary);
-  --destructive: #f7768e;
-  --destructive-foreground: #1a1b26;
-
-  /* ── Selection highlight (inverted style: light bg, dark fg) ── */
-  --selected-bg: oklch(0.80 0.020 260);       /* light blue-white, visible on #1a1b26 */
-  --selected-outline: oklch(0.65 0.030 260);   /* slightly deeper outline */
-  --selected-foreground: oklch(0.12 0.02 260); /* near-black for text contrast */
-  --selected-bg-muted: #292e42;                 /* matches sidebar accent */
-
-  /* ── Radius ── */
+  --background: var(--tn-bg);
+  --surface: color-mix(in oklab, var(--tn-bg-highlight) 55%, var(--tn-bg));
+  --surface-raised: var(--tn-bg-highlight);
+  --sidebar: var(--tn-bg-dark);
+  --foreground: var(--tn-fg);
+  --muted-foreground: var(--tn-fg-dark);
+  --border: color-mix(in oklab, var(--tn-fg) 8%, transparent);
+  --input: var(--tn-bg-highlight);
+  --ring: var(--tn-blue);
+  --primary: var(--tn-blue);
+  --primary-foreground: var(--tn-bg);
+  --destructive: var(--tn-red);
+  --destructive-foreground: var(--tn-bg);
+  --status-queued: var(--tn-yellow);
+  --status-queued-foreground: var(--tn-bg);
+  --status-active: var(--tn-magenta);
+  --status-active-foreground: var(--tn-bg);
+  --status-paused: var(--tn-cyan);
+  --status-paused-foreground: var(--tn-bg);
+  --status-completed: var(--tn-green);
+  --status-completed-foreground: var(--tn-bg);
+  --status-dropped: var(--tn-red);
+  --status-dropped-foreground: var(--tn-bg);
+  --rating: var(--tn-yellow);
+  --chart-1: var(--tn-blue);
+  --chart-2: var(--tn-cyan);
+  --chart-3: var(--tn-fg);
+  --chart-4: var(--tn-green);
+  --chart-5: var(--tn-magenta);
   --radius: 0.375rem;
-
-  /* ── Charts — chart-1 is primary, chart-4/5 are semantic ── */
-  --chart-1: var(--primary);
-  --chart-2: var(--secondary-foreground);
-  --chart-3: var(--foreground);
-  --chart-4: #9ece6a;  /* green */
-  --chart-5: #f7768e;  /* pink */
-
-  /* ── Heatmap levels — GitHub green scale, theme-independent ── */
-  --heatmap-level-0: #161b22;
-  --heatmap-level-1: #0e4429;
-  --heatmap-level-2: #006d32;
-  --heatmap-level-3: #26a641;
-  --heatmap-level-4: #39d353;
-
-  /* ── Typography ── */
-  --font-smoothing: antialiased;
 }

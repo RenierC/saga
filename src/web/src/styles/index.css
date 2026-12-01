@@ -1,0 +1,139 @@
+/* Global CSS: Tailwind and shadcn, the theme contract, base styles and scrollbars.
+   Components own their styles. Colors come only from the tokens below; raw colors live in themes/. */
+@import "tailwindcss";
+@import "tw-animate-css";
+@plugin "@tailwindcss/typography";
+@import "shadcn/tailwind.css";
+@import "./themes/kanagawa.css";
+@import "./themes/catppuccin.css";
+@import "./themes/tokyo-night.css";
+
+@custom-variant dark (&:is(.dark *));
+
+/* ── The theme contract ──────────────────────────────────────────────────
+   Every theme file sets exactly these (see themes/kanagawa.css):
+     surfaces    --background --surface --surface-raised --sidebar
+     text        --foreground --muted-foreground
+     lines       --border --input --ring
+     accents     --primary --primary-foreground --destructive --destructive-foreground
+     status      --status-<queued|active|paused|completed|dropped> and their -foreground
+     data        --rating --chart-1..5
+     shape       --radius, plus color-scheme
+   Everything below is derived from them, so a new theme needs nothing else. */
+:root,
+[data-theme] {
+  /* shadcn's names for the same roles */
+  --card: var(--surface);
+  --card-foreground: var(--foreground);
+  --popover: var(--background);
+  --popover-foreground: var(--foreground);
+  --secondary: var(--surface);
+  --secondary-foreground: var(--foreground);
+  --muted: var(--surface);
+  --accent: var(--surface-raised);
+  --accent-foreground: var(--foreground);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: var(--surface-raised);
+  --sidebar-accent-foreground: var(--foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
+
+  /* Interaction states */
+  --hover: color-mix(in oklab, var(--foreground) 6%, transparent);
+  --selected: var(--surface-raised);
+  --selected-border: color-mix(in oklab, var(--foreground) 55%, var(--background));
+
+  /* Shadows stay dark in light themes too; use it through color-mix for alpha. */
+  --shadow: oklch(0 0 0);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-surface-raised: var(--surface-raised);
+  --color-foreground: var(--foreground);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-rating: var(--rating);
+  --color-hover: var(--hover);
+  --color-selected: var(--selected);
+  --color-selected-border: var(--selected-border);
+  --color-status-queued: var(--status-queued);
+  --color-status-queued-foreground: var(--status-queued-foreground);
+  --color-status-active: var(--status-active);
+  --color-status-active-foreground: var(--status-active-foreground);
+  --color-status-paused: var(--status-paused);
+  --color-status-paused-foreground: var(--status-paused-foreground);
+  --color-status-completed: var(--status-completed);
+  --color-status-completed-foreground: var(--status-completed-foreground);
+  --color-status-dropped: var(--status-dropped);
+  --color-status-dropped-foreground: var(--status-dropped-foreground);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+@layer base {
+  html, body { height: 100%; background: var(--background); color: var(--foreground); -webkit-font-smoothing: antialiased; }
+  button, select, input, textarea { font: inherit; }
+  ::selection { background: color-mix(in oklab, var(--primary) 30%, transparent); }
+  * { scrollbar-width: thin; scrollbar-color: color-mix(in oklab, var(--foreground) 34%, var(--background)) transparent; }
+}
+
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: color-mix(in oklab, var(--foreground) 34%, var(--background)); border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: color-mix(in oklab, var(--foreground) 48%, var(--background)); }
+
+/* Toasts follow the theme (sonner sets its own palette per light/dark). */
+html [data-sonner-toaster][data-sonner-theme] {
+  --normal-bg: var(--surface);
+  --normal-border: var(--border);
+  --normal-text: var(--foreground);
+  --success-bg: color-mix(in oklab, var(--status-completed) 16%, var(--surface));
+  --success-border: color-mix(in oklab, var(--status-completed) 45%, transparent);
+  --success-text: var(--foreground);
+  --error-bg: color-mix(in oklab, var(--destructive) 16%, var(--surface));
+  --error-border: color-mix(in oklab, var(--destructive) 45%, transparent);
+  --error-text: var(--foreground);
+  --info-bg: var(--surface);
+  --info-border: var(--border);
+  --info-text: var(--foreground);
+  --warning-bg: color-mix(in oklab, var(--status-queued) 16%, var(--surface));
+  --warning-border: color-mix(in oklab, var(--status-queued) 45%, transparent);
+  --warning-text: var(--foreground);
+}

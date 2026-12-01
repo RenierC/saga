@@ -5,6 +5,3 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
 }
 
-export function detailPath(category: string, id: string, search = '') {
-  return `/${category}/${id}${search}`
-}

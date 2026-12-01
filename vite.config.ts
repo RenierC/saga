@@ -8,6 +8,7 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src/web/src', import.meta.url)),
+      '@convex': fileURLToPath(new URL('./convex', import.meta.url)),
     },
   },
   server: {

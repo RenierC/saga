@@ -1,0 +1,75 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { categoryOfPath, type CategoryKey } from './categories'
+
+export type PaletteMode = 'default' | 'add'
+type PaletteOpenOptions = { mode?: PaletteMode; query?: string; returnFocusTo?: HTMLElement; addCategory?: CategoryKey }
+
+type PaletteContextValue = {
+  isOpen: boolean
+  initialMode: PaletteMode
+  initialQuery: string
+  initialRevision: number
+  initialAddCategory?: CategoryKey
+  openCmdK: (options?: PaletteOpenOptions) => void
+  closeCmdK: () => void
+  restoreFocus: () => void
+}
+
+const PaletteContext = createContext<PaletteContextValue | null>(null)
+
+/** Opens and closes the one command palette (Search / Add) from anywhere: shell buttons, empty states, shortcuts. */
+export function PaletteProvider({ children }: { children: ReactNode }) {
+  const [isOpen, setIsOpen] = useState(false)
+  const [initialMode, setInitialMode] = useState<PaletteMode>('default')
+  const [initialQuery, setInitialQuery] = useState('')
+  const [initialRevision, setInitialRevision] = useState(0)
+  const [initialAddCategory, setInitialAddCategory] = useState<CategoryKey>()
+  const restoreFocusRef = useRef<HTMLElement | null>(null)
+
+  const openCmdK = useCallback((options?: PaletteOpenOptions) => {
+    const active = options?.returnFocusTo ?? document.activeElement
+    restoreFocusRef.current = active instanceof HTMLElement && active !== document.body ? active : null
+    setInitialMode(options?.mode ?? 'default')
+    // Add opens on the category page you're on; elsewhere it falls back to the last pick.
+    setInitialAddCategory(options?.addCategory ?? (options?.mode === 'add' ? categoryOfPath(window.location.pathname) : undefined))
+    setInitialQuery(options?.query ?? '')
+    setInitialRevision(revision => revision + 1)
+    setIsOpen(true)
+  }, [])
+  const closeCmdK = useCallback(() => setIsOpen(false), [])
+  const restoreFocus = useCallback(() => {
+    const visible = (element: HTMLElement | null | undefined) => element?.isConnected && element.getClientRects().length > 0
+    const target = restoreFocusRef.current
+    const fallback = [...document.querySelectorAll<HTMLElement>('[data-palette-trigger]')].find(visible)
+    ;(visible(target) ? target : fallback)?.focus()
+    restoreFocusRef.current = null
+  }, [])
+
+  const value = useMemo(() => ({ isOpen, initialMode, initialQuery, initialRevision, initialAddCategory, openCmdK, closeCmdK, restoreFocus }),
+    [isOpen, initialMode, initialQuery, initialRevision, initialAddCategory, openCmdK, closeCmdK, restoreFocus])
+  return <PaletteContext.Provider value={value}>{children}</PaletteContext.Provider>
+}
+
+export function useCommandPalette(): PaletteContextValue {
+  const value = useContext(PaletteContext)
+  if (!value) throw new Error('useCommandPalette must be used inside <PaletteProvider>')
+  return value
+}
+
+/** ⌘K or `/` opens Search; `+` opens Add. Never while typing in a field, and never over browser or OS shortcuts. */
+export function usePaletteShortcuts() {
+  const { isOpen, openCmdK } = useCommandPalette()
+  useEffect(() => {
+    const handler = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null
+      const inField = target?.tagName === 'INPUT' || target?.tagName === 'TEXTAREA' || target?.tagName === 'SELECT' || target?.isContentEditable
+      if (isOpen || event.defaultPrevented || inField) return
+      const commandK = (event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === 'k'
+      if (!commandK && (event.ctrlKey || event.metaKey || event.altKey)) return
+      if (commandK || event.key === '/') { event.preventDefault(); openCmdK({ mode: 'default' }) }
+      else if (event.key === '+') { event.preventDefault(); openCmdK({ mode: 'add' }) }
+    }
+    window.addEventListener('keydown', handler)
+    return () => window.removeEventListener('keydown', handler)
+  }, [isOpen, openCmdK])
+}

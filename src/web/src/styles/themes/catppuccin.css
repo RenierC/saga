@@ -1,105 +1,82 @@
-/* Catppuccin Mocha theme — overrides saga semantic tokens with Catppuccin palette values.
-   Only contains CSS custom property declarations — no selectors, no rules.
-   Load this file AFTER command.css so it overrides the defaults.
-   =========================================================================== */
-
+/* Catppuccin Mocha (dark) and Latte (light).
+   Palette: https://github.com/catppuccin/palette/blob/main/palette.json
+   Each flavour sets the upstream palette under its own names; the shared mapping below turns it into Saga's tokens. */
 [data-theme="catppuccin"] {
+  color-scheme: dark;
+  --ctp-rosewater: #f5e0dc;
+  --ctp-pink: #f5c2e7;
+  --ctp-mauve: #cba6f7;
+  --ctp-red: #f38ba8;
+  --ctp-peach: #fab387;
+  --ctp-yellow: #f9e2af;
+  --ctp-green: #a6e3a1;
+  --ctp-teal: #94e2d5;
+  --ctp-sky: #89dceb;
+  --ctp-blue: #89b4fa;
+  --ctp-text: #cdd6f4;
+  --ctp-subtext0: #a6adc8;
+  --ctp-overlay0: #6c7086;
+  --ctp-surface2: #585b70;
+  --ctp-surface1: #45475a;
+  --ctp-surface0: #313244;
+  --ctp-base: #1e1e2e;
+  --ctp-mantle: #181825;
+  --ctp-crust: #11111b;
+}
 
-  /* ── Background & foreground ─────────────────────────────── */
-  --background:       #1e1e2e;  /* base */
-  --foreground:       #cdd6f4;  /* text */
+[data-theme="catppuccin-latte"] {
+  color-scheme: light;
+  --ctp-rosewater: #dc8a78;
+  --ctp-pink: #ea76cb;
+  --ctp-mauve: #8839ef;
+  --ctp-red: #d20f39;
+  --ctp-peach: #fe640b;
+  --ctp-yellow: #df8e1d;
+  --ctp-green: #40a02b;
+  --ctp-teal: #179299;
+  --ctp-sky: #04a5e5;
+  --ctp-blue: #1e66f5;
+  --ctp-text: #4c4f69;
+  --ctp-subtext0: #6c6f85;
+  --ctp-overlay0: #9ca0b0;
+  --ctp-surface2: #acb0be;
+  --ctp-surface1: #bcc0cc;
+  --ctp-surface0: #ccd0da;
+  --ctp-base: #eff1f5;
+  --ctp-mantle: #e6e9ef;
+  --ctp-crust: #dce0e8;
+}
 
-  /* ── Cards & surfaces ──────────────────────────────────── */
-  --card:             #313244;  /* surface0 */
-  --secondary:        #1e1e2e;  /* base */
-  --muted:            #11111b;  /* crust */
-  --accent:           #585b70;  /* surface2 */
-  --accent-foreground: #cdd6f4; /* text */
-  --popover:           var(--background);
-  --popover-foreground: var(--foreground);
-
-  /* ── Borders & inputs ─────────────────────────────────── */
-  --border:           rgba(205, 214, 244, 0.07);  /* foreground at low alpha */
-  --input:            rgba(205, 214, 244, 0.08);
-
-  /* ── Status colors (bg + fg + border) ──────────────────── */
-  --status-completed-bg:     #a6e3a1;  /* green */
-  --status-completed-fg:      #11111b;  /* crust — dark text on green */
-  --status-completed-border: #89d492;
-  --status-dropped-bg:       #f38ba8;  /* red */
-  --status-dropped-fg:       #ffffff;
-  --status-dropped-border:   #d4728e;
-  --status-active-bg:   #cba6f7;  /* mauve */
-  --status-active-fg:   #11111b;
-  --status-active-border: #b48adf;
-  --status-queued-bg:     #f9e2af;  /* yellow */
-  --status-queued-fg:     #11111b;
-  --status-queued-border: #e7c97c;
-  --status-paused-bg:        #89dceb;  /* sky */
-  --status-paused-fg:        #11111b;
-  --status-paused-border:    #6ec0ce;
-
-  /* ── Dialog accents ──────────────────────────────────────── */
-  --dialog-accent: var(--primary);
-  --dialog-background: #1e1e2e;  /* base — override the command.css default */
-  --field-label-color: #cba6f7;  /* mauve */
-
-  /* ── Text palette ───────────────────────────────────────── */
-  --text-muted:   #7f849c;  /* overlay1 */
-  --text-bright:  #cdd6f4;  /* text */
-  --text-section: #6c7086;  /* overlay0 */
-  --text-hint:    #45475a;  /* surface1 */
-
-  /* ── Misc tokens ────────────────────────────────────────── */
-  --star-color:  #f9e2af;  /* yellow */
-  --status-connected: #a6e3a1;  /* green */
-
-  /* ── Sidebar ───────────────────────────────────────────── */
-  --sidebar:          #1e1e2e;  /* base */
-  --sidebar-accent:    #313244;  /* surface0 — inactive bg */
-  --sidebar-foreground: #cdd6f4; /* text */
-
-  /* ── Primary (brand accent — mauve) ── */
-  --primary: #cba6f7;  /* mauve */
-  --primary-foreground: #1e1e2e;  /* base — readable on mauve */
-  --sidebar-primary: var(--primary);
-
-  /* ── Heatmap levels — GitHub green scale (theme-independent) ── */
-  --heatmap-level-0: #161b22;
-  --heatmap-level-1: #0e4429;
-  --heatmap-level-2: #006d32;
-  --heatmap-level-3: #26a641;
-  --heatmap-level-4: #39d353;
-
-  /* ── Locked category chip ──────────────────────────────── */
-  --cmd-locked-bg: color-mix(in oklch, var(--primary) 32%, var(--background));
-  --cmd-locked-border: var(--primary);
-
-  /* ── Interactive ───────────────────────────────────────── */
-  --ring: var(--primary);
-  --destructive: #f38ba8;  /* red */
-  --destructive-foreground: #ffffff;
+[data-theme="catppuccin"],
+[data-theme="catppuccin-latte"] {
+  --background: var(--ctp-base);
+  --surface: var(--ctp-surface0);
+  --surface-raised: var(--ctp-surface1);
+  --sidebar: var(--ctp-mantle);
+  --foreground: var(--ctp-text);
+  --muted-foreground: var(--ctp-subtext0);
+  --border: color-mix(in oklab, var(--ctp-text) 10%, transparent);
+  --input: var(--ctp-surface1);
+  --ring: var(--ctp-mauve);
+  --primary: var(--ctp-mauve);
+  --primary-foreground: var(--ctp-base);
+  --destructive: var(--ctp-red);
+  --destructive-foreground: var(--ctp-base);
+  --status-queued: var(--ctp-yellow);
+  --status-queued-foreground: var(--ctp-crust);
+  --status-active: var(--ctp-mauve);
+  --status-active-foreground: var(--ctp-base);
+  --status-paused: var(--ctp-sky);
+  --status-paused-foreground: var(--ctp-crust);
+  --status-completed: var(--ctp-green);
+  --status-completed-foreground: var(--ctp-crust);
+  --status-dropped: var(--ctp-red);
+  --status-dropped-foreground: var(--ctp-base);
+  --rating: var(--ctp-yellow);
+  --chart-1: var(--ctp-mauve);
+  --chart-2: var(--ctp-blue);
+  --chart-3: var(--ctp-text);
+  --chart-4: var(--ctp-green);
+  --chart-5: var(--ctp-pink);
   --radius: 0.5rem;
-
-  /* ── Selection highlight — soft mauve, high-contrast fg ── */
-  --selected-bg: oklch(0.78 0.12 310);        /* soft mauve visible on #1e1e2e */
-  --selected-outline: oklch(0.68 0.14 310);   /* deeper mauve outline */
-  --selected-foreground: oklch(0.12 0.02 260); /* near-black for text contrast */
-  --selected-bg-muted: #45475a;                /* surface1 — one step off --accent */
-
-  /* ── Charts ───────────────────────────────────────────── */
-  --chart-1: var(--primary);
-  --chart-2: var(--foreground);
-  --chart-3: var(--text-muted);
-  --chart-4: #a6e3a1;   /* green */
-  --chart-5: #f38ba8;   /* red */
-
-  /* ── Sidebar extras ───────────────────────────────────── */
-  --sidebar-primary-foreground: #1e1e2e;
-  --sidebar-accent-foreground: var(--foreground);
-  --sidebar-border: rgba(205, 214, 244, 0.06);
-  --sidebar-ring: var(--primary);
-
-  /* ── Typography ────────────────────────────────────────── */
-  --font-smoothing: antialiased;
 }

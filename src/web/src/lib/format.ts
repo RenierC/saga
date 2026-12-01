@@ -1,10 +1,13 @@
+import { isStatus, statusLabel } from './status'
+
 type Range = { from: number; to: number }
-import { formatStatusLabel } from '@/lib/itemPresentation'
 
 type Event = {
   type: string; from?: string; to?: string | number | null; action?: string; page?: number; playtimeHours?: number
   season?: number; added?: Range[]; removed?: Range[]; viewing?: number; count?: number
 }
+
+const label = (value: unknown) => isStatus(value) ? statusLabel(value) : String(value)
 
 export function episodeRanges(ranges: Range[]) {
   return ranges.map(({ from, to }) => from === to ? `E${from}` : `E${from}–${to}`).join(', ')
@@ -23,7 +26,7 @@ export function timesLabel(done: string, count: number) {
 export function describeEvent(change: Event, category: string) {
   switch (change.type) {
     case 'added': return 'Added to the library'
-    case 'status': return `Status: ${formatStatusLabel(String(change.from))} → ${formatStatusLabel(String(change.to))}`
+    case 'status': return `Status: ${label(change.from)} → ${label(change.to)}`
     case 'rating': return change.to === null ? 'Rating cleared' : `Rated ${change.to}/10`
     case 'note': return change.action === 'added' ? 'Added a note' : change.action === 'removed' ? 'Removed the note' : 'Edited the note'
     case 'details': return 'Edited details'

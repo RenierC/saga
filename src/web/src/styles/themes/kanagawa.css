@@ -1,75 +1,55 @@
-/* Kanagawa theme — overrides saga semantic tokens with Kanagawa palette values.
-   Only contains CSS custom property declarations — no selectors, no rules.
-   Load this file AFTER command.css so it overrides the defaults.
-   =========================================================================== */
+/* Kanagawa (Wave), the default theme.
+   Palette: https://github.com/rebelot/kanagawa.nvim/blob/master/lua/kanagawa/colors.lua
+   The first block is the upstream palette under its own names; the second maps it onto Saga's tokens. */
+:root,
+[data-theme="kanagawa"] {
+  color-scheme: dark;
 
-html[data-theme="command"],
-[data-theme="command"] {
+  --kanagawa-sumiInk0: #16161d;
+  --kanagawa-sumiInk3: #1f1f28;
+  --kanagawa-sumiInk4: #2a2a37;
+  --kanagawa-sumiInk5: #363646;
+  --kanagawa-sumiInk6: #54546d;
+  --kanagawa-fujiWhite: #dcd7ba;
+  --kanagawa-oldWhite: #c8c093;
+  --kanagawa-fujiGray: #727169;
+  --kanagawa-oniViolet: #957fb8;
+  --kanagawa-crystalBlue: #7e9cd8;
+  --kanagawa-springBlue: #7fb4ca;
+  --kanagawa-springGreen: #98bb6c;
+  --kanagawa-carpYellow: #e6c384;
+  --kanagawa-sakuraPink: #d27e99;
+  --kanagawa-roninYellow: #ff9e3b;
+  --kanagawa-samuraiRed: #e82424;
 
-  /* ── Background & foreground ─────────────────────────────── */
-  --background:       #1F1F28;  /* sumiInk3 */
-  --foreground:       #DCD7BA;  /* fujiWhite */
-
-  /* ── Cards & surfaces ──────────────────────────────────── */
-  --card:             #2A2A37;  /* sumiInk4 */
-  --secondary:        #2A2A37;  /* sumiInk4 */
-  --muted:            var(--secondary);  /* aliases to --secondary per AGENTS.md */
-  --accent:           #363646;  /* sumiInk5 — prototype active surface */
-
-  /* ── Borders & inputs ─────────────────────────────────── */
-  --border:           rgba(220, 215, 186, 0.08);  /* quiet editorial divider */
-  --input:            #363646;  /* sumiInk5 */
-
-  /* ── Status colors (bg + fg + border) ──────────────────── */
-  --status-completed-bg:     #98BB6C;  /* springGreen */
-  --status-completed-fg:     #1a1b26;  /* sumiInk0 — dark text on springGreen */
-  --status-completed-border: #7a9a52;
-  --status-dropped-bg:      #E82424;  /* samuraiRed */
-  --status-dropped-fg:      #ffffff;
-  --status-dropped-border:   #c81e1e;
-  --status-active-bg:  #957FB8;  /* oniViolet */
-  --status-active-fg:   #1a1b26;
-  --status-active-border: #7a6098;
-  --status-queued-bg:    #FF9E3B;  /* roninYellow */
-  --status-queued-fg:    #1a1b26;
-  --status-queued-border: #e08a2a;
-  --status-paused-bg:       #E6C384;  /* carpYellow */
-  --status-paused-fg:       #1a1b26;
-  --status-paused-border:    #c9ae72;
-
-  /* ── Dialog accents ──────────────────────────────────────── */
-  --dialog-accent: #C3C88A;  /* lotusPink — readable on --dialog-background #16171B */
-  --dialog-background: #1F1F28;  /* sumiInk3 — override the command.css default */
-  --field-label-color: #C0CAF5;  /* fujiWhite */
-
-  /* ── Selected highlight ────────────────────────────────── */
-  --selected-bg: oklch(0.84 0.015 250);  /* soft blue-white highlight — Kanagawa override */
-
-  /* ── Text palette ───────────────────────────────────────── */
-  --text-muted:   #565f89;  /* oniViolet muted */
-  --text-bright:  #C0CAF5;  /* fujiWhite */
-  --text-section: #7A7A9A;  /* mid-tone */
-  --text-hint:    #4A4A6A;  /* darker muted */
-
-  /* ── Misc tokens ────────────────────────────────────────── */
-  --star-color:  #E6C384;  /* carpYellow — prototype-compatible rating accent */
-  --status-connected: #449D61;  /* Dragon tail green */
-
-  /* ── Sidebar ───────────────────────────────────────────── */
-  --sidebar:          #16161D;  /* shared darker shell surface */
-  --sidebar-accent:    #363646;  /* sumiInk5 — inactive bg */
-  --sidebar-foreground: #DCD7BA; /* fujiWhite */
-
-  /* ── Primary (brand accent — crystalBlue) ── */
-  --primary: #7E9CD8;
-  --primary-foreground: #1F1F28;
-  --sidebar-primary: var(--primary);
-
-  /* ── Heatmap levels — Kanagawa green scale ── */
-  /* Darkest levels use sumiInk palette; peak uses springGreen */
-  --heatmap-level-0: #1F232B;  /* sumiInk1 */
-  --heatmap-level-1: #2D4F67;  /* waveBlue2 — same blue base as primary */
-  --heatmap-level-2: #4C7A5C;  /* Dragon tail green */
-  --heatmap-level-3: #98BB6C;  /* springGreen */
-  --heatmap-level-4: #CAD29A;  /* lighter springGreen */
+  --background: var(--kanagawa-sumiInk3);
+  --surface: var(--kanagawa-sumiInk4);
+  --surface-raised: var(--kanagawa-sumiInk5);
+  --sidebar: var(--kanagawa-sumiInk0);
+  --foreground: var(--kanagawa-fujiWhite);
+  --muted-foreground: var(--kanagawa-oldWhite);
+  --border: color-mix(in oklab, var(--kanagawa-fujiWhite) 8%, transparent);
+  --input: var(--kanagawa-sumiInk5);
+  --ring: var(--kanagawa-crystalBlue);
+  --primary: var(--kanagawa-crystalBlue);
+  --primary-foreground: var(--kanagawa-sumiInk3);
+  --destructive: var(--kanagawa-samuraiRed);
+  --destructive-foreground: var(--kanagawa-fujiWhite);
+  --status-queued: var(--kanagawa-roninYellow);
+  --status-queued-foreground: var(--kanagawa-sumiInk0);
+  --status-active: var(--kanagawa-oniViolet);
+  --status-active-foreground: var(--kanagawa-sumiInk0);
+  --status-paused: var(--kanagawa-carpYellow);
+  --status-paused-foreground: var(--kanagawa-sumiInk0);
+  --status-completed: var(--kanagawa-springGreen);
+  --status-completed-foreground: var(--kanagawa-sumiInk0);
+  --status-dropped: var(--kanagawa-samuraiRed);
+  --status-dropped-foreground: var(--kanagawa-fujiWhite);
+  --rating: var(--kanagawa-carpYellow);
+  --chart-1: var(--kanagawa-crystalBlue);
+  --chart-2: var(--kanagawa-springBlue);
+  --chart-3: var(--kanagawa-fujiWhite);
+  --chart-4: var(--kanagawa-springGreen);
+  --chart-5: var(--kanagawa-sakuraPink);
+  --radius: 0.375rem;
 }

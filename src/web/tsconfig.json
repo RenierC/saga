@@ -3,6 +3,9 @@
     "paths": {
       "@/*": [
         "./src/*"
+      ],
+      "@convex/*": [
+        "../../convex/*"
       ]
     },
     "target": "ES2020",

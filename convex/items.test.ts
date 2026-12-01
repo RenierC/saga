@@ -23,7 +23,7 @@ test('adding the same Cinemeta result twice gives one item', async () => {
   expect([first.created, second.created].sort()).toEqual([false, true])
   expect((await t.query(api.items.gallery, { category: 'movies', paginationOpts: page })).page).toHaveLength(1)
   expect(await t.query(api.items.bySource, { category: 'movies', sources: [arrival.source, { provider: 'cinemeta', id: 'tt0000001' }] }))
-    .toEqual([{ ...arrival.source, itemId: first.id }])
+    .toEqual([{ ...arrival.source, itemId: first.id, status: 'queued', rating: null }])
 })
 
 test('two manual movies with the same title stay separate', async () => {

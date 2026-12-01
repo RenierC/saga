@@ -262,7 +262,7 @@ export async function bySource(ctx: QueryCtx, { category, sources }: { category:
   const found = await Promise.all(sources.map(async source => {
     const key = sourceKey(category, source)
     const item = await ctx.db.query('items').withIndex('by_source', q => q.eq('sourceKey', key)).first()
-    return item ? { ...source, itemId: item._id } : null
+    return item ? { ...source, itemId: item._id, status: item.status, rating: item.rating } : null
   }))
   return found.filter(match => match !== null)
 }
