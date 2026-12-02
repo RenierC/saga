@@ -9,6 +9,7 @@
  */
 
 import type * as activity from "../activity.js";
+import type * as importOld from "../importOld.js";
 import type * as items from "../items.js";
 import type * as model_activity from "../model/activity.js";
 import type * as model_covers from "../model/covers.js";
@@ -41,6 +42,7 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   activity: typeof activity;
+  importOld: typeof importOld;
   items: typeof items;
   "model/activity": typeof model_activity;
   "model/covers": typeof model_covers;

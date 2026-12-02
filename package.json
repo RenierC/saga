@@ -40,6 +40,8 @@
   "private": true,
   "scripts": {
     "dev": "bun --no-env-file scripts/saga-dev.ts",
+    "library": "SAGA_DATA_ROOT=$HOME/.local/share/saga-convex/library SAGA_WEB_PORT=34390 SAGA_CLOUD_PORT=3240 SAGA_SITE_PORT=3241 bun run dev",
+    "library:export": "D=$HOME/.local/share/saga-convex R=$PWD && mkdir -p $D/exports && cd $D/library/project && HOME=$R/.saga-data/home CONVEX_AGENT_MODE=anonymous bun $R/node_modules/.bin/convex export --path $D/exports/$(date +%Y%m%d-%H%M%S).zip",
     "build": "VITE_CONVEX_URL=http://127.0.0.1:3220 vite build",
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.node.json && tsc -p convex/tsconfig.json",
     "lint": "eslint . && bun scripts/check-css-colors.ts",

@@ -33,7 +33,7 @@ export function titleSort(title: string) {
 }
 
 /** What the library search matches: the title, plus the author for books. */
-function searchText(title: string, details: Details) {
+export function searchText(title: string, details: Details) {
   return details.category === 'books' && details.author ? `${title} ${details.author}` : title
 }
 

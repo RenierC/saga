@@ -7,9 +7,10 @@ import { resolve } from 'node:path'
 // Backend state lives in .convex/ (gitignored); the Convex CLI cache and its own HOME live in
 // .saga-data/. Delete both folders and .env.local for a fresh library.
 //
-// A second, throwaway stack (the e2e run) sets SAGA_DATA_ROOT, SAGA_WEB_PORT, SAGA_CLOUD_PORT and
-// SAGA_SITE_PORT. Its library (.convex/, .env.local) then lives under SAGA_DATA_ROOT, so it never touches
-// the library the default `bun dev` is serving. Only the Convex CLI's download cache is shared.
+// Other stacks set SAGA_DATA_ROOT, SAGA_WEB_PORT, SAGA_CLOUD_PORT and SAGA_SITE_PORT: the throwaway e2e
+// run, and `bun run library` (the owner's real library, in ~/.local/share/saga-convex/library). Their
+// .convex/ and .env.local then live under SAGA_DATA_ROOT, so they never touch the scratch library the
+// default `bun dev` is serving. Only the Convex CLI's download cache is shared.
 const root = process.cwd()
 const cloudPort = Number(process.env.SAGA_CLOUD_PORT ?? 3220)
 const sitePort = Number(process.env.SAGA_SITE_PORT ?? 3221)
