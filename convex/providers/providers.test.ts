@@ -385,9 +385,11 @@ describe('Wikidata (games)', () => {
       details: { category: 'games', platform: 'Wii U, Nintendo Switch, Nintendo Switch 2' },
     })
   })
-  test('wide art (a multi-game box) and a failing Wikipedia leave the cover empty without failing the lookup', async () => {
+  test('wide box art (a multi-game box) is kept; a failing Wikipedia leaves the cover empty without failing the lookup', async () => {
     const wide = (fixture('wikipedia-covers.json') as { wide: unknown }).wide
-    expect(await createWikidata(fakeFetch(wiki(wide)).fetcher).lookup('Q17185964')).not.toHaveProperty('coverUrl')
+    expect(await createWikidata(fakeFetch(wiki(wide)).fetcher).lookup('Q17185964')).toMatchObject({
+      coverUrl: 'https://upload.wikimedia.org/wikipedia/en/a/af/Pok%C3%A9mon_Red_and_Blue_cover_art.webp',
+    })
     const down = { ...wiki(), 'en.wikipedia.org': failures.down }
     const metadata = await createWikidata(fakeFetch(down).fetcher).lookup('Q17185964')
     expect(metadata).toMatchObject({ year: 2017 })

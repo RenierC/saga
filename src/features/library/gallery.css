@@ -63,13 +63,6 @@
   filter: brightness(1.08);
 }
 
-.gallery-card-img {
-  width: 100%;
-  aspect-ratio: 2/3;
-  object-fit: cover;
-  display: block;
-}
-
 .gallery-card-body {
   padding: 0.625rem 0.75rem;
   box-sizing: border-box;

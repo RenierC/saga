@@ -11,8 +11,6 @@ const RESULT_LIMIT = 6
 const MAX_QUERY_LENGTH = 120
 const ENTITY_ID = /^Q[1-9][0-9]{0,12}$/
 const HEADERS = { 'user-agent': 'Saga personal media tracker' }
-/** Cover art wider than this is a banner or a multi-game box, which the gallery cards can't show well. */
-const MAX_COVER_ASPECT = 0.9
 
 type Entity = {
   id: string
@@ -96,7 +94,7 @@ export function createWikidata(fetcher: Fetcher = fetch): Provider {
     })
   }
 
-  /** The article's lead image, when it is portrait box art. Failures mean "no cover", never a failed add. */
+  /** The article's lead image (box art, often landscape for older consoles; game covers are shown whole). Failures mean "no cover", never a failed add. */
   async function cover(article: string): Promise<string | null> {
     const payload = await get('Wikipedia', WIKIPEDIA, {
       action: 'query',
@@ -113,7 +111,6 @@ export function createWikidata(fetcher: Fetcher = fetch): Provider {
     if (!thumbnail || typeof thumbnail.source !== 'string') return null
     const { width, height } = thumbnail
     if (typeof width !== 'number' || typeof height !== 'number' || !width || !height) return null
-    if (width / height > MAX_COVER_ASPECT) return null
     const url = new URL(thumbnail.source)
     url.search = '' // drop the tracking parameters
     return httpsUrl(url.toString()) ?? null
