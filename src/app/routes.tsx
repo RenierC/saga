@@ -6,6 +6,7 @@ import { SettingsPage } from '@/features/settings/SettingsPage'
 import { getCategoryLabel, isCategory } from '@/lib/categories'
 import { useCategoryPreferences } from '@/lib/categoryPreferences'
 import { Shell } from './Shell'
+import { StyleguidePage } from './styleguide/StyleguidePage'
 
 /** The URL is the state: `/:category` is a gallery, `/:category/:id` its item, filters live in the query string. */
 export function AppRoutes() {
@@ -14,6 +15,7 @@ export function AppRoutes() {
       <Route element={<Shell />}>
         <Route path="/activity" element={<ActivityPage />} />
         <Route path="/settings/*" element={<SettingsPage />} />
+        <Route path="/styleguide" element={<StyleguidePage />} />
         <Route path="/:category" element={<CategoryRoute />}>
           <Route path=":id" element={<ItemDetail />} />
         </Route>

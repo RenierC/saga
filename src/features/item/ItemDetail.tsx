@@ -9,23 +9,17 @@ import { Lightbox } from '@/components/saga/Lightbox'
 import { StarRating } from '@/components/saga/StarRating'
 import { StatusPicker } from '@/components/saga/StatusPicker'
 import { Skeleton } from '@/components/ui/skeleton'
-import { categoryOf, PROVIDER_LABELS } from '@/lib/categories'
+import { PROVIDER_LABELS } from '@/lib/categories'
 import { CoverDrawer } from './CoverDrawer'
 import { EditDetailsDrawer } from './EditDetailsDrawer'
 import { History } from './History'
-import { DetailPageFrame, ItemFrame, type Fact } from './ItemFrame'
+import { itemFacts } from './facts'
+import { DetailPageFrame, ItemFrame } from './ItemFrame'
 import { Notes } from './Notes'
 import { CompletionCount } from './progress/CompletionCount'
-import { EpisodeTracker } from './progress/EpisodeTracker'
-import { PageProgress } from './progress/PageProgress'
-import { PlayLog } from './progress/PlayLog'
+import { ItemProgress } from './progress/ItemProgress'
 
 type PersonalChange = FunctionArgs<typeof api.items.update>['change']
-
-function formatFact(key: string, value: unknown) {
-  if (key === 'runtime' && typeof value === 'number') return `${Math.floor(value / 60)}h ${value % 60}m`
-  return String(value)
-}
 
 /** The detail page for any category (`/:category/:id`): one frame, with the progress control that category needs. */
 export function ItemDetail() {
@@ -59,48 +53,7 @@ export function ItemDetail() {
     update({ id: item._id, change }).catch(() => {
       toast.error(failure)
     })
-  const stored = item.details as Record<string, unknown>
-  const facts: Fact[] = [
-    ...categoryOf(item.category)
-      .fields.filter((field) => stored[field.key] !== undefined)
-      .map((field) => ({
-        label: field.label.replace(/ \(.*\)$/, ''),
-        value: formatFact(field.key, stored[field.key]),
-      })),
-    ...(item.genres.length ? [{ label: 'Genres', value: item.genres.join(', ') }] : []),
-    ...(item.providerRating
-      ? [
-          {
-            label: `${item.providerRating.label} rating`,
-            value: (
-              <>
-                <strong className="font-semibold text-primary">{item.providerRating.value.toFixed(1)}</strong> / 10
-              </>
-            ),
-          },
-        ]
-      : []),
-  ]
-  const totalOf = (key: string) => (typeof stored[key] === 'number' ? stored[key] : undefined)
-  const progress =
-    item.category === 'books' && item.progress.kind === 'page' ? (
-      <PageProgress id={item._id} page={item.progress.page} totalPages={totalOf('totalPages')} />
-    ) : item.category === 'games' && item.progress.kind === 'play' ? (
-      <PlayLog
-        key={item._id}
-        id={item._id}
-        playtimeHours={item.progress.playtimeHours}
-        playedOn={item.progress.playedOn}
-      />
-    ) : item.category === 'series' || item.category === 'anime' ? (
-      <EpisodeTracker
-        id={item._id}
-        category={item.category}
-        source={item.source}
-        totalEpisodes={totalOf('totalEpisodes')}
-        totalSeasons={totalOf('totalSeasons')}
-      />
-    ) : null
+  const facts = itemFacts(item)
   const providerLabel = item.source ? (PROVIDER_LABELS[item.source.provider] ?? item.source.provider) : null
 
   return (
@@ -176,7 +129,7 @@ export function ItemDetail() {
             onSelect={(value) => void personal({ field: 'status', value }, 'Status could not be saved')}
           />
         }
-        progress={progress}
+        progress={<ItemProgress item={item} />}
         count={<CompletionCount id={item._id} category={item.category} count={item.completions} />}
         notes={
           <Notes

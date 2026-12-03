@@ -15,7 +15,7 @@ import './shell.css'
 
 const NARROW_DESKTOP = '(min-width: 768px) and (max-width: 1100px)'
 
-function useCategoryCount(category: CategoryKey) {
+export function useCategoryCount(category: CategoryKey) {
   const page = usePaginatedQuery(api.runtime.categoryCountPage, { category }, { initialNumItems: 200 })
   const { status, loadMore } = page
   useEffect(() => {
