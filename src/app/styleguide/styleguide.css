@@ -181,6 +181,38 @@
   outline-color: var(--selected-border);
 }
 
+/* Gallery card hover. Lift: the card (or, without a box, the cover) rises with a soft shadow.
+   Zoom: the art scales inside its frame. Focus shows the same as hover. Off under reduced motion. */
+.sg-card {
+  outline: none;
+}
+.sg-card-lift,
+.sg-card-lift-cover .sg-card-cover {
+  transition:
+    transform var(--duration) var(--ease-out),
+    box-shadow var(--duration) var(--ease-out);
+}
+.sg-card-lift:not(.sg-card-lift-cover):is(:hover, :focus-visible),
+.sg-card-lift-cover:is(:hover, :focus-visible) .sg-card-cover {
+  transform: translateY(-3px);
+  box-shadow: 0 8px 24px color-mix(in oklab, var(--foreground) 14%, transparent);
+}
+.sg-card:focus-visible .sg-card-cover {
+  outline: 2px solid var(--selected-border);
+  outline-offset: 2px;
+}
+.sg-card:is(:hover, :focus-visible) .sg-card-zoom {
+  transform: scale(1.05);
+}
+@media (prefers-reduced-motion: reduce) {
+  .sg-card-lift,
+  .sg-card-lift .sg-card-cover,
+  .sg-card-zoom {
+    transform: none !important;
+    transition: none;
+  }
+}
+
 /* Cover-to-detail motion (View Transitions). */
 ::view-transition-group(*) {
   animation-duration: var(--sg-vt-duration, 250ms);

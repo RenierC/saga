@@ -7,7 +7,15 @@ import { useTheme } from '@/lib/theme'
 import { cn } from '@/lib/utils'
 import { ItemPageB, type ItemOptions } from './ItemPage'
 import { SAMPLES, useSampleItem, type SampleKey } from './parts'
-import { ActivitySection, Foundations, GallerySection, MotionSection, QuietSidebar, type Motion } from './Sections'
+import {
+  ActivitySection,
+  Foundations,
+  GallerySection,
+  MotionSection,
+  QuietSidebar,
+  type GalleryOptions,
+  type Motion,
+} from './Sections'
 import './styleguide.css'
 
 const SECTIONS = [
@@ -153,13 +161,126 @@ function ItemSection() {
   )
 }
 
+function GallerySectionPage() {
+  const [params] = useSearchParams()
+  const [category] = useParam<CategoryKey>('category', 'movies')
+  const [filter] = useParam<Status | 'all'>('filter', 'all')
+  const [page] = useParam<'today' | 'new'>('gpage', 'new')
+  const [width] = useParam<'desktop' | 'phone'>('width', 'desktop')
+  const frame = useFrame()
+  const pick = <K extends keyof GalleryOptions>(key: K, fallback: GalleryOptions[K]) =>
+    (params.get(`g${key}`) as GalleryOptions[K] | null) ?? fallback
+  const options: GalleryOptions = {
+    frame: pick('frame', 'box'),
+    status: pick('status', 'tag'),
+    hover: pick('hover', 'lift'),
+    title: pick('title', 'sans'),
+  }
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap gap-x-6 gap-y-2">
+        <Choice
+          label="Category"
+          name="category"
+          fallback="movies"
+          options={CATEGORIES.map((c) => [c.key, c.label] as const)}
+        />
+        <Choice
+          label="Filter"
+          name="filter"
+          fallback="all"
+          options={[['all', 'All'], ...STATUSES.map((s) => [s, statusLabel(s)] as const)] as const}
+        />
+        <Choice
+          label="Page"
+          name="gpage"
+          fallback="new"
+          options={
+            [
+              ['today', 'Today'],
+              ['new', 'Variants'],
+            ] as const
+          }
+        />
+      </div>
+      {page === 'new' && (
+        <div className="flex flex-wrap gap-x-6 gap-y-2">
+          <Choice
+            label="Card"
+            name="gframe"
+            fallback="box"
+            options={
+              [
+                ['box', 'Box'],
+                ['bare', 'Cover on the canvas'],
+              ] as const
+            }
+          />
+          <Choice
+            label="Status"
+            name="gstatus"
+            fallback="tag"
+            options={
+              [
+                ['pill', 'Solid pill (today)'],
+                ['tag', 'Quiet tag'],
+                ['edge', 'Color edge'],
+              ] as const
+            }
+          />
+          <Choice
+            label="Hover"
+            name="ghover"
+            fallback="lift"
+            options={
+              [
+                ['lift', 'Lift'],
+                ['zoom', 'Zoom'],
+                ['both', 'Lift + zoom'],
+              ] as const
+            }
+          />
+          <Choice
+            label="Title"
+            name="gtitle"
+            fallback="sans"
+            options={
+              [
+                ['sans', 'Sans'],
+                ['serif', 'Serif'],
+              ] as const
+            }
+          />
+        </div>
+      )}
+      {page === 'today' ? (
+        <iframe
+          title="Today’s gallery"
+          src={`/${category}${filter === 'all' ? '' : `?status=${filter}`}`}
+          className={cn(
+            'mx-auto block h-[52rem] rounded-md border border-border',
+            width === 'phone' ? 'w-[390px]' : 'w-full',
+          )}
+        />
+      ) : (
+        <GallerySection
+          key={`${category}-${filter}`}
+          category={category}
+          filter={filter}
+          options={options}
+          frame={frame}
+        />
+      )}
+    </div>
+  )
+}
+
 /** `/styleguide`: D4's rendered variants on real scratch data; the chosen ones become the D5/D6 reference. */
 export function StyleguidePage() {
   const [section, setSection] = useParam<(typeof SECTIONS)[number][0]>('section', 'item')
   const { theme, setTheme } = useTheme()
   const frame = useFrame()
   const [category] = useParam<CategoryKey>('category', 'movies')
-  const [filter] = useParam<Status | 'all'>('filter', 'all')
   const [width] = useParam<'desktop' | 'phone'>('width', 'desktop')
   const [month] = useParam('month', '2026-11')
   const [motion] = useParam<Motion>('motion', 'morph')
@@ -215,29 +336,7 @@ export function StyleguidePage() {
 
         {section === 'item' && <ItemSection />}
 
-        {section === 'gallery' && (
-          <div className="space-y-4">
-            <div className="flex flex-wrap gap-x-6 gap-y-2">
-              <Choice
-                label="Category"
-                name="category"
-                fallback="movies"
-                options={CATEGORIES.map((c) => [c.key, c.label] as const)}
-              />
-              <Choice
-                label="Filter"
-                name="filter"
-                fallback="all"
-                options={[['all', 'All'], ...STATUSES.map((s) => [s, statusLabel(s)] as const)] as const}
-              />
-            </div>
-            <p className="t-body text-muted-foreground">
-              Quiet card: no box or fade, status as a dot (hidden when filtered), serif title, mono year, rating on the
-              cover. Games use landscape art. Today’s gallery is one click away in the sidebar.
-            </p>
-            <GallerySection key={`${category}-${filter}`} category={category} filter={filter} frame={frame} />
-          </div>
-        )}
+        {section === 'gallery' && <GallerySectionPage />}
 
         {section === 'activity' && (
           <div className="space-y-4">

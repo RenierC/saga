@@ -30,7 +30,8 @@ export type ItemOptions = {
 
 const SAMPLE_PLATFORMS = 'PlayStation 4, PlayStation 5, Xbox One, Xbox Series X/S, Microsoft Windows'
 
-/** The cover; a click opens it full size. */
+/** The cover at its own shape (decided: portrait box art for most, wide art for some old games); a click opens it
+ * full size. Without a cover it's a portrait tile with the category icon. */
 function Cover({ item, className }: { item: ItemDoc; className?: string }) {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLButtonElement>(null)
@@ -44,16 +45,11 @@ function Cover({ item, className }: { item: ItemDoc; className?: string }) {
         aria-label={`View full-size cover for ${item.title}`}
         className={cn(
           'sg-cover-hover relative block cursor-zoom-in overflow-hidden rounded-sm bg-surface disabled:cursor-default',
-          item.category === 'games' ? 'aspect-[460/215]' : 'aspect-[2/3]',
+          !item.coverUrl && 'aspect-[2/3]',
           className,
         )}
       >
-        <CoverImage
-          src={item.coverUrl}
-          alt=""
-          category={item.category}
-          className="absolute inset-0 size-full object-cover"
-        />
+        <CoverImage src={item.coverUrl} alt="" category={item.category} className="static block h-auto w-full" />
       </button>
       <Lightbox src={item.coverUrl} alt={item.title} open={open} onClose={() => setOpen(false)} returnFocusRef={ref} />
     </>
@@ -193,7 +189,7 @@ export function ItemPageB({ item, options }: { item: ItemDoc; options: ItemOptio
         <main className="min-w-0 space-y-8">
           <header className="space-y-4">
             <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
-              <Cover item={item} className={cn('shrink-0 @4xl:hidden', item.category === 'games' ? 'w-28' : 'w-16')} />
+              <Cover item={item} className="w-16 shrink-0 self-start @4xl:hidden" />
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                   <h1 className="t-display">{item.title}</h1>
