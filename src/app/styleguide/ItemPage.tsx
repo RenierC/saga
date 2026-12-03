@@ -5,7 +5,6 @@ import { Lightbox } from '@/components/saga/Lightbox'
 import { StatusPicker } from '@/components/saga/StatusPicker'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { itemFacts, type ItemDoc } from '@/features/item/facts'
-import { ItemProgress } from '@/features/item/progress/ItemProgress'
 import { categoryOf, PROVIDER_LABELS } from '@/lib/categories'
 import { cn } from '@/lib/utils'
 import {
@@ -22,8 +21,10 @@ import {
   useItemDates,
   usePersonal,
 } from './parts'
+import { TrackerVariant } from './Tracker'
 
 export type ItemOptions = {
+  trackerData: 'real' | 'none'
   /** Stand-in for a provider's platform list, since the scratch games were imported without one. */
   gamePlatforms: 'stored' | 'sample'
 }
@@ -105,13 +106,13 @@ function ItemMenu() {
         </button>
       </PopoverTrigger>
       <PopoverContent align="end" sideOffset={6} className="w-48 p-1.5">
-        {['Edit details…', 'Change cover…', 'Delete…'].map((label) => (
+        {['Edit details', 'Change cover', 'Delete'].map((label) => (
           <button
             key={label}
             type="button"
             className={cn(
               't-body block w-full rounded-md px-2.5 py-1.5 text-left hover:bg-hover',
-              label === 'Delete…' && 'text-destructive',
+              label === 'Delete' && 'text-destructive',
             )}
           >
             {label}
@@ -205,8 +206,16 @@ export function ItemPageB({ item, options }: { item: ItemDoc; options: ItemOptio
             {item.description && <Synopsis text={item.description} />}
           </header>
           <dl className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-3 gap-y-2 @4xl:hidden">{state}</dl>
-          {/* The tracker gets its own pass; until then it sits in the column, not the rail. */}
-          {episodic && <ItemProgress item={item} />}
+          {episodic && (
+            <TrackerVariant
+              key={item._id}
+              item={item}
+              noData={options.trackerData === 'none'}
+              canUndo={rows
+                .slice(0, 10)
+                .some((row) => ['episodes', 'viewing_started'].includes((row.change as { type: string }).type))}
+            />
+          )}
           <NoteEditor key={item._id} note={item.note} />
           {rows.length > 0 && <HistoryList rows={rows} category={item.category} />}
         </main>

@@ -21,6 +21,7 @@ export const SAMPLES = [
   { key: 'invincible', title: 'Invincible', category: 'series', why: 'episode tracker' },
   { key: 'arrival', title: 'Arrival', category: 'movies', why: 'short note' },
   { key: 'frieren', title: 'Frieren', category: 'anime', why: 'no note' },
+  { key: 'breaking', title: 'Breaking Bad', category: 'series', why: 'not started' },
 ] as const satisfies { key: string; title: string; category: CategoryKey; why: string }[]
 
 export type SampleKey = (typeof SAMPLES)[number]['key']
@@ -242,7 +243,7 @@ function PlatformRows({
 }
 
 /** Where you played it (decided: short list + search). The chip opens only this game's platforms (or your usual
- * three when the provider gave none), in the order you use them; "Another platform…" turns the list into a
+ * three when the provider gave none), in the order you use them; "Another platform" turns the list into a
  * search over every platform, and Enter takes the top match or keeps what you typed.
  * `gamePlatforms` stands in for the provider's list (the scratch games were imported without one). */
 export function PlatformValue({ item, gamePlatforms }: { item: ItemDoc; gamePlatforms: string | undefined }) {
@@ -270,7 +271,7 @@ export function PlatformValue({ item, gamePlatforms }: { item: ItemDoc; gamePlat
                   <PlatformRows names={[playedOn]} current={playedOn} onPick={choose} />
                 )}
                 <button type="button" className={cn(row(false), 'text-muted-foreground')} onClick={() => setText('')}>
-                  Another platform…
+                  Another platform
                 </button>
               </>
             ) : (

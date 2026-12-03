@@ -99,6 +99,7 @@ function ItemSection() {
     (params.get(key) as ItemOptions[K] | null) ?? fallback
   const options: ItemOptions = {
     gamePlatforms: pick('gamePlatforms', 'sample'),
+    trackerData: pick('trackerData', 'real'),
   }
   const item = useSampleItem(sample)
   const frame = useFrame()
@@ -125,6 +126,21 @@ function ItemSection() {
         />
       </div>
       <div className="flex flex-wrap gap-x-6 gap-y-2">
+        {(item?.category === 'series' || item?.category === 'anime') && (
+          <>
+            <Choice
+              label="Episode data"
+              name="trackerData"
+              fallback="real"
+              options={
+                [
+                  ['real', 'From the provider'],
+                  ['none', 'None (manual series)'],
+                ] as const
+              }
+            />
+          </>
+        )}
         {item?.category === 'games' && (
           <>
             <Choice
