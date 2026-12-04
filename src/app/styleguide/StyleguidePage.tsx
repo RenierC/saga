@@ -285,6 +285,21 @@ function GallerySectionPage() {
 }
 
 /** `/styleguide`: D4's rendered variants on real scratch data; the chosen ones become the D5/D6 reference. */
+function ShellSectionPage() {
+  return (
+    <div className="flex flex-wrap items-start gap-10">
+      <div className="space-y-2">
+        <p className="t-label">Open (the tab on the edge collapses it)</p>
+        <QuietSidebar startRail={false} />
+      </div>
+      <div className="space-y-2">
+        <p className="t-label">Rail</p>
+        <QuietSidebar startRail />
+      </div>
+    </div>
+  )
+}
+
 function ActivitySectionPage() {
   const [params] = useSearchParams()
   const options: ActivityOptions = {
@@ -385,18 +400,7 @@ export function StyleguidePage() {
 
         {section === 'activity' && <ActivitySectionPage />}
 
-        {section === 'shell' && (
-          <div className="flex flex-wrap items-start gap-8">
-            <div className="space-y-2">
-              <p className="t-label">Quiet sidebar (today’s is on the left of this page)</p>
-              <QuietSidebar rail={false} active="games" />
-            </div>
-            <div className="space-y-2">
-              <p className="t-label">Rail</p>
-              <QuietSidebar rail active="games" />
-            </div>
-          </div>
-        )}
+        {section === 'shell' && <ShellSectionPage />}
 
         {section === 'motion' && (
           <div className="space-y-4">

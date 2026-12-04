@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { usePaginatedQuery } from 'convex/react'
-import { BarChart2, Plus, Search, Settings, Star } from 'lucide-react'
+import { BarChart2, ChevronLeft, ChevronRight, Plus, Search, Settings, Star } from 'lucide-react'
 import { api } from '@convex/_generated/api'
 import { CoverImage } from '@/components/saga/CoverImage'
 import { StatusBadge } from '@/components/saga/StatusBadge'
@@ -157,9 +157,16 @@ function Counts() {
   >
 }
 
-/** Quiet rows, one active signal (a bar), Search and Add as icon buttons beside the wordmark. */
-export function QuietSidebar({ rail, active }: { rail: boolean; active: CategoryKey }) {
+const outlined = 'border border-border bg-surface text-foreground hover:border-selected-border hover:bg-hover'
+const filled = 'bg-primary text-primary-foreground hover:bg-primary/85'
+
+/** The quiet sidebar (decided): quiet rows with one active signal (a bar); under the wordmark, Search shaped like a
+ * field with its "/" key and Add filled in the accent beside it. A tab on the right edge, level with the wordmark,
+ * collapses it to the rail and back; the rail keeps Search and Add as icons and names rows on hover. */
+export function QuietSidebar({ startRail }: { startRail: boolean }) {
+  const [rail, setRail] = useState(startRail)
   const counts = Counts()
+  const active: CategoryKey = 'games'
   const row = (key: string, label: string, Icon: typeof Search, isActive: boolean, count?: number) => (
     <a
       key={key}
@@ -178,30 +185,54 @@ export function QuietSidebar({ rail, active }: { rail: boolean; active: Category
       {!rail && count !== undefined && <span className="t-value ml-auto text-xs">{count}</span>}
     </a>
   )
+  const iconButton = 'grid size-8 shrink-0 place-items-center rounded-md transition-colors duration-150 ease-out'
   return (
     <div
       className={cn(
-        'flex h-[34rem] flex-col gap-2 border-r border-border bg-sidebar p-3',
+        'relative flex h-[34rem] flex-col gap-2 border-r border-border bg-sidebar p-3 transition-[width] duration-200 ease-out motion-reduce:transition-none',
         rail ? 'w-14 items-center' : 'w-56',
       )}
     >
-      <div className={cn('mb-3 flex items-center gap-1', rail && 'flex-col')}>
-        {!rail && <span className="t-title mr-auto pl-1 text-foreground">saga</span>}
-        <button
-          type="button"
-          title="Search  /"
-          className="grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-hover hover:text-foreground"
-        >
-          <Search size={16} />
-        </button>
-        <button
-          type="button"
-          title="Add  +"
-          className="grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-hover hover:text-foreground"
-        >
-          <Plus size={16} />
-        </button>
-      </div>
+      <button
+        type="button"
+        onClick={() => setRail((value) => !value)}
+        aria-label={rail ? 'Expand sidebar' : 'Collapse sidebar'}
+        title={rail ? 'Expand sidebar  [' : 'Collapse sidebar  ['}
+        className="absolute top-4 -right-3 z-10 grid size-6 place-items-center rounded-md border border-border bg-sidebar text-muted-foreground shadow-sm transition-colors duration-150 ease-out hover:border-selected-border hover:text-foreground"
+      >
+        {rail ? <ChevronRight size={14} aria-hidden="true" /> : <ChevronLeft size={14} aria-hidden="true" />}
+      </button>
+      {rail ? (
+        <div className="mb-3 flex flex-col items-center gap-1.5">
+          <button type="button" title="Search  /" aria-label="Search" className={cn(iconButton, outlined)}>
+            <Search size={16} />
+          </button>
+          <button type="button" title="Add  +" aria-label="Add" className={cn(iconButton, filled)}>
+            <Plus size={16} />
+          </button>
+        </div>
+      ) : (
+        <div className="mb-3 space-y-3">
+          <span className="t-title block pl-1 text-foreground">saga</span>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              title="Search  /"
+              className={cn(
+                't-body flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md px-2.5 text-muted-foreground transition-colors duration-150 ease-out',
+                outlined,
+              )}
+            >
+              <Search size={15} aria-hidden="true" />
+              <span className="mr-auto">Search</span>
+              <kbd className="t-value rounded-[3px] border border-border px-1 text-[0.6875rem] leading-4">/</kbd>
+            </button>
+            <button type="button" title="Add  +" aria-label="Add" className={cn(iconButton, filled)}>
+              <Plus size={16} />
+            </button>
+          </div>
+        </div>
+      )}
       <nav className="flex flex-col gap-1">
         {row('all', 'All', CATEGORIES[0]!.icon, false, undefined)}
         {CATEGORIES.map((cat) => row(cat.key, cat.label, cat.icon, cat.key === active, counts[cat.key]))}
