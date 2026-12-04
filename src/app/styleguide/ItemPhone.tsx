@@ -13,6 +13,7 @@ import {
   PlaytimeValue,
   RevisitValue,
   revisitLabel,
+  SAMPLE_PLATFORMS,
   shortDate,
   useItemDates,
   usePersonal,
@@ -20,7 +21,6 @@ import {
 import { BottomBar, Sheet, sheetRow, statusWord, useHideOnScroll, useSheet } from './phone'
 import { TrackerVariant } from './Tracker'
 
-const SAMPLE_PLATFORMS = 'PlayStation 4, PlayStation 5, Xbox One, Xbox Series X/S, Microsoft Windows'
 const doneVerb = (category: ItemDoc['category']) =>
   category === 'games' ? 'played' : category === 'books' ? 'read' : 'watched'
 

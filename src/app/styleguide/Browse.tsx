@@ -158,12 +158,17 @@ function StatusTabs({
     const node = refs.current[value]
     if (!node) return
     // Re-measure when the tabs reflow (resize, fonts arriving), not only when the selection changes.
-    const measure = () => setBar({ left: node.offsetLeft, width: node.offsetWidth })
+    const measure = () =>
+      setBar((bar) =>
+        bar.left === node.offsetLeft && bar.width === node.offsetWidth
+          ? bar
+          : { left: node.offsetLeft, width: node.offsetWidth },
+      )
     measure()
     const observer = new ResizeObserver(measure)
     if (node.parentElement) observer.observe(node.parentElement)
     return () => observer.disconnect()
-  }, [value, count, shelf])
+  }, [value, shelf])
   const tabs: (Status | 'all')[] = ['all', ...STATUSES]
   return (
     <div className="relative -mb-px flex min-w-0 gap-4 overflow-x-auto" role="tablist" aria-label="Status">

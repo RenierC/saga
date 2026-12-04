@@ -7,7 +7,7 @@ import { useTheme } from '@/lib/theme'
 import { cn } from '@/lib/utils'
 import { ActivityVariant, type ActivityOptions } from './Activity'
 import { BrowseVariant, type Shelf } from './Browse'
-import { ItemPageB, type ItemOptions } from './ItemPage'
+import { ItemPageDesktop, type ItemOptions } from './ItemPage'
 import { ItemPhone } from './ItemPhone'
 import { PaletteVariant, type PaletteOptions } from './Palette'
 import { SAMPLES, useSampleItem, type SampleKey } from './parts'
@@ -112,34 +112,30 @@ function ItemSection() {
       </div>
       <div className="flex flex-wrap gap-x-6 gap-y-2">
         {(item?.category === 'series' || item?.category === 'anime') && (
-          <>
-            <Choice
-              label="Episode data"
-              name="trackerData"
-              fallback="real"
-              options={
-                [
-                  ['real', 'From the provider'],
-                  ['none', 'None (manual series)'],
-                ] as const
-              }
-            />
-          </>
+          <Choice
+            label="Episode data"
+            name="trackerData"
+            fallback="real"
+            options={
+              [
+                ['real', 'From the provider'],
+                ['none', 'None (manual series)'],
+              ] as const
+            }
+          />
         )}
         {item?.category === 'games' && (
-          <>
-            <Choice
-              label="Game’s platforms"
-              name="gamePlatforms"
-              fallback="sample"
-              options={
-                [
-                  ['sample', 'Sample from a provider'],
-                  ['stored', 'As stored (none)'],
-                ] as const
-              }
-            />
-          </>
+          <Choice
+            label="Game’s platforms"
+            name="gamePlatforms"
+            fallback="sample"
+            options={
+              [
+                ['sample', 'Sample from a provider'],
+                ['stored', 'As stored (none)'],
+              ] as const
+            }
+          />
         )}
       </div>
       {item === undefined ? (
@@ -149,13 +145,13 @@ function ItemSection() {
       ) : width === 'phone' ? (
         frame(<ItemPhone key={item._id} item={item} itemOptions={options} />)
       ) : (
-        frame(<ItemPageB item={item} options={options} />)
+        frame(<ItemPageDesktop item={item} options={options} />)
       )}
     </div>
   )
 }
 
-/** `/styleguide`: D4's rendered variants on real scratch data; the chosen ones become the D5/D6 reference. */
+/** `/styleguide`: the designs decided in D4, on real scratch data: the reference for D5 and D6. */
 function ShellSectionPage() {
   return (
     <div className="flex flex-wrap items-start gap-10">

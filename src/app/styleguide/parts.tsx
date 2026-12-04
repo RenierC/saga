@@ -16,6 +16,9 @@ import { categoryOf, type CategoryKey } from '@/lib/categories'
 import { STATUS_UI, isStatus, statusLabel } from '@/lib/status'
 import { cn } from '@/lib/utils'
 
+/** Stand-in for a provider's platform list: the scratch games were imported without one. */
+export const SAMPLE_PLATFORMS = 'PlayStation 4, PlayStation 5, Xbox One, Xbox Series X/S, Microsoft Windows'
+
 export const SAMPLES = [
   { key: 'cod', title: 'Call of Duty: Modern Warfare II', category: 'games', why: 'long note' },
   { key: 'invincible', title: 'Invincible', category: 'series', why: 'episode tracker' },
@@ -672,7 +675,7 @@ function shortEvent(change: EventChange, category: CategoryKey): { kind: string;
   }
 }
 
-const dayDate = (at: number) => new Date(at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
+export const dayDate = (at: number) => new Date(at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
 
 /** The compact event rows: date, colored kind, what changed. Columns size to their widest entry. */
 export function HistoryRows({

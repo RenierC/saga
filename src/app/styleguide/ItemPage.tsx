@@ -17,6 +17,7 @@ import {
   RatingValue,
   RevisitValue,
   revisitLabel,
+  SAMPLE_PLATFORMS,
   shortDate,
   useItemDates,
   usePersonal,
@@ -28,8 +29,6 @@ export type ItemOptions = {
   /** Stand-in for a provider's platform list, since the scratch games were imported without one. */
   gamePlatforms: 'stored' | 'sample'
 }
-
-const SAMPLE_PLATFORMS = 'PlayStation 4, PlayStation 5, Xbox One, Xbox Series X/S, Microsoft Windows'
 
 /** The cover at its own shape (decided: portrait box art for most, wide art for some old games); a click opens it
  * full size. Without a cover it's a portrait tile with the category icon. */
@@ -123,9 +122,9 @@ export function ItemMenu() {
   )
 }
 
-/** D-5 shape B: a reading column (title, synopsis, note, History) with a rail on the right (cover, your state).
+/** The item page on desktop (decided, D-5 shape B): a reading column (title, synopsis, note, History) with a rail on the right (cover, your state).
  * On a phone the rail becomes the same controls above the note. Grain on the canvas only. */
-export function ItemPageB({ item, options }: { item: ItemDoc; options: ItemOptions }) {
+export function ItemPageDesktop({ item, options }: { item: ItemDoc; options: ItemOptions }) {
   const personal = usePersonal(item._id)
   const { started, finished, rows } = useItemDates(item._id)
   const copy = categoryOf(item.category).completion

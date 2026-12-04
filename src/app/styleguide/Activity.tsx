@@ -18,7 +18,7 @@ import '@/features/activity/activity.css'
 import { CATEGORIES, type CategoryKey } from '@/lib/categories'
 import { describeEvent, plural } from '@/lib/format'
 import { cn } from '@/lib/utils'
-import { HistoryRows, playtimeText } from './parts'
+import { dayDate, HistoryRows, playtimeText } from './parts'
 
 export type ActivityOptions = {
   /** The heatmaps on your scratch library, or on made-up years to see how a long history looks. */
@@ -38,7 +38,6 @@ const MODES: [PeriodMode, string][] = [
   ['all', 'All time'],
 ]
 const dayKey = (at: number) => new Date(at).toDateString()
-const dayText = (at: number) => new Date(at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
 
 /** "S4 E1–8", "E3, E5–6": what was watched, merged across the period's events. */
 function episodeRanges(numbers: number[]) {
@@ -96,8 +95,8 @@ function TitleRow({ title }: { title: Title }) {
   const last = title.latestAt
   const date =
     dayKey(first) === dayKey(last)
-      ? dayText(last)
-      : `${dayText(first)} – ${new Date(first).getMonth() === new Date(last).getMonth() ? new Date(last).getDate() : dayText(last)}`
+      ? dayDate(last)
+      : `${dayDate(first)} – ${new Date(first).getMonth() === new Date(last).getMonth() ? new Date(last).getDate() : dayDate(last)}`
   return (
     <li
       className={cn('rounded-md transition-colors duration-150 ease-out', open && 'my-2 bg-surface ring-1 ring-border')}
@@ -212,7 +211,7 @@ function MonthGrid({
               type="button"
               disabled={count === 0}
               aria-pressed={day === key}
-              aria-label={`${dayText(date.getTime())}: ${plural(count, 'title')}`}
+              aria-label={`${dayDate(date.getTime())}: ${plural(count, 'title')}`}
               onClick={() => onDay(day === key ? null : key)}
               className={cn(
                 't-value grid h-8 place-items-center',
@@ -300,8 +299,8 @@ function YearHeatmap({
                   type="button"
                   disabled={count === 0}
                   aria-pressed={day === key}
-                  aria-label={`${dayText(date.getTime())}: ${plural(count, 'title')}`}
-                  title={`${dayText(date.getTime())}: ${plural(count, 'title')}`}
+                  aria-label={`${dayDate(date.getTime())}: ${plural(count, 'title')}`}
+                  title={`${dayDate(date.getTime())}: ${plural(count, 'title')}`}
                   onClick={() => onDay(day === key ? null : key)}
                   className={cn(
                     'aspect-square',
@@ -627,7 +626,7 @@ export function ActivityVariant({ options }: { options: ActivityOptions }) {
           {calendar && !wide && <div className="@4xl:col-start-2 @4xl:row-start-1">{calendar}</div>}
           <section className="min-w-0 space-y-3 @4xl:col-start-1 @4xl:row-span-2 @4xl:row-start-1">
             <div className="flex items-baseline gap-3">
-              <h2 className="t-section">{day ? `Titles on ${dayText(new Date(day).getTime())}` : 'Titles'}</h2>
+              <h2 className="t-section">{day ? `Titles on ${dayDate(new Date(day).getTime())}` : 'Titles'}</h2>
               {day && (
                 <button type="button" className="t-label hover:text-foreground" onClick={() => setDay(null)}>
                   Show all of {label}
