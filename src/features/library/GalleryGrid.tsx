@@ -34,7 +34,7 @@ function Card({ item, onOpen }: { item: GalleryCard; onOpen: (item: GalleryCard)
           src={item.coverUrl}
           alt={item.title}
           category={item.category}
-          className="gallery-card-img transition-transform duration-300 group-hover:scale-[1.02]"
+          className="gallery-card-img transition-transform duration-slow group-hover:scale-[1.02]"
         />
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-background/90 via-background/25 to-transparent" />
         <StatusBadge status={item.status} className="absolute top-2 left-2 shadow-sm backdrop-blur-md" />

@@ -49,6 +49,26 @@
   --shadow: oklch(0 0 0);
 }
 
+/* ── Design tokens (docs/architecture.md → Design tokens and direction) ──
+   Fonts: IBM Plex. Serif for titles and your words, sans for controls and labels, mono for every value.
+   Spacing: Tailwind's 4 px steps (1, 2, 3, 4, 6, 8, 12, 16 = 4…64 px). Radius derives from --radius.
+   Motion: exit 100 ms (ease-in), fast 150, base 200, slow 250 (ease-out). Nothing slower. */
+@theme {
+  --font-serif: 'IBM Plex Serif', Georgia, serif;
+  --font-sans: 'IBM Plex Sans', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --transition-duration-exit: 100ms;
+  --transition-duration-fast: 150ms;
+  --transition-duration-base: 200ms;
+  --transition-duration-slow: 250ms;
+  --default-transition-duration: 150ms;
+  --default-transition-timing-function: var(--ease-out);
+  /* The smallest target on a phone: h-touch, size-touch, min-h-touch. */
+  --spacing-touch: 2.75rem;
+  --radius-cover: 2px;
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-surface: var(--surface);
@@ -113,6 +133,7 @@
     height: 100%;
     background: var(--background);
     color: var(--foreground);
+    font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
   }
   button,
@@ -121,12 +142,105 @@
   textarea {
     font: inherit;
   }
+  /* Every control shows focus, following its own radius, and gives under the finger. Components refine both. */
+  :focus-visible:not([tabindex='-1']) {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  :where(button, [role='button'], a[href], summary):not(:disabled):active {
+    translate: 0 1px;
+  }
   ::selection {
     background: color-mix(in oklab, var(--primary) 30%, transparent);
   }
   * {
     scrollbar-width: thin;
     scrollbar-color: color-mix(in oklab, var(--foreground) 34%, var(--background)) transparent;
+  }
+}
+
+/* Type roles: one face per kind of text. Components use these, not ad-hoc sizes.
+   In the components layer so color utilities (text-rating, status tokens) win. */
+@layer components {
+  .t-display {
+    font-family: var(--font-serif);
+    font-size: 2rem;
+    line-height: 1.15;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+  }
+  .t-title {
+    font-family: var(--font-serif);
+    font-size: 1.375rem;
+    line-height: 1.25;
+    font-weight: 500;
+  }
+  .t-section {
+    font-family: var(--font-serif);
+    font-size: 1.125rem;
+    line-height: 1.3;
+    font-weight: 500;
+  }
+  .t-note {
+    font-family: var(--font-serif);
+    font-size: 0.9375rem;
+    line-height: 1.65;
+    max-width: 66ch;
+  }
+  .t-caption {
+    font-family: var(--font-serif);
+    font-size: 0.875rem;
+    line-height: 1.3;
+  }
+  .t-body {
+    font-family: var(--font-sans);
+    font-size: 0.875rem;
+    line-height: 1.45;
+  }
+  .t-label {
+    font-family: var(--font-sans);
+    font-size: 0.75rem;
+    line-height: 1.3;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    color: var(--muted-foreground);
+  }
+  /* Tags, key hints, bottom-bar labels, chart axes: the floor for text size. */
+  .t-micro {
+    font-family: var(--font-sans);
+    font-size: 0.6875rem;
+    line-height: 1.3;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+  }
+  .t-value {
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    line-height: 1.4;
+    font-variant-numeric: tabular-nums;
+  }
+  @container (max-width: 640px) {
+    .t-display {
+      font-size: 1.625rem;
+    }
+  }
+}
+
+/* Paper grain: static noise on the canvas only, under its content. Never on notes, controls or overlays.
+   Its strength is 5% unless a theme sets --grain (light themes run higher: catppuccin-latte is 7%). */
+@utility grain {
+  position: relative;
+  isolation: isolate;
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    opacity: var(--grain, 0.05);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.5 0 0 0 0 0.5 0 0 0 0 0.5 0 0 0 1.6 -0.3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    mix-blend-mode: overlay;
   }
 }
 

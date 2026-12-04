@@ -120,7 +120,7 @@ export function Shell() {
             <Sidebar variant="mobile" pathname={pathname} counts={counts} onToggle={() => setMobileNavOpen(false)} />
           </DialogContent>
         </Dialog>
-        <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
+        <div className="grain flex min-w-0 flex-1 flex-col overflow-hidden">
           <TopBar
             category={category}
             collapsed={collapsed}

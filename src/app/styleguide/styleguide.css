@@ -1,89 +1,5 @@
-/* D4 design prototypes. Type roles, scale, grain and motion here are proposals the owner picks from;
-   D5 turns the chosen ones into @theme tokens. Colors come only from the theme tokens. */
-@import '@fontsource/ibm-plex-serif/400.css';
-@import '@fontsource/ibm-plex-serif/400-italic.css';
-@import '@fontsource/ibm-plex-serif/500.css';
-@import '@fontsource/ibm-plex-serif/600.css';
-@import '@fontsource/ibm-plex-mono/400.css';
-@import '@fontsource/ibm-plex-mono/500.css';
-@import '@fontsource/ibm-plex-sans/400.css';
-@import '@fontsource/ibm-plex-sans/500.css';
-@import '@fontsource/ibm-plex-sans/600.css';
-
-.sg {
-  --font-serif: 'IBM Plex Serif', Georgia, serif;
-  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
-  --font-sans: 'IBM Plex Sans', system-ui, sans-serif;
-  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
-  --duration-fast: 150ms;
-  --duration: 200ms;
-  --duration-slow: 250ms;
-  --grain: 0.05;
-  font-family: var(--font-sans);
-}
-[data-theme='catppuccin-latte'] .sg {
-  --grain: 0.07;
-}
-
-/* Type roles: one face per kind of text. In the components layer so color utilities (text-rating, status tokens) win. */
-@layer components {
-  .t-display {
-    font-family: var(--font-serif);
-    font-size: 2rem;
-    line-height: 1.15;
-    font-weight: 500;
-    letter-spacing: -0.01em;
-    text-wrap: balance;
-  }
-  .t-title {
-    font-family: var(--font-serif);
-    font-size: 1.375rem;
-    line-height: 1.25;
-    font-weight: 500;
-  }
-  .t-section {
-    font-family: var(--font-serif);
-    font-size: 1.125rem;
-    line-height: 1.3;
-    font-weight: 500;
-  }
-  .t-note {
-    font-family: var(--font-serif);
-    font-size: 0.9375rem;
-    line-height: 1.65;
-    max-width: 66ch;
-  }
-  .t-body {
-    font-family: var(--font-sans);
-    font-size: 0.875rem;
-    line-height: 1.45;
-  }
-  .t-label {
-    font-family: var(--font-sans);
-    font-size: 0.75rem;
-    line-height: 1.3;
-    font-weight: 500;
-    letter-spacing: 0.02em;
-    color: var(--muted-foreground);
-  }
-  .t-value {
-    font-family: var(--font-mono);
-    font-size: 0.8125rem;
-    line-height: 1.4;
-    font-variant-numeric: tabular-nums;
-  }
-  .t-caption {
-    font-family: var(--font-serif);
-    font-size: 0.875rem;
-    line-height: 1.3;
-  }
-  @container (max-width: 640px) {
-    .t-display {
-      font-size: 1.625rem;
-    }
-  }
-}
-
+/* D4 design prototypes that D6 builds into the app. Tokens (fonts, type roles, motion, grain) live in
+   styles/index.css; only prototype-only classes stay here. Colors come only from the theme tokens. */
 /* The rendered note: Markdown typeset in the serif. */
 .sg-note h1,
 .sg-note h2,
@@ -152,26 +68,11 @@
   pointer-events: none;
 }
 
-/* Paper grain: static noise on the canvas, low opacity, tuned per theme. */
-.sg-grain {
-  position: relative;
-  isolation: isolate;
-}
-.sg-grain::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  opacity: var(--grain);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.5 0 0 0 0 0.5 0 0 0 0 0.5 0 0 0 1.6 -0.3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  mix-blend-mode: overlay;
-}
 /* Hover without lift: a quiet brightness and outline change. */
 .sg-cover-hover {
   transition:
-    filter var(--duration-fast) var(--ease-out),
-    outline-color var(--duration-fast) var(--ease-out);
+    filter var(--transition-duration-fast) var(--ease-out),
+    outline-color var(--transition-duration-fast) var(--ease-out);
   outline: 1px solid transparent;
   outline-offset: 3px;
 }
@@ -186,8 +87,8 @@
 .sg-card {
   outline: none;
   transition:
-    transform var(--duration) var(--ease-out),
-    box-shadow var(--duration) var(--ease-out);
+    transform var(--transition-duration-base) var(--ease-out),
+    box-shadow var(--transition-duration-base) var(--ease-out);
 }
 .sg-card:is(:hover, :focus-visible) {
   transform: translateY(-3px);
@@ -210,8 +111,8 @@
 
 /* Cover-to-detail motion (View Transitions). */
 ::view-transition-group(*) {
-  animation-duration: var(--sg-vt-duration, 250ms);
-  animation-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1);
+  animation-duration: var(--transition-duration-slow);
+  animation-timing-function: var(--ease-out);
 }
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*),

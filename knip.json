@@ -3,13 +3,5 @@
   "entry": ["scripts/*.ts", "e2e/*.ts"],
   "project": ["src/**/*.{ts,tsx}", "convex/**/*.ts", "scripts/*.ts", "e2e/*.ts"],
   "ignore": ["src/components/ui/**"],
-  "ignoreDependencies": [
-    "tw-animate-css",
-    "shadcn",
-    "@tailwindcss/typography",
-    "tailwindcss",
-    "@fontsource/ibm-plex-serif",
-    "@fontsource/ibm-plex-mono",
-    "@fontsource/ibm-plex-sans"
-  ]
+  "ignoreDependencies": ["tw-animate-css", "shadcn", "@tailwindcss/typography", "tailwindcss"]
 }

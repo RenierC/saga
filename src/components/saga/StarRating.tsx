@@ -7,7 +7,7 @@ function clamp(n: number, min: number, max: number) {
   return Math.max(min, Math.min(max, n))
 }
 
-const starVariants = cva('relative shrink-0 rounded-sm transition-transform duration-150', {
+const starVariants = cva('relative shrink-0 rounded-sm transition-transform duration-fast', {
   variants: {
     readOnly: {
       true: '',
@@ -137,7 +137,7 @@ export function StarRating({
                 >
                   <Star
                     size={w}
-                    className="text-rating fill-rating transition-all duration-150"
+                    className="text-rating fill-rating transition-all duration-fast"
                     style={{ width: w, height: h }}
                   />
                 </span>
@@ -151,7 +151,7 @@ export function StarRating({
           {displayValue != null ? (
             <span
               className={cn(
-                'text-sm font-bold tabular-nums leading-none transition-all duration-200',
+                'text-sm font-bold tabular-nums leading-none transition-all duration-base',
                 valuePulse && 'scale-[1.08] text-primary',
                 !valuePulse && 'text-foreground',
               )}

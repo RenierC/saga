@@ -51,7 +51,7 @@ export function usePersonal(id: Id<'items'>) {
 /* ── Rail values that are also their controls (decided: chips) ───────── */
 
 const chip =
-  'group inline-flex h-6 cursor-pointer items-center gap-1 rounded-md border border-border px-2 text-left transition-colors duration-150 ease-out hover:border-selected-border hover:bg-hover'
+  'group inline-flex h-6 cursor-pointer items-center gap-1 rounded-md border border-border px-2 text-left transition-colors duration-fast ease-out hover:border-selected-border hover:bg-hover'
 
 /** A value in a quiet chip that opens a popover to change it. */
 function ChipMenu({
@@ -123,7 +123,7 @@ export function RatingValue({ item }: { item: ItemDoc }) {
           >
             <span
               className={cn(
-                'h-3.5 w-2 rounded-[2px] transition-colors duration-150 ease-out',
+                'h-3.5 w-2 rounded-[2px] transition-colors duration-fast ease-out',
                 value <= shown ? 'bg-rating' : 'bg-foreground/15 group-hover/step:bg-foreground/30',
               )}
             />
@@ -183,7 +183,7 @@ export function RevisitValue({ item, size = 'sm' }: { item: ItemDoc; size?: 'sm'
     <span
       className={cn(
         'relative grid grid-cols-3 gap-1 rounded-[calc(var(--radius-sm)+4px)] border border-input bg-background p-1',
-        size === 'lg' ? 'h-11 w-full' : 'h-8 w-full max-w-[13rem]',
+        size === 'lg' ? 'h-touch w-full' : 'h-8 w-full max-w-[13rem]',
       )}
       role="group"
       aria-label={revisitLabel(item.category)}
@@ -191,7 +191,7 @@ export function RevisitValue({ item, size = 'sm' }: { item: ItemDoc; size?: 'sm'
       <span
         aria-hidden="true"
         className={cn(
-          'absolute inset-y-1 left-1 w-[calc((100%-1rem)/3)] rounded-sm ring-1 ring-inset transition-[translate,background-color,box-shadow] duration-200 ease-out motion-reduce:transition-none',
+          'absolute inset-y-1 left-1 w-[calc((100%-1rem)/3)] rounded-sm ring-1 ring-inset transition-[translate,background-color,box-shadow] duration-base ease-out motion-reduce:transition-none',
           chosen.fill,
         )}
         style={{ translate: `calc(${index} * (100% + 0.25rem)) 0` }}
@@ -204,7 +204,7 @@ export function RevisitValue({ item, size = 'sm' }: { item: ItemDoc; size?: 'sm'
           aria-pressed={option === chosen}
           onClick={() => set(option.value)}
           className={cn(
-            'relative rounded-sm whitespace-nowrap transition-colors duration-200',
+            'relative rounded-sm whitespace-nowrap transition-colors duration-base',
             size === 'lg' ? 't-body' : 'text-xs',
             option === chosen
               ? cn('font-medium', option.ink)
@@ -410,7 +410,7 @@ export function PlaytimeValue({ item }: { item: ItemDoc }) {
   const stepBy = (by: number) => setDraft(split(Math.max(0, (total(shown) ?? 0) + by)))
   return (
     <span
-      className="inline-flex h-6 items-center gap-0.5 rounded-md border border-border bg-background px-1.5 transition-colors duration-150 ease-out focus-within:border-selected-border"
+      className="inline-flex h-6 items-center gap-0.5 rounded-md border border-border bg-background px-1.5 transition-colors duration-fast ease-out focus-within:border-selected-border"
       role="group"
       aria-label="Playtime"
       onFocus={() => {
@@ -447,8 +447,8 @@ export function PlaytimeValue({ item }: { item: ItemDoc }) {
 /** The − and + buttons of the finish count: 24 px on desktop; on phones 36 px to see and 44 px to hit (the ::after
  * reaches 4 px further), so they clear the row's separators. */
 const step = {
-  sm: 'grid size-6 place-items-center rounded-md border border-foreground/25 bg-surface text-foreground transition-colors duration-150 ease-out hover:border-selected-border hover:bg-surface-raised disabled:opacity-35 disabled:hover:bg-surface',
-  lg: "relative grid size-9 place-items-center rounded-md border border-foreground/40 bg-surface text-foreground transition-colors duration-150 after:absolute after:-inset-1 after:content-[''] hover:border-selected-border hover:bg-surface-raised disabled:opacity-40",
+  sm: 'grid size-6 place-items-center rounded-md border border-foreground/25 bg-surface text-foreground transition-colors duration-fast ease-out hover:border-selected-border hover:bg-surface-raised disabled:opacity-35 disabled:hover:bg-surface',
+  lg: "relative grid size-9 place-items-center rounded-md border border-foreground/40 bg-surface text-foreground transition-colors duration-fast after:absolute after:-inset-1 after:content-[''] hover:border-selected-border hover:bg-surface-raised disabled:opacity-40",
 }
 
 /** Times finished with − and +: + logs a dated finish, − takes one back. The number is a small field: tap it and type
@@ -495,7 +495,7 @@ export function CountValue({ item, size = 'sm' }: { item: ItemDoc; size?: 'sm' |
             committed.current = false
             setDraft(String(count))
           }}
-          className={cn(field, 'transition-colors duration-150 hover:border-selected-border')}
+          className={cn(field, 'transition-colors duration-fast hover:border-selected-border')}
         >
           {count}×
         </button>
@@ -571,7 +571,7 @@ export function NoteEditor({ note }: { note: string }) {
   return (
     <div
       className={cn(
-        'sg-note t-note rounded-md border px-3 py-2 transition-colors duration-150 ease-out focus-within:border-selected-border',
+        'sg-note t-note rounded-md border px-3 py-2 transition-colors duration-fast ease-out focus-within:border-selected-border',
         'border-transparent bg-surface',
       )}
     >

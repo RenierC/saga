@@ -44,7 +44,7 @@ export function Cover({ item, className }: { item: ItemDoc; className?: string }
         onClick={() => setOpen(true)}
         aria-label={`View full-size cover for ${item.title}`}
         className={cn(
-          'sg-cover-hover relative block cursor-zoom-in overflow-hidden rounded-sm bg-surface disabled:cursor-default',
+          'sg-cover-hover relative block cursor-zoom-in overflow-hidden rounded-cover bg-surface disabled:cursor-default',
           !item.coverUrl && 'aspect-[2/3]',
           className,
         )}
@@ -99,7 +99,7 @@ export function ItemMenu() {
         <button
           type="button"
           aria-label="More actions"
-          className="grid size-8 shrink-0 place-items-center rounded-md border border-border bg-surface text-foreground transition-colors duration-150 ease-out hover:border-selected-border hover:bg-hover data-[state=open]:border-selected-border data-[state=open]:bg-selected"
+          className="grid size-8 shrink-0 place-items-center rounded-md border border-border bg-surface text-foreground transition-colors duration-fast ease-out hover:border-selected-border hover:bg-hover data-[state=open]:border-selected-border data-[state=open]:bg-selected"
         >
           <Ellipsis size={16} aria-hidden="true" />
         </button>
@@ -184,7 +184,7 @@ export function ItemPageDesktop({ item, options }: { item: ItemDoc; options: Ite
     </a>
   )
   return (
-    <div className="sg-grain relative isolate min-h-full px-4 py-6 @3xl:px-8 @3xl:py-8">
+    <div className="grain min-h-full px-4 py-6 @3xl:px-8 @3xl:py-8">
       <div className="mx-auto grid max-w-6xl gap-x-12 gap-y-8 @4xl:grid-cols-[minmax(0,1fr)_17rem]">
         <main className="min-w-0 space-y-8">
           <header className="space-y-4">

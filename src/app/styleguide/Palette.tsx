@@ -42,7 +42,7 @@ const SOURCES: Record<CategoryKey, string> = {
 type Mode = 'search' | 'add'
 type ProviderState = { status: 'idle' | 'searching' | 'done' | 'failed'; hits: ProviderHit[] }
 
-const quiet = 'text-muted-foreground transition-colors duration-150 hover:bg-hover hover:text-foreground'
+const quiet = 'text-muted-foreground transition-colors duration-fast hover:bg-hover hover:text-foreground'
 
 /** P6: the selected chip is filled with a border; the rest stay quiet until hovered. */
 function Chip({ selected, onClick, children }: { selected: boolean; onClick: () => void; children: ReactNode }) {
@@ -52,7 +52,7 @@ function Chip({ selected, onClick, children }: { selected: boolean; onClick: () 
       aria-pressed={selected}
       onClick={onClick}
       className={cn(
-        't-body h-7 rounded-md border px-2.5 transition-colors duration-150',
+        't-body h-7 rounded-md border px-2.5 transition-colors duration-fast',
         selected ? 'border-selected-border bg-selected text-foreground' : cn('border-transparent', quiet),
       )}
     >
@@ -72,7 +72,7 @@ function ModeSwitch({ mode, onMode, shape }: { mode: Mode; onMode: (mode: Mode) 
     ['add', 'Add', '+'],
   ] as const
   const add = mode === 'add'
-  const slide = 'transition-transform duration-200 ease-out motion-reduce:transition-none'
+  const slide = 'transition-transform duration-base ease-out motion-reduce:transition-none'
   return (
     <div
       role="tablist"
@@ -114,7 +114,7 @@ function ModeSwitch({ mode, onMode, shape }: { mode: Mode; onMode: (mode: Mode) 
             aria-selected={active}
             onClick={() => onMode(key)}
             className={cn(
-              't-body relative flex items-center justify-center gap-1.5 transition-colors duration-150',
+              't-body relative flex items-center justify-center gap-1.5 transition-colors duration-fast',
               shape === 'segment' ? 'h-7 rounded-sm px-2.5' : 'h-9 px-1',
               active ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
               shape === 'segment' && !active && 'hover:bg-hover',
@@ -149,7 +149,7 @@ function RowStatus({ itemId, status, category }: { itemId: string; status: Statu
       <Select.Trigger
         aria-label="Status"
         className={cn(
-          't-body absolute top-1/2 right-3 flex h-7 -translate-y-1/2 items-center gap-1.5 rounded-md border border-border bg-surface px-2 transition-colors duration-150 hover:border-selected-border hover:bg-hover',
+          't-body absolute top-1/2 right-3 flex h-7 -translate-y-1/2 items-center gap-1.5 rounded-md border border-border bg-surface px-2 transition-colors duration-fast hover:border-selected-border hover:bg-hover',
           STATUS_UI[status].text,
         )}
       >
@@ -409,7 +409,7 @@ function ManualEntry({
         <button
           type="submit"
           disabled={busy}
-          className="t-body h-8 rounded-md bg-primary px-3 text-primary-foreground transition-colors duration-150 hover:bg-primary/85 disabled:opacity-60"
+          className="t-body h-8 rounded-md bg-primary px-3 text-primary-foreground transition-colors duration-fast hover:bg-primary/85 disabled:opacity-60"
         >
           {busy ? 'Adding…' : 'Add'}
         </button>
@@ -667,7 +667,7 @@ export function PaletteVariant({ options }: { options: PaletteOptions }) {
                 <button
                   type="button"
                   onClick={() => setManual(true)}
-                  className="t-body flex h-10 items-center gap-1 rounded-[calc(var(--radius-sm)+4px)] border border-border bg-surface px-2.5 text-foreground transition-colors duration-150 hover:border-selected-border hover:bg-hover"
+                  className="t-body flex h-10 items-center gap-1 rounded-[calc(var(--radius-sm)+4px)] border border-border bg-surface px-2.5 text-foreground transition-colors duration-fast hover:border-selected-border hover:bg-hover"
                 >
                   <Plus size={14} aria-hidden="true" />
                   Add manually

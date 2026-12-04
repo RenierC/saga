@@ -80,3 +80,23 @@
   --chart-5: var(--ctp-pink);
   --radius: 0.5rem;
 }
+
+/* Latte on a light canvas: surface0 as the card surface left text under 4.5:1, so cards step down to mantle,
+   and the pastel accents darken (toward black, which keeps their hue) until status words read at 4.5:1;
+   the labels on those fills move to base so they still read.
+   Grain reads weaker on a light canvas. */
+[data-theme='catppuccin-latte'] {
+  --surface: var(--ctp-mantle);
+  --surface-raised: var(--ctp-surface0);
+  --muted-foreground: color-mix(in oklab, var(--ctp-subtext0) 75%, var(--ctp-text));
+  --status-queued: color-mix(in oklab, var(--ctp-yellow) 70%, black);
+  --status-queued-foreground: var(--ctp-base);
+  --status-active: color-mix(in oklab, var(--ctp-mauve) 95%, black);
+  --status-paused: color-mix(in oklab, var(--ctp-sky) 75%, black);
+  --status-paused-foreground: var(--ctp-base);
+  --status-completed: color-mix(in oklab, var(--ctp-green) 80%, black);
+  --status-completed-foreground: var(--ctp-base);
+  --status-dropped: color-mix(in oklab, var(--ctp-red) 95%, black);
+  --rating: var(--status-queued);
+  --grain: 0.07;
+}

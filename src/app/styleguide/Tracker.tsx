@@ -45,7 +45,7 @@ function useGuide(item: ItemDoc) {
 
 /** Outlined so it reads as clickable: the episode list fold and New viewing. */
 const quietButton =
-  't-body inline-flex h-7 items-center gap-1.5 rounded-md border border-border px-2.5 text-muted-foreground transition-colors duration-150 ease-out hover:border-selected-border hover:bg-hover hover:text-foreground'
+  't-body inline-flex h-7 items-center gap-1.5 rounded-md border border-border px-2.5 text-muted-foreground transition-colors duration-fast ease-out hover:border-selected-border hover:bg-hover hover:text-foreground'
 
 /** The episode tracker (decided: compact, pips, list folded):
  * - "Next episode" leads: its name, then "S2 E2" quieter, and +1 marks it. At the end of a season +1 moves on to the next
@@ -176,7 +176,7 @@ export function TrackerVariant({
           onClick={markNext}
           aria-label={`Mark ${label(upNext.season, upNext.episode)} watched`}
           className={cn(
-            't-value inline-flex items-center justify-center rounded-md bg-primary font-semibold text-primary-foreground transition-colors duration-150 ease-out hover:bg-primary/85 disabled:opacity-50',
+            't-value inline-flex items-center justify-center rounded-md bg-primary font-semibold text-primary-foreground transition-colors duration-fast ease-out hover:bg-primary/85 disabled:opacity-50',
             touch ? "relative h-9 min-w-12 px-3 after:absolute after:-inset-1 after:content-['']" : 'h-7 min-w-10 px-2',
           )}
         >
@@ -280,11 +280,11 @@ export function TrackerVariant({
               onFocus={() => setHover(episode)}
               onBlur={() => setHover(null)}
               onClick={() => void run({ type: 'through', episode, ...where(shown) })}
-              className={cn('grid flex-1 place-items-center', touch ? 'h-11' : 'h-5')}
+              className={cn('grid flex-1 place-items-center', touch ? 'h-touch' : 'h-5')}
             >
               <span
                 className={cn(
-                  'w-full rounded-[2px] transition-colors duration-150 ease-out',
+                  'w-full rounded-[2px] transition-colors duration-fast ease-out',
                   touch ? 'h-4' : 'h-2.5',
                   marked
                     ? 'bg-status-active'
@@ -319,7 +319,7 @@ export function TrackerVariant({
               aria-pressed={marked}
               onClick={() => rowClick(episode)}
               className={cn(
-                'grid w-full grid-cols-[1.25rem_2.25rem_minmax(0,1fr)] items-center gap-2 px-2 py-1.5 text-left transition-colors duration-150 ease-out hover:bg-hover',
+                'grid w-full grid-cols-[1.25rem_2.25rem_minmax(0,1fr)] items-center gap-2 px-2 py-1.5 text-left transition-colors duration-fast ease-out hover:bg-hover',
                 isNext(episode) && 'bg-selected/60',
                 ask && 'bg-hover pr-60',
               )}

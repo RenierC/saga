@@ -286,7 +286,7 @@ export function StyleguidePage() {
   const frame = useFrame()
   const [category] = useParam<CategoryKey>('category', 'movies')
   return (
-    <div className="sg min-h-0 flex-1 overflow-y-auto">
+    <div className="min-h-0 flex-1 overflow-y-auto">
       <div className="mx-auto max-w-[96rem] space-y-6 px-4 py-6 @container md:px-6">
         <header className="flex flex-wrap items-center gap-x-6 gap-y-3 border-b border-border pb-4">
           <h1 className="t-title">Styleguide</h1>

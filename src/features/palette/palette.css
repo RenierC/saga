@@ -142,9 +142,9 @@
   font-size: 0.7rem;
   cursor: pointer;
   transition:
-    color 0.15s,
-    background 0.15s,
-    border-color 0.15s;
+    color var(--transition-duration-fast),
+    background var(--transition-duration-fast),
+    border-color var(--transition-duration-fast);
 }
 .category-chips button:hover:not(:disabled) {
   background: var(--accent);
@@ -257,7 +257,7 @@
   text-align: left;
   color: inherit;
   font: inherit;
-  transition: background 0.1s ease;
+  transition: background var(--transition-duration-fast) var(--ease-out);
 }
 .result-item:hover {
   background: color-mix(in oklab, var(--foreground) 4%, transparent);
@@ -341,7 +341,7 @@
   max-width: 360px;
 }
 .palette-empty-hint kbd {
-  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-family: var(--font-mono);
   background: var(--secondary);
   padding: 0.05rem 0.3rem;
   border: 1px solid var(--input);
@@ -379,7 +379,7 @@
   font-size: 0.875rem;
   padding: 0.5rem 0.7rem;
   outline: none;
-  transition: border-color 0.15s;
+  transition: border-color var(--transition-duration-fast);
 }
 .add-field input:focus {
   border-color: var(--primary);
@@ -445,7 +445,7 @@
   gap: 0.35rem;
 }
 .palette-dialog-footer .kbd-row kbd {
-  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-family: var(--font-mono);
   padding: 0.1rem 0.35rem;
   border: 1px solid var(--input);
   border-radius: 3px;

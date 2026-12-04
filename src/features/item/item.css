@@ -25,7 +25,7 @@
   font-size: 0.875rem;
   line-height: 1.25rem;
   cursor: pointer;
-  transition: color 0.15s ease;
+  transition: color var(--transition-duration-fast) var(--ease-out);
 }
 
 .detail-back:hover {
@@ -47,8 +47,8 @@
   white-space: nowrap;
   cursor: pointer;
   transition:
-    background 0.15s ease,
-    color 0.15s ease;
+    background var(--transition-duration-fast) var(--ease-out),
+    color var(--transition-duration-fast) var(--ease-out);
 }
 
 .detail-edit:hover {
@@ -135,8 +135,8 @@
   opacity: 0;
   transform: scale(0.96);
   transition:
-    opacity 0.15s ease,
-    transform 0.15s ease;
+    opacity var(--transition-duration-fast) var(--ease-out),
+    transform var(--transition-duration-fast) var(--ease-out);
   pointer-events: none;
 }
 .detail-cover:hover .detail-cover-enlarge-cue,

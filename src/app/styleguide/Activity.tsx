@@ -99,18 +99,21 @@ function TitleRow({ title }: { title: Title }) {
       : `${dayDate(first)} – ${new Date(first).getMonth() === new Date(last).getMonth() ? new Date(last).getDate() : dayDate(last)}`
   return (
     <li
-      className={cn('rounded-md transition-colors duration-150 ease-out', open && 'my-2 bg-surface ring-1 ring-border')}
+      className={cn(
+        'rounded-md transition-colors duration-fast ease-out',
+        open && 'my-2 bg-surface ring-1 ring-border',
+      )}
     >
       <button
         type="button"
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
         className={cn(
-          'grid w-full grid-cols-[2.75rem_minmax(0,1fr)_auto] items-center gap-3 rounded-md px-2 py-2 text-left transition-colors duration-150 ease-out @3xl:grid-cols-[3rem_minmax(0,1fr)_auto] @3xl:gap-4',
+          'grid w-full grid-cols-[2.75rem_minmax(0,1fr)_auto] items-center gap-3 rounded-md px-2 py-2 text-left transition-colors duration-fast ease-out @3xl:grid-cols-[3rem_minmax(0,1fr)_auto] @3xl:gap-4',
           open ? 'hover:bg-hover/60' : 'hover:bg-hover',
         )}
       >
-        <span className="relative block aspect-[2/3] w-full overflow-hidden rounded-sm bg-surface">
+        <span className="relative block aspect-[2/3] w-full overflow-hidden rounded-cover bg-surface">
           <CoverImage
             src={title.coverUrl}
             alt=""
@@ -152,7 +155,7 @@ const SHADES = [
   'bg-status-active text-status-active-foreground',
 ]
 const cell =
-  'rounded-[3px] transition-colors duration-150 ease-out enabled:hover:ring-1 enabled:hover:ring-foreground/40'
+  'rounded-[3px] transition-colors duration-fast ease-out enabled:hover:ring-1 enabled:hover:ring-foreground/40'
 
 function Legend() {
   return (
@@ -285,7 +288,7 @@ function YearHeatmap({
           </div>
           <div className="grid grid-flow-col grid-rows-7 gap-[3px]" style={columns}>
             {['M', '', 'W', '', 'F', '', ''].map((name, i) => (
-              <span key={`label-${i}`} className="t-label text-[0.625rem] leading-none font-normal">
+              <span key={`label-${i}`} className="t-micro leading-none text-muted-foreground">
                 {name}
               </span>
             ))}
@@ -384,7 +387,7 @@ const SAMPLE_DAYS = sampleDays()
 
 const segment = (selected: boolean) =>
   cn(
-    't-body h-7 rounded-md px-2.5 text-muted-foreground transition-colors duration-150 ease-out hover:bg-hover hover:text-foreground',
+    't-body h-7 rounded-md px-2.5 text-muted-foreground transition-colors duration-fast ease-out hover:bg-hover hover:text-foreground',
     selected && 'bg-selected text-foreground',
   )
 
@@ -410,7 +413,7 @@ function TitleList({ titles }: { titles: Title[] }) {
 }
 
 const quietButton =
-  't-body inline-flex h-7 items-center gap-1.5 rounded-md border border-border px-2.5 text-muted-foreground transition-colors duration-150 ease-out hover:border-selected-border hover:bg-hover hover:text-foreground'
+  't-body inline-flex h-7 items-center gap-1.5 rounded-md border border-border px-2.5 text-muted-foreground transition-colors duration-fast ease-out hover:border-selected-border hover:bg-hover hover:text-foreground'
 
 /** Year and all time: the titles folded by month (by their latest event in the period), the newest month open. */
 function MonthGroups({ titles }: { titles: Title[] }) {
@@ -605,7 +608,7 @@ export function ActivityVariant({ options }: { options: ActivityOptions }) {
   const wide = mode === 'year' || mode === 'all'
 
   return (
-    <div className="sg-grain relative isolate min-h-full px-4 py-6 @3xl:px-8 @3xl:py-8">
+    <div className="grain min-h-full px-4 py-6 @3xl:px-8 @3xl:py-8">
       <div className="mx-auto max-w-6xl space-y-8">
         <header className="space-y-4">
           <h1 className="t-display">Activity</h1>

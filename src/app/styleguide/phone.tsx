@@ -72,7 +72,7 @@ export function Sheet({
       <div
         className={cn(
           'absolute inset-0 z-10 bg-background/60 transition-opacity',
-          open ? 'opacity-100 duration-150 ease-out' : 'opacity-0 duration-100 ease-in',
+          open ? 'opacity-100 duration-fast ease-out' : 'opacity-0 duration-exit ease-in',
         )}
         onClick={onClose}
         aria-hidden="true"
@@ -83,8 +83,8 @@ export function Sheet({
         className={cn(
           'absolute inset-x-0 bottom-0 z-20 flex max-h-[85%] flex-col gap-4 overflow-y-auto rounded-t-xl border-t border-border bg-card p-4 shadow-lg transition-[translate,opacity] motion-reduce:translate-y-0',
           open
-            ? 'translate-y-0 opacity-100 duration-150 ease-out'
-            : 'translate-y-full duration-100 ease-in motion-reduce:opacity-0',
+            ? 'translate-y-0 opacity-100 duration-fast ease-out'
+            : 'translate-y-full duration-exit ease-in motion-reduce:opacity-0',
         )}
       >
         <span aria-hidden="true" className="mx-auto h-1 w-10 rounded-full bg-border" />
@@ -97,7 +97,7 @@ export function Sheet({
 /** A choice in a sheet: a 40 px row, the chosen one filled. */
 export const sheetRow = (selected: boolean) =>
   cn(
-    't-body flex h-10 w-full items-center justify-between rounded-md px-3 text-left transition-colors duration-150',
+    't-body flex h-10 w-full items-center justify-between rounded-md px-3 text-left transition-colors duration-fast',
     selected ? 'bg-selected text-foreground' : 'text-muted-foreground hover:bg-hover hover:text-foreground',
   )
 
@@ -115,14 +115,14 @@ export function BottomBar({ hidden, current }: { hidden: boolean; current: 'Shel
     <nav
       aria-label="Main"
       className={cn(
-        'absolute inset-x-0 bottom-0 z-[5] grid h-14 grid-cols-5 border-t border-border bg-sidebar transition-[translate] duration-150 ease-out motion-reduce:transition-none @xl:hidden',
+        'absolute inset-x-0 bottom-0 z-[5] grid h-14 grid-cols-5 border-t border-border bg-sidebar transition-[translate] duration-fast ease-out motion-reduce:transition-none @xl:hidden',
         hidden && 'translate-y-full',
       )}
     >
       {items.map(([label, Icon]) =>
         label === 'Add' ? (
           <button key={label} type="button" aria-label="Add" className="grid place-items-center">
-            <span className="grid size-10 place-items-center rounded-full bg-primary text-primary-foreground transition-colors duration-150 hover:bg-primary/85">
+            <span className="grid size-10 place-items-center rounded-full bg-primary text-primary-foreground transition-colors duration-fast hover:bg-primary/85">
               <Icon size={20} aria-hidden="true" />
             </span>
           </button>
@@ -132,7 +132,7 @@ export function BottomBar({ hidden, current }: { hidden: boolean; current: 'Shel
             type="button"
             aria-current={label === current ? 'page' : undefined}
             className={cn(
-              'flex flex-col items-center justify-center gap-0.5 text-[11px] transition-colors duration-150',
+              'flex flex-col items-center justify-center gap-0.5 t-micro transition-colors duration-fast',
               label === current ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
             )}
           >

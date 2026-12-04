@@ -7,7 +7,7 @@ export function StatusBadge({ status, className }: { status: Status; className?:
     <span
       data-status={status}
       className={cn(
-        'inline-flex items-center rounded-md border px-2 py-0.5 text-[10px] font-medium',
+        'inline-flex items-center rounded-md border px-2 py-0.5 t-micro',
         STATUS_UI[status].solid,
         className,
       )}

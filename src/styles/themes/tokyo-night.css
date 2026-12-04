@@ -10,6 +10,7 @@
   --tn-fg: #c0caf5;
   --tn-fg-dark: #a9b1d6;
   --tn-comment: #565f89;
+  --tn-dark5: #737aa2;
   --tn-blue: #7aa2f7;
   --tn-cyan: #7dcfff;
   --tn-magenta: #bb9af7;
@@ -23,7 +24,8 @@
   --surface-raised: var(--tn-bg-highlight);
   --sidebar: var(--tn-bg-dark);
   --foreground: var(--tn-fg);
-  --muted-foreground: var(--tn-fg-dark);
+  /* fg-dark sat too close to fg to recede; dark5 lifted toward fg reads at 4.5:1 on surface. */
+  --muted-foreground: color-mix(in oklab, var(--tn-dark5) 75%, var(--tn-fg));
   --border: color-mix(in oklab, var(--tn-fg) 8%, transparent);
   --input: var(--tn-bg-highlight);
   --ring: var(--tn-blue);

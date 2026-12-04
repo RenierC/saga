@@ -48,8 +48,8 @@
   flex-direction: column;
   height: 100%;
   transition:
-    box-shadow 0.2s ease,
-    transform 0.15s ease;
+    box-shadow var(--transition-duration-base) var(--ease-out),
+    transform var(--transition-duration-fast) var(--ease-out);
 }
 
 .gallery-card:hover {

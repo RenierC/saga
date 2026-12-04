@@ -43,7 +43,7 @@ function Row({ label, children, onClick }: { label: string; children: ReactNode;
   )
   const row = 'flex min-h-12 w-full items-center justify-between gap-3 px-3 text-left'
   return onClick ? (
-    <button type="button" onClick={onClick} className={cn(row, 'transition-colors duration-150 hover:bg-hover')}>
+    <button type="button" onClick={onClick} className={cn(row, 'transition-colors duration-fast hover:bg-hover')}>
       {body}
     </button>
   ) : (
@@ -78,7 +78,7 @@ function RatingScale({ item }: { item: ItemDoc }) {
         </span>
       </span>
       <span
-        className="grid h-11 touch-pan-y grid-cols-10 gap-1"
+        className="grid h-touch touch-pan-y grid-cols-10 gap-1"
         role="group"
         aria-label="Rating"
         onPointerDown={(event) => {
@@ -115,7 +115,7 @@ function RatingScale({ item }: { item: ItemDoc }) {
           >
             <span
               className={cn(
-                'h-7 w-full rounded-[3px] transition-colors duration-100',
+                'h-7 w-full rounded-[3px] transition-colors duration-exit',
                 value <= shown ? 'bg-rating' : 'bg-foreground/15',
               )}
             />
@@ -206,7 +206,7 @@ export function ItemPhone({ item, itemOptions }: { item: ItemDoc; itemOptions: I
         type="button"
         aria-expanded={aboutOpen}
         onClick={() => setAboutOpen((open) => !open)}
-        className="flex min-h-12 w-full items-center gap-3 px-3 text-left transition-colors duration-150 hover:bg-hover"
+        className="flex min-h-12 w-full items-center gap-3 px-3 text-left transition-colors duration-fast hover:bg-hover"
       >
         <span className="t-label shrink-0">About</span>
         <span className="t-body min-w-0 flex-1 truncate text-foreground/80">
@@ -221,7 +221,7 @@ export function ItemPhone({ item, itemOptions }: { item: ItemDoc; itemOptions: I
         <ChevronDown
           size={16}
           aria-hidden="true"
-          className={cn('shrink-0 text-muted-foreground transition-transform duration-150', aboutOpen && 'rotate-180')}
+          className={cn('shrink-0 text-muted-foreground transition-transform duration-fast', aboutOpen && 'rotate-180')}
         />
       </button>
       {aboutOpen && <div className="border-t border-border px-3 py-3">{about}</div>}
@@ -230,7 +230,7 @@ export function ItemPhone({ item, itemOptions }: { item: ItemDoc; itemOptions: I
 
   return (
     <div className="relative flex h-[52rem] flex-col">
-      <div onScroll={bar.onScroll} className="sg-grain min-h-0 flex-1 overflow-y-auto px-4 py-5 pb-20">
+      <div onScroll={bar.onScroll} className="grain min-h-0 flex-1 overflow-y-auto px-4 py-5 pb-20">
         <div className="space-y-6">
           <header className="flex items-start gap-3">
             <Cover item={item} className="w-20 shrink-0" />

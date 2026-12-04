@@ -48,7 +48,7 @@ export function Lightbox({
             <button
               type="button"
               aria-label="Close lightbox"
-              className="absolute top-4 right-4 grid size-11 place-items-center rounded-full border border-border bg-popover/90 text-foreground hover:bg-secondary focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-ring"
+              className="absolute top-4 right-4 grid size-touch place-items-center rounded-full border border-border bg-popover/90 text-foreground hover:bg-secondary active:bg-secondary/70 focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-ring"
             >
               <X size={20} aria-hidden="true" />
             </button>

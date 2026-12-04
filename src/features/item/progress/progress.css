@@ -170,7 +170,7 @@
   height: 100%;
   border-radius: inherit;
   background: var(--rating);
-  transition: width 0.22s ease;
+  transition: width var(--transition-duration-base) var(--ease-out);
 }
 .tracker-progress-percent {
   min-width: 34px;

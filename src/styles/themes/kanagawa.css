@@ -21,13 +21,15 @@
   --kanagawa-sakuraPink: #d27e99;
   --kanagawa-roninYellow: #ff9e3b;
   --kanagawa-samuraiRed: #e82424;
+  --kanagawa-peachRed: #ff5d62;
 
   --background: var(--kanagawa-sumiInk3);
   --surface: var(--kanagawa-sumiInk4);
   --surface-raised: var(--kanagawa-sumiInk5);
   --sidebar: var(--kanagawa-sumiInk0);
   --foreground: var(--kanagawa-fujiWhite);
-  --muted-foreground: var(--kanagawa-oldWhite);
+  /* fujiGray lifted toward the foreground until it reads (4.5:1 on surface) while staying grey. */
+  --muted-foreground: color-mix(in oklab, var(--kanagawa-fujiGray) 65%, var(--kanagawa-fujiWhite));
   --border: color-mix(in oklab, var(--kanagawa-fujiWhite) 8%, transparent);
   --input: var(--kanagawa-sumiInk5);
   --ring: var(--kanagawa-crystalBlue);
@@ -37,14 +39,14 @@
   --destructive-foreground: var(--kanagawa-fujiWhite);
   --status-queued: var(--kanagawa-roninYellow);
   --status-queued-foreground: var(--kanagawa-sumiInk0);
-  --status-active: var(--kanagawa-oniViolet);
+  --status-active: color-mix(in oklab, var(--kanagawa-oniViolet) 85%, var(--kanagawa-fujiWhite));
   --status-active-foreground: var(--kanagawa-sumiInk0);
   --status-paused: var(--kanagawa-carpYellow);
   --status-paused-foreground: var(--kanagawa-sumiInk0);
   --status-completed: var(--kanagawa-springGreen);
   --status-completed-foreground: var(--kanagawa-sumiInk0);
-  --status-dropped: var(--kanagawa-samuraiRed);
-  --status-dropped-foreground: var(--kanagawa-fujiWhite);
+  --status-dropped: var(--kanagawa-peachRed);
+  --status-dropped-foreground: var(--kanagawa-sumiInk0);
   --rating: var(--kanagawa-carpYellow);
   --chart-1: var(--kanagawa-crystalBlue);
   --chart-2: var(--kanagawa-springBlue);

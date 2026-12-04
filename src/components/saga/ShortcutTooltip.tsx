@@ -3,7 +3,7 @@ import { Tooltip } from 'radix-ui'
 
 export function Kbd({ children }: { children: ReactNode }) {
   return (
-    <kbd className="inline-flex min-w-5 items-center justify-center rounded-[0.3rem] border border-input bg-hover px-1.5 py-px font-mono text-[0.65rem] leading-tight font-semibold whitespace-nowrap text-foreground">
+    <kbd className="inline-flex min-w-5 items-center justify-center rounded-sm border border-input bg-hover px-1.5 py-px t-micro whitespace-nowrap text-foreground">
       {children}
     </kbd>
   )

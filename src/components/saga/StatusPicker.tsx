@@ -49,7 +49,7 @@ export function StatusPicker({ value, onSelect }: { value: Status; onSelect: (st
                 setOpen(false)
               }}
               className={cn(
-                'inline-flex h-7 items-center gap-2 rounded-lg border border-transparent px-2.5 text-left text-[0.8125rem] leading-none transition-colors',
+                'inline-flex h-7 items-center gap-2 rounded-lg border border-transparent px-2.5 text-left t-body leading-none transition-colors',
                 STATUS_UI[status].text,
                 'hover:border-current/35 hover:bg-current/12 data-[active=true]:border-current/35 data-[active=true]:bg-current/12',
               )}

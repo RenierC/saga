@@ -101,7 +101,7 @@ function sortCards(cards: BrowseCard[], sort: Sort) {
 }
 
 const control =
-  't-body flex h-8 items-center gap-1.5 rounded-md border border-border bg-surface px-2.5 text-foreground transition-colors duration-150 hover:border-selected-border hover:bg-hover'
+  't-body flex h-8 items-center gap-1.5 rounded-md border border-border bg-surface px-2.5 text-foreground transition-colors duration-fast hover:border-selected-border hover:bg-hover'
 
 function Menu<T extends string>({
   icon,
@@ -185,7 +185,7 @@ function StatusTabs({
             aria-selected={selected}
             onClick={() => onChange(tab)}
             className={cn(
-              't-body flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap transition-colors duration-150',
+              't-body flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap transition-colors duration-fast',
               selected ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
             )}
           >
@@ -196,7 +196,7 @@ function StatusTabs({
       })}
       <span
         aria-hidden="true"
-        className="absolute bottom-0 h-0.5 rounded-full bg-foreground transition-[left,width] duration-200 ease-out motion-reduce:transition-none"
+        className="absolute bottom-0 h-0.5 rounded-full bg-foreground transition-[left,width] duration-base ease-out motion-reduce:transition-none"
         style={{ left: bar.left, width: bar.width }}
       />
     </div>
@@ -339,7 +339,7 @@ export function BrowseVariant({ shelf, onShelf }: { shelf: Shelf; onShelf: (shel
                 aria-pressed={genre === key}
                 onClick={() => setGenre(key)}
                 className={cn(
-                  't-body h-8 rounded-md border px-2.5 transition-colors duration-150',
+                  't-body h-8 rounded-md border px-2.5 transition-colors duration-fast',
                   genre === key
                     ? 'border-selected-border bg-selected text-foreground'
                     : 'border-border text-muted-foreground hover:bg-hover hover:text-foreground',
@@ -378,7 +378,7 @@ export function BrowseVariant({ shelf, onShelf }: { shelf: Shelf; onShelf: (shel
         <button
           type="button"
           onClick={closeSheet}
-          className="t-body h-9 rounded-md bg-primary px-4 text-primary-foreground transition-colors duration-150 hover:bg-primary/85"
+          className="t-body h-9 rounded-md bg-primary px-4 text-primary-foreground transition-colors duration-fast hover:bg-primary/85"
         >
           Show {count ?? ''} {count === 1 ? 'title' : 'titles'}
         </button>
@@ -461,7 +461,7 @@ export function BrowseVariant({ shelf, onShelf }: { shelf: Shelf; onShelf: (shel
         type="button"
         onClick={() => openSheet('category')}
         aria-label={`Category: ${shelfName}`}
-        className="-ml-1.5 flex w-fit min-w-0 items-center gap-1.5 rounded-md px-1.5 transition-colors duration-150 hover:bg-hover"
+        className="-ml-1.5 flex w-fit min-w-0 items-center gap-1.5 rounded-md px-1.5 transition-colors duration-fast hover:bg-hover"
       >
         <span className="t-title truncate">{shelfName}</span>
         <ChevronDown size={18} aria-hidden="true" className="shrink-0 text-muted-foreground" />

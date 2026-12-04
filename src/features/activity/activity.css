@@ -236,7 +236,7 @@
 .activity-chevron {
   color: var(--primary);
   flex-shrink: 0;
-  transition: transform 0.15s;
+  transition: transform var(--transition-duration-fast);
 }
 .activity-chevron.open {
   transform: rotate(90deg);
