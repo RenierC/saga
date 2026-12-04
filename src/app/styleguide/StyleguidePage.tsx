@@ -104,8 +104,8 @@ function ItemSection() {
   const frame = useFrame()
   const [width] = useParam<'desktop' | 'phone'>('width', 'desktop')
   const phone: ItemPhoneOptions = {
-    order: (params.get('porder') as ItemPhoneOptions['order'] | null) ?? 'yours',
-    rating: (params.get('prating') as ItemPhoneOptions['rating'] | null) ?? 'sheet',
+    order: (params.get('porder') as ItemPhoneOptions['order'] | null) ?? 'folded',
+    rating: (params.get('prating') as ItemPhoneOptions['rating'] | null) ?? 'scale',
     episodes: (params.get('peps') as ItemPhoneOptions['episodes'] | null) ?? 'bar',
   }
   return (
@@ -166,38 +166,37 @@ function ItemSection() {
           <Choice
             label="Order on phones"
             name="porder"
-            fallback="yours"
+            fallback="folded"
             options={
               [
+                ['folded', 'Facts first, folded'],
                 ['yours', 'Your layer first'],
-                ['facts', 'Facts first'],
+                ['facts', 'Facts first, open'],
               ] as const
             }
           />
           <Choice
             label="Rating"
             name="prating"
-            fallback="sheet"
+            fallback="scale"
             options={
               [
+                ['scale', 'Scale: tap or slide'],
                 ['sheet', 'Row opens 1–10'],
-                ['scale', 'Scale at touch size'],
               ] as const
             }
           />
-          {(item?.category === 'series' || item?.category === 'anime') && (
-            <Choice
-              label="+1"
-              name="peps"
-              fallback="bar"
-              options={
-                [
-                  ['bar', 'Bar above the navigation'],
-                  ['inline', 'In the tracker'],
-                ] as const
-              }
-            />
-          )}
+          <Choice
+            label="+1 (series and anime)"
+            name="peps"
+            fallback="bar"
+            options={
+              [
+                ['bar', 'Bar above the navigation'],
+                ['inline', 'In the tracker'],
+              ] as const
+            }
+          />
         </div>
       )}
       {item === undefined ? (

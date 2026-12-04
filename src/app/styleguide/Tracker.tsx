@@ -225,6 +225,7 @@ export function TrackerVariant({
             <Undo2 size={16} aria-hidden="true" />
           </button>
         )}
+        {!upNext && <span className="t-label shrink-0 px-2">All caught up</span>}
         {upNext && (
           <button
             type="button"

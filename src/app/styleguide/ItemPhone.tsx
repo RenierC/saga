@@ -22,7 +22,7 @@ import { BottomBar, Sheet, sheetRow, statusWord, useHideOnScroll, useSheet } fro
 import { TrackerVariant } from './Tracker'
 
 export type ItemPhoneOptions = {
-  order: 'yours' | 'facts'
+  order: 'folded' | 'yours' | 'facts'
   rating: 'sheet' | 'scale'
   episodes: 'bar' | 'inline'
 }
@@ -30,6 +30,12 @@ export type ItemPhoneOptions = {
 const SAMPLE_PLATFORMS = 'PlayStation 4, PlayStation 5, Xbox One, Xbox Series X/S, Microsoft Windows'
 const doneVerb = (category: ItemDoc['category']) =>
   category === 'games' ? 'played' : category === 'books' ? 'read' : 'watched'
+
+/** A fact in the folded About line: numbers keep their unit ("5 seasons"), text stands alone ("Denis Villeneuve"). */
+const factPreview = (fact: { label: string; value: unknown }) =>
+  typeof fact.value === 'number' || /^\d+$/.test(String(fact.value))
+    ? `${String(fact.value)} ${fact.label.replace(/^Total /, '').toLowerCase()}`
+    : String(fact.value)
 
 /** One row of your layer: at least 48 px tall, the label on the left. With `onClick` the whole row is the button. */
 function Row({ label, children, onClick }: { label: string; children: ReactNode; onClick?: () => void }) {
@@ -52,31 +58,33 @@ function Row({ label, children, onClick }: { label: string; children: ReactNode;
   )
 }
 
-/** Yes | Not sure | No at 44 px, full width; unset is "Not sure", Yes and No take their colors once chosen. */
+/** Yes | Not sure | No in a well, 44 px tall, full width. The chosen one is filled and outlined in its color (Yes the
+ * completed color, No the dropped color, Not sure neutral); the others stay readable, not faint. Unset is Not sure. */
 function RevisitSegments({ item }: { item: ItemDoc }) {
   const personal = usePersonal(item._id)
   const options = [
-    { value: true, text: 'Yes', tone: 'text-status-completed bg-current/12' },
-    { value: null, text: 'Not sure', tone: 'bg-selected text-foreground' },
-    { value: false, text: 'No', tone: 'text-status-dropped bg-current/12' },
+    { value: true, text: 'Yes', tone: 'bg-status-completed/20 text-status-completed ring-status-completed/60' },
+    { value: null, text: 'Not sure', tone: 'bg-selected text-foreground ring-selected-border' },
+    { value: false, text: 'No', tone: 'bg-status-dropped/20 text-status-dropped ring-status-dropped/60' },
   ] as const
   const chosen = options.find((option) => option.value === item.revisit) ?? options[1]
   return (
     <span
-      className="grid h-11 grid-cols-3 overflow-hidden rounded-md border border-border"
+      className="grid h-11 grid-cols-3 gap-1 rounded-[calc(var(--radius-sm)+4px)] border border-input bg-background p-1"
       role="group"
       aria-label={revisitLabel(item.category)}
     >
-      {options.map((option, i) => (
+      {options.map((option) => (
         <button
           key={option.text}
           type="button"
           aria-pressed={option === chosen}
           onClick={() => void personal({ field: 'revisit', value: option.value })}
           className={cn(
-            't-body transition-colors duration-150',
-            i > 0 && 'border-l border-border',
-            option === chosen ? option.tone : 'text-muted-foreground hover:bg-hover hover:text-foreground',
+            't-body rounded-sm transition-colors duration-150',
+            option === chosen
+              ? cn('font-medium ring-1 ring-inset', option.tone)
+              : 'text-foreground/70 hover:bg-hover hover:text-foreground',
           )}
         >
           {option.text}
@@ -86,12 +94,13 @@ function RevisitSegments({ item }: { item: ItemDoc }) {
   )
 }
 
-/** Times finished: − n× + with 44 px buttons and room between them. */
+/** Times finished: − n× + with room between the buttons. */
 function CountStepper({ item }: { item: ItemDoc }) {
   const logCompletion = useMutation(api.progress.logCompletion)
   const setCompletions = useMutation(api.progress.setCompletions)
+  // 36 px to look at, 44 px to hit (the ::after reaches 4 px further), so it clears the row's separators.
   const step =
-    'grid size-11 place-items-center rounded-md border border-foreground/25 bg-surface text-foreground transition-colors duration-150 hover:border-selected-border hover:bg-surface-raised disabled:opacity-35'
+    "relative grid size-9 place-items-center rounded-md border border-foreground/40 bg-surface text-foreground transition-colors duration-150 after:absolute after:-inset-1 after:content-[''] hover:border-selected-border hover:bg-surface-raised disabled:opacity-40"
   return (
     <span className="flex items-center gap-3">
       <button
@@ -103,44 +112,93 @@ function CountStepper({ item }: { item: ItemDoc }) {
           void setCompletions({ id: item._id, count: item.completions - 1 }).catch(() => toast.error('Could not save'))
         }
       >
-        <Minus size={16} aria-hidden="true" />
+        <Minus size={16} strokeWidth={2.25} aria-hidden="true" />
       </button>
-      <span className="t-value min-w-8 text-center">{item.completions}×</span>
+      <span className="t-value min-w-8 text-center text-sm text-foreground">{item.completions}×</span>
       <button
         type="button"
         className={step}
         aria-label={categoryOf(item.category).completion.log}
         onClick={() => void logCompletion({ id: item._id }).catch(() => toast.error('Could not log that'))}
       >
-        <Plus size={16} aria-hidden="true" />
+        <Plus size={16} strokeWidth={2.25} aria-hidden="true" />
       </button>
     </span>
   )
 }
 
-/** The inline scale at touch size: ten 44 px tall steps across the row; tap the current one to clear. */
+/** The scale at touch size: ten 44 px tall steps across the row. Tap a step, or slide along the row and let go; the
+ * number follows your finger. Tapping the current value clears it. Buttons stay for the keyboard. */
 function RatingScale({ item }: { item: ItemDoc }) {
   const personal = usePersonal(item._id)
+  const [preview, setPreview] = useState<number | null>(null)
+  const [moved, setMoved] = useState(false)
+  const valueAt = (event: React.PointerEvent<HTMLElement>) => {
+    const box = event.currentTarget.getBoundingClientRect()
+    return Math.min(10, Math.max(1, Math.ceil(((event.clientX - box.left) / box.width) * 10)))
+  }
+  const shown = preview ?? item.rating ?? 0
   return (
-    <span className="grid h-11 grid-cols-10 gap-1" role="group" aria-label="Rating">
-      {Array.from({ length: 10 }, (_, i) => i + 1).map((value) => (
-        <button
-          key={value}
-          type="button"
-          aria-label={`Rate ${value} of 10`}
-          aria-pressed={value === item.rating}
-          onClick={() => void personal({ field: 'rating', value: value === item.rating ? null : value })}
-          className="grid place-items-center"
-        >
-          <span
-            className={cn(
-              'h-6 w-full rounded-[3px] transition-colors duration-150',
-              value <= (item.rating ?? 0) ? 'bg-rating' : 'bg-foreground/15',
-            )}
-          />
-        </button>
-      ))}
-    </span>
+    <div className="flex flex-col gap-2">
+      <span className="flex items-baseline justify-between">
+        <span className="t-label">Rating</span>
+        <span className="t-value text-base">
+          {shown ? (
+            <>
+              <span className="text-rating">{shown}</span>
+              <span className="text-muted-foreground">/10</span>
+            </>
+          ) : (
+            <span className="text-muted-foreground">Tap or slide</span>
+          )}
+        </span>
+      </span>
+      <span
+        className="grid h-11 touch-none grid-cols-10 gap-1"
+        role="group"
+        aria-label="Rating"
+        onPointerDown={(event) => {
+          event.currentTarget.setPointerCapture(event.pointerId)
+          setMoved(false)
+          setPreview(valueAt(event))
+        }}
+        onPointerMove={(event) => {
+          if (preview === null) return
+          const next = valueAt(event)
+          if (next !== preview) {
+            setMoved(true)
+            setPreview(next)
+          }
+        }}
+        onPointerUp={(event) => {
+          const value = valueAt(event)
+          setPreview(null)
+          void personal({ field: 'rating', value: !moved && value === item.rating ? null : value })
+        }}
+        onPointerCancel={() => setPreview(null)}
+      >
+        {Array.from({ length: 10 }, (_, i) => i + 1).map((value) => (
+          <button
+            key={value}
+            type="button"
+            aria-label={`Rate ${value} of 10`}
+            aria-pressed={value === item.rating}
+            // Pointer taps are handled by the row; this is for the keyboard (Enter / Space give detail 0).
+            onClick={(event) => {
+              if (event.detail === 0) void personal({ field: 'rating', value: value === item.rating ? null : value })
+            }}
+            className="grid place-items-center"
+          >
+            <span
+              className={cn(
+                'h-7 w-full rounded-[3px] transition-colors duration-100',
+                value <= shown ? 'bg-rating' : 'bg-foreground/15',
+              )}
+            />
+          </button>
+        ))}
+      </span>
+    </div>
   )
 }
 
@@ -160,6 +218,7 @@ export function ItemPhone({
   const sheet = useSheet<'status' | 'rating'>()
   const bar = useHideOnScroll()
   const [slot, setSlot] = useState<HTMLDivElement | null>(null)
+  const [aboutOpen, setAboutOpen] = useState(false)
   const copy = categoryOf(item.category).completion
   const episodic = item.category === 'series' || item.category === 'anime'
   const withBar = episodic && options.episodes === 'bar'
@@ -191,11 +250,7 @@ export function ItemPhone({
           </span>
         </Row>
       ) : (
-        <div className="flex flex-col gap-2 px-3 py-3">
-          <span className="flex items-center justify-between">
-            <span className="t-label">Rating</span>
-            <span className="t-value text-rating">{item.rating ?? ''}</span>
-          </span>
+        <div className="px-3 py-3">
           <RatingScale item={item} />
         </div>
       )}
@@ -237,10 +292,39 @@ export function ItemPhone({
       )}
     </section>
   )
-  const about = (facts.length > 0 || item.description) && (
+  const hasAbout = facts.length > 0 || Boolean(item.description)
+  const about = hasAbout && (
     <section className="space-y-4">
       <Facts facts={facts} />
       {item.description && <Synopsis text={item.description} />}
+    </section>
+  )
+  // Facts first, folded: one row that previews the first facts; open, it shows them all and the synopsis.
+  const foldedAbout = hasAbout && (
+    <section className="rounded-lg border border-border bg-surface">
+      <button
+        type="button"
+        aria-expanded={aboutOpen}
+        onClick={() => setAboutOpen((open) => !open)}
+        className="flex min-h-12 w-full items-center gap-3 px-3 text-left transition-colors duration-150 hover:bg-hover"
+      >
+        <span className="t-label shrink-0">About</span>
+        <span className="t-body min-w-0 flex-1 truncate text-foreground/80">
+          {aboutOpen
+            ? ''
+            : facts
+                .filter((fact) => typeof fact.value === 'string')
+                .slice(0, 3)
+                .map(factPreview)
+                .join(' · ')}
+        </span>
+        <ChevronDown
+          size={16}
+          aria-hidden="true"
+          className={cn('shrink-0 text-muted-foreground transition-transform duration-150', aboutOpen && 'rotate-180')}
+        />
+      </button>
+      {aboutOpen && <div className="border-t border-border px-3 py-3">{about}</div>}
     </section>
   )
 
@@ -252,7 +336,7 @@ export function ItemPhone({
       >
         <div className="space-y-6">
           <header className="flex items-start gap-3">
-            <Cover item={item} className="w-16 shrink-0" />
+            <Cover item={item} className="w-20 shrink-0" />
             <div className="min-w-0 flex-1">
               <h1 className="t-display">{item.title}</h1>
               <p className="t-value mt-1 text-muted-foreground">
@@ -261,6 +345,7 @@ export function ItemPhone({
             </div>
             <ItemMenu />
           </header>
+          {options.order === 'folded' && foldedAbout}
           {options.order === 'facts' && about}
           {yours}
           {episodic && (
