@@ -1,5 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
-import { createPortal } from 'react-dom'
+import { useEffect, useState } from 'react'
 import { useAction, useMutation, useQuery } from 'convex/react'
 import type { FunctionArgs } from 'convex/server'
 import { Check, ChevronDown, RotateCcw, Undo2, X } from 'lucide-react'
@@ -59,20 +58,16 @@ const quietButton =
  * - Without an episode list (manual series, no provider data) it's a counter: +1 counts up the current season and
  *   "Next season" starts the following one, since there are no bounds to move on by itself.
  * - Compact: one header line (it names the hovered pip instead), thin pips, one footer line. */
-/** `bar` (phones): +1 and Undo move into a fixed bar above the bottom navigation, next to `bar.status`, rendered into
- * `bar.slot`; the card keeps the line, pips and list. */
+/** `touch` (phones): +1, Undo and the episode pips get 44 px to hit. */
 export function TrackerVariant({
   item,
   canUndo,
   noData,
-  bar,
   touch = false,
 }: {
   item: ItemDoc
   canUndo: boolean
   noData: boolean
-  bar?: { slot: HTMLElement | null; status: ReactNode }
-  /** Phones: +1 and Undo at 44 px. */
   touch?: boolean
 }) {
   const viewing = useQuery(api.progress.viewing, { id: item._id })
@@ -87,7 +82,6 @@ export function TrackerVariant({
   const [asking, setAsking] = useState<number | null>(null)
   const [confirmNew, setConfirmNew] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [marked, setMarked] = useState<string | null>(null)
   const anime = item.category === 'anime'
   const stored = item.details as Record<string, unknown>
   const number = (key: string) => (!noData && typeof stored[key] === 'number' ? (stored[key] as number) : null)
@@ -142,12 +136,6 @@ export function TrackerVariant({
   const markNext = () => {
     if (!upNext) return
     setBrowse(null) // +1 is about what you're watching: show that season again
-    // In the bar the tracker may be off screen, so the bar itself says what was marked for a moment.
-    if (bar) {
-      const marked = [label(upNext.season, upNext.episode), nameOf(upNext.season, upNext.episode)].filter(Boolean)
-      setMarked(marked.join(' · '))
-      setTimeout(() => setMarked(null), 2500)
-    }
     void run(
       upNext.season === season ? { type: 'next' } : { type: 'only', episode: upNext.episode, ...where(upNext.season) },
     )
@@ -175,7 +163,7 @@ export function TrackerVariant({
           title="Undo"
           className={cn(
             't-label inline-flex items-center justify-center rounded-md hover:bg-hover hover:text-foreground',
-            touch ? 'size-11' : 'size-7',
+            touch ? "relative size-9 after:absolute after:-inset-1 after:content-['']" : 'size-7',
           )}
         >
           <Undo2 size={13} aria-hidden="true" />
@@ -189,7 +177,7 @@ export function TrackerVariant({
           aria-label={`Mark ${label(upNext.season, upNext.episode)} watched`}
           className={cn(
             't-value inline-flex items-center justify-center rounded-md bg-primary font-semibold text-primary-foreground transition-colors duration-150 ease-out hover:bg-primary/85 disabled:opacity-50',
-            touch ? 'h-11 min-w-16 px-3 text-base' : 'h-7 min-w-10 px-2',
+            touch ? "relative h-9 min-w-12 px-3 after:absolute after:-inset-1 after:content-['']" : 'h-7 min-w-10 px-2',
           )}
         >
           +1
@@ -225,52 +213,10 @@ export function TrackerVariant({
         </span>
       </>
     )
-  const miniBar =
-    bar?.slot &&
-    createPortal(
-      <div className="flex items-center gap-2 border-t border-border bg-card px-3 py-2">
-        <div className="min-w-0 flex-1">
-          {marked ? (
-            <p className="t-body flex h-11 items-center gap-2 text-status-completed" role="status">
-              <Check size={16} aria-hidden="true" className="shrink-0" />
-              <span className="truncate">Marked {marked}</span>
-            </p>
-          ) : (
-            bar.status
-          )}
-        </div>
-        {canUndo && (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => void run({ type: 'undo' })}
-            aria-label="Undo"
-            className="grid size-11 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-hover hover:text-foreground"
-          >
-            <Undo2 size={16} aria-hidden="true" />
-          </button>
-        )}
-        {!upNext && <span className="t-label shrink-0 px-2">All caught up</span>}
-        {upNext && (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={markNext}
-            aria-label={`Mark ${label(upNext.season, upNext.episode)} watched`}
-            className="flex h-11 shrink-0 items-center gap-2 rounded-md bg-primary px-4 text-primary-foreground transition-colors duration-150 hover:bg-primary/85 disabled:opacity-60"
-          >
-            <span className="t-value font-semibold">+1</span>
-            <span className="t-value text-xs opacity-80">{label(upNext.season, upNext.episode)}</span>
-          </button>
-        )}
-      </div>,
-      bar.slot,
-    )
   const header = (
     <div className="flex min-h-7 items-center justify-between gap-3">
-      {miniBar}
       <p className="t-body min-w-0 truncate">{line}</p>
-      {!bar && actions}
+      {actions}
     </div>
   )
 
@@ -334,12 +280,12 @@ export function TrackerVariant({
               onFocus={() => setHover(episode)}
               onBlur={() => setHover(null)}
               onClick={() => void run({ type: 'through', episode, ...where(shown) })}
-              className={'grid h-5 flex-1 place-items-center'}
+              className={cn('grid flex-1 place-items-center', touch ? 'h-11' : 'h-5')}
             >
               <span
                 className={cn(
                   'w-full rounded-[2px] transition-colors duration-150 ease-out',
-                  'h-2.5',
+                  touch ? 'h-4' : 'h-2.5',
                   marked
                     ? 'bg-status-active'
                     : hover !== null && episode <= hover

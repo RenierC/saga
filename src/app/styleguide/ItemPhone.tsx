@@ -23,7 +23,6 @@ import { TrackerVariant } from './Tracker'
 export type ItemPhoneOptions = {
   order: 'folded' | 'yours' | 'facts'
   rating: 'sheet' | 'scale'
-  episodes: 'bar' | 'inline'
 }
 
 const SAMPLE_PLATFORMS = 'PlayStation 4, PlayStation 5, Xbox One, Xbox Series X/S, Microsoft Windows'
@@ -133,7 +132,7 @@ function RatingScale({ item }: { item: ItemDoc }) {
 }
 
 /** Item page on phones: your layer as 48 px rows, then the note; status (and rating) pick from bottom sheets; for
- * series and anime +1 sits in a bar above the bottom navigation. Live on scratch. */
+ * series and anime +1 sits in the tracker. Live on scratch. */
 export function ItemPhone({
   item,
   options,
@@ -147,11 +146,9 @@ export function ItemPhone({
   const { started, finished, rows } = useItemDates(item._id)
   const sheet = useSheet<'status' | 'rating'>()
   const bar = useHideOnScroll()
-  const [slot, setSlot] = useState<HTMLDivElement | null>(null)
   const [aboutOpen, setAboutOpen] = useState(false)
   const copy = categoryOf(item.category).completion
   const episodic = item.category === 'series' || item.category === 'anime'
-  const withBar = episodic && options.episodes === 'bar'
   const word = statusWord(item.status, item.category)
   const facts = itemFacts(item)
 
@@ -260,10 +257,7 @@ export function ItemPhone({
 
   return (
     <div className="relative flex h-[52rem] flex-col">
-      <div
-        onScroll={bar.onScroll}
-        className={cn('sg-grain min-h-0 flex-1 overflow-y-auto px-4 py-5', withBar ? 'pb-36' : 'pb-20')}
-      >
+      <div onScroll={bar.onScroll} className={cn('sg-grain min-h-0 flex-1 overflow-y-auto px-4 py-5', 'pb-20')}>
         <div className="space-y-6">
           <header className="flex items-start gap-3">
             <Cover item={item} className="w-20 shrink-0" />
@@ -287,27 +281,6 @@ export function ItemPhone({
                 .slice(0, 10)
                 .some((row) => ['episodes', 'viewing_started'].includes((row.change as { type: string }).type))}
               touch
-              bar={
-                withBar
-                  ? {
-                      slot,
-                      status: (
-                        <button
-                          type="button"
-                          onClick={() => sheet.show('status')}
-                          className="flex h-11 w-full min-w-0 items-center gap-1.5 rounded-md border border-border bg-surface px-3 transition-colors duration-150 hover:bg-hover"
-                        >
-                          <span className="min-w-0 truncate">{statusValue}</span>
-                          <ChevronDown
-                            size={14}
-                            aria-hidden="true"
-                            className="ml-auto shrink-0 text-muted-foreground"
-                          />
-                        </button>
-                      ),
-                    }
-                  : undefined
-              }
             />
           )}
           <NoteEditor key={`note-${item._id}`} note={item.note} />
@@ -315,13 +288,6 @@ export function ItemPhone({
           {rows.length > 0 && <HistoryList rows={rows} category={item.category} />}
         </div>
       </div>
-      <div
-        ref={setSlot}
-        className={cn(
-          'absolute inset-x-0 bottom-14 z-[5] transition-[translate] duration-150 ease-out motion-reduce:transition-none',
-          bar.hidden && 'translate-y-14',
-        )}
-      />
       <BottomBar hidden={bar.hidden} current={null} />
       {sheet.kind && (
         <Sheet open={sheet.open} onClose={sheet.hide} label={sheet.kind === 'status' ? 'Status' : 'Rating'}>
