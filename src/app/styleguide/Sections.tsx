@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { usePaginatedQuery } from 'convex/react'
-import { BarChart2, ChevronLeft, ChevronRight, Plus, Search, Settings, Star } from 'lucide-react'
+import { BarChart2, ChevronLeft, ChevronRight, LibraryBig, Plus, Search, Settings, Star } from 'lucide-react'
 import { api } from '@convex/_generated/api'
 import { CoverImage } from '@/components/saga/CoverImage'
 import { StatusBadge } from '@/components/saga/StatusBadge'
@@ -198,9 +198,9 @@ export function QuietSidebar({ startRail }: { startRail: boolean }) {
         onClick={() => setRail((value) => !value)}
         aria-label={rail ? 'Expand sidebar' : 'Collapse sidebar'}
         title={rail ? 'Expand sidebar  [' : 'Collapse sidebar  ['}
-        className="absolute top-3 -right-5 z-10 grid h-8 w-5 place-items-center rounded-r-md border border-l-0 border-border bg-sidebar text-muted-foreground transition-colors duration-150 ease-out hover:border-selected-border hover:text-foreground"
+        className="absolute top-4 -right-5 z-10 grid h-6 w-5 place-items-center rounded-r-md border border-l-0 border-border bg-sidebar text-muted-foreground transition-colors duration-150 ease-out hover:border-selected-border hover:text-foreground before:absolute before:-inset-y-1 before:right-[-4px] before:left-0 before:content-['']"
       >
-        {rail ? <ChevronRight size={14} aria-hidden="true" /> : <ChevronLeft size={14} aria-hidden="true" />}
+        {rail ? <ChevronRight size={13} aria-hidden="true" /> : <ChevronLeft size={13} aria-hidden="true" />}
       </button>
       {rail ? (
         <div className="mb-3 flex flex-col items-center gap-1.5">
@@ -234,7 +234,7 @@ export function QuietSidebar({ startRail }: { startRail: boolean }) {
         </div>
       )}
       <nav className="flex flex-col gap-1">
-        {row('all', 'All', CATEGORIES[0]!.icon, false, undefined)}
+        {row('all', 'All', LibraryBig, false, undefined)}
         {CATEGORIES.map((cat) => row(cat.key, cat.label, cat.icon, cat.key === active, counts[cat.key]))}
       </nav>
       <nav className="mt-auto flex flex-col gap-1">
