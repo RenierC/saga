@@ -78,7 +78,7 @@ function RatingScale({ item }: { item: ItemDoc }) {
         </span>
       </span>
       <span
-        className="grid h-11 touch-none grid-cols-10 gap-1"
+        className="grid h-11 touch-pan-y grid-cols-10 gap-1"
         role="group"
         aria-label="Rating"
         onPointerDown={(event) => {

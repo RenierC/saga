@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { BarChart2, LibraryBig, Plus, Search, Settings } from 'lucide-react'
 import type { CategoryKey } from '@/lib/categories'
 import { statusLabel, type Status } from '@/lib/status'
@@ -37,16 +37,19 @@ export function statusWord(status: Status, category: CategoryKey | 'all') {
 export function useSheet<K extends string>() {
   const [kind, setKind] = useState<K | null>(null)
   const [open, setOpen] = useState(false)
+  // A sheet opened while the last one is still sliding away must not be unmounted by that one's timer.
+  const closing = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   return {
     kind,
     open,
     show: (next: K) => {
+      clearTimeout(closing.current)
       setKind(next)
       requestAnimationFrame(() => requestAnimationFrame(() => setOpen(true)))
     },
     hide: () => {
       setOpen(false)
-      setTimeout(() => setKind(null), 100)
+      closing.current = setTimeout(() => setKind(null), 100)
     },
   }
 }
@@ -145,12 +148,13 @@ export function BottomBar({ hidden, current }: { hidden: boolean; current: 'Shel
 /** Hides a bottom bar while you scroll down, shows it again on the first scroll up. */
 export function useHideOnScroll() {
   const [hidden, setHidden] = useState(false)
-  const [last, setLast] = useState(0)
+  // The last position lives in a ref: scrolling re-renders only when `hidden` flips.
+  const last = useRef(0)
   const onScroll = (event: React.UIEvent<HTMLElement>) => {
     const top = event.currentTarget.scrollTop
-    if (Math.abs(top - last) < 8) return
-    setHidden(top > last && top > 48)
-    setLast(top)
+    if (Math.abs(top - last.current) < 8) return
+    setHidden(top > last.current && top > 48)
+    last.current = top
   }
   return { hidden, onScroll }
 }

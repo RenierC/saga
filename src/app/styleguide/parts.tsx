@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { useMutation, usePaginatedQuery, useQuery } from 'convex/react'
 import { EditorContent, useEditor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
@@ -459,7 +459,11 @@ export function CountValue({ item, size = 'sm' }: { item: ItemDoc; size?: 'sm' |
   const lg = size === 'lg'
   const save = (count: number) =>
     void setCompletions({ id: item._id, count }).catch(() => toast.error('Could not save'))
+  // Enter commits and unmounts the field; a blur fired by that unmount must not save a second time.
+  const committed = useRef(false)
   const commit = () => {
+    if (committed.current) return
+    committed.current = true
     const next = Number(draft)
     if (draft !== null && draft.trim() !== '' && Number.isInteger(next) && next >= 0 && next !== count) save(next)
     setDraft(null)
@@ -484,7 +488,10 @@ export function CountValue({ item, size = 'sm' }: { item: ItemDoc; size?: 'sm' |
           type="button"
           aria-label={`${copy.done} ${count} times. Type a number`}
           title="Type a number"
-          onClick={() => setDraft(String(count))}
+          onClick={() => {
+            committed.current = false
+            setDraft(String(count))
+          }}
           className={cn(field, 'transition-colors duration-150 hover:border-selected-border')}
         >
           {count}×
@@ -500,7 +507,10 @@ export function CountValue({ item, size = 'sm' }: { item: ItemDoc; size?: 'sm' |
           onBlur={commit}
           onKeyDown={(event) => {
             if (event.key === 'Enter') commit()
-            if (event.key === 'Escape') setDraft(null)
+            if (event.key === 'Escape') {
+              committed.current = true
+              setDraft(null)
+            }
           }}
           className={cn(field, 'border-ring outline-none')}
         />

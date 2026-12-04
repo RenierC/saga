@@ -156,7 +156,13 @@ function StatusTabs({
   const [bar, setBar] = useState({ left: 0, width: 0 })
   useEffect(() => {
     const node = refs.current[value]
-    if (node) setBar({ left: node.offsetLeft, width: node.offsetWidth })
+    if (!node) return
+    // Re-measure when the tabs reflow (resize, fonts arriving), not only when the selection changes.
+    const measure = () => setBar({ left: node.offsetLeft, width: node.offsetWidth })
+    measure()
+    const observer = new ResizeObserver(measure)
+    if (node.parentElement) observer.observe(node.parentElement)
+    return () => observer.disconnect()
   }, [value, count, shelf])
   const tabs: (Status | 'all')[] = ['all', ...STATUSES]
   return (
@@ -234,7 +240,7 @@ export function BrowseVariant({ shelf, onShelf }: { shelf: Shelf; onShelf: (shel
     })
     observer.observe(node)
     return () => observer.disconnect()
-  }, [filtered.length])
+  }, [filtered.length, visible.length])
 
   const pickStatus = (next: Status | 'all') => {
     setStatus(next)
