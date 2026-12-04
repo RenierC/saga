@@ -20,11 +20,6 @@ import {
 import { BottomBar, Sheet, sheetRow, statusWord, useHideOnScroll, useSheet } from './phone'
 import { TrackerVariant } from './Tracker'
 
-export type ItemPhoneOptions = {
-  order: 'folded' | 'yours' | 'facts'
-  rating: 'sheet' | 'scale'
-}
-
 const SAMPLE_PLATFORMS = 'PlayStation 4, PlayStation 5, Xbox One, Xbox Series X/S, Microsoft Windows'
 const doneVerb = (category: ItemDoc['category']) =>
   category === 'games' ? 'played' : category === 'books' ? 'read' : 'watched'
@@ -131,20 +126,13 @@ function RatingScale({ item }: { item: ItemDoc }) {
   )
 }
 
-/** Item page on phones: your layer as 48 px rows, then the note; status (and rating) pick from bottom sheets; for
- * series and anime +1 sits in the tracker. Live on scratch. */
-export function ItemPhone({
-  item,
-  options,
-  itemOptions,
-}: {
-  item: ItemDoc
-  options: ItemPhoneOptions
-  itemOptions: ItemOptions
-}) {
+/** Item page on phones (decided): facts first but folded behind About, then your layer as 48 px rows (status from a
+ * bottom sheet, the rating scale, rewatch, times finished), the episode tracker with +1, the note and History.
+ * Live on scratch. */
+export function ItemPhone({ item, itemOptions }: { item: ItemDoc; itemOptions: ItemOptions }) {
   const personal = usePersonal(item._id)
   const { started, finished, rows } = useItemDates(item._id)
-  const sheet = useSheet<'status' | 'rating'>()
+  const sheet = useSheet<'status'>()
   const bar = useHideOnScroll()
   const [aboutOpen, setAboutOpen] = useState(false)
   const copy = categoryOf(item.category).completion
@@ -163,24 +151,9 @@ export function ItemPhone({
       <Row label="Status" onClick={() => sheet.show('status')}>
         {statusValue}
       </Row>
-      {options.rating === 'sheet' ? (
-        <Row label="Rating" onClick={() => sheet.show('rating')}>
-          <span className="t-value">
-            {item.rating === null ? (
-              <span className="text-muted-foreground">Rate</span>
-            ) : (
-              <>
-                <span className="text-rating">{item.rating}</span>
-                <span className="text-muted-foreground">/10</span>
-              </>
-            )}
-          </span>
-        </Row>
-      ) : (
-        <div className="px-3 py-3">
-          <RatingScale item={item} />
-        </div>
-      )}
+      <div className="px-3 py-3">
+        <RatingScale item={item} />
+      </div>
       <div className="flex flex-col gap-2 px-3 py-3">
         <span className="t-label">{revisitLabel(item.category)}</span>
         <RevisitValue item={item} size="lg" />
@@ -220,13 +193,13 @@ export function ItemPhone({
     </section>
   )
   const hasAbout = facts.length > 0 || Boolean(item.description)
-  const about = hasAbout && (
+  const about = (
     <section className="space-y-4">
       <Facts facts={facts} />
       {item.description && <Synopsis text={item.description} />}
     </section>
   )
-  // Facts first, folded: one row that previews the first facts; open, it shows them all and the synopsis.
+  // Facts first, folded (decided): one row that previews the first facts; open, it shows them all and the synopsis.
   const foldedAbout = hasAbout && (
     <section className="rounded-lg border border-border bg-surface">
       <button
@@ -257,7 +230,7 @@ export function ItemPhone({
 
   return (
     <div className="relative flex h-[52rem] flex-col">
-      <div onScroll={bar.onScroll} className={cn('sg-grain min-h-0 flex-1 overflow-y-auto px-4 py-5', 'pb-20')}>
+      <div onScroll={bar.onScroll} className="sg-grain min-h-0 flex-1 overflow-y-auto px-4 py-5 pb-20">
         <div className="space-y-6">
           <header className="flex items-start gap-3">
             <Cover item={item} className="w-20 shrink-0" />
@@ -269,8 +242,7 @@ export function ItemPhone({
             </div>
             <ItemMenu />
           </header>
-          {options.order === 'folded' && foldedAbout}
-          {options.order === 'facts' && about}
+          {foldedAbout}
           {yours}
           {episodic && (
             <TrackerVariant
@@ -284,72 +256,32 @@ export function ItemPhone({
             />
           )}
           <NoteEditor key={`note-${item._id}`} note={item.note} />
-          {options.order === 'yours' && about}
           {rows.length > 0 && <HistoryList rows={rows} category={item.category} />}
         </div>
       </div>
       <BottomBar hidden={bar.hidden} current={null} />
       {sheet.kind && (
-        <Sheet open={sheet.open} onClose={sheet.hide} label={sheet.kind === 'status' ? 'Status' : 'Rating'}>
-          {sheet.kind === 'status' ? (
-            <section className="flex flex-col gap-1">
-              <h3 className="t-label px-3">Status</h3>
-              {STATUSES.map((value) => (
-                <button
-                  key={value}
-                  type="button"
-                  onClick={() => {
-                    void personal({ field: 'status', value })
-                    sheet.hide()
-                  }}
-                  className={sheetRow(value === item.status)}
-                >
-                  <span className="flex items-center gap-2.5">
-                    <span aria-hidden="true" className={cn('size-2 rounded-full bg-current', STATUS_UI[value].text)} />
-                    {statusWord(value, item.category)}
-                  </span>
-                  {value === item.status && <Check size={15} aria-hidden="true" />}
-                </button>
-              ))}
-            </section>
-          ) : (
-            <section className="flex flex-col gap-3">
-              <h3 className="t-label px-1">Rating</h3>
-              <div className="grid grid-cols-5 gap-2">
-                {Array.from({ length: 10 }, (_, i) => i + 1).map((value) => (
-                  <button
-                    key={value}
-                    type="button"
-                    aria-pressed={value === item.rating}
-                    onClick={() => {
-                      void personal({ field: 'rating', value })
-                      sheet.hide()
-                    }}
-                    className={cn(
-                      't-value h-14 rounded-md border text-base transition-colors duration-150',
-                      value === item.rating
-                        ? 'border-rating bg-rating/15 text-rating'
-                        : 'border-border text-foreground hover:bg-hover',
-                    )}
-                  >
-                    {value}
-                  </button>
-                ))}
-              </div>
-              {item.rating !== null && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    void personal({ field: 'rating', value: null })
-                    sheet.hide()
-                  }}
-                  className="t-body h-10 rounded-md text-muted-foreground hover:bg-hover hover:text-foreground"
-                >
-                  Clear rating
-                </button>
-              )}
-            </section>
-          )}
+        <Sheet open={sheet.open} onClose={sheet.hide} label="Status">
+          <section className="flex flex-col gap-1">
+            <h3 className="t-label px-3">Status</h3>
+            {STATUSES.map((value) => (
+              <button
+                key={value}
+                type="button"
+                onClick={() => {
+                  void personal({ field: 'status', value })
+                  sheet.hide()
+                }}
+                className={sheetRow(value === item.status)}
+              >
+                <span className="flex items-center gap-2.5">
+                  <span aria-hidden="true" className={cn('size-2 rounded-full bg-current', STATUS_UI[value].text)} />
+                  {statusWord(value, item.category)}
+                </span>
+                {value === item.status && <Check size={15} aria-hidden="true" />}
+              </button>
+            ))}
+          </section>
         </Sheet>
       )}
     </div>

@@ -1,24 +1,22 @@
 import type { ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { CATEGORIES, type CategoryKey } from '@/lib/categories'
-import { STATUSES, statusLabel, type Status } from '@/lib/status'
 import { THEMES, type ThemeId } from '@/lib/themes'
 import { useCommandPalette } from '@/lib/palette'
 import { useTheme } from '@/lib/theme'
 import { cn } from '@/lib/utils'
 import { ActivityVariant, type ActivityOptions } from './Activity'
-import { BrowseVariant, type BrowseOptions, type Shelf } from './Browse'
+import { BrowseVariant, type Shelf } from './Browse'
 import { ItemPageB, type ItemOptions } from './ItemPage'
-import { ItemPhone, type ItemPhoneOptions } from './ItemPhone'
+import { ItemPhone } from './ItemPhone'
 import { PaletteVariant, type PaletteOptions } from './Palette'
 import { SAMPLES, useSampleItem, type SampleKey } from './parts'
-import { Foundations, GallerySection, MotionSection, QuietSidebar, type GalleryOptions, type Motion } from './Sections'
+import { Foundations, MotionSection, QuietSidebar } from './Sections'
 import './styleguide.css'
 
 const SECTIONS = [
   ['item', 'Item page'],
-  ['gallery', 'Gallery'],
-  ['browse', 'Browse'],
+  ['browse', 'Gallery'],
   ['activity', 'Activity'],
   ['shell', 'Shell'],
   ['palette', 'Palette'],
@@ -93,7 +91,6 @@ function useFrame() {
 function ItemSection() {
   const [params] = useSearchParams()
   const sample = (params.get('item') as SampleKey | null) ?? 'cod'
-  const shape = (params.get('shape') as 'today' | 'b' | null) ?? 'b'
   const pick = <K extends keyof ItemOptions>(key: K, fallback: ItemOptions[K]) =>
     (params.get(key) as ItemOptions[K] | null) ?? fallback
   const options: ItemOptions = {
@@ -103,10 +100,6 @@ function ItemSection() {
   const item = useSampleItem(sample)
   const frame = useFrame()
   const [width] = useParam<'desktop' | 'phone'>('width', 'desktop')
-  const phone: ItemPhoneOptions = {
-    order: (params.get('porder') as ItemPhoneOptions['order'] | null) ?? 'folded',
-    rating: (params.get('prating') as ItemPhoneOptions['rating'] | null) ?? 'scale',
-  }
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap gap-x-6 gap-y-2">
@@ -115,17 +108,6 @@ function ItemSection() {
           name="item"
           fallback={sample}
           options={SAMPLES.map((s) => [s.key, `${s.title.replace('Call of Duty: ', 'CoD ')} (${s.why})`] as const)}
-        />
-        <Choice
-          label="Page"
-          name="shape"
-          fallback="b"
-          options={
-            [
-              ['today', 'Today'],
-              ['b', 'B, rail right'],
-            ] as const
-          }
         />
       </div>
       <div className="flex flex-wrap gap-x-6 gap-y-2">
@@ -160,164 +142,14 @@ function ItemSection() {
           </>
         )}
       </div>
-      {width === 'phone' && shape === 'b' && (
-        <div className="flex flex-wrap gap-x-6 gap-y-2">
-          <Choice
-            label="Order on phones"
-            name="porder"
-            fallback="folded"
-            options={
-              [
-                ['folded', 'Facts first, folded'],
-                ['yours', 'Your layer first'],
-                ['facts', 'Facts first, open'],
-              ] as const
-            }
-          />
-          <Choice
-            label="Rating"
-            name="prating"
-            fallback="scale"
-            options={
-              [
-                ['scale', 'Scale: tap or slide'],
-                ['sheet', 'Row opens 1–10'],
-              ] as const
-            }
-          />
-        </div>
-      )}
       {item === undefined ? (
         <p className="t-body text-muted-foreground">Loading the sample…</p>
       ) : item === null ? (
         <p className="t-body text-muted-foreground">That title isn’t in this library.</p>
-      ) : shape === 'today' ? (
-        <iframe
-          title="Today’s item page"
-          src={`/${item.category}/${item._id}`}
-          className={cn(
-            'mx-auto block h-[52rem] rounded-md border border-border',
-            width === 'phone' ? 'w-[390px]' : 'w-full',
-          )}
-        />
       ) : width === 'phone' ? (
-        frame(<ItemPhone key={item._id} item={item} options={phone} itemOptions={options} />)
+        frame(<ItemPhone key={item._id} item={item} itemOptions={options} />)
       ) : (
         frame(<ItemPageB item={item} options={options} />)
-      )}
-    </div>
-  )
-}
-
-function GallerySectionPage() {
-  const [params] = useSearchParams()
-  const [category] = useParam<CategoryKey>('category', 'movies')
-  const [filter] = useParam<Status | 'all'>('filter', 'all')
-  const [page] = useParam<'today' | 'new'>('gpage', 'new')
-  const [width] = useParam<'desktop' | 'phone'>('width', 'desktop')
-  const frame = useFrame()
-  const pick = <K extends keyof GalleryOptions>(key: K, fallback: GalleryOptions[K]) =>
-    (params.get(`g${key}`) as GalleryOptions[K] | null) ?? fallback
-  const options: GalleryOptions = {
-    frame: pick('frame', 'box'),
-    status: pick('status', 'tag'),
-    hover: pick('hover', 'lift'),
-    title: pick('title', 'sans'),
-  }
-  return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap gap-x-6 gap-y-2">
-        <Choice
-          label="Category"
-          name="category"
-          fallback="movies"
-          options={CATEGORIES.map((c) => [c.key, c.label] as const)}
-        />
-        <Choice
-          label="Filter"
-          name="filter"
-          fallback="all"
-          options={[['all', 'All'], ...STATUSES.map((s) => [s, statusLabel(s)] as const)] as const}
-        />
-        <Choice
-          label="Page"
-          name="gpage"
-          fallback="new"
-          options={
-            [
-              ['today', 'Today'],
-              ['new', 'Variants'],
-            ] as const
-          }
-        />
-      </div>
-      {page === 'new' && (
-        <div className="flex flex-wrap gap-x-6 gap-y-2">
-          <Choice
-            label="Card"
-            name="gframe"
-            fallback="box"
-            options={
-              [
-                ['box', 'Box'],
-                ['bare', 'Cover on the canvas'],
-              ] as const
-            }
-          />
-          <Choice
-            label="Status"
-            name="gstatus"
-            fallback="tag"
-            options={
-              [
-                ['pill', 'Solid pill (today)'],
-                ['tag', 'Quiet tag'],
-                ['edge', 'Color edge'],
-              ] as const
-            }
-          />
-          <Choice
-            label="Hover"
-            name="ghover"
-            fallback="lift"
-            options={
-              [
-                ['lift', 'Lift'],
-                ['zoom', 'Zoom'],
-                ['both', 'Lift + zoom'],
-              ] as const
-            }
-          />
-          <Choice
-            label="Title"
-            name="gtitle"
-            fallback="sans"
-            options={
-              [
-                ['sans', 'Sans'],
-                ['serif', 'Serif'],
-              ] as const
-            }
-          />
-        </div>
-      )}
-      {page === 'today' ? (
-        <iframe
-          title="Today’s gallery"
-          src={`/${category}${filter === 'all' ? '' : `?status=${filter}`}`}
-          className={cn(
-            'mx-auto block h-[52rem] rounded-md border border-border',
-            width === 'phone' ? 'w-[390px]' : 'w-full',
-          )}
-        />
-      ) : (
-        <GallerySection
-          key={`${category}-${filter}`}
-          category={category}
-          filter={filter}
-          options={options}
-          frame={frame}
-        />
       )}
     </div>
   )
@@ -341,8 +173,6 @@ function ShellSectionPage() {
 
 function BrowseSectionPage() {
   const [shelf, setShelf] = useParam<Shelf>('shelf', 'movies')
-  const [phoneHeader] = useParam<BrowseOptions['phoneHeader']>('bheader', 'title')
-  const [nav] = useParam<BrowseOptions['nav']>('bnav', 'bottom')
   const frame = useFrame()
   return (
     <div className="space-y-4">
@@ -353,34 +183,12 @@ function BrowseSectionPage() {
           fallback="movies"
           options={[['all', 'All'] as const, ...CATEGORIES.map((c) => [c.key, c.label] as const)]}
         />
-        <Choice
-          label="Phone header"
-          name="bheader"
-          fallback="title"
-          options={
-            [
-              ['title', 'Category as the title'],
-              ['three', 'Three buttons'],
-            ] as const
-          }
-        />
-        <Choice
-          label="Phone navigation"
-          name="bnav"
-          fallback="bottom"
-          options={
-            [
-              ['bottom', 'Bottom bar'],
-              ['top', 'Icons in the title row'],
-            ] as const
-          }
-        />
       </div>
       <p className="t-body text-muted-foreground">
         Live on scratch. The Shelf choice stands in for the sidebar rows. Try Completed (sorts by rating, offers the
         rewatch filter), the genre menu, and scrolling to the end of a long shelf. Phone 390 shows the phone header.
       </p>
-      {frame(<BrowseVariant key={shelf} shelf={shelf} onShelf={setShelf} options={{ phoneHeader, nav }} />)}
+      {frame(<BrowseVariant key={shelf} shelf={shelf} onShelf={setShelf} />)}
     </div>
   )
 }
@@ -390,11 +198,8 @@ function PaletteSectionPage() {
   const pick = <K extends keyof PaletteOptions>(key: K, fallback: PaletteOptions[K]) =>
     (params.get(`p${key}`) as PaletteOptions[K] | null) ?? fallback
   const options: PaletteOptions = {
-    enter: pick('enter', 'stay'),
     switcher: pick('switcher', 'segment'),
     backdrop: pick('backdrop', 'blur'),
-    look: pick('look', 'neutral'),
-    manualButton: pick('manualButton', 'button'),
     preview: pick('preview', 'live'),
   }
   const { openCmdK } = useCommandPalette()
@@ -402,17 +207,6 @@ function PaletteSectionPage() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap gap-x-6 gap-y-2">
-        <Choice
-          label="Enter on a result"
-          name="penter"
-          fallback="stay"
-          options={
-            [
-              ['open', 'Add and open (today)'],
-              ['stay', 'Add and stay; ⇧↵ add & open'],
-            ] as const
-          }
-        />
         <Choice
           label="Search / Add"
           name="pswitcher"
@@ -425,17 +219,6 @@ function PaletteSectionPage() {
           }
         />
         <Choice
-          label="Selected half"
-          name="plook"
-          fallback="neutral"
-          options={
-            [
-              ['neutral', 'Neutral fill'],
-              ['accent', 'Accent tint'],
-            ] as const
-          }
-        />
-        <Choice
           label="Backdrop"
           name="pbackdrop"
           fallback="blur"
@@ -443,17 +226,6 @@ function PaletteSectionPage() {
             [
               ['blur', 'Blur (today)'],
               ['wash', 'Heavy blur, softer dim'],
-            ] as const
-          }
-        />
-        <Choice
-          label="Add manually"
-          name="pmanualButton"
-          fallback="button"
-          options={
-            [
-              ['word', 'Word'],
-              ['button', 'Outlined button'],
             ] as const
           }
         />
@@ -492,7 +264,6 @@ function ActivitySectionPage() {
     sample: (params.get('sample') as ActivityOptions['sample'] | null) ?? 'mine',
   }
   const frame = useFrame()
-  const [width] = useParam<'desktop' | 'phone'>('width', 'desktop')
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap gap-x-6 gap-y-2">
@@ -509,17 +280,6 @@ function ActivitySectionPage() {
         />
       </div>
       {frame(<ActivityVariant options={options} />)}
-      <div className="space-y-2">
-        <p className="t-label">Today, for comparison (pick November in its period picker)</p>
-        <iframe
-          title="Today’s Activity"
-          src="/activity"
-          className={cn(
-            'block h-[52rem] rounded-md border border-border',
-            width === 'phone' ? 'mx-auto w-[390px]' : 'w-full',
-          )}
-        />
-      </div>
     </div>
   )
 }
@@ -529,7 +289,6 @@ export function StyleguidePage() {
   const { theme, setTheme } = useTheme()
   const frame = useFrame()
   const [category] = useParam<CategoryKey>('category', 'movies')
-  const [motion] = useParam<Motion>('motion', 'morph')
   return (
     <div className="sg min-h-0 flex-1 overflow-y-auto">
       <div className="mx-auto max-w-[96rem] space-y-6 px-4 py-6 @container md:px-6">
@@ -582,8 +341,6 @@ export function StyleguidePage() {
 
         {section === 'item' && <ItemSection />}
 
-        {section === 'gallery' && <GallerySectionPage />}
-
         {section === 'activity' && <ActivitySectionPage />}
 
         {section === 'shell' && <ShellSectionPage />}
@@ -596,18 +353,6 @@ export function StyleguidePage() {
           <div className="space-y-4">
             <div className="flex flex-wrap gap-x-6 gap-y-2">
               <Choice
-                label="Motion"
-                name="motion"
-                fallback="morph"
-                options={
-                  [
-                    ['snap', 'Snap (today)'],
-                    ['fade', 'Crossfade'],
-                    ['morph', 'Cover morph'],
-                  ] as const
-                }
-              />
-              <Choice
                 label="Category"
                 name="category"
                 fallback="movies"
@@ -615,7 +360,7 @@ export function StyleguidePage() {
               />
             </div>
             <div className="@container">
-              <MotionSection key={motion} motion={motion} category={category} />
+              <MotionSection category={category} />
             </div>
           </div>
         )}

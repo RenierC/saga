@@ -26,11 +26,8 @@ import { QUEUE, statusWord } from './phone'
 import '@/features/palette/palette.css'
 
 export type PaletteOptions = {
-  enter: 'open' | 'stay'
   switcher: 'segment' | 'tabs'
-  look: 'neutral' | 'accent'
   backdrop: 'blur' | 'wash'
-  manualButton: 'word' | 'button'
   preview: 'live' | 'empty' | 'busy'
 }
 
@@ -69,17 +66,7 @@ function Chip({ selected, onClick, children }: { selected: boolean; onClick: () 
  * the selection's radius + 4 px.
  * One tone step only: the track is the panel itself, the selection one fill,
  * and the keys are plain glyphs, not boxes inside the pill. */
-function ModeSwitch({
-  mode,
-  onMode,
-  shape,
-  look,
-}: {
-  mode: Mode
-  onMode: (mode: Mode) => void
-  shape: 'segment' | 'tabs'
-  look: PaletteOptions['look']
-}) {
+function ModeSwitch({ mode, onMode, shape }: { mode: Mode; onMode: (mode: Mode) => void; shape: 'segment' | 'tabs' }) {
   const modes = [
     ['search', 'Search', '/'],
     ['add', 'Add', '+'],
@@ -102,7 +89,7 @@ function ModeSwitch({
           aria-hidden="true"
           className={cn(
             'absolute inset-y-1 left-1 w-[calc(50%-0.375rem)] rounded-sm',
-            look === 'accent' ? 'bg-primary/15' : 'bg-selected',
+            'bg-selected',
             slide,
             add && 'translate-x-[calc(100%+0.25rem)]',
           )}
@@ -129,11 +116,7 @@ function ModeSwitch({
             className={cn(
               't-body relative flex items-center justify-center gap-1.5 transition-colors duration-150',
               shape === 'segment' ? 'h-7 rounded-sm px-2.5' : 'h-9 px-1',
-              active
-                ? shape === 'segment' && look === 'accent'
-                  ? 'text-primary'
-                  : 'text-foreground'
-                : 'text-muted-foreground hover:text-foreground',
+              active ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
               shape === 'segment' && !active && 'hover:bg-hover',
             )}
           >
@@ -506,7 +489,7 @@ export function PaletteVariant({ options }: { options: PaletteOptions }) {
     setAddError(null)
     try {
       const itemId = await add.fromProvider(hit)
-      if (options.enter === 'open' || thenOpen) {
+      if (thenOpen) {
         toast.success(`Added ${hit.title}`)
         open(hit.category, itemId)
       } else {
@@ -522,7 +505,7 @@ export function PaletteVariant({ options }: { options: PaletteOptions }) {
     if (!row) return
     if (row.itemId) return open(row.category, row.itemId)
     const hit = hits.find((candidate) => hitKey(candidate) === row.key)
-    if (hit) void addHit(hit, options.enter === 'stay' && shift)
+    if (hit) void addHit(hit, shift)
   }
 
   // P7: Tab and Shift+Tab move through the categories while the caret stays in the field.
@@ -570,14 +553,10 @@ export function PaletteVariant({ options }: { options: PaletteOptions }) {
       <>
         <Kbd>↵</Kbd> open {sep} <Kbd>Tab</Kbd> category
       </>
-    ) : options.enter === 'stay' ? (
+    ) : (
       <>
         <Kbd>↵</Kbd> add to {QUEUE[category]} {sep} <Kbd>⇧</Kbd>
         <Kbd>↵</Kbd> add &amp; open {sep} <Kbd>Tab</Kbd> category
-      </>
-    ) : (
-      <>
-        <Kbd>↵</Kbd> add and open {sep} <Kbd>Tab</Kbd> category
       </>
     )
 
@@ -630,7 +609,7 @@ export function PaletteVariant({ options }: { options: PaletteOptions }) {
       >
         {options.switcher === 'tabs' && !manual && (
           <div className="border-b border-border pt-1">
-            <ModeSwitch mode={mode} onMode={switchMode} shape="tabs" look={options.look} />
+            <ModeSwitch mode={mode} onMode={switchMode} shape="tabs" />
           </div>
         )}
         {manual ? (
@@ -644,23 +623,16 @@ export function PaletteVariant({ options }: { options: PaletteOptions }) {
               focusInput()
             }}
             onAdded={(itemCategory, itemId, title, chosen) => {
-              if (options.enter === 'open') {
-                toast.success(`Added ${title}`)
-                open(itemCategory, itemId)
-              } else {
-                announce(itemCategory, itemId, title, chosen)
-                setManual(false)
-                setAddQuery('')
-                focusInput()
-              }
+              announce(itemCategory, itemId, title, chosen)
+              setManual(false)
+              setAddQuery('')
+              focusInput()
             }}
           />
         ) : (
           <>
             <div className="flex flex-wrap items-center gap-2 px-3 pt-3">
-              {options.switcher === 'segment' && (
-                <ModeSwitch mode={mode} onMode={switchMode} shape="segment" look={options.look} />
-              )}
+              {options.switcher === 'segment' && <ModeSwitch mode={mode} onMode={switchMode} shape="segment" />}
               <div className="flex h-10 min-w-[12rem] flex-1 items-center gap-2 rounded-[calc(var(--radius-sm)+4px)] border border-input bg-background px-3 focus-within:border-ring">
                 <Search size={16} className="shrink-0 text-muted-foreground" aria-hidden="true" />
                 <input
@@ -695,12 +667,7 @@ export function PaletteVariant({ options }: { options: PaletteOptions }) {
                 <button
                   type="button"
                   onClick={() => setManual(true)}
-                  className={cn(
-                    't-body flex h-10 items-center gap-1 rounded-[calc(var(--radius-sm)+4px)] px-2.5',
-                    options.manualButton === 'button'
-                      ? 'border border-border bg-surface text-foreground transition-colors duration-150 hover:border-selected-border hover:bg-hover'
-                      : quiet,
-                  )}
+                  className="t-body flex h-10 items-center gap-1 rounded-[calc(var(--radius-sm)+4px)] border border-border bg-surface px-2.5 text-foreground transition-colors duration-150 hover:border-selected-border hover:bg-hover"
                 >
                   <Plus size={14} aria-hidden="true" />
                   Add manually

@@ -4,7 +4,6 @@ import { usePaginatedQuery } from 'convex/react'
 import { BarChart2, ChevronLeft, ChevronRight, LibraryBig, Plus, Search, Settings, Star } from 'lucide-react'
 import { api } from '@convex/_generated/api'
 import { CoverImage } from '@/components/saga/CoverImage'
-import { StatusBadge } from '@/components/saga/StatusBadge'
 import { CATEGORIES, type CategoryKey } from '@/lib/categories'
 import { STATUS_UI, statusLabel, type Status } from '@/lib/status'
 import { cn } from '@/lib/utils'
@@ -37,13 +36,6 @@ function useCards(category: CategoryKey, status?: Status) {
   }))
 }
 
-export type GalleryOptions = {
-  frame: 'box' | 'bare'
-  status: 'pill' | 'tag' | 'edge'
-  hover: 'lift' | 'zoom' | 'both'
-  title: 'sans' | 'serif'
-}
-
 /** The rating on the cover (kept from today): a solid chip with a star, legible on any art. */
 function RatingChip({ rating }: { rating: number }) {
   return (
@@ -54,15 +46,9 @@ function RatingChip({ rating }: { rating: number }) {
   )
 }
 
-/** Status on the cover, hidden when the tab already filters by it:
- * pill: today's solid badge. tag: a quiet chip on the canvas color with a colored dot and the word.
- * edge: a colored strip along the bottom of the cover (the word is in the card's name for screen readers). */
-function StatusMark({ status, style }: { status: Status; style: GalleryOptions['status'] }) {
-  if (style === 'pill') return <StatusBadge status={status} className="absolute top-1.5 left-1.5 shadow-sm" />
-  if (style === 'edge')
-    return (
-      <span aria-hidden="true" className={cn('absolute inset-x-0 bottom-0 h-1 bg-current', STATUS_UI[status].text)} />
-    )
+/** Status on the cover (decided: quiet tag): a chip on the canvas color with a colored dot and the word, hidden when
+ * the tab already filters by it. */
+function StatusTag({ status }: { status: Status }) {
   return (
     <span className="absolute top-1.5 left-1.5 inline-flex items-center gap-1.5 rounded-md border border-border bg-background/90 px-1.5 py-0.5 text-[11px] font-medium text-foreground shadow-sm">
       <span aria-hidden="true" className={cn('size-2 rounded-full bg-current', STATUS_UI[status].text)} />
@@ -71,88 +57,34 @@ function StatusMark({ status, style }: { status: Status; style: GalleryOptions['
   )
 }
 
-/** One card. Games use the same portrait card, their art shown whole (decided: providers give portrait box art;
- * wide art, such as the old RAWG imports, is letterboxed until it's replaced). The caption always reserves two title lines, so the year / episode row lines up across a row
- * whatever the title length. */
-export function GalleryCardVariant({
-  card,
-  filtered,
-  options,
-  yearLine,
-}: {
-  card: Card
-  filtered: boolean
-  options: GalleryOptions
-  yearLine?: ReactNode
-}) {
-  const box = options.frame === 'box'
-  const lift = options.hover !== 'zoom'
-  const zoom = options.hover !== 'lift'
+/** The gallery card (decided): cover and caption in one bordered box; lift and zoom on hover; sans title with two
+ * lines always reserved, so the year / episode row lines up across a row whatever the title length. Games use the
+ * same portrait card, their art shown whole (wide art, such as the old RAWG imports, is letterboxed until replaced). */
+export function GalleryCard({ card, filtered, yearLine }: { card: Card; filtered: boolean; yearLine?: ReactNode }) {
   return (
     <a
       href={`/${card.category}/${card.id}`}
       aria-label={[card.title, statusLabel(card.status), card.year, card.position].filter(Boolean).join(', ')}
-      className={cn(
-        'sg-card group block min-w-0 text-inherit no-underline',
-        box && 'overflow-hidden rounded-md border border-border bg-background',
-        lift && 'sg-card-lift',
-        lift && !box && 'sg-card-lift-cover',
-      )}
+      className="sg-card group block min-w-0 overflow-hidden rounded-md border border-border bg-background text-inherit no-underline"
     >
-      <div className={cn('sg-card-cover relative overflow-hidden bg-surface', box ? '' : 'rounded-md', 'aspect-[2/3]')}>
+      <div className="sg-card-cover relative aspect-[2/3] overflow-hidden bg-surface">
         <CoverImage
           src={card.coverUrl}
           alt=""
           category={card.category}
-          className={cn(
-            'absolute inset-0 size-full transition-[transform,filter] duration-300 ease-out group-hover:brightness-110',
-            zoom && 'sg-card-zoom',
-          )}
+          className="sg-card-zoom absolute inset-0 size-full transition-[transform,filter] duration-300 ease-out group-hover:brightness-110"
         />
-        {!filtered && <StatusMark status={card.status} style={options.status} />}
+        {!filtered && <StatusTag status={card.status} />}
         {card.rating !== null && card.rating > 0 && <RatingChip rating={card.rating} />}
       </div>
-      <div className={cn(box ? 'px-2.5 pt-2 pb-2.5' : 'pt-2')}>
-        <p
-          className={cn(
-            'line-clamp-2 min-h-[2lh]',
-            options.title === 'serif' ? 't-caption' : 'text-sm leading-snug font-medium',
-          )}
-        >
-          {card.title}
-        </p>
+      <div className="px-2.5 pt-2 pb-2.5">
+        <p className="line-clamp-2 min-h-[2lh] text-sm leading-snug font-medium">{card.title}</p>
         <p className="t-value mt-1 flex justify-between gap-2 text-xs text-muted-foreground">
           <span className="flex items-center gap-1.5">{yearLine ?? card.year ?? ''}</span>
           <span className="truncate">{card.position ?? ''}</span>
         </p>
       </div>
     </a>
-  )
-}
-
-export function GallerySection({
-  category,
-  filter,
-  options,
-  frame,
-}: {
-  category: CategoryKey
-  filter: Status | 'all'
-  options: GalleryOptions
-  frame: (node: ReactNode) => ReactNode
-}) {
-  const cards = useCards(category, filter === 'all' ? undefined : filter)
-  return frame(
-    <div
-      className="grid gap-x-3.5 gap-y-5 p-3 @3xl:p-5"
-      style={{
-        gridTemplateColumns: 'repeat(auto-fill, minmax(8.75rem, 1fr))',
-      }}
-    >
-      {cards.map((card) => (
-        <GalleryCardVariant key={card.id} card={card} filtered={filter !== 'all'} options={options} />
-      ))}
-    </div>,
   )
 }
 
@@ -257,19 +189,17 @@ export function QuietSidebar({ startRail }: { startRail: boolean }) {
 
 /* ── Cover-to-detail motion ──────────────────────────────────────────── */
 
-export type Motion = 'snap' | 'fade' | 'morph'
-
-export function MotionSection({ motion, category }: { motion: Motion; category: CategoryKey }) {
+export function MotionSection({ category }: { category: CategoryKey }) {
   const cards = useCards(category).slice(0, 8)
   const [open, setOpen] = useState<Card | null>(null)
   const swap = (next: Card | null) => {
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    if (motion === 'snap' || reduced || !document.startViewTransition) return setOpen(next)
+    if (reduced || !document.startViewTransition) return setOpen(next)
     document.startViewTransition(() => {
       flushSync(() => setOpen(next))
     })
   }
-  const name = (card: Card) => (motion === 'morph' ? { viewTransitionName: `sg-cover-${card.id}` } : undefined)
+  const name = (card: Card) => ({ viewTransitionName: `sg-cover-${card.id}` })
   return (
     <div className="min-h-[34rem] rounded-md border border-border p-6">
       {open ? (

@@ -1,17 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { usePaginatedQuery } from 'convex/react'
-import {
-  ArrowUpDown,
-  Check,
-  ChevronDown,
-  LibraryBig,
-  Menu as MenuIcon,
-  Plus,
-  Repeat2,
-  Search,
-  SlidersHorizontal,
-  Tag,
-} from 'lucide-react'
+import { ArrowUpDown, Check, ChevronDown, LibraryBig, Repeat2, SlidersHorizontal, Tag } from 'lucide-react'
 import { api } from '@convex/_generated/api'
 import {
   DropdownMenu,
@@ -25,15 +14,12 @@ import { STATUSES, type Status } from '@/lib/status'
 import { cn } from '@/lib/utils'
 import { useCategoryCount } from '../Shell'
 import { BottomBar, Sheet, sheetRow, statusWord, useHideOnScroll, useSheet } from './phone'
-import { GalleryCardVariant, type Card, type GalleryOptions } from './Sections'
+import { GalleryCard, type Card } from './Sections'
 
 export type Shelf = CategoryKey | 'all'
-export type BrowseOptions = { phoneHeader: 'title' | 'three'; nav: 'top' | 'bottom' }
 type Sort = 'added' | 'rating' | 'title' | 'year'
 type BrowseCard = Card & { genres: string[]; revisit: boolean | null; addedAt: number }
 
-// The decided card (gallery pass).
-const CARD: GalleryOptions = { frame: 'box', status: 'tag', hover: 'both', title: 'sans' }
 const SINGULAR: Record<CategoryKey, string> = {
   movies: 'Movie',
   series: 'Series',
@@ -207,15 +193,7 @@ function StatusTabs({
 }
 
 /** G1, gallery browse: the decided card on a shelf with its browse controls. Live data from scratch. */
-export function BrowseVariant({
-  shelf,
-  onShelf,
-  options,
-}: {
-  shelf: Shelf
-  onShelf: (shelf: Shelf) => void
-  options: BrowseOptions
-}) {
+export function BrowseVariant({ shelf, onShelf }: { shelf: Shelf; onShelf: (shelf: Shelf) => void }) {
   // A fixed list, so the hook order never changes.
   const shelfCounts = Object.fromEntries(
     // eslint-disable-next-line react-hooks/rules-of-hooks
@@ -425,11 +403,7 @@ export function BrowseVariant({
       className={cn(control, 'min-w-0 justify-center', activeFilters > 0 && 'border-selected-border bg-selected')}
     >
       <SlidersHorizontal size={14} aria-hidden="true" className="shrink-0" />
-      {options.phoneHeader === 'three' ? (
-        <span className="truncate">Filter</span>
-      ) : (
-        <span className="truncate">Sort &amp; filter</span>
-      )}
+      <span className="truncate">Sort &amp; filter</span>
       {activeFilters > 0 && <span className="t-value text-xs">· {activeFilters}</span>}
     </button>
   )
@@ -468,64 +442,25 @@ export function BrowseVariant({
       })}
     </section>
   )
-  // Quiet: the three app-bar actions as plain icons of one size and weight (the usual phone app bar); Add keeps the
-  // accent color on its glyph only.
-  const quietIcon =
-    'grid size-10 shrink-0 place-items-center rounded-md text-foreground transition-colors duration-150 hover:bg-hover'
-  const menuButton = (
-    <button type="button" aria-label="Menu" className={quietIcon}>
-      <MenuIcon size={18} aria-hidden="true" />
-    </button>
-  )
-  const phoneHeader =
-    options.phoneHeader === 'title' ? (
-      <>
-        {/* Top: the title row is the app bar too (Search, Add, menu as plain icons). Bottom: the title stands alone
-            and a bottom bar carries the destinations. */}
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => openSheet('category')}
-            aria-label={`Category: ${shelfName}`}
-            className={cn(
-              '-ml-1.5 mr-auto flex min-w-0 items-center gap-1.5 rounded-md px-1.5 transition-colors duration-150 hover:bg-hover',
-            )}
-          >
-            <span className="t-title truncate">{shelfName}</span>
-            <ChevronDown size={18} aria-hidden="true" className="shrink-0 text-muted-foreground" />
-          </button>
-          {options.nav === 'top' && (
-            <>
-              <button type="button" aria-label="Search" className={quietIcon}>
-                <Search size={18} aria-hidden="true" />
-              </button>
-              <button type="button" aria-label="Add" className={cn(quietIcon, 'text-primary hover:text-primary')}>
-                <Plus size={20} aria-hidden="true" />
-              </button>
-              {menuButton}
-            </>
-          )}
-        </div>
-        <div className="grid grid-cols-2 gap-2">
-          {statusButton}
-          {filterButton}
-        </div>
-      </>
-    ) : (
-      <div className="grid grid-cols-3 gap-2">
-        <button
-          type="button"
-          aria-label="Category"
-          onClick={() => openSheet('category')}
-          className={cn(control, 'min-w-0 justify-center')}
-        >
-          <span className="truncate">{shelfName}</span>
-          <ChevronDown size={13} aria-hidden="true" className="shrink-0 text-muted-foreground" />
-        </button>
+  // Phones (decided): the category is the title and opens the category sheet; Status and Sort & filter below it;
+  // navigation lives in the bottom bar.
+  const phoneHeader = (
+    <>
+      <button
+        type="button"
+        onClick={() => openSheet('category')}
+        aria-label={`Category: ${shelfName}`}
+        className="-ml-1.5 flex w-fit min-w-0 items-center gap-1.5 rounded-md px-1.5 transition-colors duration-150 hover:bg-hover"
+      >
+        <span className="t-title truncate">{shelfName}</span>
+        <ChevronDown size={18} aria-hidden="true" className="shrink-0 text-muted-foreground" />
+      </button>
+      <div className="grid grid-cols-2 gap-2">
         {statusButton}
         {filterButton}
       </div>
-    )
+    </>
+  )
   const phoneSheet = sheet.kind && (
     <Sheet
       open={sheet.open}
@@ -567,14 +502,8 @@ export function BrowseVariant({
         </div>
       </header>
       {phoneSheet}
-      {options.nav === 'bottom' && <BottomBar hidden={bar.hidden} current="Shelf" />}
-      <div
-        onScroll={bar.onScroll}
-        className={cn(
-          'min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]',
-          options.nav === 'bottom' && 'pb-16 @xl:pb-0',
-        )}
-      >
+      <BottomBar hidden={bar.hidden} current="Shelf" />
+      <div onScroll={bar.onScroll} className="min-h-0 flex-1 overflow-y-auto pb-16 [scrollbar-gutter:stable] @xl:pb-0">
         {cards === undefined ? (
           <p className="t-body p-5 text-muted-foreground">Loading the shelf</p>
         ) : filtered.length === 0 ? (
@@ -596,11 +525,10 @@ export function BrowseVariant({
             style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(8.75rem, 1fr))' }}
           >
             {visible.map((card) => (
-              <GalleryCardVariant
+              <GalleryCard
                 key={card.id}
                 card={card}
                 filtered={status !== 'all'}
-                options={CARD}
                 yearLine={shelf === 'all' ? <AllYearLine card={card} /> : undefined}
               />
             ))}
