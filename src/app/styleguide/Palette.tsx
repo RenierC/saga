@@ -81,7 +81,8 @@ function Chip({ selected, onClick, children }: { selected: boolean; onClick: () 
 }
 
 /** P2: Search and Add as a compact control, each showing the key that opens it. The selection slides between the
- * two (200 ms, off under reduced motion); its corners are concentric with the well's (inner radius = outer − inset).
+ * two (200 ms, off under reduced motion); its corners are concentric with the well's: a 4 px inset, so the well (and the field and button beside it) is
+ * the selection's radius + 4 px.
  * One tone step only: the track is the panel itself, the selection one fill,
  * and the keys are plain glyphs, not boxes inside the pill. */
 function ModeSwitch({
@@ -107,14 +108,16 @@ function ModeSwitch({
       aria-label="Palette mode"
       className={cn(
         'relative grid grid-cols-2',
-        shape === 'segment' ? 'shrink-0 gap-1 rounded-md border border-input bg-background p-0.5' : 'w-fit gap-4 px-4',
+        shape === 'segment'
+          ? 'shrink-0 gap-1 rounded-[calc(var(--radius-sm)+4px)] border border-input bg-background p-1'
+          : 'w-fit gap-4 px-4',
       )}
     >
       {shape === 'segment' ? (
         <span
           aria-hidden="true"
           className={cn(
-            'absolute inset-y-0.5 left-0.5 w-[calc(50%-0.25rem)] rounded-[calc(var(--radius-md)-2px)]',
+            'absolute inset-y-1 left-1 w-[calc(50%-0.375rem)] rounded-sm',
             look === 'accent' ? 'bg-primary/15' : 'bg-selected',
             slide,
             add && 'translate-x-[calc(100%+0.25rem)]',
@@ -141,7 +144,7 @@ function ModeSwitch({
             onClick={() => onMode(key)}
             className={cn(
               't-body relative flex items-center justify-center gap-1.5 transition-colors duration-150',
-              shape === 'segment' ? 'h-8 rounded-[calc(var(--radius-md)-2px)] px-2.5' : 'h-9 px-1',
+              shape === 'segment' ? 'h-7 rounded-sm px-2.5' : 'h-9 px-1',
               active
                 ? shape === 'segment' && look === 'accent'
                   ? 'text-primary'
@@ -682,7 +685,7 @@ export function PaletteVariant({ options }: { options: PaletteOptions }) {
               {options.switcher === 'segment' && (
                 <ModeSwitch mode={mode} onMode={switchMode} shape="segment" look={options.look} />
               )}
-              <div className="flex h-10 min-w-[12rem] flex-1 items-center gap-2 rounded-md border border-input bg-background px-3 focus-within:border-ring">
+              <div className="flex h-10 min-w-[12rem] flex-1 items-center gap-2 rounded-[calc(var(--radius-sm)+4px)] border border-input bg-background px-3 focus-within:border-ring">
                 <Search size={16} className="shrink-0 text-muted-foreground" aria-hidden="true" />
                 <input
                   ref={inputRef}
@@ -717,7 +720,7 @@ export function PaletteVariant({ options }: { options: PaletteOptions }) {
                   type="button"
                   onClick={() => setManual(true)}
                   className={cn(
-                    't-body flex h-10 items-center gap-1 rounded-md px-2.5',
+                    't-body flex h-10 items-center gap-1 rounded-[calc(var(--radius-sm)+4px)] px-2.5',
                     options.manualButton === 'button'
                       ? 'border border-border bg-surface text-foreground transition-colors duration-150 hover:border-selected-border hover:bg-hover'
                       : quiet,
