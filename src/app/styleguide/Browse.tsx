@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { usePaginatedQuery } from 'convex/react'
-import { ArrowUpDown, Check, ChevronDown, Repeat2, SlidersHorizontal, Tag } from 'lucide-react'
+import { ArrowUpDown, Check, ChevronDown, LibraryBig, Repeat2, SlidersHorizontal, Tag } from 'lucide-react'
 import { api } from '@convex/_generated/api'
 import {
   DropdownMenu,
@@ -12,9 +12,11 @@ import {
 import { CATEGORIES, getCategoryLabel, type CategoryKey } from '@/lib/categories'
 import { STATUSES, statusLabel, type Status } from '@/lib/status'
 import { cn } from '@/lib/utils'
+import { useCategoryCount } from '../Shell'
 import { GalleryCardVariant, type Card, type GalleryOptions } from './Sections'
 
-type Shelf = CategoryKey | 'all'
+export type Shelf = CategoryKey | 'all'
+export type BrowseOptions = { phoneHeader: 'title' | 'three' }
 type Sort = 'added' | 'rating' | 'title' | 'year'
 type BrowseCard = Card & { genres: string[]; revisit: boolean | null; addedAt: number }
 
@@ -203,7 +205,20 @@ function StatusTabs({
 }
 
 /** G1, gallery browse: the decided card on a shelf with its browse controls. Live data from scratch. */
-export function BrowseVariant({ shelf }: { shelf: Shelf }) {
+export function BrowseVariant({
+  shelf,
+  onShelf,
+  options,
+}: {
+  shelf: Shelf
+  onShelf: (shelf: Shelf) => void
+  options: BrowseOptions
+}) {
+  // A fixed list, so the hook order never changes.
+  const shelfCounts = Object.fromEntries(
+    // eslint-disable-next-line react-hooks/rules-of-hooks
+    CATEGORIES.map(({ key }) => [key, useCategoryCount(key)]),
+  ) as Record<CategoryKey, number | undefined>
   const cards = useShelf(shelf)
   const [status, setStatus] = useState<Status | 'all'>('all')
   const [sort, setSort] = useState<Sort>('added')
@@ -211,9 +226,9 @@ export function BrowseVariant({ shelf }: { shelf: Shelf }) {
   const [again, setAgain] = useState(false)
   const [shown, setShown] = useState(48)
   // The sheet stays mounted while it slides away: `sheet` is what it shows, `sheetOpen` drives the motion.
-  const [sheet, setSheet] = useState<'status' | 'filters' | null>(null)
+  const [sheet, setSheet] = useState<'category' | 'status' | 'filters' | null>(null)
   const [sheetOpen, setSheetOpen] = useState(false)
-  const openSheet = (kind: 'status' | 'filters') => {
+  const openSheet = (kind: 'category' | 'status' | 'filters') => {
     setSheet(kind)
     requestAnimationFrame(() => requestAnimationFrame(() => setSheetOpen(true)))
   }
@@ -392,23 +407,109 @@ export function BrowseVariant({ shelf }: { shelf: Shelf }) {
     </>
   )
   // Phones: two labelled buttons, each opening a bottom sheet; the title shows the status picked.
-  const phoneButtons = (
-    <div className="grid grid-cols-2 gap-2">
-      <button type="button" onClick={() => openSheet('status')} className={cn(control, 'justify-center')}>
-        Status
-        <ChevronDown size={13} aria-hidden="true" className="text-muted-foreground" />
-      </button>
-      <button
-        type="button"
-        onClick={() => openSheet('filters')}
-        className={cn(control, 'justify-center', activeFilters > 0 && 'border-selected-border bg-selected')}
-      >
-        <SlidersHorizontal size={14} aria-hidden="true" />
-        Sort &amp; filter
-        {activeFilters > 0 && <span className="t-value text-xs">· {activeFilters}</span>}
-      </button>
-    </div>
+  // Phones: three pickers, each a bottom sheet. The category is the page's title (tap it to switch); the status
+  // button names the status picked, with its count where the desktop tab shows it.
+  const shelfName = shelf === 'all' ? 'All' : getCategoryLabel(shelf)
+  const statusFace = (
+    <>
+      <span className="truncate">{status === 'all' ? 'All statuses' : tabWord(status)}</span>
+      {count !== undefined && <span className="t-value text-xs text-muted-foreground">{count}</span>}
+      <ChevronDown size={13} aria-hidden="true" className="shrink-0 text-muted-foreground" />
+    </>
   )
+  const statusButton = (
+    <button
+      type="button"
+      aria-label="Status"
+      onClick={() => openSheet('status')}
+      className={cn(control, 'min-w-0 justify-center')}
+    >
+      {statusFace}
+    </button>
+  )
+  const filterButton = (
+    <button
+      type="button"
+      aria-label="Sort and filter"
+      onClick={() => openSheet('filters')}
+      className={cn(control, 'min-w-0 justify-center', activeFilters > 0 && 'border-selected-border bg-selected')}
+    >
+      <SlidersHorizontal size={14} aria-hidden="true" className="shrink-0" />
+      {options.phoneHeader === 'three' ? (
+        <span className="truncate">Filter</span>
+      ) : (
+        <span className="truncate">Sort &amp; filter</span>
+      )}
+      {activeFilters > 0 && <span className="t-value text-xs">· {activeFilters}</span>}
+    </button>
+  )
+  const categoryIcon = (key: Shelf) => (key === 'all' ? LibraryBig : CATEGORIES.find((c) => c.key === key)?.icon)
+  const categorySection = (
+    <section className="flex flex-col gap-1">
+      <h3 className="t-label px-3">Category</h3>
+      {(['all', ...CATEGORIES.map((c) => c.key)] as Shelf[]).map((key) => {
+        const Icon = categoryIcon(key)
+        const n =
+          key === 'all'
+            ? Object.values(shelfCounts).every((v) => v !== undefined)
+              ? Object.values(shelfCounts).reduce<number>((sum, v) => sum + (v ?? 0), 0)
+              : undefined
+            : shelfCounts[key]
+        return (
+          <button
+            key={key}
+            type="button"
+            onClick={() => {
+              closeSheet()
+              if (key !== shelf) setTimeout(() => onShelf(key), 100)
+            }}
+            className={sheetRow(key === shelf)}
+          >
+            <span className="flex items-center gap-2.5">
+              {Icon && <Icon size={16} aria-hidden="true" />}
+              {key === 'all' ? 'All' : getCategoryLabel(key)}
+            </span>
+            <span className="flex items-center gap-2">
+              <span className="t-value text-xs text-muted-foreground">{n ?? ''}</span>
+              {key === shelf ? <Check size={15} aria-hidden="true" /> : <span className="w-[15px]" />}
+            </span>
+          </button>
+        )
+      })}
+    </section>
+  )
+  const phoneHeader =
+    options.phoneHeader === 'title' ? (
+      <>
+        <button
+          type="button"
+          onClick={() => openSheet('category')}
+          aria-label={`Category: ${shelfName}`}
+          className="-mx-1.5 flex w-fit items-center gap-1.5 rounded-md px-1.5 transition-colors duration-150 hover:bg-hover"
+        >
+          <span className="t-title">{shelfName}</span>
+          <ChevronDown size={18} aria-hidden="true" className="text-muted-foreground" />
+        </button>
+        <div className="grid grid-cols-2 gap-2">
+          {statusButton}
+          {filterButton}
+        </div>
+      </>
+    ) : (
+      <div className="grid grid-cols-3 gap-2">
+        <button
+          type="button"
+          aria-label="Category"
+          onClick={() => openSheet('category')}
+          className={cn(control, 'min-w-0 justify-center')}
+        >
+          <span className="truncate">{shelfName}</span>
+          <ChevronDown size={13} aria-hidden="true" className="shrink-0 text-muted-foreground" />
+        </button>
+        {statusButton}
+        {filterButton}
+      </div>
+    )
   // Slides up in 150 ms and down in 100 ms; the backdrop fades with it. Reduced motion: a fade only.
   const phoneSheet = sheet && (
     <>
@@ -422,7 +523,7 @@ export function BrowseVariant({ shelf }: { shelf: Shelf }) {
       />
       <div
         role="dialog"
-        aria-label={sheet === 'status' ? 'Status' : 'Sort and filter'}
+        aria-label={sheet === 'category' ? 'Category' : sheet === 'status' ? 'Status' : 'Sort and filter'}
         className={cn(
           'absolute inset-x-0 bottom-0 z-20 flex max-h-[85%] flex-col gap-4 overflow-y-auto rounded-t-xl border-t border-border bg-card p-4 shadow-lg transition-[translate,opacity] motion-reduce:translate-y-0',
           sheetOpen
@@ -431,7 +532,7 @@ export function BrowseVariant({ shelf }: { shelf: Shelf }) {
         )}
       >
         <span aria-hidden="true" className="mx-auto h-1 w-10 rounded-full bg-border" />
-        {sheet === 'status' ? statusSection : filterSections}
+        {sheet === 'category' ? categorySection : sheet === 'status' ? statusSection : filterSections}
       </div>
     </>
   )
@@ -448,16 +549,7 @@ export function BrowseVariant({ shelf }: { shelf: Shelf }) {
 
   return (
     <div className="relative flex h-[52rem] flex-col">
-      <header className="flex flex-col gap-3 border-b border-border px-4 pt-4 pb-3 @xl:hidden">
-        <div>
-          <p className="t-label">{shelf === 'all' ? 'All' : getCategoryLabel(shelf)}</p>
-          <h2 className="t-title flex items-baseline gap-2">
-            {tabWord(status)}
-            {count !== undefined && <span className="t-value text-sm text-muted-foreground">{count}</span>}
-          </h2>
-        </div>
-        {phoneButtons}
-      </header>
+      <header className="flex flex-col gap-3 border-b border-border px-4 pt-4 pb-3 @xl:hidden">{phoneHeader}</header>
       <header className="hidden flex-col gap-3 border-b border-border px-4 pt-4 @xl:flex @3xl:px-5">
         <div className="flex flex-wrap items-baseline gap-x-3">
           <h2 className="t-title">{shelf === 'all' ? 'All' : getCategoryLabel(shelf)}</h2>

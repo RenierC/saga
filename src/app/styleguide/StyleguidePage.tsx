@@ -7,7 +7,7 @@ import { useCommandPalette } from '@/lib/palette'
 import { useTheme } from '@/lib/theme'
 import { cn } from '@/lib/utils'
 import { ActivityVariant, type ActivityOptions } from './Activity'
-import { BrowseVariant } from './Browse'
+import { BrowseVariant, type BrowseOptions, type Shelf } from './Browse'
 import { ItemPageB, type ItemOptions } from './ItemPage'
 import { PaletteVariant, type PaletteOptions } from './Palette'
 import { SAMPLES, useSampleItem, type SampleKey } from './parts'
@@ -306,7 +306,8 @@ function ShellSectionPage() {
 }
 
 function BrowseSectionPage() {
-  const [shelf] = useParam<CategoryKey | 'all'>('shelf', 'movies')
+  const [shelf, setShelf] = useParam<Shelf>('shelf', 'movies')
+  const [phoneHeader] = useParam<BrowseOptions['phoneHeader']>('bheader', 'title')
   const frame = useFrame()
   return (
     <div className="space-y-4">
@@ -317,12 +318,23 @@ function BrowseSectionPage() {
           fallback="movies"
           options={[['all', 'All'] as const, ...CATEGORIES.map((c) => [c.key, c.label] as const)]}
         />
+        <Choice
+          label="Phone header"
+          name="bheader"
+          fallback="title"
+          options={
+            [
+              ['title', 'Category as the title'],
+              ['three', 'Three buttons'],
+            ] as const
+          }
+        />
       </div>
       <p className="t-body text-muted-foreground">
         Live on scratch. The Shelf choice stands in for the sidebar rows. Try Completed (sorts by rating, offers the
         rewatch filter), the genre menu, and scrolling to the end of a long shelf. Phone 390 shows the phone header.
       </p>
-      {frame(<BrowseVariant key={shelf} shelf={shelf} />)}
+      {frame(<BrowseVariant key={shelf} shelf={shelf} onShelf={setShelf} options={{ phoneHeader }} />)}
     </div>
   )
 }
