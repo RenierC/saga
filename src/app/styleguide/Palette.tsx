@@ -106,7 +106,7 @@ function ModeSwitch({
       aria-label="Palette mode"
       className={cn(
         'relative grid grid-cols-2',
-        shape === 'segment' ? 'shrink-0 gap-1 rounded-lg border border-border p-1' : 'w-fit gap-4 px-4',
+        shape === 'segment' ? 'shrink-0 gap-1 rounded-md border border-input bg-background p-1' : 'w-fit gap-4 px-4',
       )}
     >
       {shape === 'segment' ? (
