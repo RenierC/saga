@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { usePaginatedQuery } from 'convex/react'
-import { ArrowUpDown, Check, ChevronDown, Repeat2, Tag } from 'lucide-react'
+import { ArrowUpDown, Check, ChevronDown, Repeat2, SlidersHorizontal, Tag } from 'lucide-react'
 import { api } from '@convex/_generated/api'
 import {
   DropdownMenu,
@@ -15,7 +15,7 @@ import { cn } from '@/lib/utils'
 import { GalleryCardVariant, type Card, type GalleryOptions } from './Sections'
 
 export type BrowseOptions = {
-  filters: 'bar' | 'row'
+  phoneStatus: 'chips' | 'menu'
 }
 
 type Shelf = CategoryKey | 'all'
@@ -214,6 +214,7 @@ export function BrowseVariant({ shelf, options }: { shelf: Shelf; options: Brows
   const [genre, setGenre] = useState<string>('any')
   const [again, setAgain] = useState(false)
   const [shown, setShown] = useState(48)
+  const [sheet, setSheet] = useState(false)
   const end = useRef<HTMLDivElement>(null)
 
   const inStatus = (cards ?? []).filter((card) => status === 'all' || card.status === status)
@@ -279,10 +280,145 @@ export function BrowseVariant({ shelf, options }: { shelf: Shelf; options: Brows
       )}
     </>
   )
+  const currentSort = sortsFor(status).includes(sort) ? sort : defaultSort(status)
+  const activeFilters = (genre !== 'any' ? 1 : 0) + (rewatchable && again ? 1 : 0)
+  const count = cards ? filtered.length : undefined
+  const tabs: (Status | 'all')[] = ['all', ...STATUSES]
+  const tabWord = (tab: Status | 'all') => (tab === 'all' ? 'All' : statusWord(tab, shelf))
+
+  // Phones: status as wrapped chips (all visible, no sideways scroll) or one menu; sort and filters in a sheet.
+  const phoneStatus =
+    options.phoneStatus === 'chips' ? (
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Status">
+        {tabs.map((tab) => {
+          const selected = tab === status
+          return (
+            <button
+              key={tab}
+              type="button"
+              aria-pressed={selected}
+              onClick={() => pickStatus(tab)}
+              className={cn(
+                't-body flex h-8 items-center gap-1.5 rounded-md border px-2.5 transition-colors duration-150',
+                selected
+                  ? 'border-selected-border bg-selected text-foreground'
+                  : 'border-border text-muted-foreground hover:bg-hover hover:text-foreground',
+              )}
+            >
+              {tabWord(tab)}
+              {selected && count !== undefined && (
+                <span className="t-value text-xs text-muted-foreground">{count}</span>
+              )}
+            </button>
+          )
+        })}
+      </div>
+    ) : (
+      <Menu
+        icon={null}
+        label={count === undefined ? tabWord(status) : `${tabWord(status)} · ${count}`}
+        value={status}
+        onChange={pickStatus}
+        options={tabs.map((tab) => [tab, tabWord(tab)] as const)}
+      />
+    )
+  const filterButton = (
+    <button
+      type="button"
+      onClick={() => setSheet(true)}
+      className={cn(control, activeFilters > 0 && 'border-selected-border bg-selected')}
+    >
+      <SlidersHorizontal size={14} aria-hidden="true" />
+      Sort &amp; filter
+      {activeFilters > 0 && <span className="t-value text-xs">{activeFilters}</span>}
+    </button>
+  )
+  const sheetRow = (selected: boolean) =>
+    cn(
+      't-body flex h-10 w-full items-center justify-between rounded-md px-3 text-left transition-colors duration-150',
+      selected ? 'bg-selected text-foreground' : 'text-muted-foreground hover:bg-hover hover:text-foreground',
+    )
+  const filterSheet = sheet && (
+    <>
+      <div className="absolute inset-0 z-10 bg-background/60" onClick={() => setSheet(false)} aria-hidden="true" />
+      <div
+        role="dialog"
+        aria-label="Sort and filter"
+        className="absolute inset-x-0 bottom-0 z-20 flex max-h-[85%] flex-col gap-4 overflow-y-auto rounded-t-xl border-t border-border bg-card p-4 shadow-lg"
+      >
+        <span aria-hidden="true" className="mx-auto h-1 w-10 rounded-full bg-border" />
+        <section className="flex flex-col gap-1">
+          <h3 className="t-label px-3">Sort</h3>
+          {sortsFor(status).map((key) => (
+            <button key={key} type="button" onClick={() => setSort(key)} className={sheetRow(key === currentSort)}>
+              {SORT_LABEL[key]}
+              {key === currentSort && <Check size={15} aria-hidden="true" />}
+            </button>
+          ))}
+        </section>
+        <section className="flex flex-col gap-1">
+          <h3 className="t-label px-3">Genre</h3>
+          <div className="flex flex-wrap gap-1.5 px-1">
+            {[['any', 'Any'] as const, ...genres.slice(0, 12).map(([name, n]) => [name, `${name} ${n}`] as const)].map(
+              ([key, text]) => (
+                <button
+                  key={key}
+                  type="button"
+                  aria-pressed={genre === key}
+                  onClick={() => setGenre(key)}
+                  className={cn(
+                    't-body h-8 rounded-md border px-2.5 transition-colors duration-150',
+                    genre === key
+                      ? 'border-selected-border bg-selected text-foreground'
+                      : 'border-border text-muted-foreground hover:bg-hover hover:text-foreground',
+                  )}
+                >
+                  {text}
+                </button>
+              ),
+            )}
+          </div>
+          {withGenres < inStatus.length && (
+            <p className="t-label px-3 pt-1">
+              {withGenres} of {inStatus.length} have genres
+            </p>
+          )}
+        </section>
+        {rewatchable && (
+          <button
+            type="button"
+            aria-pressed={again}
+            onClick={() => setAgain((value) => !value)}
+            className={sheetRow(again)}
+          >
+            {AGAIN[shelf]}
+            {again && <Check size={15} aria-hidden="true" />}
+          </button>
+        )}
+        <div className="flex items-center justify-between gap-2 border-t border-border pt-3">
+          <button
+            type="button"
+            onClick={clear}
+            className={cn('t-body h-9 rounded-md px-3', 'text-muted-foreground hover:bg-hover hover:text-foreground')}
+          >
+            Clear filters
+          </button>
+          <button
+            type="button"
+            onClick={() => setSheet(false)}
+            className="t-body h-9 rounded-md bg-primary px-4 text-primary-foreground transition-colors duration-150 hover:bg-primary/85"
+          >
+            Show {count ?? ''} {count === 1 ? 'title' : 'titles'}
+          </button>
+        </div>
+      </div>
+    </>
+  )
+
   const sortMenu = (
     <Menu
       icon={<ArrowUpDown size={14} aria-hidden="true" />}
-      label={SORT_LABEL[sortsFor(status).includes(sort) ? sort : defaultSort(status)]}
+      label={SORT_LABEL[currentSort]}
       value={sort}
       onChange={setSort}
       options={sortsFor(status).map((key) => [key, SORT_LABEL[key]] as const)}
@@ -290,8 +426,18 @@ export function BrowseVariant({ shelf, options }: { shelf: Shelf; options: Brows
   )
 
   return (
-    <div className="flex h-[52rem] flex-col">
-      <header className="flex flex-col gap-3 border-b border-border px-4 pt-4 @3xl:px-5">
+    <div className="relative flex h-[52rem] flex-col">
+      <header className="flex flex-col gap-3 border-b border-border px-4 pt-4 pb-3 @xl:hidden">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="t-title">{shelf === 'all' ? 'All' : getCategoryLabel(shelf)}</h2>
+          <div className="flex items-center gap-2">
+            {options.phoneStatus === 'menu' && phoneStatus}
+            {filterButton}
+          </div>
+        </div>
+        {options.phoneStatus === 'chips' && phoneStatus}
+      </header>
+      <header className="hidden flex-col gap-3 border-b border-border px-4 pt-4 @xl:flex @3xl:px-5">
         <div className="flex flex-wrap items-baseline gap-x-3">
           <h2 className="t-title">{shelf === 'all' ? 'All' : getCategoryLabel(shelf)}</h2>
           {genre !== 'any' && withGenres < inStatus.length && (
@@ -302,20 +448,13 @@ export function BrowseVariant({ shelf, options }: { shelf: Shelf; options: Brows
         </div>
         <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
           <StatusTabs shelf={shelf} value={status} count={cards ? filtered.length : undefined} onChange={pickStatus} />
-          {options.filters === 'bar' && (
-            <div className="flex flex-wrap items-center gap-2 pb-1.5">
-              {filters}
-              {sortMenu}
-            </div>
-          )}
-        </div>
-        {options.filters === 'row' && (
-          <div className="-mt-1 flex flex-wrap items-center gap-2 pb-3">
+          <div className="flex flex-wrap items-center gap-2 pb-1.5">
             {filters}
-            <span className="ml-auto">{sortMenu}</span>
+            {sortMenu}
           </div>
-        )}
+        </div>
       </header>
+      {filterSheet}
       <div className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]">
         {cards === undefined ? (
           <p className="t-body p-5 text-muted-foreground">Loading the shelf</p>
