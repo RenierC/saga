@@ -4,11 +4,13 @@ import {
   ArrowUpDown,
   Check,
   ChevronDown,
+  BarChart2,
   LibraryBig,
   Menu as MenuIcon,
   Plus,
   Repeat2,
   Search,
+  Settings,
   SlidersHorizontal,
   Tag,
 } from 'lucide-react'
@@ -27,7 +29,7 @@ import { useCategoryCount } from '../Shell'
 import { GalleryCardVariant, type Card, type GalleryOptions } from './Sections'
 
 export type Shelf = CategoryKey | 'all'
-export type BrowseOptions = { phoneHeader: 'title' | 'three'; actions: 'boxed' | 'quiet' }
+export type BrowseOptions = { phoneHeader: 'title' | 'three'; nav: 'top' | 'bottom' }
 type Sort = 'added' | 'rating' | 'title' | 'year'
 type BrowseCard = Card & { genres: string[]; revisit: boolean | null; addedAt: number }
 
@@ -215,6 +217,50 @@ function StatusTabs({
   )
 }
 
+/** Phones: Shelf, Search, Add (centred, the one accented item), Activity, Settings. Icons over short labels, 56 px tall,
+ * hidden while scrolling down. Replaces the floating button and the menu. */
+function BottomBar({ hidden }: { hidden: boolean }) {
+  const items = [
+    ['Shelf', LibraryBig, true],
+    ['Search', Search, false],
+    ['Add', Plus, false],
+    ['Activity', BarChart2, false],
+    ['Settings', Settings, false],
+  ] as const
+  return (
+    <nav
+      aria-label="Main"
+      className={cn(
+        'absolute inset-x-0 bottom-0 z-[5] grid h-14 grid-cols-5 border-t border-border bg-sidebar transition-[translate] duration-150 ease-out motion-reduce:transition-none @xl:hidden',
+        hidden && 'translate-y-full',
+      )}
+    >
+      {items.map(([label, Icon, current]) =>
+        label === 'Add' ? (
+          <button key={label} type="button" aria-label="Add" className="grid place-items-center">
+            <span className="grid size-10 place-items-center rounded-full bg-primary text-primary-foreground transition-colors duration-150 hover:bg-primary/85">
+              <Icon size={20} aria-hidden="true" />
+            </span>
+          </button>
+        ) : (
+          <button
+            key={label}
+            type="button"
+            aria-current={current ? 'page' : undefined}
+            className={cn(
+              'flex flex-col items-center justify-center gap-0.5 text-[11px] transition-colors duration-150',
+              current ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
+            )}
+          >
+            <Icon size={20} aria-hidden="true" />
+            {label}
+          </button>
+        ),
+      )}
+    </nav>
+  )
+}
+
 /** G1, gallery browse: the decided card on a shelf with its browse controls. Live data from scratch. */
 export function BrowseVariant({
   shelf,
@@ -239,6 +285,15 @@ export function BrowseVariant({
   // The sheet stays mounted while it slides away: `sheet` is what it shows, `sheetOpen` drives the motion.
   const [sheet, setSheet] = useState<'category' | 'status' | 'filters' | null>(null)
   const [sheetOpen, setSheetOpen] = useState(false)
+  // The bottom bar hides while you scroll down and comes back as soon as you scroll up.
+  const [barHidden, setBarHidden] = useState(false)
+  const lastScroll = useRef(0)
+  const onScroll = (event: React.UIEvent<HTMLDivElement>) => {
+    const top = event.currentTarget.scrollTop
+    if (Math.abs(top - lastScroll.current) < 8) return
+    setBarHidden(top > lastScroll.current && top > 48)
+    lastScroll.current = top
+  }
   const openSheet = (kind: 'category' | 'status' | 'filters') => {
     setSheet(kind)
     requestAnimationFrame(() => requestAnimationFrame(() => setSheetOpen(true)))
@@ -494,23 +549,15 @@ export function BrowseVariant({
   const quietIcon =
     'grid size-10 shrink-0 place-items-center rounded-md text-foreground transition-colors duration-150 hover:bg-hover'
   const menuButton = (
-    <button
-      type="button"
-      aria-label="Menu"
-      className={
-        options.actions === 'boxed'
-          ? 'grid size-9 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-hover hover:text-foreground'
-          : quietIcon
-      }
-    >
+    <button type="button" aria-label="Menu" className={quietIcon}>
       <MenuIcon size={18} aria-hidden="true" />
     </button>
   )
   const phoneHeader =
     options.phoneHeader === 'title' ? (
       <>
-        {/* One bar: the title row is the app bar too. Search (outlined) and Add (filled) as in the sidebar; the menu
-            (Activity, Settings) either at the far right, keeping the title on the content's left edge, or at the left. */}
+        {/* Top: the title row is the app bar too (Search, Add, menu as plain icons). Bottom: the title stands alone
+            and a bottom bar carries the destinations. */}
         <div className="flex items-center gap-1.5">
           <button
             type="button"
@@ -523,29 +570,17 @@ export function BrowseVariant({
             <span className="t-title truncate">{shelfName}</span>
             <ChevronDown size={18} aria-hidden="true" className="shrink-0 text-muted-foreground" />
           </button>
-          <button
-            type="button"
-            aria-label="Search"
-            className={
-              options.actions === 'boxed'
-                ? 'grid size-9 shrink-0 place-items-center rounded-md border border-border bg-surface text-foreground transition-colors duration-150 hover:border-selected-border hover:bg-hover'
-                : quietIcon
-            }
-          >
-            <Search size={16} aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            aria-label="Add"
-            className={
-              options.actions === 'boxed'
-                ? 'grid size-9 shrink-0 place-items-center rounded-md bg-primary text-primary-foreground transition-colors duration-150 hover:bg-primary/85'
-                : cn(quietIcon, 'text-primary hover:text-primary')
-            }
-          >
-            <Plus size={options.actions === 'boxed' ? 16 : 20} aria-hidden="true" />
-          </button>
-          {menuButton}
+          {options.nav === 'top' && (
+            <>
+              <button type="button" aria-label="Search" className={quietIcon}>
+                <Search size={18} aria-hidden="true" />
+              </button>
+              <button type="button" aria-label="Add" className={cn(quietIcon, 'text-primary hover:text-primary')}>
+                <Plus size={20} aria-hidden="true" />
+              </button>
+              {menuButton}
+            </>
+          )}
         </div>
         <div className="grid grid-cols-2 gap-2">
           {statusButton}
@@ -625,7 +660,14 @@ export function BrowseVariant({
         </div>
       </header>
       {phoneSheet}
-      <div className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]">
+      {options.nav === 'bottom' && <BottomBar hidden={barHidden} />}
+      <div
+        onScroll={onScroll}
+        className={cn(
+          'min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]',
+          options.nav === 'bottom' && 'pb-16 @xl:pb-0',
+        )}
+      >
         {cards === undefined ? (
           <p className="t-body p-5 text-muted-foreground">Loading the shelf</p>
         ) : filtered.length === 0 ? (

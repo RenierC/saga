@@ -308,7 +308,7 @@ function ShellSectionPage() {
 function BrowseSectionPage() {
   const [shelf, setShelf] = useParam<Shelf>('shelf', 'movies')
   const [phoneHeader] = useParam<BrowseOptions['phoneHeader']>('bheader', 'title')
-  const [actions] = useParam<BrowseOptions['actions']>('bactions', 'quiet')
+  const [nav] = useParam<BrowseOptions['nav']>('bnav', 'bottom')
   const frame = useFrame()
   return (
     <div className="space-y-4">
@@ -331,13 +331,13 @@ function BrowseSectionPage() {
           }
         />
         <Choice
-          label="Search and Add"
-          name="bactions"
-          fallback="quiet"
+          label="Phone navigation"
+          name="bnav"
+          fallback="bottom"
           options={
             [
-              ['quiet', 'Plain icons, like the menu'],
-              ['boxed', 'Outlined and filled'],
+              ['bottom', 'Bottom bar'],
+              ['top', 'Icons in the title row'],
             ] as const
           }
         />
@@ -346,7 +346,7 @@ function BrowseSectionPage() {
         Live on scratch. The Shelf choice stands in for the sidebar rows. Try Completed (sorts by rating, offers the
         rewatch filter), the genre menu, and scrolling to the end of a long shelf. Phone 390 shows the phone header.
       </p>
-      {frame(<BrowseVariant key={shelf} shelf={shelf} onShelf={setShelf} options={{ phoneHeader, actions }} />)}
+      {frame(<BrowseVariant key={shelf} shelf={shelf} onShelf={setShelf} options={{ phoneHeader, nav }} />)}
     </div>
   )
 }
