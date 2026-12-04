@@ -1,3 +1,4 @@
+import { Chip } from '@/components/saga/Chip'
 import { CATEGORIES, type CategoryKey } from '@/lib/categories'
 
 interface CategoryChipsProps {
@@ -55,35 +56,26 @@ export function CategoryChips({ mode, value, onChange, disabled = false, categor
       onKeyDown={handleKeyDown}
     >
       {mode === 'search' && (
-        <button
-          type="button"
-          className={!selected.length ? 'selected' : ''}
-          aria-pressed={!selected.length}
-          disabled={disabled}
-          onClick={() => onChange([])}
-        >
+        <Chip selected={!selected.length} disabled={disabled} onClick={() => onChange([])}>
           All
-        </button>
+        </Chip>
       )}
       {available.map((item) => {
         const category = item.key as CategoryKey
         const active = selected.includes(category)
         return (
-          <button
+          <Chip
             key={category}
-            type="button"
             role={single ? 'radio' : undefined}
-            aria-label={item.label}
-            aria-checked={single ? active : undefined}
-            aria-pressed={single ? undefined : active}
+            selected={active}
             tabIndex={single ? (active || (!selected.length && available[0]?.key === category) ? 0 : -1) : undefined}
-            className={active ? 'selected' : ''}
             disabled={disabled}
+            className={mode === 'manual' ? 'max-md:h-touch max-md:justify-center' : undefined}
             onClick={() => select(category)}
           >
             {mode === 'manual' && <span aria-hidden="true">{item.emoji}</span>}
             {item.label}
-          </button>
+          </Chip>
         )
       })}
     </div>

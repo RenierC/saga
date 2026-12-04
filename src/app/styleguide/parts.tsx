@@ -13,7 +13,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import type { ItemDoc } from '@/features/item/facts'
 import { PLATFORMS } from '@/features/item/progress/PlayLog'
 import { categoryOf, type CategoryKey } from '@/lib/categories'
-import { STATUS_UI, isStatus, statusLabel } from '@/lib/status'
+import { STATUS_UI, isStatus, statusWord } from '@/lib/status'
 import { cn } from '@/lib/utils'
 
 /** Stand-in for a provider's platform list: the scratch games were imported without one. */
@@ -603,9 +603,9 @@ const ordinal = (n: number) =>
 const muted = 'text-muted-foreground'
 
 /** A status in its own color: Completed is always the completed color, wherever it appears. */
-function StatusWord({ value }: { value: unknown }) {
+function StatusWord({ value, category }: { value: unknown; category: CategoryKey }) {
   return isStatus(value) ? (
-    <span className={STATUS_UI[value].text}>{statusLabel(value)}</span>
+    <span className={STATUS_UI[value].text}>{statusWord(value, category)}</span>
   ) : (
     <span className={muted}>{String(value)}</span>
   )
@@ -623,9 +623,9 @@ function shortEvent(change: EventChange, category: CategoryKey): { kind: string;
         tone: isStatus(change.to) ? STATUS_UI[change.to].text : muted,
         detail: (
           <>
-            <StatusWord value={change.from} />
+            <StatusWord value={change.from} category={category} />
             <span className={muted}> → </span>
-            <StatusWord value={change.to} />
+            <StatusWord value={change.to} category={category} />
           </>
         ),
       }

@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Check, ChevronDown, Circle, CircleSlash, Pause } from 'lucide-react'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { STATUSES, STATUS_UI, type Status } from '@/lib/status'
+import type { CategoryKey } from '@/lib/categories'
+import { STATUSES, STATUS_UI, statusWord, type Status } from '@/lib/status'
 import { cn } from '@/lib/utils'
 
 const ICONS = {
@@ -18,7 +19,15 @@ function StatusIcon({ status }: { status: Status }) {
 }
 
 /** The item's status as a tinted pill that opens the list of statuses. */
-export function StatusPicker({ value, onSelect }: { value: Status; onSelect: (status: Status) => void }) {
+export function StatusPicker({
+  value,
+  category,
+  onSelect,
+}: {
+  value: Status
+  category: CategoryKey
+  onSelect: (status: Status) => void
+}) {
   const [open, setOpen] = useState(false)
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -32,7 +41,7 @@ export function StatusPicker({ value, onSelect }: { value: Status; onSelect: (st
           )}
         >
           <StatusIcon status={value} />
-          <span>{STATUS_UI[value].label}</span>
+          <span>{statusWord(value, category)}</span>
           <ChevronDown size={12} strokeWidth={3} className="transition-transform group-data-[state=open]:rotate-180" />
         </button>
       </PopoverTrigger>
@@ -55,7 +64,7 @@ export function StatusPicker({ value, onSelect }: { value: Status; onSelect: (st
               )}
             >
               <StatusIcon status={status} />
-              {STATUS_UI[status].label}
+              {statusWord(status, category)}
             </button>
           ))}
         </div>

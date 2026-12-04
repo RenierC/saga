@@ -22,7 +22,8 @@ import { getCategoryLabel, type CategoryKey } from '@/lib/categories'
 import { useCategoryPreferences } from '@/lib/categoryPreferences'
 import { STATUSES, STATUS_UI, type Status } from '@/lib/status'
 import { cn } from '@/lib/utils'
-import { QUEUE, statusWord } from './phone'
+import { Chip } from '@/components/saga/Chip'
+import { queueName, statusWord } from '@/lib/status'
 import '@/features/palette/palette.css'
 
 export type PaletteOptions = {
@@ -43,23 +44,6 @@ type Mode = 'search' | 'add'
 type ProviderState = { status: 'idle' | 'searching' | 'done' | 'failed'; hits: ProviderHit[] }
 
 const quiet = 'text-muted-foreground transition-colors duration-fast hover:bg-hover hover:text-foreground'
-
-/** P6: the selected chip is filled with a border; the rest stay quiet until hovered. */
-function Chip({ selected, onClick, children }: { selected: boolean; onClick: () => void; children: ReactNode }) {
-  return (
-    <button
-      type="button"
-      aria-pressed={selected}
-      onClick={onClick}
-      className={cn(
-        't-body h-7 rounded-md border px-2.5 transition-colors duration-fast',
-        selected ? 'border-selected-border bg-selected text-foreground' : cn('border-transparent', quiet),
-      )}
-    >
-      {children}
-    </button>
-  )
-}
 
 /** P2: Search and Add as a compact control, each showing the key that opens it. The selection slides between the
  * two (200 ms, off under reduced motion); its corners are concentric with the well's: a 4 px inset, so the well (and the field and button beside it) is
@@ -481,9 +465,12 @@ export function PaletteVariant({ options }: { options: PaletteOptions }) {
   }
   const open = (itemCategory: CategoryKey, itemId: string) => void navigate(`/${itemCategory}/${itemId}`)
   const announce = (itemCategory: CategoryKey, itemId: string, title: string, status: Status) =>
-    toast.success(status === 'queued' ? `Added ${title} to your ${QUEUE[itemCategory]}` : `Added ${title}`, {
-      action: { label: 'Open', onClick: () => open(itemCategory, itemId) },
-    })
+    toast.success(
+      status === 'queued' ? `Added ${title} to your ${queueName(itemCategory).toLowerCase()}` : `Added ${title}`,
+      {
+        action: { label: 'Open', onClick: () => open(itemCategory, itemId) },
+      },
+    )
 
   const addHit = async (hit: ProviderHit, thenOpen: boolean) => {
     setAddError(null)
@@ -555,7 +542,7 @@ export function PaletteVariant({ options }: { options: PaletteOptions }) {
       </>
     ) : (
       <>
-        <Kbd>↵</Kbd> add to {QUEUE[category]} {sep} <Kbd>⇧</Kbd>
+        <Kbd>↵</Kbd> add to {queueName(category).toLowerCase()} {sep} <Kbd>⇧</Kbd>
         <Kbd>↵</Kbd> add &amp; open {sep} <Kbd>Tab</Kbd> category
       </>
     )

@@ -46,7 +46,7 @@ export function GalleryPage({ category }: { category: CategoryKey }) {
         onClearFilter={clearFilter}
       />
       {page.status === 'CanLoadMore' && (
-        <Button variant="outline" size="sm" className="mx-auto my-3" onClick={() => page.loadMore(50)}>
+        <Button variant="secondary" size="sm" className="mx-auto my-3" onClick={() => page.loadMore(50)}>
           Load more {getCategoryLabel(category).toLowerCase()}
         </Button>
       )}

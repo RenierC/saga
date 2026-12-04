@@ -1,19 +1,17 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { usePaginatedQuery } from 'convex/react'
 import { ArrowUpDown, Check, ChevronDown, LibraryBig, Repeat2, SlidersHorizontal, Tag } from 'lucide-react'
 import { api } from '@convex/_generated/api'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
 import { CATEGORIES, getCategoryLabel, type CategoryKey } from '@/lib/categories'
 import { STATUSES, type Status } from '@/lib/status'
 import { cn } from '@/lib/utils'
 import { useCategoryCount } from '../Shell'
-import { BottomBar, Sheet, sheetRow, statusWord, useHideOnScroll, useSheet } from './phone'
+import { statusWord } from '@/lib/status'
+import { Picker, pickerControl } from '@/components/saga/Picker'
+import { StatusTabs } from '@/components/saga/StatusTabs'
+import { sheetRow } from '@/components/saga/Drawer'
+import { useHideOnScroll } from '@/components/saga/BottomBar'
+import { BottomBar, Sheet, useSheet } from './phone'
 import { GalleryCard, type Card } from './Sections'
 
 export type Shelf = CategoryKey | 'all'
@@ -100,109 +98,6 @@ function sortCards(cards: BrowseCard[], sort: Sort) {
   return [...cards].sort(by[sort])
 }
 
-const control =
-  't-body flex h-8 items-center gap-1.5 rounded-md border border-border bg-surface px-2.5 text-foreground transition-colors duration-fast hover:border-selected-border hover:bg-hover'
-
-function Menu<T extends string>({
-  icon,
-  label,
-  value,
-  options,
-  onChange,
-  active = false,
-}: {
-  icon: ReactNode
-  label: string
-  value: T
-  options: readonly (readonly [T, string])[]
-  onChange: (value: T) => void
-  active?: boolean
-}) {
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <button type="button" className={cn(control, active && 'border-selected-border bg-selected')}>
-          {icon}
-          {label}
-          <ChevronDown size={13} aria-hidden="true" className="text-muted-foreground" />
-        </button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="max-h-80 overflow-y-auto">
-        <DropdownMenuRadioGroup value={value} onValueChange={(next) => onChange(next as T)}>
-          {options.map(([key, text]) => (
-            <DropdownMenuRadioItem key={key} value={key}>
-              {text}
-            </DropdownMenuRadioItem>
-          ))}
-        </DropdownMenuRadioGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  )
-}
-
-/** S2: status tabs with the count on the selected tab only, and an underline that slides to it. */
-function StatusTabs({
-  shelf,
-  value,
-  count,
-  onChange,
-}: {
-  shelf: Shelf
-  value: Status | 'all'
-  count: number | undefined
-  onChange: (value: Status | 'all') => void
-}) {
-  const refs = useRef<Record<string, HTMLButtonElement | null>>({})
-  const [bar, setBar] = useState({ left: 0, width: 0 })
-  useEffect(() => {
-    const node = refs.current[value]
-    if (!node) return
-    // Re-measure when the tabs reflow (resize, fonts arriving), not only when the selection changes.
-    const measure = () =>
-      setBar((bar) =>
-        bar.left === node.offsetLeft && bar.width === node.offsetWidth
-          ? bar
-          : { left: node.offsetLeft, width: node.offsetWidth },
-      )
-    measure()
-    const observer = new ResizeObserver(measure)
-    if (node.parentElement) observer.observe(node.parentElement)
-    return () => observer.disconnect()
-  }, [value, shelf])
-  const tabs: (Status | 'all')[] = ['all', ...STATUSES]
-  return (
-    <div className="relative -mb-px flex min-w-0 gap-4 overflow-x-auto" role="tablist" aria-label="Status">
-      {tabs.map((tab) => {
-        const selected = tab === value
-        return (
-          <button
-            key={tab}
-            ref={(node) => {
-              refs.current[tab] = node
-            }}
-            type="button"
-            role="tab"
-            aria-selected={selected}
-            onClick={() => onChange(tab)}
-            className={cn(
-              't-body flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap transition-colors duration-fast',
-              selected ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
-            )}
-          >
-            {tab === 'all' ? 'All' : statusWord(tab, shelf)}
-            {selected && count !== undefined && <span className="t-value text-xs text-muted-foreground">{count}</span>}
-          </button>
-        )
-      })}
-      <span
-        aria-hidden="true"
-        className="absolute bottom-0 h-0.5 rounded-full bg-foreground transition-[left,width] duration-base ease-out motion-reduce:transition-none"
-        style={{ left: bar.left, width: bar.width }}
-      />
-    </div>
-  )
-}
-
 /** G1, gallery browse: the decided card on a shelf with its browse controls. Live data from scratch. */
 export function BrowseVariant({ shelf, onShelf }: { shelf: Shelf; onShelf: (shelf: Shelf) => void }) {
   // A fixed list, so the hook order never changes.
@@ -261,23 +156,27 @@ export function BrowseVariant({ shelf, onShelf }: { shelf: Shelf; onShelf: (shel
 
   const filters = (
     <>
-      <Menu
+      <Picker
         icon={<Tag size={14} aria-hidden="true" />}
-        label={genre === 'any' ? 'Genre' : genre}
+        label="Genre"
+        buttonLabel={genre === 'any' ? 'Genre' : genre}
         value={genre}
         active={genre !== 'any'}
         onChange={(next) => {
           setGenre(next)
           setShown(48)
         }}
-        options={[['any', `Any genre`] as const, ...genres.map(([name, n]) => [name, `${name} · ${n}`] as const)]}
+        options={[
+          { value: 'any', label: 'Any genre' },
+          ...genres.map(([name, n]) => ({ value: name, label: name, count: n })),
+        ]}
       />
       {rewatchable && (
         <button
           type="button"
           aria-pressed={again}
           onClick={() => setAgain((value) => !value)}
-          className={cn(control, again && 'border-selected-border bg-selected')}
+          className={cn(pickerControl, again && 'border-selected-border bg-selected')}
         >
           {again ? <Check size={14} aria-hidden="true" /> : <Repeat2 size={14} aria-hidden="true" />}
           {AGAIN[shelf]}
@@ -401,7 +300,7 @@ export function BrowseVariant({ shelf, onShelf }: { shelf: Shelf; onShelf: (shel
       type="button"
       aria-label="Status"
       onClick={() => openSheet('status')}
-      className={cn(control, 'min-w-0 justify-center')}
+      className={cn(pickerControl, 'min-w-0 justify-center')}
     >
       {statusFace}
     </button>
@@ -411,7 +310,7 @@ export function BrowseVariant({ shelf, onShelf }: { shelf: Shelf; onShelf: (shel
       type="button"
       aria-label="Sort and filter"
       onClick={() => openSheet('filters')}
-      className={cn(control, 'min-w-0 justify-center', activeFilters > 0 && 'border-selected-border bg-selected')}
+      className={cn(pickerControl, 'min-w-0 justify-center', activeFilters > 0 && 'border-selected-border bg-selected')}
     >
       <SlidersHorizontal size={14} aria-hidden="true" className="shrink-0" />
       <span className="truncate">Sort &amp; filter</span>
@@ -483,12 +382,13 @@ export function BrowseVariant({ shelf, onShelf }: { shelf: Shelf; onShelf: (shel
   )
 
   const sortMenu = (
-    <Menu
+    <Picker
       icon={<ArrowUpDown size={14} aria-hidden="true" />}
-      label={SORT_LABEL[currentSort]}
+      label="Sort"
+      buttonLabel={SORT_LABEL[currentSort]}
       value={sort}
       onChange={setSort}
-      options={sortsFor(status).map((key) => [key, SORT_LABEL[key]] as const)}
+      options={sortsFor(status).map((key) => ({ value: key, label: SORT_LABEL[key] }))}
     />
   )
 
@@ -505,7 +405,12 @@ export function BrowseVariant({ shelf, onShelf }: { shelf: Shelf; onShelf: (shel
           )}
         </div>
         <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
-          <StatusTabs shelf={shelf} value={status} count={cards ? filtered.length : undefined} onChange={pickStatus} />
+          <StatusTabs
+            category={shelf}
+            value={status}
+            count={cards ? filtered.length : undefined}
+            onChange={pickStatus}
+          />
           <div className="flex flex-wrap items-center gap-2 pb-1.5">
             {filters}
             {sortMenu}
@@ -514,7 +419,10 @@ export function BrowseVariant({ shelf, onShelf }: { shelf: Shelf; onShelf: (shel
       </header>
       {phoneSheet}
       <BottomBar hidden={bar.hidden} current="Shelf" />
-      <div onScroll={bar.onScroll} className="min-h-0 flex-1 overflow-y-auto pb-16 [scrollbar-gutter:stable] @xl:pb-0">
+      <div
+        onScrollCapture={bar.onScrollCapture}
+        className="min-h-0 flex-1 overflow-y-auto pb-16 [scrollbar-gutter:stable] @xl:pb-0"
+      >
         {cards === undefined ? (
           <p className="t-body p-5 text-muted-foreground">Loading the shelf</p>
         ) : filtered.length === 0 ? (
@@ -526,7 +434,7 @@ export function BrowseVariant({ shelf, onShelf }: { shelf: Shelf; onShelf: (shel
                   ? 'Nothing marked as one to revisit.'
                   : `Nothing in ${genre} here.`}
             </p>
-            <button type="button" onClick={clear} className={control}>
+            <button type="button" onClick={clear} className={pickerControl}>
               Clear filters
             </button>
           </div>

@@ -1,119 +1,116 @@
 import { Link } from 'react-router-dom'
-import { BarChart2, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings, X, type LucideIcon } from 'lucide-react'
+import { BarChart2, ChevronLeft, ChevronRight, Plus, Search, Settings, type LucideIcon } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { Kbd, ShortcutTooltip, platformModifier } from '@/components/saga/ShortcutTooltip'
 import { categoryOf } from '@/lib/categories'
 import { useCategoryPreferences } from '@/lib/categoryPreferences'
+import { cn } from '@/lib/utils'
 
 interface SidebarProps {
-  variant: 'desktop' | 'mobile'
-  collapsed?: boolean
+  collapsed: boolean
   counts: Record<string, number | undefined>
   pathname: string
   onToggle: () => void
-  onSearch?: (element: HTMLButtonElement) => void
-  onAdd?: (element: HTMLButtonElement) => void
+  onSearch: (element: HTMLButtonElement) => void
+  onAdd: (element: HTMLButtonElement) => void
 }
 
-const searchLabel = 'Search your library'
-
-/** Category navigation plus Search/Add launchers; a rail when collapsed, a sheet on phones. */
-export function Sidebar({ variant, collapsed = false, counts, pathname, onToggle, onSearch, onAdd }: SidebarProps) {
+/** The quiet sidebar (desktop): category rows with one active signal (a bar), Search as a field with a filled Add
+ * beside it, Activity and Settings at the bottom. A pull tab on its right edge collapses it to a rail. */
+export function Sidebar({ collapsed, counts, pathname, onToggle, onSearch, onAdd }: SidebarProps) {
   const { categoryOrder, isVisible } = useCategoryPreferences()
-  const closeOnMobile = variant === 'mobile' ? onToggle : undefined
-  const links = categoryOrder
-    .filter(isVisible)
-    .map(categoryOf)
-    .map((cat) => ({ ...cat, Icon: cat.icon, href: `/${cat.key}`, count: counts[cat.key] }))
   const row = (href: string, label: string, Icon: LucideIcon, active: boolean, count?: number) => (
     <Link
       key={href}
       to={href}
-      onClick={closeOnMobile}
-      className={`sidebar-link ${active ? 'active' : ''}`}
-      aria-current={active ? 'page' : undefined}
+      title={collapsed ? label : undefined}
       aria-label={collapsed ? label : undefined}
-    >
-      <span className="cat-icon">
-        <Icon size={16} aria-hidden="true" />
-      </span>
-      <span className="sidebar-label">{label}</span>
-      {count !== undefined && <span className="sidebar-count ml-auto tabular-nums">{count}</span>}
-      {collapsed && (
-        <span className="rail-label" aria-hidden="true">
-          {label}
-        </span>
+      aria-current={active ? 'page' : undefined}
+      className={cn(
+        't-body relative flex h-8 items-center gap-2.5 rounded-md px-2.5 text-foreground/70 transition-colors duration-fast hover:bg-hover hover:text-foreground',
+        active &&
+          'bg-hover text-foreground before:absolute before:inset-y-1.5 before:-left-2 before:w-0.5 before:rounded-full before:bg-foreground',
+        collapsed && 'w-8 justify-center px-0',
       )}
+    >
+      <Icon size={16} aria-hidden="true" />
+      {!collapsed && <span>{label}</span>}
+      {!collapsed && count !== undefined && <span className="t-value ml-auto text-muted-foreground">{count}</span>}
     </Link>
   )
-  return (
+  const searchLabel = 'Search your library'
+  const searchShortcut = (
     <>
-      <div className="sidebar-header">
+      <Kbd>/</Kbd>
+      <span>or</span>
+      <Kbd>{platformModifier()}</Kbd>
+      <span>+</span>
+      <Kbd>K</Kbd>
+    </>
+  )
+  const add = (
+    <ShortcutTooltip label="Quick add" shortcut={<Kbd>+</Kbd>}>
+      <Button size="icon-sm" aria-label="Quick add" onClick={(event) => onAdd(event.currentTarget)}>
+        <Plus aria-hidden="true" />
+      </Button>
+    </ShortcutTooltip>
+  )
+  return (
+    <aside
+      className={cn(
+        'relative z-10 hidden shrink-0 flex-col gap-2 border-r border-border bg-sidebar p-3 transition-[width] duration-base ease-out motion-reduce:transition-none md:flex',
+        collapsed ? 'w-14 items-center' : 'w-56',
+      )}
+    >
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+        title={collapsed ? 'Expand sidebar  [' : 'Collapse sidebar  ['}
+        className="absolute top-4 -right-5 z-10 grid h-6 w-5 place-items-center rounded-r-md border border-l-0 border-border bg-sidebar text-muted-foreground transition-colors duration-fast ease-out hover:border-selected-border hover:text-foreground before:absolute before:-inset-y-1 before:right-[-4px] before:left-0 before:content-['']"
+      >
+        {collapsed ? <ChevronRight size={13} aria-hidden="true" /> : <ChevronLeft size={13} aria-hidden="true" />}
+      </button>
+      <div className={cn('mb-3', collapsed ? 'flex flex-col items-center gap-1.5' : 'space-y-3')}>
         {!collapsed && (
-          <Link to="/" className="sidebar-logo" onClick={closeOnMobile}>
+          <Link to="/" className="t-title block pl-1 text-foreground">
             saga
           </Link>
         )}
-        <button
-          type="button"
-          className="sidebar-toggle"
-          onClick={onToggle}
-          aria-label={variant === 'mobile' ? 'Close sidebar' : collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-          title={variant === 'mobile' ? 'Close sidebar' : collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-        >
-          {variant === 'mobile' ? (
-            <X size={16} />
-          ) : collapsed ? (
-            <PanelLeftOpen size={16} />
-          ) : (
-            <PanelLeftClose size={16} />
-          )}
-        </button>
-      </div>
-      {variant === 'desktop' && (
-        <div className="sidebar-launchers">
-          <ShortcutTooltip
-            label={searchLabel}
-            shortcut={
-              <>
-                <Kbd>/</Kbd>
-                <span>or</span>
-                <Kbd>{platformModifier()}</Kbd>
-                <span>+</span>
-                <Kbd>K</Kbd>
-              </>
-            }
-          >
-            <button
-              type="button"
+        <div className={cn('flex gap-1.5', collapsed ? 'flex-col items-center' : 'items-center')}>
+          <ShortcutTooltip label={searchLabel} shortcut={searchShortcut}>
+            <Button
+              variant="secondary"
               data-palette-trigger
-              className="sidebar-launcher"
               aria-label={searchLabel}
-              onClick={(e) => onSearch?.(e.currentTarget)}
+              className={cn(
+                'font-normal text-muted-foreground',
+                collapsed ? 'size-8 px-0' : 'h-8 min-w-0 flex-1 justify-start px-2.5',
+              )}
+              onClick={(event) => onSearch(event.currentTarget)}
             >
-              <Search size={16} aria-hidden="true" />
-              <span className="sidebar-label">Search</span>
-            </button>
+              <Search size={15} aria-hidden="true" />
+              {!collapsed && (
+                <>
+                  <span className="mr-auto">Search</span>
+                  <kbd className="t-micro rounded-sm border border-border px-1">/</kbd>
+                </>
+              )}
+            </Button>
           </ShortcutTooltip>
-          <ShortcutTooltip label="Quick add" shortcut={<Kbd>+</Kbd>}>
-            <button
-              type="button"
-              className="sidebar-launcher sidebar-launcher-add"
-              aria-label="Quick add"
-              onClick={(e) => onAdd?.(e.currentTarget)}
-            >
-              <Plus size={16} aria-hidden="true" />
-              <span className="sr-only">Add title</span>
-            </button>
-          </ShortcutTooltip>
+          {add}
         </div>
-      )}
-      <nav className="sidebar-nav" aria-label="Categories">
-        {links.map((cat) => row(cat.href, cat.label, cat.Icon, pathname.startsWith(cat.href), cat.count))}
+      </div>
+      <nav aria-label="Categories" className="flex flex-col gap-1">
+        {categoryOrder
+          .filter(isVisible)
+          .map(categoryOf)
+          .map((cat) => row(`/${cat.key}`, cat.label, cat.icon, pathname.startsWith(`/${cat.key}`), counts[cat.key]))}
       </nav>
-      <nav className="sidebar-utility-nav" aria-label="Utilities">
+      <nav aria-label="Utilities" className="mt-auto flex flex-col gap-1">
         {row('/activity', 'Activity', BarChart2, pathname === '/activity')}
         {row('/settings', 'Settings', Settings, pathname.startsWith('/settings'))}
       </nav>
-    </>
+    </aside>
   )
 }

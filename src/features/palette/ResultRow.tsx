@@ -1,6 +1,6 @@
 import { Search } from 'lucide-react'
 import { getCategoryLabel } from '@/lib/categories'
-import { STATUS_UI } from '@/lib/status'
+import { STATUS_UI, statusWord } from '@/lib/status'
 import type { PaletteRow } from './usePaletteData'
 
 export function SearchInput({
@@ -87,7 +87,7 @@ export function ResultRow({
           {row.status && (
             <>
               {' '}
-              · <span className={STATUS_UI[row.status].text}>{STATUS_UI[row.status].label}</span>
+              · <span className={STATUS_UI[row.status].text}>{statusWord(row.status, row.category)}</span>
             </>
           )}
           {row.rating != null && (

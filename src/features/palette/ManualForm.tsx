@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { Select } from 'radix-ui'
 import type { CategoryKey } from '@/lib/categories'
-import { STATUSES, STATUS_UI, type Status } from '@/lib/status'
+import { STATUSES, statusWord, type Status } from '@/lib/status'
 import { CategoryChips } from './CategoryChips'
 import type { ManualDraft } from './usePaletteData'
 
@@ -163,7 +163,7 @@ export function ManualForm({
                     <Select.Viewport>
                       {STATUSES.map((value) => (
                         <Select.Item className="manual-status-item" value={value} key={value}>
-                          <Select.ItemText>{STATUS_UI[value].label}</Select.ItemText>
+                          <Select.ItemText>{statusWord(value, category)}</Select.ItemText>
                         </Select.Item>
                       ))}
                     </Select.Viewport>

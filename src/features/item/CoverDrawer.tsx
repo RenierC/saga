@@ -68,7 +68,7 @@ export function CoverDrawer({
       onClose={onClose}
       busy={busy}
       footer={
-        <Button type="button" variant="outline" disabled={busy} onClick={onClose}>
+        <Button type="button" variant="secondary" disabled={busy} onClick={onClose}>
           Cancel
         </Button>
       }
@@ -84,7 +84,7 @@ export function CoverDrawer({
         />
         <Button
           type="button"
-          variant="outline"
+          variant="secondary"
           disabled={busy || !validUrl}
           onClick={() => void save(async () => ({ kind: 'url', url }))}
         >
@@ -106,7 +106,7 @@ export function CoverDrawer({
         />
         <Button
           type="button"
-          variant="outline"
+          variant="secondary"
           disabled={busy || !file}
           onClick={() => file && void save(() => upload(file))}
         >
@@ -116,14 +116,19 @@ export function CoverDrawer({
       {hasProviderCover && (
         <Button
           type="button"
-          variant="outline"
+          variant="secondary"
           disabled={busy}
           onClick={() => void save(async () => ({ kind: 'provider' }))}
         >
           Use provider artwork
         </Button>
       )}
-      <Button type="button" variant="outline" disabled={busy} onClick={() => void save(async () => ({ kind: 'none' }))}>
+      <Button
+        type="button"
+        variant="secondary"
+        disabled={busy}
+        onClick={() => void save(async () => ({ kind: 'none' }))}
+      >
         Remove artwork
       </Button>
       {error && (

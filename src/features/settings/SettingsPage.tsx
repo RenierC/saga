@@ -141,7 +141,7 @@ export function SettingsPage() {
                 <div className="settings-order-buttons" aria-label={`Reorder ${category.label}`}>
                   <Button
                     type="button"
-                    variant="ghost"
+                    variant="quiet"
                     size="icon"
                     aria-label={`Move ${category.label} up`}
                     disabled={index === 0}
@@ -151,7 +151,7 @@ export function SettingsPage() {
                   </Button>
                   <Button
                     type="button"
-                    variant="ghost"
+                    variant="quiet"
                     size="icon"
                     aria-label={`Move ${category.label} down`}
                     disabled={index === categoryOrder.length - 1}
@@ -182,7 +182,7 @@ export function SettingsPage() {
         <p className="sr-only" aria-live="polite" aria-atomic="true">
           {announcement}
         </p>
-        <Button type="button" variant="ghost" className="settings-restore" onClick={restoreDefaults}>
+        <Button type="button" variant="quiet" className="settings-restore" onClick={restoreDefaults}>
           <RotateCcw size={15} /> Restore defaults
         </Button>
       </section>

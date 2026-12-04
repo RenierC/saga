@@ -1,4 +1,5 @@
-import { isStatus, statusLabel } from './status'
+import { isCategory } from './categories'
+import { isStatus, statusWord } from './status'
 
 type Range = { from: number; to: number }
 
@@ -16,7 +17,8 @@ type Event = {
   count?: number
 }
 
-const label = (value: unknown) => (isStatus(value) ? statusLabel(value) : String(value))
+const label = (value: unknown, category: string) =>
+  isStatus(value) ? statusWord(value, isCategory(category) ? category : 'all') : String(value)
 
 function episodeRanges(ranges: Range[]) {
   return ranges.map(({ from, to }) => (from === to ? `E${from}` : `E${from}–${to}`)).join(', ')
@@ -37,7 +39,7 @@ export function describeEvent(change: Event, category: string) {
     case 'added':
       return 'Added to the library'
     case 'status':
-      return `Status: ${label(change.from)} → ${label(change.to)}`
+      return `Status: ${label(change.from, category)} → ${label(change.to, category)}`
     case 'rating':
       return change.to === null ? 'Rating cleared' : `Rated ${change.to}/10`
     case 'note':

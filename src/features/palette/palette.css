@@ -128,51 +128,8 @@
   padding: 0.55rem 0.85rem;
   border-bottom: 1px solid var(--border);
 }
-.category-chips button {
-  display: inline-flex;
-  min-height: 1.75rem;
-  align-items: center;
-  gap: 0.3rem;
-  padding: 0.3rem 0.58rem;
-  border: 1px solid transparent;
-  border-radius: 0.45rem;
-  background: color-mix(in oklab, var(--foreground) 10%, var(--secondary));
-  color: var(--foreground);
-  font: inherit;
-  font-size: 0.7rem;
-  cursor: pointer;
-  transition:
-    color var(--transition-duration-fast),
-    background var(--transition-duration-fast),
-    border-color var(--transition-duration-fast);
-}
-.category-chips button:hover:not(:disabled) {
-  background: var(--accent);
-  color: var(--foreground);
-}
-.category-chips button.selected {
-  border-color: var(--selected-border);
-  background: var(--selected);
-  color: var(--foreground);
-}
-.category-chips button:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 2px;
-}
-.category-chips button:disabled {
-  cursor: not-allowed;
-  opacity: 0.55;
-}
 .category-chips-manual {
   gap: 0.3rem;
-}
-.category-chips-manual button {
-  min-height: 1.65rem;
-  padding: 0.25rem 0.5rem;
-  font-size: 0.68rem;
-}
-.category-chips-manual button > span {
-  font-size: 1.05em;
 }
 .manual-form-layout {
   display: grid;
@@ -488,26 +445,9 @@
   appearance: textfield;
 }
 @media (max-width: 480px) {
-  .category-chips button {
-    min-height: 44px;
-    padding-inline: 0.52rem;
-    font-size: 0.72rem;
-  }
-  .category-chips-search button,
-  .category-chips-provider button {
-    min-height: 1.75rem;
-    padding-block: 0.3rem;
-    font-size: 0.7rem;
-  }
   .category-chips-manual {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .category-chips-manual button {
-    min-width: 0;
-    min-height: 44px;
-    justify-content: center;
-    padding-inline: 0.35rem;
   }
   .palette-dialog-footer {
     align-items: flex-start;

@@ -126,6 +126,7 @@ export function ItemDetail() {
         status={
           <StatusPicker
             value={item.status}
+            category={item.category}
             onSelect={(value) => void personal({ field: 'status', value }, 'Status could not be saved')}
           />
         }

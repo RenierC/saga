@@ -29,7 +29,7 @@ export function ShortcutTooltip({
         <Tooltip.Content
           side="top"
           sideOffset={8}
-          className="z-[1000] flex items-center gap-3 rounded-lg border border-border bg-popover px-2.5 py-2 text-xs text-popover-foreground shadow-lg"
+          className="z-[1000] flex items-center gap-3 rounded-lg border border-border bg-popover px-2.5 py-2 t-label text-popover-foreground shadow-lg"
         >
           <span>{label}</span>
           <span className="inline-flex items-center gap-1 text-muted-foreground">{shortcut}</span>

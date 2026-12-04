@@ -14,8 +14,6 @@ const dialogContentVariants = cva(
         default: "top-1/2 left-1/2 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-6 rounded-4xl bg-popover p-6 text-popover-foreground sm:max-w-md data-open:zoom-in-95 data-closed:zoom-out-95",
         lightbox: "inset-0 left-0 top-0 grid h-dvh w-screen max-w-none translate-x-0 translate-y-0 place-items-center rounded-none border-0 bg-transparent p-0 text-foreground shadow-none ring-0",
         drawer: "inset-x-0 bottom-0 flex max-h-[90dvh] flex-col gap-0 rounded-t-2xl border-t border-border bg-sidebar p-0 text-foreground data-open:slide-in-from-bottom data-closed:slide-out-to-bottom md:inset-x-auto md:inset-y-0 md:right-0 md:h-dvh md:max-h-none md:w-[min(28rem,100vw)] md:rounded-none md:border-t-0 md:border-l md:data-open:slide-in-from-right md:data-closed:slide-out-to-right",
-        shellNav: "inset-y-0 left-0 flex h-dvh w-[220px] flex-col border-r border-border bg-sidebar text-foreground p-0 data-open:slide-in-from-left data-closed:slide-out-to-left motion-reduce:duration-0 duration-fast data-closed:duration-exit",
-        shellFilter: "inset-x-0 bottom-0 max-h-[80dvh] overflow-y-auto rounded-t-2xl border border-border bg-background text-foreground p-0 data-open:slide-in-from-bottom data-closed:slide-out-to-bottom motion-reduce:duration-0 duration-fast data-closed:duration-exit",
       },
     },
     defaultVariants: {
@@ -85,7 +83,7 @@ function DialogContent({
         {showCloseButton && (
           <DialogPrimitive.Close data-slot="dialog-close" asChild>
             <Button
-              variant="ghost"
+              variant="quiet"
               className="absolute top-4 right-4 bg-secondary"
               size="icon-sm"
             >
@@ -130,7 +128,7 @@ function DialogFooter({
       {children}
       {showCloseButton && (
         <DialogPrimitive.Close asChild>
-          <Button variant="outline">Close</Button>
+          <Button variant="secondary">Close</Button>
         </DialogPrimitive.Close>
       )}
     </div>

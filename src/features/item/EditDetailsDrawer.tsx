@@ -93,7 +93,7 @@ export function EditDetailsDrawer({
       >
         Remove
       </Button>
-      <Button type="button" variant="outline" onClick={() => setConfirmRemove(false)}>
+      <Button type="button" variant="secondary" onClick={() => setConfirmRemove(false)}>
         Keep
       </Button>
     </>
@@ -101,14 +101,14 @@ export function EditDetailsDrawer({
     <>
       <Button
         type="button"
-        variant="outline"
+        variant="secondary"
         className="mr-auto"
         disabled={busy}
         onClick={() => setConfirmRemove(true)}
       >
         Delete
       </Button>
-      <Button type="button" variant="outline" disabled={busy} onClick={onClose}>
+      <Button type="button" variant="secondary" disabled={busy} onClick={onClose}>
         Cancel
       </Button>
       <Button type="button" disabled={busy} onClick={() => void save()}>
@@ -150,7 +150,7 @@ export function EditDetailsDrawer({
           onChange={(event) => setDescription(event.target.value)}
         />
       </DrawerField>
-      <Button type="button" variant="outline" disabled={busy} onClick={onChangeCover}>
+      <Button type="button" variant="secondary" disabled={busy} onClick={onChangeCover}>
         Change artwork
       </Button>
       {error && (

@@ -134,7 +134,11 @@ export function ItemPageDesktop({ item, options }: { item: ItemDoc; options: Ite
   const state = (
     <>
       <Field label="Status">
-        <StatusPicker value={item.status} onSelect={(value) => void personal({ field: 'status', value })} />
+        <StatusPicker
+          value={item.status}
+          category={item.category}
+          onSelect={(value) => void personal({ field: 'status', value })}
+        />
       </Field>
       <Field label="Rating">
         <RatingValue item={item} />

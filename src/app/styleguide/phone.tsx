@@ -1,37 +1,8 @@
 import { useRef, useState, type ReactNode } from 'react'
 import { BarChart2, LibraryBig, Plus, Search, Settings } from 'lucide-react'
-import type { CategoryKey } from '@/lib/categories'
-import { statusLabel, type Status } from '@/lib/status'
 import { cn } from '@/lib/utils'
 
-/* Shared by the shelf, the palette and the item page prototypes: one status word per state, the bottom sheet and
- * the bottom bar (decided in D4). */
-
-/** What the queue is called per category (F18), and what "started" reads as. */
-export const QUEUE: Record<CategoryKey, string> = {
-  movies: 'watchlist',
-  series: 'watchlist',
-  anime: 'watchlist',
-  books: 'reading list',
-  games: 'backlog',
-}
-const DOING: Record<CategoryKey, string> = {
-  movies: 'watching',
-  series: 'watching',
-  anime: 'watching',
-  books: 'reading',
-  games: 'playing',
-}
-const capital = (text: string) => text[0].toUpperCase() + text.slice(1)
-
-/** One word per state everywhere: Watchlist / Reading list / Backlog, Watching / Reading / Playing, then the rest.
- * Across categories (the All shelf) the plain words: Queued, Active. */
-export function statusWord(status: Status, category: CategoryKey | 'all') {
-  if (category === 'all') return status === 'queued' ? 'Queued' : statusLabel(status)
-  if (status === 'queued') return capital(QUEUE[category])
-  if (status === 'active') return capital(DOING[category])
-  return statusLabel(status)
-}
+/* Shared by the shelf and the item page prototypes: the bottom sheet and the bottom bar (decided in D4). */
 
 /** A bottom sheet's state. It stays mounted while it slides away: `kind` is what it shows, `open` drives the motion. */
 export function useSheet<K extends string>() {
@@ -94,13 +65,6 @@ export function Sheet({
   )
 }
 
-/** A choice in a sheet: a 40 px row, the chosen one filled. */
-export const sheetRow = (selected: boolean) =>
-  cn(
-    't-body flex h-10 w-full items-center justify-between rounded-md px-3 text-left transition-colors duration-fast',
-    selected ? 'bg-selected text-foreground' : 'text-muted-foreground hover:bg-hover hover:text-foreground',
-  )
-
 /** Phones: Shelf, Search, Add (centred, the one accented item), Activity, Settings. Icons over short labels, 56 px
  * tall, hidden while scrolling down. Replaces the floating button and the menu. */
 export function BottomBar({ hidden, current }: { hidden: boolean; current: 'Shelf' | null }) {
@@ -143,18 +107,4 @@ export function BottomBar({ hidden, current }: { hidden: boolean; current: 'Shel
       )}
     </nav>
   )
-}
-
-/** Hides a bottom bar while you scroll down, shows it again on the first scroll up. */
-export function useHideOnScroll() {
-  const [hidden, setHidden] = useState(false)
-  // The last position lives in a ref: scrolling re-renders only when `hidden` flips.
-  const last = useRef(0)
-  const onScroll = (event: React.UIEvent<HTMLElement>) => {
-    const top = event.currentTarget.scrollTop
-    if (Math.abs(top - last.current) < 8) return
-    setHidden(top > last.current && top > 48)
-    last.current = top
-  }
-  return { hidden, onScroll }
 }

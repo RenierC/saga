@@ -1,8 +1,17 @@
-import { STATUS_UI, type Status } from '@/lib/status'
+import type { CategoryKey } from '@/lib/categories'
+import { STATUS_UI, statusWord, type Status } from '@/lib/status'
 import { cn } from '@/lib/utils'
 
 /** A solid status label, as on gallery cards. */
-export function StatusBadge({ status, className }: { status: Status; className?: string }) {
+export function StatusBadge({
+  status,
+  category,
+  className,
+}: {
+  status: Status
+  category: CategoryKey | 'all'
+  className?: string
+}) {
   return (
     <span
       data-status={status}
@@ -12,7 +21,7 @@ export function StatusBadge({ status, className }: { status: Status; className?:
         className,
       )}
     >
-      {STATUS_UI[status].label}
+      {statusWord(status, category)}
     </span>
   )
 }

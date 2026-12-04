@@ -1,0 +1,91 @@
+import { useEffect, useRef, useState, type UIEvent } from 'react'
+import { Link, useLocation } from 'react-router-dom'
+import { BarChart2, LibraryBig, Plus, Search, Settings, type LucideIcon } from 'lucide-react'
+import { cn } from '@/lib/utils'
+
+export type BottomBarPage = 'shelf' | 'activity' | 'settings'
+
+const item = 'flex flex-col items-center justify-center gap-0.5 t-micro transition-colors duration-fast'
+
+/** Phones: Shelf, Search, Add (centred, the one accented item), Activity, Settings. Icons over short labels, 56 px
+ * tall, hidden while you scroll down. It replaces the menu button and the floating button. */
+export function BottomBar({
+  hidden,
+  current,
+  shelfHref,
+  onSearch,
+  onAdd,
+}: {
+  hidden: boolean
+  current: BottomBarPage | null
+  shelfHref: string
+  onSearch: (element: HTMLButtonElement) => void
+  onAdd: (element: HTMLButtonElement) => void
+}) {
+  const page = (key: BottomBarPage, label: string, href: string, Icon: LucideIcon) => (
+    <Link
+      to={href}
+      aria-current={current === key ? 'page' : undefined}
+      className={cn(item, current === key ? 'text-foreground' : 'text-foreground/70 hover:text-foreground')}
+    >
+      <Icon size={20} aria-hidden="true" />
+      {label}
+    </Link>
+  )
+  return (
+    <nav
+      aria-label="Main"
+      className={cn(
+        'fixed inset-x-0 bottom-0 z-30 grid h-14 grid-cols-5 border-t border-border bg-sidebar pb-[env(safe-area-inset-bottom)] transition-[translate] duration-fast ease-out motion-reduce:transition-none md:hidden',
+        hidden && 'translate-y-full',
+      )}
+    >
+      {page('shelf', 'Shelf', shelfHref, LibraryBig)}
+      <button
+        type="button"
+        data-palette-trigger
+        className={cn(item, 'text-foreground/70 hover:text-foreground')}
+        onClick={(e) => onSearch(e.currentTarget)}
+      >
+        <Search size={20} aria-hidden="true" />
+        Search
+      </button>
+      <button
+        type="button"
+        data-palette-trigger
+        aria-label="Add"
+        className="grid place-items-center"
+        onClick={(e) => onAdd(e.currentTarget)}
+      >
+        <span className="grid size-10 place-items-center rounded-full bg-primary text-primary-foreground transition-colors duration-fast hover:bg-primary/85">
+          <Plus size={20} aria-hidden="true" />
+        </span>
+      </button>
+      {page('activity', 'Activity', '/activity', BarChart2)}
+      {page('settings', 'Settings', '/settings', Settings)}
+    </nav>
+  )
+}
+
+/** Hides the bottom bar while you scroll down and shows it again on the first scroll up. Put `onScrollCapture` on
+ * the column that holds the scrolling pages; scrolling inside sheets (portals) is ignored. */
+export function useHideOnScroll() {
+  const [hidden, setHidden] = useState(false)
+  // The last position lives in a ref: scrolling re-renders only when `hidden` flips.
+  const last = useRef(0)
+  // A new page starts at the top with the bar showing.
+  const { pathname } = useLocation()
+  useEffect(() => {
+    setHidden(false)
+    last.current = 0
+  }, [pathname])
+  const onScrollCapture = (event: UIEvent<HTMLElement>) => {
+    const target = event.target as HTMLElement
+    if (!event.currentTarget.contains(target)) return
+    const top = target.scrollTop
+    if (Math.abs(top - last.current) < 8) return
+    setHidden(top > last.current && top > 48)
+    last.current = top
+  }
+  return { hidden, onScrollCapture }
+}

@@ -18,7 +18,10 @@ import {
   useItemDates,
   usePersonal,
 } from './parts'
-import { BottomBar, Sheet, sheetRow, statusWord, useHideOnScroll, useSheet } from './phone'
+import { statusWord } from '@/lib/status'
+import { sheetRow } from '@/components/saga/Drawer'
+import { useHideOnScroll } from '@/components/saga/BottomBar'
+import { BottomBar, Sheet, useSheet } from './phone'
 import { TrackerVariant } from './Tracker'
 
 const doneVerb = (category: ItemDoc['category']) =>
@@ -230,7 +233,7 @@ export function ItemPhone({ item, itemOptions }: { item: ItemDoc; itemOptions: I
 
   return (
     <div className="relative flex h-[52rem] flex-col">
-      <div onScroll={bar.onScroll} className="grain min-h-0 flex-1 overflow-y-auto px-4 py-5 pb-20">
+      <div onScrollCapture={bar.onScrollCapture} className="grain min-h-0 flex-1 overflow-y-auto px-4 py-5 pb-20">
         <div className="space-y-6">
           <header className="flex items-start gap-3">
             <Cover item={item} className="w-20 shrink-0" />

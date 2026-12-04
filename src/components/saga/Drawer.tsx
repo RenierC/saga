@@ -1,16 +1,20 @@
 import type { ReactNode } from 'react'
+import { cn } from '@/lib/utils'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 
 /** A side drawer on desktop and a bottom sheet on phones: a title, a scrolling body and a footer of actions.
  * While `busy`, Escape and outside clicks don't close it. */
 export function Drawer({
   title,
+  open = true,
   onClose,
   busy = false,
   footer,
   children,
 }: {
   title: string
+  /** Callers that mount it only while open can leave this out; keep it mounted to let the sheet slide away. */
+  open?: boolean
   onClose: () => void
   busy?: boolean
   footer?: ReactNode
@@ -18,14 +22,15 @@ export function Drawer({
 }) {
   return (
     <Dialog
-      open
+      open={open}
       onOpenChange={(open) => {
         if (!open && !busy) onClose()
       }}
     >
       <DialogContent variant="drawer" aria-describedby={undefined}>
         <header className="border-b border-border px-5 py-4">
-          <DialogTitle>{title}</DialogTitle>
+          <span aria-hidden="true" className="mx-auto mb-3 block h-1 w-10 rounded-full bg-border md:hidden" />
+          <DialogTitle className="t-section">{title}</DialogTitle>
         </header>
         <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 py-4">{children}</div>
         {footer && (
@@ -52,11 +57,18 @@ export function DrawerField({
 }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-xs font-medium text-muted-foreground">
+      <label htmlFor={id} className="t-label">
         {label}
       </label>
       {children}
-      {hint && <small className="text-xs text-muted-foreground">{hint}</small>}
+      {hint && <small className="t-label">{hint}</small>}
     </div>
   )
 }
+
+/** A choice in a sheet: a 44 px row on phones, the chosen one filled. */
+export const sheetRow = (selected: boolean) =>
+  cn(
+    't-body flex h-touch w-full items-center justify-between rounded-md px-3 text-left transition-colors duration-fast',
+    selected ? 'bg-selected text-foreground' : 'text-foreground/70 hover:bg-hover hover:text-foreground',
+  )

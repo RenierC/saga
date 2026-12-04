@@ -9,10 +9,12 @@ afterEach(() => {
   localStorage.clear()
 })
 const props = {
-  variant: 'desktop' as const,
+  collapsed: false,
   counts: { anime: 23, movies: 2, books: 3, series: 4, games: 5 },
   pathname: '/books',
   onToggle: () => {},
+  onSearch: () => {},
+  onAdd: () => {},
 }
 
 describe('Sidebar category preferences', () => {

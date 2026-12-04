@@ -15,7 +15,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode; message?: st
         className="flex min-h-[50vh] flex-col items-center justify-center gap-3 p-6 text-center text-foreground"
       >
         <p>{this.props.message ?? 'Something went wrong.'}</p>
-        <Button variant="outline" size="sm" onClick={() => this.setState({ failed: false })}>
+        <Button variant="secondary" size="sm" onClick={() => this.setState({ failed: false })}>
           Retry
         </Button>
       </div>

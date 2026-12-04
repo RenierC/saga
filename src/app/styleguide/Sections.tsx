@@ -5,7 +5,7 @@ import { BarChart2, ChevronLeft, ChevronRight, LibraryBig, Plus, Search, Setting
 import { api } from '@convex/_generated/api'
 import { CoverImage } from '@/components/saga/CoverImage'
 import { CATEGORIES, type CategoryKey } from '@/lib/categories'
-import { STATUS_UI, statusLabel, type Status } from '@/lib/status'
+import { STATUS_UI, statusWord, type Status } from '@/lib/status'
 import { cn } from '@/lib/utils'
 import { useCategoryCount } from '../Shell'
 import { NoteEditor, useSampleItem } from './parts'
@@ -49,11 +49,11 @@ function RatingChip({ rating }: { rating: number }) {
 
 /** Status on the cover (decided: quiet tag): a chip on the canvas color with a colored dot and the word, hidden when
  * the tab already filters by it. */
-function StatusTag({ status }: { status: Status }) {
+function StatusTag({ status, category }: { status: Status; category: CategoryKey }) {
   return (
     <span className="absolute top-1.5 left-1.5 inline-flex items-center gap-1.5 rounded-md border border-border bg-background/90 px-1.5 py-0.5 t-micro text-foreground shadow-sm">
       <span aria-hidden="true" className={cn('size-2 rounded-full bg-current', STATUS_UI[status].text)} />
-      {statusLabel(status)}
+      {statusWord(status, category)}
     </span>
   )
 }
@@ -65,7 +65,9 @@ export function GalleryCard({ card, filtered, yearLine }: { card: Card; filtered
   return (
     <a
       href={`/${card.category}/${card.id}`}
-      aria-label={[card.title, statusLabel(card.status), card.year, card.position].filter(Boolean).join(', ')}
+      aria-label={[card.title, statusWord(card.status, card.category), card.year, card.position]
+        .filter(Boolean)
+        .join(', ')}
       className="sg-card group block min-w-0 overflow-hidden rounded-md border border-border bg-background text-inherit no-underline"
     >
       <div className="sg-card-cover relative aspect-[2/3] overflow-hidden bg-surface">
@@ -75,7 +77,7 @@ export function GalleryCard({ card, filtered, yearLine }: { card: Card; filtered
           category={card.category}
           className="sg-card-zoom absolute inset-0 size-full transition-[transform,filter] duration-slow ease-out group-hover:brightness-110"
         />
-        {!filtered && <StatusTag status={card.status} />}
+        {!filtered && <StatusTag status={card.status} category={card.category} />}
         {card.rating !== null && card.rating > 0 && <RatingChip rating={card.rating} />}
       </div>
       <div className="px-2.5 pt-2 pb-2.5">

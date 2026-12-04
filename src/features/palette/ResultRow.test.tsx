@@ -39,7 +39,7 @@ describe('palette result row', () => {
         onMouseEnter={() => {}}
       />,
     )
-    expect(meta()).toHaveTextContent('Series · 2016 · TVmaze · Active')
+    expect(meta()).toHaveTextContent('Series · 2016 · TVmaze · Watching')
     expect(screen.getByText('✓ Added')).toBeInTheDocument()
   })
 

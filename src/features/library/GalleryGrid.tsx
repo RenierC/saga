@@ -5,7 +5,7 @@ import { StatusBadge } from '@/components/saga/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { getCategoryLabel, type CategoryKey } from '@/lib/categories'
-import { statusLabel, type Status } from '@/lib/status'
+import { statusWord, type Status } from '@/lib/status'
 import { useGalleryContinuity } from './galleryContinuity'
 import './gallery.css'
 
@@ -27,7 +27,9 @@ function Card({ item, onOpen }: { item: GalleryCard; onOpen: (item: GalleryCard)
       data-item-id={item.id}
       className="gallery-card group cursor-pointer text-inherit no-underline"
       onClick={() => onOpen(item)}
-      aria-label={[item.title, statusLabel(item.status), item.year, item.position].filter(Boolean).join(', ')}
+      aria-label={[item.title, statusWord(item.status, item.category), item.year, item.position]
+        .filter(Boolean)
+        .join(', ')}
     >
       <div className="relative aspect-[2/3] w-full overflow-hidden bg-secondary">
         <CoverImage
@@ -37,7 +39,11 @@ function Card({ item, onOpen }: { item: GalleryCard; onOpen: (item: GalleryCard)
           className="gallery-card-img transition-transform duration-slow group-hover:scale-[1.02]"
         />
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-background/90 via-background/25 to-transparent" />
-        <StatusBadge status={item.status} className="absolute top-2 left-2 shadow-sm backdrop-blur-md" />
+        <StatusBadge
+          status={item.status}
+          category={item.category}
+          className="absolute top-2 left-2 shadow-sm backdrop-blur-md"
+        />
         {item.rating !== null && item.rating > 0 && (
           <div className="gallery-rating absolute right-2 bottom-2">
             <Star size={12} />
@@ -105,7 +111,7 @@ export function GalleryGrid({
             title="No matching items"
             hint="Change or clear the current filter to see more."
             action={
-              <Button variant="outline" className="text-sm" onClick={onClearFilter}>
+              <Button variant="secondary" className="text-sm" onClick={onClearFilter}>
                 Clear filter
               </Button>
             }
