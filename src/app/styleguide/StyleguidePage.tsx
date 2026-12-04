@@ -3,10 +3,12 @@ import { useSearchParams } from 'react-router-dom'
 import { CATEGORIES, type CategoryKey } from '@/lib/categories'
 import { STATUSES, statusLabel, type Status } from '@/lib/status'
 import { THEMES, type ThemeId } from '@/lib/themes'
+import { useCommandPalette } from '@/lib/palette'
 import { useTheme } from '@/lib/theme'
 import { cn } from '@/lib/utils'
 import { ActivityVariant, type ActivityOptions } from './Activity'
 import { ItemPageB, type ItemOptions } from './ItemPage'
+import { PaletteVariant, type PaletteOptions } from './Palette'
 import { SAMPLES, useSampleItem, type SampleKey } from './parts'
 import { Foundations, GallerySection, MotionSection, QuietSidebar, type GalleryOptions, type Motion } from './Sections'
 import './styleguide.css'
@@ -16,6 +18,7 @@ const SECTIONS = [
   ['gallery', 'Gallery'],
   ['activity', 'Activity'],
   ['shell', 'Shell'],
+  ['palette', 'Palette'],
   ['motion', 'Motion'],
   ['foundations', 'Foundations'],
 ] as const
@@ -300,6 +303,83 @@ function ShellSectionPage() {
   )
 }
 
+function PaletteSectionPage() {
+  const [params] = useSearchParams()
+  const pick = <K extends keyof PaletteOptions>(key: K, fallback: PaletteOptions[K]) =>
+    (params.get(`p${key}`) as PaletteOptions[K] | null) ?? fallback
+  const options: PaletteOptions = {
+    enter: pick('enter', 'stay'),
+    switcher: pick('switcher', 'segment'),
+    backdrop: pick('backdrop', 'dim'),
+    preview: pick('preview', 'live'),
+  }
+  const { openCmdK } = useCommandPalette()
+  const frame = useFrame()
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap gap-x-6 gap-y-2">
+        <Choice
+          label="Enter on a result"
+          name="penter"
+          fallback="stay"
+          options={
+            [
+              ['open', 'Add and open (today)'],
+              ['stay', 'Add and stay; ⇧↵ starts it'],
+            ] as const
+          }
+        />
+        <Choice
+          label="Search / Add"
+          name="pswitcher"
+          fallback="segment"
+          options={
+            [
+              ['segment', 'Segment by the field'],
+              ['tabs', 'Small tabs above'],
+            ] as const
+          }
+        />
+        <Choice
+          label="Backdrop"
+          name="pbackdrop"
+          fallback="dim"
+          options={
+            [
+              ['blur', 'Blur (today)'],
+              ['dim', 'Dim'],
+            ] as const
+          }
+        />
+        <Choice
+          label="Add shows"
+          name="ppreview"
+          fallback="live"
+          options={
+            [
+              ['live', 'Live results'],
+              ['empty', 'No results'],
+              ['busy', 'Provider busy'],
+            ] as const
+          }
+        />
+        <button
+          type="button"
+          onClick={() => openCmdK({ mode: 'add' })}
+          className="t-body h-7 rounded-md border border-border px-2.5 text-muted-foreground hover:bg-hover hover:text-foreground"
+        >
+          Open today’s palette
+        </button>
+      </div>
+      <p className="t-body text-muted-foreground">
+        Live on scratch: searches hit the providers and adds are real. Try Enter, Shift+Enter, Tab and Shift+Tab in the
+        field, and typing / or + into an empty field.
+      </p>
+      {frame(<PaletteVariant key={options.preview} options={options} />)}
+    </div>
+  )
+}
+
 function ActivitySectionPage() {
   const [params] = useSearchParams()
   const options: ActivityOptions = {
@@ -401,6 +481,8 @@ export function StyleguidePage() {
         {section === 'activity' && <ActivitySectionPage />}
 
         {section === 'shell' && <ShellSectionPage />}
+
+        {section === 'palette' && <PaletteSectionPage />}
 
         {section === 'motion' && (
           <div className="space-y-4">

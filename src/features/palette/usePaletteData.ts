@@ -95,11 +95,12 @@ export function useProviderSearch() {
   }
 }
 
-/** Adds a provider hit (an existing item with the same source is returned instead) or a manual entry; resolves to the item id. */
+/** Adds a provider hit (an existing item with the same source is returned instead) or a manual entry; resolves to the item id.
+ * A provider hit goes to the queue unless another status is given. */
 export function useAddItem() {
   const create = useMutation(api.items.create)
   return {
-    fromProvider: async (hit: ProviderHit) => {
+    fromProvider: async (hit: ProviderHit, status?: Status) => {
       const { category, provider, id, title, year, coverUrl, url } = hit
       const details =
         category === 'books' && (hit.author || hit.totalPages)
@@ -117,6 +118,7 @@ export function useAddItem() {
             category,
             title,
             year,
+            ...(status ? { status } : {}),
             source: { provider, id, ...(url ? { url } : {}) },
             ...(coverUrl ? { coverUrl } : {}),
             ...(details ? { details } : {}),
