@@ -33,7 +33,7 @@ const SAMPLE_PLATFORMS = 'PlayStation 4, PlayStation 5, Xbox One, Xbox Series X/
 
 /** The cover at its own shape (decided: portrait box art for most, wide art for some old games); a click opens it
  * full size. Without a cover it's a portrait tile with the category icon. */
-function Cover({ item, className }: { item: ItemDoc; className?: string }) {
+export function Cover({ item, className }: { item: ItemDoc; className?: string }) {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLButtonElement>(null)
   return (
@@ -58,7 +58,7 @@ function Cover({ item, className }: { item: ItemDoc; className?: string }) {
 }
 
 /** A synopsis clamped to a few lines, with More / Less. */
-function Synopsis({ text }: { text: string }) {
+export function Synopsis({ text }: { text: string }) {
   const [open, setOpen] = useState(false)
   return (
     <section aria-labelledby="sg-synopsis" className="space-y-2">
@@ -78,7 +78,7 @@ function Synopsis({ text }: { text: string }) {
 }
 
 /** Facts under the title (decided): label over value, each as wide as its value, the label only quieter. */
-function Facts({ facts }: { facts: ReturnType<typeof itemFacts> }) {
+export function Facts({ facts }: { facts: ReturnType<typeof itemFacts> }) {
   if (facts.length === 0) return null
   return (
     <dl className="t-body flex flex-wrap gap-x-8 gap-y-3">
@@ -93,7 +93,7 @@ function Facts({ facts }: { facts: ReturnType<typeof itemFacts> }) {
 }
 
 /** The rare actions on an item (decided) behind one outlined ⋯ button by the title. Prototype: they do nothing. */
-function ItemMenu() {
+export function ItemMenu() {
   return (
     <Popover>
       <PopoverTrigger asChild>
@@ -208,7 +208,7 @@ export function ItemPageB({ item, options }: { item: ItemDoc; options: ItemOptio
           <dl className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-3 gap-y-2 @4xl:hidden">{state}</dl>
           {episodic && (
             <TrackerVariant
-              key={item._id}
+              key={`tracker-${item._id}`}
               item={item}
               noData={options.trackerData === 'none'}
               canUndo={rows
@@ -216,7 +216,7 @@ export function ItemPageB({ item, options }: { item: ItemDoc; options: ItemOptio
                 .some((row) => ['episodes', 'viewing_started'].includes((row.change as { type: string }).type))}
             />
           )}
-          <NoteEditor key={item._id} note={item.note} />
+          <NoteEditor key={`note-${item._id}`} note={item.note} />
           {rows.length > 0 && <HistoryList rows={rows} category={item.category} />}
         </main>
         <aside className="hidden min-w-0 space-y-6 @4xl:block" aria-label="Your state">

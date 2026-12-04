@@ -9,6 +9,7 @@ import { cn } from '@/lib/utils'
 import { ActivityVariant, type ActivityOptions } from './Activity'
 import { BrowseVariant, type BrowseOptions, type Shelf } from './Browse'
 import { ItemPageB, type ItemOptions } from './ItemPage'
+import { ItemPhone, type ItemPhoneOptions } from './ItemPhone'
 import { PaletteVariant, type PaletteOptions } from './Palette'
 import { SAMPLES, useSampleItem, type SampleKey } from './parts'
 import { Foundations, GallerySection, MotionSection, QuietSidebar, type GalleryOptions, type Motion } from './Sections'
@@ -102,6 +103,11 @@ function ItemSection() {
   const item = useSampleItem(sample)
   const frame = useFrame()
   const [width] = useParam<'desktop' | 'phone'>('width', 'desktop')
+  const phone: ItemPhoneOptions = {
+    order: (params.get('porder') as ItemPhoneOptions['order'] | null) ?? 'yours',
+    rating: (params.get('prating') as ItemPhoneOptions['rating'] | null) ?? 'sheet',
+    episodes: (params.get('peps') as ItemPhoneOptions['episodes'] | null) ?? 'bar',
+  }
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap gap-x-6 gap-y-2">
@@ -155,6 +161,45 @@ function ItemSection() {
           </>
         )}
       </div>
+      {width === 'phone' && shape === 'b' && (
+        <div className="flex flex-wrap gap-x-6 gap-y-2">
+          <Choice
+            label="Order on phones"
+            name="porder"
+            fallback="yours"
+            options={
+              [
+                ['yours', 'Your layer first'],
+                ['facts', 'Facts first'],
+              ] as const
+            }
+          />
+          <Choice
+            label="Rating"
+            name="prating"
+            fallback="sheet"
+            options={
+              [
+                ['sheet', 'Row opens 1–10'],
+                ['scale', 'Scale at touch size'],
+              ] as const
+            }
+          />
+          {(item?.category === 'series' || item?.category === 'anime') && (
+            <Choice
+              label="+1"
+              name="peps"
+              fallback="bar"
+              options={
+                [
+                  ['bar', 'Bar above the navigation'],
+                  ['inline', 'In the tracker'],
+                ] as const
+              }
+            />
+          )}
+        </div>
+      )}
       {item === undefined ? (
         <p className="t-body text-muted-foreground">Loading the sample…</p>
       ) : item === null ? (
@@ -168,6 +213,8 @@ function ItemSection() {
             width === 'phone' ? 'w-[390px]' : 'w-full',
           )}
         />
+      ) : width === 'phone' ? (
+        frame(<ItemPhone key={item._id} item={item} options={phone} itemOptions={options} />)
       ) : (
         frame(<ItemPageB item={item} options={options} />)
       )}

@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { useAction, useMutation, useQuery } from 'convex/react'
 import type { FunctionArgs } from 'convex/server'
 import { Check, ChevronDown, RotateCcw, Undo2, X } from 'lucide-react'
@@ -58,7 +59,19 @@ const quietButton =
  * - Without an episode list (manual series, no provider data) it's a counter: +1 counts up the current season and
  *   "Next season" starts the following one, since there are no bounds to move on by itself.
  * - Compact: one header line (it names the hovered pip instead), thin pips, one footer line. */
-export function TrackerVariant({ item, canUndo, noData }: { item: ItemDoc; canUndo: boolean; noData: boolean }) {
+/** `bar` (phones): +1 and Undo move into a fixed bar above the bottom navigation, next to `bar.status`, rendered into
+ * `bar.slot`; the card keeps the line, pips and list. */
+export function TrackerVariant({
+  item,
+  canUndo,
+  noData,
+  bar,
+}: {
+  item: ItemDoc
+  canUndo: boolean
+  noData: boolean
+  bar?: { slot: HTMLElement | null; status: ReactNode }
+}) {
   const viewing = useQuery(api.progress.viewing, { id: item._id })
   const send = useMutation(api.progress.episodeCommand)
   const loaded = useGuide(item)
@@ -196,10 +209,42 @@ export function TrackerVariant({ item, canUndo, noData }: { item: ItemDoc; canUn
         </span>
       </>
     )
+  const miniBar =
+    bar?.slot &&
+    createPortal(
+      <div className="flex items-center gap-2 border-t border-border bg-card px-3 py-2">
+        <div className="min-w-0 flex-1">{bar.status}</div>
+        {canUndo && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void run({ type: 'undo' })}
+            aria-label="Undo"
+            className="grid size-11 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-hover hover:text-foreground"
+          >
+            <Undo2 size={16} aria-hidden="true" />
+          </button>
+        )}
+        {upNext && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={markNext}
+            aria-label={`Mark ${label(upNext.season, upNext.episode)} watched`}
+            className="flex h-11 shrink-0 items-center gap-2 rounded-md bg-primary px-4 text-primary-foreground transition-colors duration-150 hover:bg-primary/85 disabled:opacity-60"
+          >
+            <span className="t-value font-semibold">+1</span>
+            <span className="t-value text-xs opacity-80">{label(upNext.season, upNext.episode)}</span>
+          </button>
+        )}
+      </div>,
+      bar.slot,
+    )
   const header = (
     <div className="flex min-h-7 items-center justify-between gap-3">
+      {miniBar}
       <p className="t-body min-w-0 truncate">{line}</p>
-      {actions}
+      {!bar && actions}
     </div>
   )
 

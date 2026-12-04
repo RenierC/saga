@@ -4,13 +4,11 @@ import {
   ArrowUpDown,
   Check,
   ChevronDown,
-  BarChart2,
   LibraryBig,
   Menu as MenuIcon,
   Plus,
   Repeat2,
   Search,
-  Settings,
   SlidersHorizontal,
   Tag,
 } from 'lucide-react'
@@ -23,9 +21,10 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { CATEGORIES, getCategoryLabel, type CategoryKey } from '@/lib/categories'
-import { STATUSES, statusLabel, type Status } from '@/lib/status'
+import { STATUSES, type Status } from '@/lib/status'
 import { cn } from '@/lib/utils'
 import { useCategoryCount } from '../Shell'
+import { BottomBar, Sheet, sheetRow, statusWord, useHideOnScroll, useSheet } from './phone'
 import { GalleryCardVariant, type Card, type GalleryOptions } from './Sections'
 
 export type Shelf = CategoryKey | 'all'
@@ -41,13 +40,6 @@ const SINGULAR: Record<CategoryKey, string> = {
   anime: 'Anime',
   books: 'Book',
   games: 'Game',
-}
-const QUEUE: Record<CategoryKey, string> = {
-  movies: 'Watchlist',
-  series: 'Watchlist',
-  anime: 'Watchlist',
-  books: 'Reading list',
-  games: 'Backlog',
 }
 const AGAIN: Record<Shelf, string> = {
   all: 'Would revisit',
@@ -66,9 +58,6 @@ function sortsFor(status: Status | 'all'): Sort[] {
   return ['added', 'rating', 'title', 'year']
 }
 const defaultSort = (status: Status | 'all'): Sort => (status === 'completed' ? 'rating' : 'added')
-
-const statusWord = (status: Status, shelf: Shelf) =>
-  status === 'queued' ? (shelf === 'all' ? 'Queued' : QUEUE[shelf]) : statusLabel(status)
 
 /** On the All shelf a card names its category with the category's icon before the year, so the position
  * (S1 · E3) still fits on the line. */
@@ -217,50 +206,6 @@ function StatusTabs({
   )
 }
 
-/** Phones: Shelf, Search, Add (centred, the one accented item), Activity, Settings. Icons over short labels, 56 px tall,
- * hidden while scrolling down. Replaces the floating button and the menu. */
-function BottomBar({ hidden }: { hidden: boolean }) {
-  const items = [
-    ['Shelf', LibraryBig, true],
-    ['Search', Search, false],
-    ['Add', Plus, false],
-    ['Activity', BarChart2, false],
-    ['Settings', Settings, false],
-  ] as const
-  return (
-    <nav
-      aria-label="Main"
-      className={cn(
-        'absolute inset-x-0 bottom-0 z-[5] grid h-14 grid-cols-5 border-t border-border bg-sidebar transition-[translate] duration-150 ease-out motion-reduce:transition-none @xl:hidden',
-        hidden && 'translate-y-full',
-      )}
-    >
-      {items.map(([label, Icon, current]) =>
-        label === 'Add' ? (
-          <button key={label} type="button" aria-label="Add" className="grid place-items-center">
-            <span className="grid size-10 place-items-center rounded-full bg-primary text-primary-foreground transition-colors duration-150 hover:bg-primary/85">
-              <Icon size={20} aria-hidden="true" />
-            </span>
-          </button>
-        ) : (
-          <button
-            key={label}
-            type="button"
-            aria-current={current ? 'page' : undefined}
-            className={cn(
-              'flex flex-col items-center justify-center gap-0.5 text-[11px] transition-colors duration-150',
-              current ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
-            )}
-          >
-            <Icon size={20} aria-hidden="true" />
-            {label}
-          </button>
-        ),
-      )}
-    </nav>
-  )
-}
-
 /** G1, gallery browse: the decided card on a shelf with its browse controls. Live data from scratch. */
 export function BrowseVariant({
   shelf,
@@ -282,26 +227,10 @@ export function BrowseVariant({
   const [genre, setGenre] = useState<string>('any')
   const [again, setAgain] = useState(false)
   const [shown, setShown] = useState(48)
-  // The sheet stays mounted while it slides away: `sheet` is what it shows, `sheetOpen` drives the motion.
-  const [sheet, setSheet] = useState<'category' | 'status' | 'filters' | null>(null)
-  const [sheetOpen, setSheetOpen] = useState(false)
-  // The bottom bar hides while you scroll down and comes back as soon as you scroll up.
-  const [barHidden, setBarHidden] = useState(false)
-  const lastScroll = useRef(0)
-  const onScroll = (event: React.UIEvent<HTMLDivElement>) => {
-    const top = event.currentTarget.scrollTop
-    if (Math.abs(top - lastScroll.current) < 8) return
-    setBarHidden(top > lastScroll.current && top > 48)
-    lastScroll.current = top
-  }
-  const openSheet = (kind: 'category' | 'status' | 'filters') => {
-    setSheet(kind)
-    requestAnimationFrame(() => requestAnimationFrame(() => setSheetOpen(true)))
-  }
-  const closeSheet = () => {
-    setSheetOpen(false)
-    setTimeout(() => setSheet(null), 100)
-  }
+  const sheet = useSheet<'category' | 'status' | 'filters'>()
+  const openSheet = sheet.show
+  const closeSheet = sheet.hide
+  const bar = useHideOnScroll()
   const end = useRef<HTMLDivElement>(null)
 
   const inStatus = (cards ?? []).filter((card) => status === 'all' || card.status === status)
@@ -377,11 +306,6 @@ export function BrowseVariant({
   // sort & filter) or one button for all of it.
   const statusCounts = new Map<Status | 'all', number>([['all', cards?.length ?? 0]])
   for (const card of cards ?? []) statusCounts.set(card.status, (statusCounts.get(card.status) ?? 0) + 1)
-  const sheetRow = (selected: boolean) =>
-    cn(
-      't-body flex h-10 w-full items-center justify-between rounded-md px-3 text-left transition-colors duration-150',
-      selected ? 'bg-selected text-foreground' : 'text-muted-foreground hover:bg-hover hover:text-foreground',
-    )
   const statusSection = (
     <section className="flex flex-col gap-1">
       <h3 className="t-label px-3">Status</h3>
@@ -602,31 +526,14 @@ export function BrowseVariant({
         {filterButton}
       </div>
     )
-  // Slides up in 150 ms and down in 100 ms; the backdrop fades with it. Reduced motion: a fade only.
-  const phoneSheet = sheet && (
-    <>
-      <div
-        className={cn(
-          'absolute inset-0 z-10 bg-background/60 transition-opacity',
-          sheetOpen ? 'opacity-100 duration-150 ease-out' : 'opacity-0 duration-100 ease-in',
-        )}
-        onClick={closeSheet}
-        aria-hidden="true"
-      />
-      <div
-        role="dialog"
-        aria-label={sheet === 'category' ? 'Category' : sheet === 'status' ? 'Status' : 'Sort and filter'}
-        className={cn(
-          'absolute inset-x-0 bottom-0 z-20 flex max-h-[85%] flex-col gap-4 overflow-y-auto rounded-t-xl border-t border-border bg-card p-4 shadow-lg transition-[translate,opacity] motion-reduce:translate-y-0',
-          sheetOpen
-            ? 'translate-y-0 opacity-100 duration-150 ease-out'
-            : 'translate-y-full duration-100 ease-in motion-reduce:opacity-0',
-        )}
-      >
-        <span aria-hidden="true" className="mx-auto h-1 w-10 rounded-full bg-border" />
-        {sheet === 'category' ? categorySection : sheet === 'status' ? statusSection : filterSections}
-      </div>
-    </>
+  const phoneSheet = sheet.kind && (
+    <Sheet
+      open={sheet.open}
+      onClose={closeSheet}
+      label={sheet.kind === 'category' ? 'Category' : sheet.kind === 'status' ? 'Status' : 'Sort and filter'}
+    >
+      {sheet.kind === 'category' ? categorySection : sheet.kind === 'status' ? statusSection : filterSections}
+    </Sheet>
   )
 
   const sortMenu = (
@@ -660,9 +567,9 @@ export function BrowseVariant({
         </div>
       </header>
       {phoneSheet}
-      {options.nav === 'bottom' && <BottomBar hidden={barHidden} />}
+      {options.nav === 'bottom' && <BottomBar hidden={bar.hidden} current="Shelf" />}
       <div
-        onScroll={onScroll}
+        onScroll={bar.onScroll}
         className={cn(
           'min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]',
           options.nav === 'bottom' && 'pb-16 @xl:pb-0',

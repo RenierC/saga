@@ -20,8 +20,9 @@ import {
 } from '@/features/palette/usePaletteData'
 import { getCategoryLabel, type CategoryKey } from '@/lib/categories'
 import { useCategoryPreferences } from '@/lib/categoryPreferences'
-import { STATUSES, STATUS_UI, statusLabel, type Status } from '@/lib/status'
+import { STATUSES, STATUS_UI, type Status } from '@/lib/status'
 import { cn } from '@/lib/utils'
+import { QUEUE, statusWord } from './phone'
 import '@/features/palette/palette.css'
 
 export type PaletteOptions = {
@@ -33,21 +34,6 @@ export type PaletteOptions = {
   preview: 'live' | 'empty' | 'busy'
 }
 
-// The per-category words (F18): what the queue is called, what "started" means, and where Add searches.
-const QUEUE: Record<CategoryKey, string> = {
-  movies: 'watchlist',
-  series: 'watchlist',
-  anime: 'watchlist',
-  books: 'reading list',
-  games: 'backlog',
-}
-const DOING: Record<CategoryKey, string> = {
-  movies: 'watching',
-  series: 'watching',
-  anime: 'watching',
-  books: 'reading',
-  games: 'playing',
-}
 const SOURCES: Record<CategoryKey, string> = {
   movies: 'IMDb',
   series: 'TVmaze',
@@ -55,8 +41,6 @@ const SOURCES: Record<CategoryKey, string> = {
   books: 'Open Library',
   games: 'Wikidata or Steam',
 }
-
-const queueLabel = (category: CategoryKey) => QUEUE[category][0].toUpperCase() + QUEUE[category].slice(1)
 
 type Mode = 'search' | 'add'
 type ProviderState = { status: 'idle' | 'searching' | 'done' | 'failed'; hits: ProviderHit[] }
@@ -167,14 +151,6 @@ function ModeSwitch({
     </div>
   )
 }
-
-/** Status words per category for the row menu: the queue and "started" read in the category's own words. */
-const statusWord = (status: Status, category: CategoryKey) =>
-  status === 'queued'
-    ? queueLabel(category)
-    : status === 'active'
-      ? DOING[category][0].toUpperCase() + DOING[category].slice(1)
-      : statusLabel(status)
 
 /** Status at add time: an added row's status is a small menu, so a title you've already finished goes in as
  * Completed without leaving the palette. Live on scratch. */
