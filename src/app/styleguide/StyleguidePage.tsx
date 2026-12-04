@@ -310,7 +310,8 @@ function PaletteSectionPage() {
   const options: PaletteOptions = {
     enter: pick('enter', 'stay'),
     switcher: pick('switcher', 'segment'),
-    backdrop: pick('backdrop', 'dim'),
+    backdrop: pick('backdrop', 'wash'),
+    manualButton: pick('manualButton', 'button'),
     preview: pick('preview', 'live'),
   }
   const { openCmdK } = useCommandPalette()
@@ -325,7 +326,7 @@ function PaletteSectionPage() {
           options={
             [
               ['open', 'Add and open (today)'],
-              ['stay', 'Add and stay; ⇧↵ starts it'],
+              ['stay', 'Add and stay; ⇧↵ add & open'],
             ] as const
           }
         />
@@ -343,11 +344,22 @@ function PaletteSectionPage() {
         <Choice
           label="Backdrop"
           name="pbackdrop"
-          fallback="dim"
+          fallback="wash"
           options={
             [
               ['blur', 'Blur (today)'],
-              ['dim', 'Dim'],
+              ['wash', 'Heavy blur, softer dim'],
+            ] as const
+          }
+        />
+        <Choice
+          label="Add manually"
+          name="pmanualButton"
+          fallback="button"
+          options={
+            [
+              ['word', 'Word'],
+              ['button', 'Outlined button'],
             ] as const
           }
         />

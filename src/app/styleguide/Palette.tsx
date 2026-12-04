@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ArrowLeft, ChevronDown, LoaderCircle, Plus, Search, X } from 'lucide-react'
+import { useMutation } from 'convex/react'
+import { ArrowLeft, Check, ChevronDown, ImageIcon, LoaderCircle, Plus, Search, X } from 'lucide-react'
 import { Select } from 'radix-ui'
 import { toast } from 'sonner'
+import { api } from '@convex/_generated/api'
+import type { Id } from '@convex/_generated/dataModel'
 import { Kbd, platformModifier } from '@/components/saga/ShortcutTooltip'
 import { ResultRow } from '@/features/palette/ResultRow'
 import {
@@ -17,14 +20,15 @@ import {
 } from '@/features/palette/usePaletteData'
 import { getCategoryLabel, type CategoryKey } from '@/lib/categories'
 import { useCategoryPreferences } from '@/lib/categoryPreferences'
-import { STATUSES, statusLabel, type Status } from '@/lib/status'
+import { STATUSES, STATUS_UI, statusLabel, type Status } from '@/lib/status'
 import { cn } from '@/lib/utils'
 import '@/features/palette/palette.css'
 
 export type PaletteOptions = {
   enter: 'open' | 'stay'
   switcher: 'segment' | 'tabs'
-  backdrop: 'blur' | 'dim'
+  backdrop: 'blur' | 'wash'
+  manualButton: 'word' | 'button'
   preview: 'live' | 'empty' | 'busy'
 }
 
@@ -75,18 +79,49 @@ function Chip({ selected, onClick, children }: { selected: boolean; onClick: () 
   )
 }
 
-/** P2: Search and Add as a compact control, each showing the key that opens it. */
+/** P2: Search and Add as a compact control, each showing the key that opens it. The selection slides between the
+ * two (200 ms, off under reduced motion); a hairline and a gap keep the halves apart. */
 function ModeSwitch({ mode, onMode, shape }: { mode: Mode; onMode: (mode: Mode) => void; shape: 'segment' | 'tabs' }) {
   const modes = [
     ['search', 'Search', '/'],
     ['add', 'Add', '+'],
   ] as const
+  const add = mode === 'add'
+  const slide = 'transition-transform duration-200 ease-out motion-reduce:transition-none'
   return (
     <div
       role="tablist"
       aria-label="Palette mode"
-      className={cn(shape === 'segment' ? 'flex shrink-0 rounded-md border border-border p-0.5' : 'flex gap-4 px-4')}
+      className={cn(
+        'relative grid grid-cols-2',
+        shape === 'segment' ? 'shrink-0 gap-2 rounded-lg border border-border bg-background p-1' : 'w-fit gap-4 px-4',
+      )}
     >
+      {shape === 'segment' ? (
+        <>
+          <span
+            aria-hidden="true"
+            className="absolute inset-y-2 left-1/2 w-px -translate-x-1/2 bg-muted-foreground/30"
+          />
+          <span
+            aria-hidden="true"
+            className={cn(
+              'absolute inset-y-1 left-1 w-[calc(50%-0.5rem)] rounded-md bg-selected ring-1 ring-selected-border',
+              slide,
+              add && 'translate-x-[calc(100%+0.5rem)]',
+            )}
+          />
+        </>
+      ) : (
+        <span
+          aria-hidden="true"
+          className={cn(
+            'absolute bottom-0 left-4 h-0.5 w-[calc(50%-1rem-0.5rem)] rounded-full bg-primary',
+            slide,
+            add && 'translate-x-[calc(100%+1rem)]',
+          )}
+        />
+      )}
       {modes.map(([key, label, keyHint]) => {
         const active = mode === key
         return (
@@ -97,15 +132,10 @@ function ModeSwitch({ mode, onMode, shape }: { mode: Mode; onMode: (mode: Mode) 
             aria-selected={active}
             onClick={() => onMode(key)}
             className={cn(
-              't-body flex items-center gap-1.5 transition-colors duration-150',
-              shape === 'segment'
-                ? cn('h-8 rounded-[0.3rem] px-2', active ? 'bg-selected text-foreground' : quiet)
-                : cn(
-                    'h-9 border-b-2',
-                    active
-                      ? 'border-primary text-foreground'
-                      : 'border-transparent text-muted-foreground hover:text-foreground',
-                  ),
+              't-body relative flex items-center justify-center gap-1.5 transition-colors duration-150',
+              shape === 'segment' ? 'h-7 rounded-md px-2.5' : 'h-9 px-1',
+              active ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
+              shape === 'segment' && !active && 'hover:bg-hover',
             )}
           >
             {label}
@@ -114,6 +144,65 @@ function ModeSwitch({ mode, onMode, shape }: { mode: Mode; onMode: (mode: Mode) 
         )
       })}
     </div>
+  )
+}
+
+/** Status words per category for the row menu: the queue and "started" read in the category's own words. */
+const statusWord = (status: Status, category: CategoryKey) =>
+  status === 'queued'
+    ? queueLabel(category)
+    : status === 'active'
+      ? DOING[category][0].toUpperCase() + DOING[category].slice(1)
+      : statusLabel(status)
+
+/** Status at add time: an added row's status is a small menu, so a title you've already finished goes in as
+ * Completed without leaving the palette. Live on scratch. */
+function RowStatus({ itemId, status, category }: { itemId: string; status: Status; category: CategoryKey }) {
+  const update = useMutation(api.items.update)
+  return (
+    <Select.Root
+      value={status}
+      onValueChange={(value) =>
+        void update({ id: itemId as Id<'items'>, change: { field: 'status', value: value as Status } })
+      }
+    >
+      <Select.Trigger
+        aria-label="Status"
+        className={cn(
+          't-body absolute top-1/2 right-3 flex h-7 -translate-y-1/2 items-center gap-1.5 rounded-md border border-border bg-surface px-2 transition-colors duration-150 hover:border-selected-border hover:bg-hover',
+          STATUS_UI[status].text,
+        )}
+      >
+        <Check size={13} aria-hidden="true" />
+        <Select.Value>{statusWord(status, category)}</Select.Value>
+        <ChevronDown size={13} aria-hidden="true" className="text-muted-foreground" />
+      </Select.Trigger>
+      <StatusOptions category={category} />
+    </Select.Root>
+  )
+}
+
+function StatusOptions({ category }: { category: CategoryKey }) {
+  return (
+    <Select.Portal>
+      <Select.Content
+        position="popper"
+        sideOffset={4}
+        className="z-50 min-w-[var(--radix-select-trigger-width)] rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md"
+      >
+        <Select.Viewport>
+          {STATUSES.map((value) => (
+            <Select.Item
+              key={value}
+              value={value}
+              className="t-body cursor-default rounded-sm px-2 py-1.5 outline-none data-[highlighted]:bg-hover data-[state=checked]:text-foreground"
+            >
+              <Select.ItemText>{statusWord(value, category)}</Select.ItemText>
+            </Select.Item>
+          ))}
+        </Select.Viewport>
+      </Select.Content>
+    </Select.Portal>
   )
 }
 
@@ -136,17 +225,23 @@ function Shelf() {
   )
 }
 
-/** C7: one placeholder for a missing cover, the title set in the serif on a surface tile. */
+/** C7: one placeholder for a missing cover: a filled tile with the title set in the serif, like a book spine. */
 function CoverTile({ url, title }: { url: string; title: string }) {
   const [failed, setFailed] = useState(false)
   useEffect(() => setFailed(false), [url])
   const shown = url.startsWith('https://') && !failed
   return (
-    <div className="aspect-[2/3] w-full overflow-hidden rounded-md bg-surface ring-1 ring-border">
+    <div className="aspect-[2/3] w-full overflow-hidden rounded-md bg-surface-raised">
       {shown ? (
         <img src={url} alt="Cover preview" className="h-full w-full object-cover" onError={() => setFailed(true)} />
       ) : (
-        <p className="t-caption line-clamp-6 p-3 break-words text-muted-foreground">{title || 'No cover'}</p>
+        <div className="flex h-full flex-col justify-between p-3 text-muted-foreground">
+          <p className="t-caption line-clamp-5 break-words text-foreground">{title}</p>
+          <span className="t-label flex items-center gap-1.5">
+            <ImageIcon size={14} aria-hidden="true" />
+            No cover
+          </span>
+        </div>
       )}
     </div>
   )
@@ -229,7 +324,7 @@ function ManualEntry({
   return (
     <form
       noValidate
-      className="flex min-h-0 flex-col gap-4 overflow-y-auto p-4"
+      className="flex min-h-0 flex-col"
       onSubmit={(event) => {
         event.preventDefault()
         void submit()
@@ -241,100 +336,90 @@ function ManualEntry({
         }
       }}
     >
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <button
-          type="button"
-          onClick={onBack}
-          className={cn('t-body flex h-7 items-center gap-1 rounded-md px-1.5', quiet)}
-        >
-          <ArrowLeft size={14} aria-hidden="true" />
-          Back
-        </button>
-        <span className="t-label">Add manually</span>
-      </div>
-      <div className="flex flex-wrap gap-1" role="group" aria-label="Category">
-        {categories.map((key) => (
-          <Chip key={key} selected={key === category} onClick={() => onCategory(key)}>
-            {getCategoryLabel(key)}
-          </Chip>
-        ))}
-      </div>
-      <div className="grid grid-cols-[5rem_minmax(0,1fr)] gap-4 @lg:grid-cols-[7.5rem_minmax(0,1fr)]">
-        <CoverTile url={cover.trim()} title={title.trim()} />
-        <div className="flex min-w-0 flex-col gap-3">
-          <Field label="Title" error={errors.title}>
-            <input className={inputClass} value={title} autoFocus onChange={(event) => setTitle(event.target.value)} />
-          </Field>
-          <div className="grid grid-cols-[minmax(0,1fr)_6rem] gap-3">
-            <div className="flex min-w-0 flex-col gap-1">
-              <span className="t-label" id="sg-manual-status">
-                Status
-              </span>
-              <Select.Root value={status} onValueChange={(value) => setStatus(value as Status)}>
-                <Select.Trigger
-                  aria-labelledby="sg-manual-status"
-                  className={cn(inputClass, 'flex items-center justify-between gap-2')}
-                >
-                  <Select.Value />
-                  <Select.Icon>
-                    <ChevronDown size={14} aria-hidden="true" />
-                  </Select.Icon>
-                </Select.Trigger>
-                <Select.Portal>
-                  <Select.Content
-                    position="popper"
-                    sideOffset={4}
-                    className="z-50 min-w-[var(--radix-select-trigger-width)] rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md"
-                  >
-                    <Select.Viewport>
-                      {STATUSES.map((value) => (
-                        <Select.Item
-                          key={value}
-                          value={value}
-                          className="t-body cursor-default rounded-sm px-2 py-1.5 outline-none data-[highlighted]:bg-hover data-[state=checked]:text-foreground"
-                        >
-                          <Select.ItemText>
-                            {value === 'queued' ? queueLabel(category) : statusLabel(value)}
-                          </Select.ItemText>
-                        </Select.Item>
-                      ))}
-                    </Select.Viewport>
-                  </Select.Content>
-                </Select.Portal>
-              </Select.Root>
-            </div>
-            <Field label="Year" error={errors.year}>
-              <input
-                className={cn(inputClass, 't-value')}
-                inputMode="numeric"
-                value={year}
-                onChange={(event) => setYear(event.target.value)}
-              />
-            </Field>
-          </div>
+      <div className="flex flex-col gap-2 border-b border-border px-3 pt-3 pb-3">
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={onBack}
+            className={cn('t-body flex h-7 items-center gap-1 rounded-md px-1.5', quiet)}
+          >
+            <ArrowLeft size={14} aria-hidden="true" />
+            Back
+          </button>
+          <span aria-hidden="true" className="h-4 w-px bg-border" />
+          <h2 className="t-body font-medium text-foreground">Add manually</h2>
+        </div>
+        <div className="flex flex-wrap gap-1" role="group" aria-label="Category">
+          {categories.map((key) => (
+            <Chip key={key} selected={key === category} onClick={() => onCategory(key)}>
+              {getCategoryLabel(key)}
+            </Chip>
+          ))}
         </div>
       </div>
-      <Field label="Notes">
-        <textarea
-          className={cn(inputClass, 'h-24 resize-y py-2')}
-          value={note}
-          onChange={(event) => setNote(event.target.value)}
-        />
-      </Field>
-      <Field label="Cover URL" error={errors.cover}>
-        <input
-          className={inputClass}
-          placeholder="https://…"
-          value={cover}
-          onChange={(event) => setCover(event.target.value)}
-        />
-      </Field>
-      {errors.save && (
-        <p className="t-body text-destructive" role="alert">
-          {errors.save}
-        </p>
-      )}
-      <div className="flex items-center justify-end gap-2">
+      <div className="flex min-h-0 flex-col gap-4 overflow-y-auto p-4">
+        <div className="grid grid-cols-[5rem_minmax(0,1fr)] gap-4 @lg:grid-cols-[7.5rem_minmax(0,1fr)]">
+          <CoverTile url={cover.trim()} title={title.trim()} />
+          <div className="flex min-w-0 flex-col gap-3">
+            <Field label="Title" error={errors.title}>
+              <input
+                className={inputClass}
+                value={title}
+                autoFocus
+                onChange={(event) => setTitle(event.target.value)}
+              />
+            </Field>
+            <div className="grid grid-cols-[minmax(0,1fr)_6rem] gap-3">
+              <div className="flex min-w-0 flex-col gap-1">
+                <span className="t-label" id="sg-manual-status">
+                  Status
+                </span>
+                <Select.Root value={status} onValueChange={(value) => setStatus(value as Status)}>
+                  <Select.Trigger
+                    aria-labelledby="sg-manual-status"
+                    className={cn(inputClass, 'flex items-center justify-between gap-2')}
+                  >
+                    <Select.Value />
+                    <Select.Icon>
+                      <ChevronDown size={14} aria-hidden="true" />
+                    </Select.Icon>
+                  </Select.Trigger>
+                  <StatusOptions category={category} />
+                </Select.Root>
+              </div>
+              <Field label="Year" error={errors.year}>
+                <input
+                  className={cn(inputClass, 't-value')}
+                  inputMode="numeric"
+                  value={year}
+                  onChange={(event) => setYear(event.target.value)}
+                />
+              </Field>
+            </div>
+          </div>
+        </div>
+        <Field label="Notes">
+          <textarea
+            className={cn(inputClass, 'h-24 resize-y py-2')}
+            value={note}
+            onChange={(event) => setNote(event.target.value)}
+          />
+        </Field>
+        <Field label="Cover URL" error={errors.cover}>
+          <input
+            className={inputClass}
+            placeholder="https://"
+            value={cover}
+            onChange={(event) => setCover(event.target.value)}
+          />
+        </Field>
+        {errors.save && (
+          <p className="t-body text-destructive" role="alert">
+            {errors.save}
+          </p>
+        )}
+      </div>
+      <div className="flex items-center justify-end gap-2 border-t border-border px-4 py-3">
         <span className="t-label mr-auto">
           <Kbd>{platformModifier()}</Kbd> <Kbd>↵</Kbd> adds
         </span>
@@ -420,11 +505,11 @@ export function PaletteVariant({ options }: { options: PaletteOptions }) {
       action: { label: 'Open', onClick: () => open(itemCategory, itemId) },
     })
 
-  const addHit = async (hit: ProviderHit, start: boolean) => {
+  const addHit = async (hit: ProviderHit, thenOpen: boolean) => {
     setAddError(null)
     try {
-      const itemId = await add.fromProvider(hit, start ? 'active' : undefined)
-      if (options.enter === 'open' || start) {
+      const itemId = await add.fromProvider(hit)
+      if (options.enter === 'open' || thenOpen) {
         toast.success(`Added ${hit.title}`)
         open(hit.category, itemId)
       } else {
@@ -491,7 +576,7 @@ export function PaletteVariant({ options }: { options: PaletteOptions }) {
     ) : options.enter === 'stay' ? (
       <>
         <Kbd>↵</Kbd> add to {QUEUE[category]} {sep} <Kbd>⇧</Kbd>
-        <Kbd>↵</Kbd> start {DOING[category]} {sep} <Kbd>Tab</Kbd> category
+        <Kbd>↵</Kbd> add &amp; open {sep} <Kbd>Tab</Kbd> category
       </>
     ) : (
       <>
@@ -539,7 +624,7 @@ export function PaletteVariant({ options }: { options: PaletteOptions }) {
       <div
         className={cn(
           'absolute inset-0',
-          options.backdrop === 'blur' ? 'bg-background/30 backdrop-blur-sm' : 'bg-background/70',
+          options.backdrop === 'blur' ? 'bg-background/30 backdrop-blur-sm' : 'bg-background/55 backdrop-blur-2xl',
         )}
       />
       <div
@@ -587,7 +672,7 @@ export function PaletteVariant({ options }: { options: PaletteOptions }) {
                   onKeyDown={onKeyDown}
                   aria-label={mode === 'add' ? 'Search to add' : 'Search your library'}
                   placeholder={
-                    mode === 'add' ? `Add to ${getCategoryLabel(category).toLowerCase()}…` : 'Search your library…'
+                    mode === 'add' ? `Add to ${getCategoryLabel(category).toLowerCase()}` : 'Search your library'
                   }
                   className="t-body min-w-0 flex-1 bg-transparent text-foreground outline-none placeholder:text-muted-foreground"
                   autoComplete="off"
@@ -611,7 +696,12 @@ export function PaletteVariant({ options }: { options: PaletteOptions }) {
                 <button
                   type="button"
                   onClick={() => setManual(true)}
-                  className={cn('t-body flex h-10 items-center gap-1 rounded-md px-2.5', quiet)}
+                  className={cn(
+                    't-body flex h-10 items-center gap-1 rounded-md px-2.5',
+                    options.manualButton === 'button'
+                      ? 'border border-border bg-surface text-foreground transition-colors duration-150 hover:border-selected-border hover:bg-hover'
+                      : quiet,
+                  )}
                 >
                   <Plus size={14} aria-hidden="true" />
                   Add manually
@@ -657,15 +747,21 @@ export function PaletteVariant({ options }: { options: PaletteOptions }) {
               )}
               {!status &&
                 rows.map((row, index) => (
-                  <ResultRow
+                  <div
                     key={row.key}
-                    index={index}
-                    row={row}
-                    selected={index === selected}
-                    showAdded={mode === 'add'}
-                    onClick={() => activate(index, false)}
-                    onMouseEnter={() => setSelected(index)}
-                  />
+                    className={cn('relative', mode === 'add' && row.itemId && '[&>.result-item]:pr-40')}
+                  >
+                    <ResultRow
+                      index={index}
+                      row={mode === 'add' ? { ...row, status: undefined } : row}
+                      selected={index === selected}
+                      onClick={() => activate(index, false)}
+                      onMouseEnter={() => setSelected(index)}
+                    />
+                    {mode === 'add' && row.itemId && row.status && (
+                      <RowStatus itemId={row.itemId} status={row.status} category={row.category} />
+                    )}
+                  </div>
                 ))}
             </div>
             <div className="t-label hidden flex-wrap items-center gap-x-2 gap-y-1 border-t border-border px-4 py-2.5 @md:flex">
