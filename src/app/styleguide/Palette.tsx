@@ -81,7 +81,8 @@ function Chip({ selected, onClick, children }: { selected: boolean; onClick: () 
 }
 
 /** P2: Search and Add as a compact control, each showing the key that opens it. The selection slides between the
- * two (200 ms, off under reduced motion). One tone step only: the track is the panel itself, the selection one fill,
+ * two (200 ms, off under reduced motion); its corners are concentric with the well's (inner radius = outer − inset).
+ * One tone step only: the track is the panel itself, the selection one fill,
  * and the keys are plain glyphs, not boxes inside the pill. */
 function ModeSwitch({
   mode,
@@ -106,14 +107,14 @@ function ModeSwitch({
       aria-label="Palette mode"
       className={cn(
         'relative grid grid-cols-2',
-        shape === 'segment' ? 'shrink-0 gap-1 rounded-md border border-input bg-background p-1' : 'w-fit gap-4 px-4',
+        shape === 'segment' ? 'shrink-0 gap-1 rounded-md border border-input bg-background p-0.5' : 'w-fit gap-4 px-4',
       )}
     >
       {shape === 'segment' ? (
         <span
           aria-hidden="true"
           className={cn(
-            'absolute inset-y-1 left-1 w-[calc(50%-0.375rem)] rounded-md',
+            'absolute inset-y-0.5 left-0.5 w-[calc(50%-0.25rem)] rounded-[calc(var(--radius-md)-2px)]',
             look === 'accent' ? 'bg-primary/15' : 'bg-selected',
             slide,
             add && 'translate-x-[calc(100%+0.25rem)]',
@@ -140,7 +141,7 @@ function ModeSwitch({
             onClick={() => onMode(key)}
             className={cn(
               't-body relative flex items-center justify-center gap-1.5 transition-colors duration-150',
-              shape === 'segment' ? 'h-7 rounded-md px-2.5' : 'h-9 px-1',
+              shape === 'segment' ? 'h-8 rounded-[calc(var(--radius-md)-2px)] px-2.5' : 'h-9 px-1',
               active
                 ? shape === 'segment' && look === 'accent'
                   ? 'text-primary'
