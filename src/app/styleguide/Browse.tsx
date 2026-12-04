@@ -1,6 +1,17 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { usePaginatedQuery } from 'convex/react'
-import { ArrowUpDown, Check, ChevronDown, LibraryBig, Repeat2, SlidersHorizontal, Tag } from 'lucide-react'
+import {
+  ArrowUpDown,
+  Check,
+  ChevronDown,
+  LibraryBig,
+  Menu as MenuIcon,
+  Plus,
+  Repeat2,
+  Search,
+  SlidersHorizontal,
+  Tag,
+} from 'lucide-react'
 import { api } from '@convex/_generated/api'
 import {
   DropdownMenu,
@@ -16,7 +27,7 @@ import { useCategoryCount } from '../Shell'
 import { GalleryCardVariant, type Card, type GalleryOptions } from './Sections'
 
 export type Shelf = CategoryKey | 'all'
-export type BrowseOptions = { phoneHeader: 'title' | 'three' }
+export type BrowseOptions = { phoneHeader: 'title' | 'three'; menu: 'right' | 'left' }
 type Sort = 'added' | 'rating' | 'title' | 'year'
 type BrowseCard = Card & { genres: string[]; revisit: boolean | null; addedAt: number }
 
@@ -478,18 +489,50 @@ export function BrowseVariant({
       })}
     </section>
   )
+  const menuButton = (
+    <button
+      type="button"
+      aria-label="Menu"
+      className="grid size-9 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-hover hover:text-foreground"
+    >
+      <MenuIcon size={18} aria-hidden="true" />
+    </button>
+  )
   const phoneHeader =
     options.phoneHeader === 'title' ? (
       <>
-        <button
-          type="button"
-          onClick={() => openSheet('category')}
-          aria-label={`Category: ${shelfName}`}
-          className="-mx-1.5 flex w-fit items-center gap-1.5 rounded-md px-1.5 transition-colors duration-150 hover:bg-hover"
-        >
-          <span className="t-title">{shelfName}</span>
-          <ChevronDown size={18} aria-hidden="true" className="text-muted-foreground" />
-        </button>
+        {/* One bar: the title row is the app bar too. Search (outlined) and Add (filled) as in the sidebar; the menu
+            (Activity, Settings) either at the far right, keeping the title on the content's left edge, or at the left. */}
+        <div className="flex items-center gap-1.5">
+          {options.menu === 'left' && menuButton}
+          <button
+            type="button"
+            onClick={() => openSheet('category')}
+            aria-label={`Category: ${shelfName}`}
+            className={cn(
+              'mr-auto flex min-w-0 items-center gap-1.5 rounded-md px-1.5 transition-colors duration-150 hover:bg-hover',
+              options.menu === 'right' && '-ml-1.5',
+            )}
+          >
+            <span className="t-title truncate">{shelfName}</span>
+            <ChevronDown size={18} aria-hidden="true" className="shrink-0 text-muted-foreground" />
+          </button>
+          <button
+            type="button"
+            aria-label="Search"
+            className="grid size-9 shrink-0 place-items-center rounded-md border border-border bg-surface text-foreground transition-colors duration-150 hover:border-selected-border hover:bg-hover"
+          >
+            <Search size={16} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            aria-label="Add"
+            className="grid size-9 shrink-0 place-items-center rounded-md bg-primary text-primary-foreground transition-colors duration-150 hover:bg-primary/85"
+          >
+            <Plus size={16} aria-hidden="true" />
+          </button>
+          {options.menu === 'right' && menuButton}
+        </div>
         <div className="grid grid-cols-2 gap-2">
           {statusButton}
           {filterButton}
