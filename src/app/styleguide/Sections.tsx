@@ -161,8 +161,8 @@ const outlined = 'border border-border bg-surface text-foreground hover:border-s
 const filled = 'bg-primary text-primary-foreground hover:bg-primary/85'
 
 /** The quiet sidebar (decided): quiet rows with one active signal (a bar); under the wordmark, Search shaped like a
- * field with its "/" key and Add filled in the accent beside it. A tab on the right edge, level with the wordmark,
- * collapses it to the rail and back; the rail keeps Search and Add as icons and names rows on hover. */
+ * field with its "/" key and Add filled in the accent beside it. A pull tab on the outside of the right edge (it
+ * covers the border, so it reads as part of the sidebar), level with the top row, collapses it to the rail and back; the rail keeps Search and Add as icons and names rows on hover. */
 export function QuietSidebar({ startRail }: { startRail: boolean }) {
   const [rail, setRail] = useState(startRail)
   const counts = Counts()
@@ -198,7 +198,7 @@ export function QuietSidebar({ startRail }: { startRail: boolean }) {
         onClick={() => setRail((value) => !value)}
         aria-label={rail ? 'Expand sidebar' : 'Collapse sidebar'}
         title={rail ? 'Expand sidebar  [' : 'Collapse sidebar  ['}
-        className="absolute top-4 -right-3 z-10 grid size-6 place-items-center rounded-md border border-border bg-sidebar text-muted-foreground shadow-sm transition-colors duration-150 ease-out hover:border-selected-border hover:text-foreground"
+        className="absolute top-3 -right-5 z-10 grid h-8 w-5 place-items-center rounded-r-md border border-l-0 border-border bg-sidebar text-muted-foreground transition-colors duration-150 ease-out hover:border-selected-border hover:text-foreground"
       >
         {rail ? <ChevronRight size={14} aria-hidden="true" /> : <ChevronLeft size={14} aria-hidden="true" />}
       </button>
