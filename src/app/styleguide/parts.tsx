@@ -311,7 +311,7 @@ export function PlatformValue({ item, gamePlatforms }: { item: ItemDoc; gamePlat
 }
 
 /** "8h 34m", "8h", "34m": whole hours and minutes, never a decimal. */
-const playtimeText = (hours: number) => {
+export const playtimeText = (hours: number) => {
   const total = Math.round(hours * 60)
   const [h, m] = [Math.floor(total / 60), total % 60]
   return h && m ? `${h}h ${m}m` : m ? `${m}m` : `${h}h`
@@ -590,7 +590,35 @@ function shortEvent(change: EventChange, category: CategoryKey): { kind: string;
 
 const dayDate = (at: number) => new Date(at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
 
-/** History (decided: compact): date, colored kind, what changed. Columns size to their widest entry. */
+/** The compact event rows: date, colored kind, what changed. Columns size to their widest entry. */
+export function HistoryRows({
+  rows,
+  category,
+}: {
+  rows: { _id: string; at: number; change: unknown }[]
+  category: CategoryKey
+}) {
+  const thisYear = new Date().getFullYear()
+  const date = (at: number) => (new Date(at).getFullYear() === thisYear ? dayDate(at) : shortDate(at))
+  return (
+    <ol className="grid grid-cols-[max-content_max-content_minmax(0,1fr)] items-baseline gap-x-4 gap-y-1.5">
+      {rows.map((row) => {
+        const event = shortEvent(row.change as EventChange, category)
+        return (
+          <li key={row._id} className="contents">
+            <time className="t-value text-muted-foreground" dateTime={new Date(row.at).toISOString()}>
+              {date(row.at)}
+            </time>
+            <span className={cn('t-label font-semibold', event.tone)}>{event.kind}</span>
+            <span className="t-body min-w-0">{event.detail}</span>
+          </li>
+        )
+      })}
+    </ol>
+  )
+}
+
+/** History (decided: compact): the item's events, eight at first. */
 export function HistoryList({
   rows,
   category,
@@ -599,27 +627,12 @@ export function HistoryList({
   category: CategoryKey
 }) {
   const [all, setAll] = useState(false)
-  const thisYear = new Date().getFullYear()
-  const date = (at: number) => (new Date(at).getFullYear() === thisYear ? dayDate(at) : shortDate(at))
   return (
     <section aria-labelledby="sg-history" className="space-y-3">
       <h2 id="sg-history" className="t-section">
         History
       </h2>
-      <ol className="grid grid-cols-[max-content_max-content_minmax(0,1fr)] items-baseline gap-x-4 gap-y-1.5">
-        {(all ? rows : rows.slice(0, 8)).map((row) => {
-          const event = shortEvent(row.change as EventChange, category)
-          return (
-            <li key={row._id} className="contents">
-              <time className="t-value text-muted-foreground" dateTime={new Date(row.at).toISOString()}>
-                {date(row.at)}
-              </time>
-              <span className={cn('t-label font-semibold', event.tone)}>{event.kind}</span>
-              <span className="t-body min-w-0">{event.detail}</span>
-            </li>
-          )
-        })}
-      </ol>
+      <HistoryRows rows={all ? rows : rows.slice(0, 8)} category={category} />
       {rows.length > 8 && (
         <button type="button" className="t-label hover:text-foreground" onClick={() => setAll((open) => !open)}>
           {all ? 'Show fewer' : `Show all ${rows.length}`}

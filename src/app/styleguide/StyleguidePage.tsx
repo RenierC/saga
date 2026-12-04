@@ -5,17 +5,10 @@ import { STATUSES, statusLabel, type Status } from '@/lib/status'
 import { THEMES, type ThemeId } from '@/lib/themes'
 import { useTheme } from '@/lib/theme'
 import { cn } from '@/lib/utils'
+import { ActivityVariant, type ActivityOptions } from './Activity'
 import { ItemPageB, type ItemOptions } from './ItemPage'
 import { SAMPLES, useSampleItem, type SampleKey } from './parts'
-import {
-  ActivitySection,
-  Foundations,
-  GallerySection,
-  MotionSection,
-  QuietSidebar,
-  type GalleryOptions,
-  type Motion,
-} from './Sections'
+import { Foundations, GallerySection, MotionSection, QuietSidebar, type GalleryOptions, type Motion } from './Sections'
 import './styleguide.css'
 
 const SECTIONS = [
@@ -292,13 +285,49 @@ function GallerySectionPage() {
 }
 
 /** `/styleguide`: D4's rendered variants on real scratch data; the chosen ones become the D5/D6 reference. */
+function ActivitySectionPage() {
+  const [params] = useSearchParams()
+  const options: ActivityOptions = {
+    sample: (params.get('sample') as ActivityOptions['sample'] | null) ?? 'mine',
+  }
+  const frame = useFrame()
+  const [width] = useParam<'desktop' | 'phone'>('width', 'desktop')
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap gap-x-6 gap-y-2">
+        <Choice
+          label="Heatmap data"
+          name="sample"
+          fallback="mine"
+          options={
+            [
+              ['mine', 'Your scratch library'],
+              ['demo', 'Sample years'],
+            ] as const
+          }
+        />
+      </div>
+      {frame(<ActivityVariant options={options} />)}
+      <div className="space-y-2">
+        <p className="t-label">Today, for comparison (pick November in its period picker)</p>
+        <iframe
+          title="Today’s Activity"
+          src="/activity"
+          className={cn(
+            'block h-[52rem] rounded-md border border-border',
+            width === 'phone' ? 'mx-auto w-[390px]' : 'w-full',
+          )}
+        />
+      </div>
+    </div>
+  )
+}
+
 export function StyleguidePage() {
   const [section, setSection] = useParam<(typeof SECTIONS)[number][0]>('section', 'item')
   const { theme, setTheme } = useTheme()
   const frame = useFrame()
   const [category] = useParam<CategoryKey>('category', 'movies')
-  const [width] = useParam<'desktop' | 'phone'>('width', 'desktop')
-  const [month] = useParam('month', '2026-11')
   const [motion] = useParam<Motion>('motion', 'morph')
   return (
     <div className="sg min-h-0 flex-1 overflow-y-auto">
@@ -354,40 +383,7 @@ export function StyleguidePage() {
 
         {section === 'gallery' && <GallerySectionPage />}
 
-        {section === 'activity' && (
-          <div className="space-y-4">
-            <Choice
-              label="Month"
-              name="month"
-              fallback="2026-11"
-              options={
-                [
-                  ['2026-09', 'Sep'],
-                  ['2026-10', 'Oct'],
-                  ['2026-11', 'Nov'],
-                  ['2026-12', 'Dec'],
-                ] as const
-              }
-            />
-            <div className={cn('grid gap-6', width === 'desktop' && '2xl:grid-cols-2')}>
-              <div className="space-y-2">
-                <p className="t-label">Look-back</p>
-                <ActivitySection monthKey={month} frame={frame} />
-              </div>
-              <div className="space-y-2">
-                <p className="t-label">Today (open the period picker to move to the same month)</p>
-                <iframe
-                  title="Today’s Activity"
-                  src="/activity"
-                  className={cn(
-                    'block h-[52rem] rounded-md border border-border',
-                    width === 'phone' ? 'mx-auto w-[390px]' : 'w-full',
-                  )}
-                />
-              </div>
-            </div>
-          </div>
-        )}
+        {section === 'activity' && <ActivitySectionPage />}
 
         {section === 'shell' && (
           <div className="flex flex-wrap items-start gap-8">

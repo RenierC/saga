@@ -1,12 +1,11 @@
 import { useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
-import { usePaginatedQuery, useQuery } from 'convex/react'
+import { usePaginatedQuery } from 'convex/react'
 import { BarChart2, Plus, Search, Settings, Star } from 'lucide-react'
 import { api } from '@convex/_generated/api'
 import { CoverImage } from '@/components/saga/CoverImage'
 import { StatusBadge } from '@/components/saga/StatusBadge'
-import { CATEGORIES, categoryOf, type CategoryKey } from '@/lib/categories'
-import { describeEvent, plural } from '@/lib/format'
+import { CATEGORIES, type CategoryKey } from '@/lib/categories'
 import { STATUS_UI, statusLabel, type Status } from '@/lib/status'
 import { cn } from '@/lib/utils'
 import { useCategoryCount } from '../Shell'
@@ -143,163 +142,6 @@ export function GallerySection({
       {cards.map((card) => (
         <GalleryCardVariant key={card.id} card={card} filtered={filter !== 'all'} options={options} />
       ))}
-    </div>,
-  )
-}
-
-/* ── Activity look-back (D-2) ────────────────────────────────────────── */
-
-type Overview = NonNullable<ReturnType<typeof useOverview>>
-function useOverview(from: number, to: number) {
-  return useQuery(api.activity.overview, { from, to })
-}
-
-type EventChange = Parameters<typeof describeEvent>[0]
-
-/** What one title saw in the period, as one phrase: "watched S1 E1–5, rated 8, finished". */
-function periodSummary(records: { change: unknown }[], category: CategoryKey) {
-  const parts: string[] = []
-  let episodes = 0
-  for (const { change: raw } of records) {
-    const change = raw as EventChange & { added?: { from: number; to: number }[] }
-    if (change.type === 'episodes') episodes += (change.added ?? []).reduce((sum, r) => sum + r.to - r.from + 1, 0)
-  }
-  if (episodes) parts.push(plural(episodes, 'episode'))
-  const latest = (type: string) =>
-    records.find((r) => (r.change as EventChange).type === type)?.change as EventChange | undefined
-  const rating = latest('rating')
-  if (rating && typeof rating.to === 'number') parts.push(`rated ${rating.to}`)
-  if (
-    records.some(
-      (r) =>
-        (r.change as EventChange).type === 'completed' ||
-        ((r.change as EventChange).type === 'status' && (r.change as EventChange).to === 'completed'),
-    )
-  )
-    parts.push(categoryOf(category).completion.done.toLowerCase())
-  const progress = latest('progress')
-  if (progress?.playtimeHours !== undefined) parts.push(`${progress.playtimeHours} h played`)
-  if (progress?.page !== undefined) parts.push(`to p. ${progress.page}`)
-  if (records.some((r) => (r.change as EventChange).type === 'note')) parts.push('wrote in the note')
-  if (records.some((r) => (r.change as EventChange).type === 'added')) parts.push('added')
-  return parts.join(', ')
-}
-
-function summarySentence(label: string, overview: Overview) {
-  const { totals, journal } = overview
-  const counts = new Map<CategoryKey, number>()
-  for (const title of journal) counts.set(title.category, (counts.get(title.category) ?? 0) + 1)
-  const top = [...counts].sort((a, b) => b[1] - a[1])[0]
-  const bits = [
-    totals.episodes ? plural(totals.episodes, 'episode') : null,
-    totals.completions ? `${totals.completions} finished` : null,
-    totals.additions ? `${totals.additions} added` : null,
-  ].filter(Boolean)
-  return `${label}: ${bits.join(', ') || 'a quiet month'}.${top ? ` Mostly ${categoryOf(top[0]).label.toLowerCase()}.` : ''}`
-}
-
-export function ActivitySection({ monthKey, frame }: { monthKey: string; frame: (node: ReactNode) => ReactNode }) {
-  const [year, month] = monthKey.split('-').map(Number)
-  const from = new Date(year, month - 1, 1).getTime()
-  const to = new Date(year, month, 1).getTime()
-  const overview = useOverview(from, to)
-  const genres = useQuery(api.activity.genres, { from, to })
-  const label = new Date(from).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })
-  if (!overview) return frame(<p className="t-body p-6 text-muted-foreground">Loading…</p>)
-  const days = new Map<string, { at: number; title: string; category: CategoryKey; text: string }[]>()
-  for (const title of overview.journal)
-    for (const record of title.records) {
-      const key = new Date(record.at).toDateString()
-      days.set(key, [
-        ...(days.get(key) ?? []),
-        {
-          at: record.at,
-          title: title.title,
-          category: title.category,
-          text: describeEvent(record.change as EventChange, title.category),
-        },
-      ])
-    }
-  const dayList = [...days].sort((a, b) => b[1][0]!.at - a[1][0]!.at)
-  const activeDays = new Set(dayList.map(([key]) => new Date(key).getDate()))
-  const daysInMonth = new Date(year, month, 0).getDate()
-  return frame(
-    <div className="sg-grain mx-auto max-w-5xl space-y-10 px-4 py-8 @3xl:px-8">
-      <header className="space-y-4">
-        <p className="t-label">Activity</p>
-        <h1 className="t-display">{summarySentence(label, overview)}</h1>
-        <div className="flex gap-0.5" aria-label="Days with activity">
-          {Array.from({ length: daysInMonth }, (_, i) => i + 1).map((day) => (
-            <span
-              key={day}
-              title={`${day}`}
-              className={cn('h-6 flex-1 rounded-[2px]', activeDays.has(day) ? 'bg-status-active/70' : 'bg-surface')}
-            />
-          ))}
-        </div>
-      </header>
-      <div className="grid gap-10 @4xl:grid-cols-[minmax(0,1fr)_16rem]">
-        <section className="space-y-8">
-          <div className="space-y-3">
-            <h2 className="t-title">Titles</h2>
-            <ul className="space-y-2">
-              {overview.journal.map((title) => (
-                <li key={title.itemId} className="grid grid-cols-[2rem_minmax(0,1fr)] items-baseline gap-3">
-                  <span className="relative top-1 block aspect-[2/3] w-8 overflow-hidden rounded-[2px] bg-surface">
-                    <CoverImage
-                      src={title.coverUrl}
-                      alt=""
-                      category={title.category}
-                      iconSize={12}
-                      className="absolute inset-0 size-full object-cover"
-                    />
-                  </span>
-                  <span>
-                    <span className="t-caption">{title.title}</span>
-                    <span className="t-body text-muted-foreground">
-                      {' '}
-                      — {periodSummary(title.records, title.category)}
-                    </span>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </div>
-          <div className="space-y-4">
-            <h2 className="t-title">Day by day</h2>
-            {dayList.map(([key, events]) => (
-              <div key={key} className="grid grid-cols-[5rem_minmax(0,1fr)] gap-3">
-                <time className="t-value text-muted-foreground">
-                  {new Date(key).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}
-                </time>
-                <ul className="t-body space-y-1">
-                  {events.map((event, i) => (
-                    <li key={i}>
-                      <span className="t-caption">{event.title}</span>{' '}
-                      <span className="text-muted-foreground">
-                        — {event.text.charAt(0).toLowerCase() + event.text.slice(1)}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </div>
-        </section>
-        <aside className="space-y-3">
-          <h2 className="t-title">Genres</h2>
-          <ol className="space-y-1">
-            {genres?.genres.slice(0, 12).map((genre) => (
-              <li key={genre.genre} className="t-body flex items-baseline gap-2">
-                <span>{genre.genre}</span>
-                <span className="t-value ml-auto text-muted-foreground">{genre.titleCount}</span>
-                <span className="t-value w-10 text-right text-rating">{genre.meanRating?.toFixed(1) ?? '—'}</span>
-              </li>
-            ))}
-          </ol>
-          {overview.additions.length > 0 && <p className="t-label pt-4">Also added: {overview.additions.length}</p>}
-        </aside>
-      </div>
     </div>,
   )
 }
