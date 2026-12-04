@@ -219,7 +219,7 @@ export function BrowseVariant({ shelf }: { shelf: Shelf }) {
   }
   const closeSheet = () => {
     setSheetOpen(false)
-    setTimeout(() => setSheet(null), 200)
+    setTimeout(() => setSheet(null), 100)
   }
   const end = useRef<HTMLDivElement>(null)
 
@@ -409,13 +409,13 @@ export function BrowseVariant({ shelf }: { shelf: Shelf }) {
       </button>
     </div>
   )
-  // Slides up in 250 ms and down in 200 ms; the backdrop fades with it. Reduced motion: a fade only.
+  // Slides up in 150 ms and down in 100 ms; the backdrop fades with it. Reduced motion: a fade only.
   const phoneSheet = sheet && (
     <>
       <div
         className={cn(
-          'absolute inset-0 z-10 bg-background/60 transition-opacity duration-200 ease-out',
-          sheetOpen ? 'opacity-100' : 'opacity-0',
+          'absolute inset-0 z-10 bg-background/60 transition-opacity',
+          sheetOpen ? 'opacity-100 duration-150 ease-out' : 'opacity-0 duration-100 ease-in',
         )}
         onClick={closeSheet}
         aria-hidden="true"
@@ -426,8 +426,8 @@ export function BrowseVariant({ shelf }: { shelf: Shelf }) {
         className={cn(
           'absolute inset-x-0 bottom-0 z-20 flex max-h-[85%] flex-col gap-4 overflow-y-auto rounded-t-xl border-t border-border bg-card p-4 shadow-lg transition-[translate,opacity] motion-reduce:translate-y-0',
           sheetOpen
-            ? 'translate-y-0 opacity-100 duration-[250ms] ease-out'
-            : 'translate-y-full duration-200 ease-in motion-reduce:opacity-0',
+            ? 'translate-y-0 opacity-100 duration-150 ease-out'
+            : 'translate-y-full duration-100 ease-in motion-reduce:opacity-0',
         )}
       >
         <span aria-hidden="true" className="mx-auto h-1 w-10 rounded-full bg-border" />
