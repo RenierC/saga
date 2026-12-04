@@ -27,6 +27,7 @@ import '@/features/palette/palette.css'
 export type PaletteOptions = {
   enter: 'open' | 'stay'
   switcher: 'segment' | 'tabs'
+  look: 'neutral' | 'accent'
   backdrop: 'blur' | 'wash'
   manualButton: 'word' | 'button'
   preview: 'live' | 'empty' | 'busy'
@@ -80,8 +81,19 @@ function Chip({ selected, onClick, children }: { selected: boolean; onClick: () 
 }
 
 /** P2: Search and Add as a compact control, each showing the key that opens it. The selection slides between the
- * two (200 ms, off under reduced motion); a hairline and a gap keep the halves apart. */
-function ModeSwitch({ mode, onMode, shape }: { mode: Mode; onMode: (mode: Mode) => void; shape: 'segment' | 'tabs' }) {
+ * two (200 ms, off under reduced motion). One tone step only: the track is the panel itself, the selection one fill,
+ * and the keys are plain glyphs, not boxes inside the pill. */
+function ModeSwitch({
+  mode,
+  onMode,
+  shape,
+  look,
+}: {
+  mode: Mode
+  onMode: (mode: Mode) => void
+  shape: 'segment' | 'tabs'
+  look: PaletteOptions['look']
+}) {
   const modes = [
     ['search', 'Search', '/'],
     ['add', 'Add', '+'],
@@ -94,24 +106,19 @@ function ModeSwitch({ mode, onMode, shape }: { mode: Mode; onMode: (mode: Mode) 
       aria-label="Palette mode"
       className={cn(
         'relative grid grid-cols-2',
-        shape === 'segment' ? 'shrink-0 gap-2 rounded-lg border border-border bg-background p-1' : 'w-fit gap-4 px-4',
+        shape === 'segment' ? 'shrink-0 gap-1 rounded-lg border border-border p-1' : 'w-fit gap-4 px-4',
       )}
     >
       {shape === 'segment' ? (
-        <>
-          <span
-            aria-hidden="true"
-            className="absolute inset-y-2 left-1/2 w-px -translate-x-1/2 bg-muted-foreground/30"
-          />
-          <span
-            aria-hidden="true"
-            className={cn(
-              'absolute inset-y-1 left-1 w-[calc(50%-0.5rem)] rounded-md bg-selected ring-1 ring-selected-border',
-              slide,
-              add && 'translate-x-[calc(100%+0.5rem)]',
-            )}
-          />
-        </>
+        <span
+          aria-hidden="true"
+          className={cn(
+            'absolute inset-y-1 left-1 w-[calc(50%-0.375rem)] rounded-md',
+            look === 'accent' ? 'bg-primary/15' : 'bg-selected',
+            slide,
+            add && 'translate-x-[calc(100%+0.25rem)]',
+          )}
+        />
       ) : (
         <span
           aria-hidden="true"
@@ -134,12 +141,22 @@ function ModeSwitch({ mode, onMode, shape }: { mode: Mode; onMode: (mode: Mode) 
             className={cn(
               't-body relative flex items-center justify-center gap-1.5 transition-colors duration-150',
               shape === 'segment' ? 'h-7 rounded-md px-2.5' : 'h-9 px-1',
-              active ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
+              active
+                ? shape === 'segment' && look === 'accent'
+                  ? 'text-primary'
+                  : 'text-foreground'
+                : 'text-muted-foreground hover:text-foreground',
               shape === 'segment' && !active && 'hover:bg-hover',
             )}
           >
             {label}
-            <Kbd>{keyHint}</Kbd>
+            {shape === 'segment' ? (
+              <span aria-hidden="true" className="font-mono text-xs opacity-60">
+                {keyHint}
+              </span>
+            ) : (
+              <Kbd>{keyHint}</Kbd>
+            )}
           </button>
         )
       })}
@@ -633,7 +650,7 @@ export function PaletteVariant({ options }: { options: PaletteOptions }) {
       >
         {options.switcher === 'tabs' && !manual && (
           <div className="border-b border-border pt-1">
-            <ModeSwitch mode={mode} onMode={switchMode} shape="tabs" />
+            <ModeSwitch mode={mode} onMode={switchMode} shape="tabs" look={options.look} />
           </div>
         )}
         {manual ? (
@@ -661,7 +678,9 @@ export function PaletteVariant({ options }: { options: PaletteOptions }) {
         ) : (
           <>
             <div className="flex flex-wrap items-center gap-2 px-3 pt-3">
-              {options.switcher === 'segment' && <ModeSwitch mode={mode} onMode={switchMode} shape="segment" />}
+              {options.switcher === 'segment' && (
+                <ModeSwitch mode={mode} onMode={switchMode} shape="segment" look={options.look} />
+              )}
               <div className="flex h-10 min-w-[12rem] flex-1 items-center gap-2 rounded-md border border-input bg-background px-3 focus-within:border-ring">
                 <Search size={16} className="shrink-0 text-muted-foreground" aria-hidden="true" />
                 <input
@@ -728,7 +747,7 @@ export function PaletteVariant({ options }: { options: PaletteOptions }) {
                 </Chip>
               ))}
             </div>
-            <div className="min-h-0 flex-1 overflow-y-auto border-t border-border">
+            <div className="min-h-0 flex-1 overflow-y-auto border-t border-border p-2 [scrollbar-gutter:stable] [scrollbar-width:auto]">
               {mode === 'search' && !searchQuery.trim() && rows.length > 0 && (
                 <p className="t-label px-4 pt-3 pb-1">Recently added</p>
               )}

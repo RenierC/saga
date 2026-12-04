@@ -310,7 +310,8 @@ function PaletteSectionPage() {
   const options: PaletteOptions = {
     enter: pick('enter', 'stay'),
     switcher: pick('switcher', 'segment'),
-    backdrop: pick('backdrop', 'wash'),
+    backdrop: pick('backdrop', 'blur'),
+    look: pick('look', 'neutral'),
     manualButton: pick('manualButton', 'button'),
     preview: pick('preview', 'live'),
   }
@@ -342,9 +343,20 @@ function PaletteSectionPage() {
           }
         />
         <Choice
+          label="Selected half"
+          name="plook"
+          fallback="neutral"
+          options={
+            [
+              ['neutral', 'Neutral fill'],
+              ['accent', 'Accent tint'],
+            ] as const
+          }
+        />
+        <Choice
           label="Backdrop"
           name="pbackdrop"
-          fallback="wash"
+          fallback="blur"
           options={
             [
               ['blur', 'Blur (today)'],
