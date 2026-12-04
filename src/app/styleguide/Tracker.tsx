@@ -66,11 +66,14 @@ export function TrackerVariant({
   canUndo,
   noData,
   bar,
+  touch = false,
 }: {
   item: ItemDoc
   canUndo: boolean
   noData: boolean
   bar?: { slot: HTMLElement | null; status: ReactNode }
+  /** Phones: +1 and Undo at 44 px. */
+  touch?: boolean
 }) {
   const viewing = useQuery(api.progress.viewing, { id: item._id })
   const send = useMutation(api.progress.episodeCommand)
@@ -84,6 +87,7 @@ export function TrackerVariant({
   const [asking, setAsking] = useState<number | null>(null)
   const [confirmNew, setConfirmNew] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [marked, setMarked] = useState<string | null>(null)
   const anime = item.category === 'anime'
   const stored = item.details as Record<string, unknown>
   const number = (key: string) => (!noData && typeof stored[key] === 'number' ? (stored[key] as number) : null)
@@ -138,6 +142,12 @@ export function TrackerVariant({
   const markNext = () => {
     if (!upNext) return
     setBrowse(null) // +1 is about what you're watching: show that season again
+    // In the bar the tracker may be off screen, so the bar itself says what was marked for a moment.
+    if (bar) {
+      const marked = [label(upNext.season, upNext.episode), nameOf(upNext.season, upNext.episode)].filter(Boolean)
+      setMarked(marked.join(' · '))
+      setTimeout(() => setMarked(null), 2500)
+    }
     void run(
       upNext.season === season ? { type: 'next' } : { type: 'only', episode: upNext.episode, ...where(upNext.season) },
     )
@@ -163,7 +173,10 @@ export function TrackerVariant({
           onClick={() => void run({ type: 'undo' })}
           aria-label="Undo"
           title="Undo"
-          className="t-label inline-flex size-7 items-center justify-center rounded-md hover:bg-hover hover:text-foreground"
+          className={cn(
+            't-label inline-flex items-center justify-center rounded-md hover:bg-hover hover:text-foreground',
+            touch ? 'size-11' : 'size-7',
+          )}
         >
           <Undo2 size={13} aria-hidden="true" />
         </button>
@@ -174,7 +187,10 @@ export function TrackerVariant({
           disabled={busy}
           onClick={markNext}
           aria-label={`Mark ${label(upNext.season, upNext.episode)} watched`}
-          className="t-value inline-flex h-7 min-w-10 items-center justify-center rounded-md border border-selected-border bg-selected px-2 font-semibold text-foreground transition-colors duration-150 ease-out hover:bg-hover disabled:opacity-50"
+          className={cn(
+            't-value inline-flex items-center justify-center rounded-md bg-primary font-semibold text-primary-foreground transition-colors duration-150 ease-out hover:bg-primary/85 disabled:opacity-50',
+            touch ? 'h-11 min-w-16 px-3 text-base' : 'h-7 min-w-10 px-2',
+          )}
         >
           +1
         </button>
@@ -213,7 +229,16 @@ export function TrackerVariant({
     bar?.slot &&
     createPortal(
       <div className="flex items-center gap-2 border-t border-border bg-card px-3 py-2">
-        <div className="min-w-0 flex-1">{bar.status}</div>
+        <div className="min-w-0 flex-1">
+          {marked ? (
+            <p className="t-body flex h-11 items-center gap-2 text-status-completed" role="status">
+              <Check size={16} aria-hidden="true" className="shrink-0" />
+              <span className="truncate">Marked {marked}</span>
+            </p>
+          ) : (
+            bar.status
+          )}
+        </div>
         {canUndo && (
           <button
             type="button"

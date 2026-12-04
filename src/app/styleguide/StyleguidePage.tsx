@@ -106,7 +106,7 @@ function ItemSection() {
   const phone: ItemPhoneOptions = {
     order: (params.get('porder') as ItemPhoneOptions['order'] | null) ?? 'folded',
     rating: (params.get('prating') as ItemPhoneOptions['rating'] | null) ?? 'scale',
-    episodes: (params.get('peps') as ItemPhoneOptions['episodes'] | null) ?? 'bar',
+    episodes: (params.get('peps') as ItemPhoneOptions['episodes'] | null) ?? 'inline',
   }
   return (
     <div className="space-y-4">
@@ -189,11 +189,11 @@ function ItemSection() {
           <Choice
             label="+1 (series and anime)"
             name="peps"
-            fallback="bar"
+            fallback="inline"
             options={
               [
-                ['bar', 'Bar above the navigation'],
-                ['inline', 'In the tracker'],
+                ['inline', 'In the tracker, accent'],
+                ['bar', 'Bar that says what it marked'],
               ] as const
             }
           />

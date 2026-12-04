@@ -144,24 +144,56 @@ export function RatingValue({ item }: { item: ItemDoc }) {
 }
 
 /** Would watch again (decided): Yes | Not sure | No, and an unset answer *is* "Not sure", so it never reads as
- * Yes or No. Once chosen, Yes takes the completed color and No the dropped color. */
-export function RevisitValue({ item }: { item: ItemDoc }) {
+ * Yes or No. In a well like the palette's segment: the chosen option is filled and outlined in its color (Yes the
+ * completed color, No the dropped color, Not sure neutral) and the fill slides to a new choice (200 ms, off under
+ * reduced motion); the others stay readable. `lg` is the phone size: 44 px tall, full width. */
+export function RevisitValue({ item, size = 'sm' }: { item: ItemDoc; size?: 'sm' | 'lg' }) {
   const personal = usePersonal(item._id)
   const set = (value: boolean | null) => void personal({ field: 'revisit', value })
   const again = `${verb(item.category)} again`
   const options = [
-    { value: true, text: 'Yes', title: `Would ${again}`, tone: 'text-status-completed bg-current/12' },
-    { value: null, text: 'Not sure', title: 'Not sure yet', tone: 'bg-selected text-foreground' },
-    { value: false, text: 'No', title: `Wouldn’t ${again}`, tone: 'text-status-dropped bg-current/12' },
+    {
+      value: true,
+      text: 'Yes',
+      title: `Would ${again}`,
+      fill: 'bg-status-completed/20 ring-status-completed/60',
+      ink: 'text-status-completed',
+    },
+    {
+      value: null,
+      text: 'Not sure',
+      title: 'Not sure yet',
+      fill: 'bg-selected ring-selected-border',
+      ink: 'text-foreground',
+    },
+    {
+      value: false,
+      text: 'No',
+      title: `Wouldn’t ${again}`,
+      fill: 'bg-status-dropped/20 ring-status-dropped/60',
+      ink: 'text-status-dropped',
+    },
   ] as const
   const chosen = options.find((option) => option.value === item.revisit) ?? options[1]
+  const index = options.indexOf(chosen)
   return (
     <span
-      className="inline-flex h-6 overflow-hidden rounded-md border border-border"
+      className={cn(
+        'relative grid grid-cols-3 gap-1 rounded-[calc(var(--radius-sm)+4px)] border border-input bg-background p-1',
+        size === 'lg' ? 'h-11 w-full' : 'h-8 w-full max-w-[13rem]',
+      )}
       role="group"
       aria-label={revisitLabel(item.category)}
     >
-      {options.map((option, i) => (
+      <span
+        aria-hidden="true"
+        className={cn(
+          'absolute inset-y-1 left-1 w-[calc((100%-1rem)/3)] rounded-sm ring-1 ring-inset transition-[translate,background-color,box-shadow] duration-200 ease-out motion-reduce:transition-none',
+          chosen.fill,
+        )}
+        style={{ translate: `calc(${index} * (100% + 0.25rem)) 0` }}
+      />
+      {options.map((option) => (
         <button
           key={option.text}
           type="button"
@@ -169,9 +201,11 @@ export function RevisitValue({ item }: { item: ItemDoc }) {
           aria-pressed={option === chosen}
           onClick={() => set(option.value)}
           className={cn(
-            't-body px-2.5 transition-colors duration-150 ease-out',
-            i > 0 && 'border-l border-border',
-            option === chosen ? option.tone : 'text-muted-foreground hover:bg-hover hover:text-foreground',
+            'relative rounded-sm whitespace-nowrap transition-colors duration-200',
+            size === 'lg' ? 't-body' : 'text-xs',
+            option === chosen
+              ? cn('font-medium', option.ink)
+              : 'text-foreground/70 hover:bg-hover hover:text-foreground',
           )}
         >
           {option.text}
@@ -407,38 +441,78 @@ export function PlaytimeValue({ item }: { item: ItemDoc }) {
   )
 }
 
-/** The − and + buttons of the finish count. */
-const step =
-  'grid size-6 place-items-center rounded-md border border-foreground/25 bg-surface text-foreground transition-colors duration-150 ease-out hover:border-selected-border hover:bg-surface-raised disabled:opacity-35 disabled:hover:bg-surface'
+/** The − and + buttons of the finish count: 24 px on desktop; on phones 36 px to see and 44 px to hit (the ::after
+ * reaches 4 px further), so they clear the row's separators. */
+const step = {
+  sm: 'grid size-6 place-items-center rounded-md border border-foreground/25 bg-surface text-foreground transition-colors duration-150 ease-out hover:border-selected-border hover:bg-surface-raised disabled:opacity-35 disabled:hover:bg-surface',
+  lg: "relative grid size-9 place-items-center rounded-md border border-foreground/40 bg-surface text-foreground transition-colors duration-150 after:absolute after:-inset-1 after:content-[''] hover:border-selected-border hover:bg-surface-raised disabled:opacity-40",
+}
 
-/** Times finished with − and +: + logs a dated finish, − takes one back. */
-export function CountValue({ item }: { item: ItemDoc }) {
+/** Times finished with − and +: + logs a dated finish, − takes one back. The number is a small field: tap it and type
+ * (Enter or leaving the field saves, Esc cancels), so 10 is one edit, not ten taps. */
+export function CountValue({ item, size = 'sm' }: { item: ItemDoc; size?: 'sm' | 'lg' }) {
   const logCompletion = useMutation(api.progress.logCompletion)
   const setCompletions = useMutation(api.progress.setCompletions)
+  const [draft, setDraft] = useState<string | null>(null)
   const copy = categoryOf(item.category).completion
   const count = item.completions
+  const lg = size === 'lg'
+  const save = (count: number) =>
+    void setCompletions({ id: item._id, count }).catch(() => toast.error('Could not save'))
+  const commit = () => {
+    const next = Number(draft)
+    if (draft !== null && draft.trim() !== '' && Number.isInteger(next) && next >= 0 && next !== count) save(next)
+    setDraft(null)
+  }
+  const field = cn(
+    't-value rounded-md border border-input bg-background text-center text-foreground',
+    lg ? 'h-9 w-14 text-sm' : 'h-6 w-11',
+  )
   return (
-    <span className="inline-flex items-center gap-1.5">
+    <span className={cn('inline-flex items-center', lg ? 'gap-3' : 'gap-1.5')}>
       <button
         type="button"
-        className={step}
+        className={step[size]}
         aria-label="Take one back"
         disabled={count === 0}
-        onClick={() =>
-          void setCompletions({ id: item._id, count: count - 1 }).catch(() => toast.error('Could not save'))
-        }
+        onClick={() => save(count - 1)}
       >
-        <Minus size={12} strokeWidth={2.5} />
+        <Minus size={lg ? 16 : 12} strokeWidth={lg ? 2.25 : 2.5} />
       </button>
-      <span className="t-value min-w-6 text-center">{count}×</span>
+      {draft === null ? (
+        <button
+          type="button"
+          aria-label={`${copy.done} ${count} times. Type a number`}
+          title="Type a number"
+          onClick={() => setDraft(String(count))}
+          className={cn(field, 'transition-colors duration-150 hover:border-selected-border')}
+        >
+          {count}×
+        </button>
+      ) : (
+        <input
+          autoFocus
+          inputMode="numeric"
+          aria-label={`${copy.done}, times`}
+          value={draft}
+          onFocus={(event) => event.currentTarget.select()}
+          onChange={(event) => setDraft(event.target.value.replace(/\D/g, '').slice(0, 3))}
+          onBlur={commit}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') commit()
+            if (event.key === 'Escape') setDraft(null)
+          }}
+          className={cn(field, 'border-ring outline-none')}
+        />
+      )}
       <button
         type="button"
-        className={step}
+        className={step[size]}
         aria-label={copy.log}
         title={copy.log}
         onClick={() => void logCompletion({ id: item._id }).catch(() => toast.error('Could not log that'))}
       >
-        <Plus size={12} strokeWidth={2.5} />
+        <Plus size={lg ? 16 : 12} strokeWidth={lg ? 2.25 : 2.5} />
       </button>
     </span>
   )
