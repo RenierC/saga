@@ -331,6 +331,9 @@ export async function toCard(ctx: QueryCtx, item: Item) {
     status: item.status,
     rating: item.rating,
     completions: item.completions,
+    revisit: item.revisit,
+    genres: item.genres,
+    addedAt: item.addedAt,
     coverUrl: await coverUrl(ctx, item.cover),
     position: await positionLabel(ctx, item),
   }

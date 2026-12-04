@@ -7,6 +7,7 @@ import { useCommandPalette } from '@/lib/palette'
 import { useTheme } from '@/lib/theme'
 import { cn } from '@/lib/utils'
 import { ActivityVariant, type ActivityOptions } from './Activity'
+import { BrowseVariant, type BrowseOptions } from './Browse'
 import { ItemPageB, type ItemOptions } from './ItemPage'
 import { PaletteVariant, type PaletteOptions } from './Palette'
 import { SAMPLES, useSampleItem, type SampleKey } from './parts'
@@ -16,6 +17,7 @@ import './styleguide.css'
 const SECTIONS = [
   ['item', 'Item page'],
   ['gallery', 'Gallery'],
+  ['browse', 'Browse'],
   ['activity', 'Activity'],
   ['shell', 'Shell'],
   ['palette', 'Palette'],
@@ -303,6 +305,40 @@ function ShellSectionPage() {
   )
 }
 
+function BrowseSectionPage() {
+  const [shelf] = useParam<CategoryKey | 'all'>('shelf', 'movies')
+  const [filters] = useParam<BrowseOptions['filters']>('bfilters', 'bar')
+  const frame = useFrame()
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap gap-x-6 gap-y-2">
+        <Choice
+          label="Shelf"
+          name="shelf"
+          fallback="movies"
+          options={[['all', 'All'] as const, ...CATEGORIES.map((c) => [c.key, c.label] as const)]}
+        />
+        <Choice
+          label="Filters"
+          name="bfilters"
+          fallback="bar"
+          options={
+            [
+              ['bar', 'Beside the tabs'],
+              ['row', 'Own row under the tabs'],
+            ] as const
+          }
+        />
+      </div>
+      <p className="t-body text-muted-foreground">
+        Live on scratch. Try Completed (sorts by rating, offers the rewatch filter), the genre menu, and scrolling to
+        the end of a long shelf.
+      </p>
+      {frame(<BrowseVariant key={shelf} shelf={shelf} options={{ filters }} />)}
+    </div>
+  )
+}
+
 function PaletteSectionPage() {
   const [params] = useSearchParams()
   const pick = <K extends keyof PaletteOptions>(key: K, fallback: PaletteOptions[K]) =>
@@ -507,6 +543,8 @@ export function StyleguidePage() {
         {section === 'shell' && <ShellSectionPage />}
 
         {section === 'palette' && <PaletteSectionPage />}
+
+        {section === 'browse' && <BrowseSectionPage />}
 
         {section === 'motion' && (
           <div className="space-y-4">

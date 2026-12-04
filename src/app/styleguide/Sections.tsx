@@ -12,7 +12,7 @@ import { useCategoryCount } from '../Shell'
 
 /* ── Gallery card (D-1, focused pass) ────────────────────────────────── */
 
-type Card = {
+export type Card = {
   id: string
   category: CategoryKey
   title: string
@@ -74,7 +74,17 @@ function StatusMark({ status, style }: { status: Status; style: GalleryOptions['
 /** One card. Games use the same portrait card, their art shown whole (decided: providers give portrait box art;
  * wide art, such as the old RAWG imports, is letterboxed until it's replaced). The caption always reserves two title lines, so the year / episode row lines up across a row
  * whatever the title length. */
-function GalleryCardVariant({ card, filtered, options }: { card: Card; filtered: boolean; options: GalleryOptions }) {
+export function GalleryCardVariant({
+  card,
+  filtered,
+  options,
+  yearLine,
+}: {
+  card: Card
+  filtered: boolean
+  options: GalleryOptions
+  yearLine?: ReactNode
+}) {
   const box = options.frame === 'box'
   const lift = options.hover !== 'zoom'
   const zoom = options.hover !== 'lift'
@@ -112,7 +122,7 @@ function GalleryCardVariant({ card, filtered, options }: { card: Card; filtered:
           {card.title}
         </p>
         <p className="t-value mt-1 flex justify-between gap-2 text-xs text-muted-foreground">
-          <span>{card.year ?? ''}</span>
+          <span className="flex items-center gap-1.5">{yearLine ?? card.year ?? ''}</span>
           <span className="truncate">{card.position ?? ''}</span>
         </p>
       </div>
