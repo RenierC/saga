@@ -307,7 +307,7 @@ function ShellSectionPage() {
 
 function BrowseSectionPage() {
   const [shelf] = useParam<CategoryKey | 'all'>('shelf', 'movies')
-  const [phoneStatus] = useParam<BrowseOptions['phoneStatus']>('bstatus', 'chips')
+  const [phoneControls] = useParam<BrowseOptions['phoneControls']>('bphone', 'two')
   const frame = useFrame()
   return (
     <div className="space-y-4">
@@ -319,13 +319,13 @@ function BrowseSectionPage() {
           options={[['all', 'All'] as const, ...CATEGORIES.map((c) => [c.key, c.label] as const)]}
         />
         <Choice
-          label="Status on phones"
-          name="bstatus"
-          fallback="chips"
+          label="Phone controls"
+          name="bphone"
+          fallback="two"
           options={
             [
-              ['chips', 'Wrapped chips'],
-              ['menu', 'One menu'],
+              ['two', 'Status + sort & filter'],
+              ['one', 'One button, one sheet'],
             ] as const
           }
         />
@@ -334,7 +334,7 @@ function BrowseSectionPage() {
         Live on scratch. The Shelf choice stands in for the sidebar rows. Try Completed (sorts by rating, offers the
         rewatch filter), the genre menu, and scrolling to the end of a long shelf. Phone 390 shows the phone header.
       </p>
-      {frame(<BrowseVariant key={shelf} shelf={shelf} options={{ phoneStatus }} />)}
+      {frame(<BrowseVariant key={shelf} shelf={shelf} options={{ phoneControls }} />)}
     </div>
   )
 }
