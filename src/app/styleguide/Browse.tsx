@@ -27,7 +27,7 @@ import { useCategoryCount } from '../Shell'
 import { GalleryCardVariant, type Card, type GalleryOptions } from './Sections'
 
 export type Shelf = CategoryKey | 'all'
-export type BrowseOptions = { phoneHeader: 'title' | 'three'; menu: 'right' | 'left' }
+export type BrowseOptions = { phoneHeader: 'title' | 'three'; actions: 'boxed' | 'quiet' }
 type Sort = 'added' | 'rating' | 'title' | 'year'
 type BrowseCard = Card & { genres: string[]; revisit: boolean | null; addedAt: number }
 
@@ -489,11 +489,19 @@ export function BrowseVariant({
       })}
     </section>
   )
+  // Quiet: the three app-bar actions as plain icons of one size and weight (the usual phone app bar); Add keeps the
+  // accent color on its glyph only.
+  const quietIcon =
+    'grid size-10 shrink-0 place-items-center rounded-md text-foreground transition-colors duration-150 hover:bg-hover'
   const menuButton = (
     <button
       type="button"
       aria-label="Menu"
-      className="grid size-9 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-hover hover:text-foreground"
+      className={
+        options.actions === 'boxed'
+          ? 'grid size-9 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-hover hover:text-foreground'
+          : quietIcon
+      }
     >
       <MenuIcon size={18} aria-hidden="true" />
     </button>
@@ -504,14 +512,12 @@ export function BrowseVariant({
         {/* One bar: the title row is the app bar too. Search (outlined) and Add (filled) as in the sidebar; the menu
             (Activity, Settings) either at the far right, keeping the title on the content's left edge, or at the left. */}
         <div className="flex items-center gap-1.5">
-          {options.menu === 'left' && menuButton}
           <button
             type="button"
             onClick={() => openSheet('category')}
             aria-label={`Category: ${shelfName}`}
             className={cn(
-              'mr-auto flex min-w-0 items-center gap-1.5 rounded-md px-1.5 transition-colors duration-150 hover:bg-hover',
-              options.menu === 'right' && '-ml-1.5',
+              '-ml-1.5 mr-auto flex min-w-0 items-center gap-1.5 rounded-md px-1.5 transition-colors duration-150 hover:bg-hover',
             )}
           >
             <span className="t-title truncate">{shelfName}</span>
@@ -520,18 +526,26 @@ export function BrowseVariant({
           <button
             type="button"
             aria-label="Search"
-            className="grid size-9 shrink-0 place-items-center rounded-md border border-border bg-surface text-foreground transition-colors duration-150 hover:border-selected-border hover:bg-hover"
+            className={
+              options.actions === 'boxed'
+                ? 'grid size-9 shrink-0 place-items-center rounded-md border border-border bg-surface text-foreground transition-colors duration-150 hover:border-selected-border hover:bg-hover'
+                : quietIcon
+            }
           >
             <Search size={16} aria-hidden="true" />
           </button>
           <button
             type="button"
             aria-label="Add"
-            className="grid size-9 shrink-0 place-items-center rounded-md bg-primary text-primary-foreground transition-colors duration-150 hover:bg-primary/85"
+            className={
+              options.actions === 'boxed'
+                ? 'grid size-9 shrink-0 place-items-center rounded-md bg-primary text-primary-foreground transition-colors duration-150 hover:bg-primary/85'
+                : cn(quietIcon, 'text-primary hover:text-primary')
+            }
           >
-            <Plus size={16} aria-hidden="true" />
+            <Plus size={options.actions === 'boxed' ? 16 : 20} aria-hidden="true" />
           </button>
-          {options.menu === 'right' && menuButton}
+          {menuButton}
         </div>
         <div className="grid grid-cols-2 gap-2">
           {statusButton}
