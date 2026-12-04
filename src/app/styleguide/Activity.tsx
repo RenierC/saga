@@ -320,8 +320,8 @@ function YearHeatmap({
   )
 }
 
-/** All time (decided): the same year heatmap, one year at a time; the year chips cycle it and say how many titles
- * each year touched. Every year is shaded on one scale, so switching compares honestly. */
+/** All time (decided): the same year heatmap, one year at a time, picked in a segmented control like the period's;
+ * beside it, how many titles that year touched, in words. Every year is shaded on one scale, so switching compares honestly. */
 function AllTimeHeatmap(props: {
   perDay: Map<string, Set<string>>
   day: string | null
@@ -340,19 +340,23 @@ function AllTimeHeatmap(props: {
   const scale = Math.max(1, ...[...props.perDay.values()].map((titles) => titles.size))
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap gap-1" role="group" aria-label="Year">
-        {years.map((y) => (
-          <button
-            key={y}
-            type="button"
-            aria-pressed={y === year}
-            onClick={() => setPicked(y)}
-            className={segment(y === year)}
-          >
-            {y}
-            <span className="t-value ml-1.5 text-muted-foreground">{perYear.get(y)!.size}</span>
-          </button>
-        ))}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <div className="flex flex-wrap rounded-md border border-border p-0.5" role="group" aria-label="Year">
+          {years.map((y) => (
+            <button
+              key={y}
+              type="button"
+              aria-pressed={y === year}
+              onClick={() => setPicked(y)}
+              className={segment(y === year)}
+            >
+              {y}
+            </button>
+          ))}
+        </div>
+        <p className="t-body text-muted-foreground">
+          <span className="t-value text-foreground">{perYear.get(year)!.size}</span> titles in {year}
+        </p>
       </div>
       <YearHeatmap key={year} start={new Date(year, 0, 1)} scale={scale} {...props} />
     </div>
