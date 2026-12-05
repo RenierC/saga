@@ -30,6 +30,13 @@ export function playtimeText(minutes: number) {
   return h && m ? `${h}h ${m}m` : m ? `${m}m` : `${h}h`
 }
 
+/** "4 Dec 2026". */
+export const shortDate = (at: number) =>
+  new Date(at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
+
+/** "4 Dec". */
+export const dayDate = (at: number) => new Date(at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
+
 export function plural(count: number, one: string, many = `${one}s`) {
   return `${count} ${count === 1 ? one : many}`
 }

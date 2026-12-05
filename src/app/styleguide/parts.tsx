@@ -13,7 +13,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import type { ItemDoc } from '@/features/item/facts'
 import { PLATFORMS } from '@/features/item/progress/PlayLog'
 import { categoryOf, type CategoryKey } from '@/lib/categories'
-import { playtimeText } from '@/lib/format'
+import { dayDate, playtimeText, shortDate } from '@/lib/format'
 import { STATUS_UI, isStatus, statusWord } from '@/lib/status'
 import { cn } from '@/lib/utils'
 
@@ -538,9 +538,6 @@ export function useItemDates(id: Id<'items'>) {
   return { started, finished, rows: result.results }
 }
 
-export const shortDate = (at: number) =>
-  new Date(at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
-
 /** One labelled value in a state or facts list. */
 export function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -668,8 +665,6 @@ function shortEvent(change: EventChange, category: CategoryKey): { kind: string;
       return { kind: change.type, tone: muted, detail: '' }
   }
 }
-
-export const dayDate = (at: number) => new Date(at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
 
 /** The compact event rows: date, colored kind, what changed. Columns size to their widest entry. */
 export function HistoryRows({

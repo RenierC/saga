@@ -48,6 +48,19 @@ export function diff(before: Range[], after: Range[]) {
   }
 }
 
+/** The item's latest events, newest first: what Undo looks through. */
+export function recentEvents(ctx: QueryCtx, itemId: Id<'items'>) {
+  return ctx.db
+    .query('events')
+    .withIndex('by_item_at', (q) => q.eq('itemId', itemId))
+    .order('desc')
+    .take(10)
+}
+
+/** Whether Undo can reverse this event. */
+export const isUndoable = (event: Doc<'events'>) =>
+  event.change.type === 'episodes' || event.change.type === 'viewing_started'
+
 /** The first episode not yet marked. */
 export function nextUnmarked(ranges: Range[]) {
   const set = toSet(ranges)

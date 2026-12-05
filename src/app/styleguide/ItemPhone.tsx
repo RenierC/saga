@@ -14,15 +14,15 @@ import {
   RevisitValue,
   revisitLabel,
   SAMPLE_PLATFORMS,
-  shortDate,
   useItemDates,
   usePersonal,
 } from './parts'
 import { statusWord } from '@/lib/status'
 import { sheetRow } from '@/components/saga/Drawer'
 import { useHideOnScroll } from '@/components/saga/BottomBar'
+import { shortDate } from '@/lib/format'
 import { BottomBar, Sheet, useSheet } from './phone'
-import { TrackerVariant } from './Tracker'
+import { EpisodeTracker } from '@/features/item/progress/EpisodeTracker'
 
 const doneVerb = (category: ItemDoc['category']) =>
   category === 'games' ? 'played' : category === 'books' ? 'read' : 'watched'
@@ -248,14 +248,13 @@ export function ItemPhone({ item, itemOptions }: { item: ItemDoc; itemOptions: I
           {foldedAbout}
           {yours}
           {episodic && (
-            <TrackerVariant
+            <EpisodeTracker
               key={`tracker-${item._id}`}
-              item={item}
-              noData={itemOptions.trackerData === 'none'}
-              canUndo={rows
-                .slice(0, 10)
-                .some((row) => ['episodes', 'viewing_started'].includes((row.change as { type: string }).type))}
-              touch
+              item={
+                itemOptions.trackerData === 'none'
+                  ? ({ ...item, source: null, details: { category: item.category } } as ItemDoc)
+                  : item
+              }
             />
           )}
           <NoteEditor key={`note-${item._id}`} note={item.note} />

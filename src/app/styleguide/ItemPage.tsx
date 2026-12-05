@@ -6,6 +6,7 @@ import { StatusPicker } from '@/components/saga/StatusPicker'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { itemFacts, type ItemDoc } from '@/features/item/facts'
 import { categoryOf, PROVIDER_LABELS } from '@/lib/categories'
+import { shortDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import {
   CountValue,
@@ -18,11 +19,10 @@ import {
   RevisitValue,
   revisitLabel,
   SAMPLE_PLATFORMS,
-  shortDate,
   useItemDates,
   usePersonal,
 } from './parts'
-import { TrackerVariant } from './Tracker'
+import { EpisodeTracker } from '@/features/item/progress/EpisodeTracker'
 
 export type ItemOptions = {
   trackerData: 'real' | 'none'
@@ -210,13 +210,13 @@ export function ItemPageDesktop({ item, options }: { item: ItemDoc; options: Ite
           </header>
           <dl className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-3 gap-y-2 @4xl:hidden">{state}</dl>
           {episodic && (
-            <TrackerVariant
+            <EpisodeTracker
               key={`tracker-${item._id}`}
-              item={item}
-              noData={options.trackerData === 'none'}
-              canUndo={rows
-                .slice(0, 10)
-                .some((row) => ['episodes', 'viewing_started'].includes((row.change as { type: string }).type))}
+              item={
+                options.trackerData === 'none'
+                  ? ({ ...item, source: null, details: { category: item.category } } as ItemDoc)
+                  : item
+              }
             />
           )}
           <NoteEditor key={`note-${item._id}`} note={item.note} />

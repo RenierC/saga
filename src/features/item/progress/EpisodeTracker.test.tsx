@@ -1,12 +1,14 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Id } from '@convex/_generated/dataModel'
+import type { ItemDoc } from '../facts'
 import { EpisodeTracker } from './EpisodeTracker'
 
 type Viewing = {
   number: number
   season: number
   startedAt: number
+  canUndo: boolean
   marks: { season: number; ranges: { from: number; to: number }[] }[]
 } | null
 const state = vi.hoisted(() => ({ viewing: null as unknown, send: vi.fn(), guide: vi.fn() }))
@@ -18,10 +20,25 @@ vi.mock('convex/react', () => ({
 vi.mock('sonner', () => ({ toast: { error: vi.fn() } }))
 
 const id = 'item-1' as Id<'items'>
-const watched = (viewing: Viewing) => {
-  state.viewing = viewing
+const item = (category: 'series' | 'anime', details: object = {}, tvmaze = false) =>
+  ({ _id: id, category, details, source: tvmaze ? { provider: 'tvmaze', id: '1' } : null }) as unknown as ItemDoc
+const watched = (marks: Record<number, [number, number][]>, extra: { canUndo?: boolean; season?: number } = {}) => {
+  state.viewing = {
+    number: 1,
+    season: extra.season ?? 1,
+    startedAt: 0,
+    canUndo: extra.canUndo ?? false,
+    marks: Object.entries(marks).map(([season, ranges]) => ({
+      season: Number(season),
+      ranges: ranges.map(([from, to]) => ({ from, to })),
+    })),
+  } satisfies Viewing
 }
-const plusOne = () => screen.getByRole('button', { name: 'Mark next episode watched' })
+const click = async (element: HTMLElement) => {
+  await act(async () => {
+    fireEvent.click(element)
+  })
+}
 
 beforeEach(() => {
   state.send.mockReset().mockResolvedValue(null)
@@ -41,54 +58,81 @@ beforeEach(() => {
 })
 
 describe('EpisodeTracker', () => {
-  it('reads out the anime position and marks the next episode', async () => {
-    watched({ number: 1, season: 1, startedAt: 0, marks: [{ season: 1, ranges: [{ from: 1, to: 3 }] }] })
-    render(<EpisodeTracker id={id} category="anime" source={null} totalEpisodes={12} />)
-    expect(screen.getByText('Episode 3 of 12')).toBeInTheDocument()
-    expect(screen.getByRole('progressbar', { name: 'Episodes watched' })).toHaveAttribute('aria-valuenow', '3')
-    await act(async () => {
-      fireEvent.click(plusOne())
-    })
+  it('leads with the next anime episode and +1 marks it', async () => {
+    watched({ 1: [[1, 3]] })
+    render(<EpisodeTracker item={item('anime', { totalEpisodes: 12 })} />)
+    expect(screen.getByText('Next episode')).toBeInTheDocument()
+    expect(screen.getByText('E4')).toBeInTheDocument()
+    await click(screen.getByRole('button', { name: 'Mark E4 watched' }))
     expect(state.send).toHaveBeenCalledWith({ id, command: { type: 'next' } })
   })
 
-  it('stops +1 once every episode is marked', () => {
-    watched({ number: 1, season: 1, startedAt: 0, marks: [{ season: 1, ranges: [{ from: 1, to: 12 }] }] })
-    render(<EpisodeTracker id={id} category="anime" source={null} totalEpisodes={12} />)
-    expect(plusOne()).toBeDisabled()
+  it('goes quiet when an anime is caught up', () => {
+    watched({ 1: [[1, 12]] })
+    render(<EpisodeTracker item={item('anime', { totalEpisodes: 12 })} />)
+    expect(screen.getByText('All caught up')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /watched$/ })).not.toBeInTheDocument()
   })
 
-  it('marks through an episode in the season being browsed, with names from the guide', async () => {
-    watched({ number: 1, season: 1, startedAt: 0, marks: [{ season: 1, ranges: [{ from: 1, to: 3 }] }] })
-    render(<EpisodeTracker id={id} category="series" source={{ provider: 'tvmaze', id: '1' }} totalSeasons={2} />)
+  it('names the next episode from the guide, and +1 after a finale marks the next season E1', async () => {
+    watched({ 1: [[1, 3]] })
+    render(<EpisodeTracker item={item('series', {}, true)} />)
     await act(async () => {})
-    expect(screen.getByText('S1 · Episode 3 of 3')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: /S1 · Episode 3/ }))
-    fireEvent.click(screen.getByRole('button', { name: 'S2' }))
-    fireEvent.click(screen.getByRole('button', { name: /End/ }))
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Mark through here' }))
-    })
-    expect(state.send).toHaveBeenCalledWith({ id, command: { type: 'through', episode: 2, season: 2 } })
+    expect(screen.getByText('Back')).toBeInTheDocument()
+    expect(screen.getByText('S2 E1')).toBeInTheDocument()
+    // The pips hold on the finished season until that +1.
+    expect(screen.getByText('3/3')).toBeInTheDocument()
+    await click(screen.getByRole('button', { name: 'Mark S2 E1 watched' }))
+    expect(state.send).toHaveBeenCalledWith({ id, command: { type: 'only', episode: 1, season: 2 } })
+  })
+
+  it('shows Undo only when there is something to undo', async () => {
+    watched({ 1: [[1, 2]] })
+    const { unmount } = render(<EpisodeTracker item={item('anime', { totalEpisodes: 12 })} />)
+    expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument()
+    unmount()
+    watched({ 1: [[1, 2]] }, { canUndo: true })
+    render(<EpisodeTracker item={item('anime', { totalEpisodes: 12 })} />)
+    await click(screen.getByRole('button', { name: 'Undo' }))
+    expect(state.send).toHaveBeenCalledWith({ id, command: { type: 'undo' } })
+  })
+
+  it('marks through a pip', async () => {
+    watched({ 1: [[1, 1]] })
+    render(<EpisodeTracker item={item('anime', { totalEpisodes: 12 })} />)
+    await click(screen.getByRole('button', { name: 'Mark through E5' }))
+    expect(state.send).toHaveBeenCalledWith({ id, command: { type: 'through', episode: 5 } })
+  })
+
+  it('keeps the checklist folded, and asks before marking past gaps', async () => {
+    watched({ 1: [[1, 1]] })
+    render(<EpisodeTracker item={item('series', {}, true)} />)
+    await act(async () => {})
+    expect(screen.queryByRole('list', { name: 'Episodes in season 1' })).not.toBeInTheDocument()
+    await click(screen.getByRole('button', { name: 'Episodes' }))
+    await click(screen.getByRole('button', { name: /Three/ }))
+    await click(screen.getByRole('button', { name: 'Just this one' }))
+    expect(state.send).toHaveBeenCalledWith({ id, command: { type: 'only', episode: 3, season: 1 } })
+    await click(screen.getByRole('button', { name: /Pilot/ }))
+    expect(state.send).toHaveBeenLastCalledWith({ id, command: { type: 'unmark', episode: 1, season: 1 } })
+  })
+
+  it('is a plain counter without episode data, and Next season moves on by hand', async () => {
+    watched({ 1: [[1, 4]] })
+    render(<EpisodeTracker item={item('series')} />)
+    expect(screen.getByText('S1 E5')).toBeInTheDocument()
+    await click(screen.getByRole('button', { name: 'Mark S1 E5 watched' }))
+    expect(state.send).toHaveBeenCalledWith({ id, command: { type: 'next' } })
+    await click(screen.getByRole('button', { name: 'Next season' }))
+    expect(state.send).toHaveBeenLastCalledWith({ id, command: { type: 'only', episode: 1, season: 2 } })
   })
 
   it('asks before starting a new viewing', async () => {
-    watched({ number: 1, season: 1, startedAt: 0, marks: [{ season: 1, ranges: [{ from: 1, to: 2 }] }] })
-    render(<EpisodeTracker id={id} category="anime" source={null} totalEpisodes={12} />)
-    fireEvent.click(screen.getByRole('button', { name: 'New viewing' }))
+    watched({ 1: [[1, 2]] })
+    render(<EpisodeTracker item={item('anime', { totalEpisodes: 12 })} />)
+    await click(screen.getByRole('button', { name: 'New viewing' }))
     expect(state.send).not.toHaveBeenCalled()
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Start new viewing' }))
-    })
+    await click(screen.getByRole('button', { name: 'Start' }))
     expect(state.send).toHaveBeenCalledWith({ id, command: { type: 'newViewing' } })
-  })
-
-  it('undoes the last change', async () => {
-    watched({ number: 1, season: 1, startedAt: 0, marks: [{ season: 1, ranges: [{ from: 1, to: 2 }] }] })
-    render(<EpisodeTracker id={id} category="anime" source={null} totalEpisodes={12} />)
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
-    })
-    expect(state.send).toHaveBeenCalledWith({ id, command: { type: 'undo' } })
   })
 })

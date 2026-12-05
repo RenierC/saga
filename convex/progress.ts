@@ -69,6 +69,12 @@ export const viewing = query({
     const latest = await episodes.latest(ctx, id)
     if (!latest) return null
     const { marks, season, number, startedAt } = latest
-    return { number, season, marks, startedAt }
+    return {
+      number,
+      season,
+      marks,
+      startedAt,
+      canUndo: (await episodes.recentEvents(ctx, id)).some(episodes.isUndoable),
+    }
   },
 })

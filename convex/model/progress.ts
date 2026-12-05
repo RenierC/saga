@@ -104,12 +104,8 @@ async function newViewing(ctx: MutationCtx, item: Item, current: Doc<'viewings'>
 
 /** Reverses the latest episode change or new viewing, and the automatic start it caused. */
 async function undo(ctx: MutationCtx, item: Item) {
-  const recent = await ctx.db
-    .query('events')
-    .withIndex('by_item_at', (q) => q.eq('itemId', item._id))
-    .order('desc')
-    .take(10)
-  const target = recent.find((event) => event.change.type === 'episodes' || event.change.type === 'viewing_started')
+  const recent = await ranges.recentEvents(ctx, item._id)
+  const target = recent.find(ranges.isUndoable)
   if (!target || (target.change.type !== 'episodes' && target.change.type !== 'viewing_started')) return
   const number = target.change.viewing
   const viewing = await ctx.db
