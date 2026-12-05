@@ -9,7 +9,7 @@ type Event = {
   to?: string | number | null
   action?: string
   page?: number
-  playtimeHours?: number
+  playtimeMinutes?: number
   season?: number
   added?: Range[]
   removed?: Range[]
@@ -22,6 +22,12 @@ const label = (value: unknown, category: string) =>
 
 function episodeRanges(ranges: Range[]) {
   return ranges.map(({ from, to }) => (from === to ? `E${from}` : `E${from}–${to}`)).join(', ')
+}
+
+/** "8h 34m", "8h", "34m": whole hours and minutes, never a decimal. */
+export function playtimeText(minutes: number) {
+  const [h, m] = [Math.floor(minutes / 60), minutes % 60]
+  return h && m ? `${h}h ${m}m` : m ? `${m}m` : `${h}h`
 }
 
 export function plural(count: number, one: string, many = `${one}s`) {
@@ -52,8 +58,8 @@ export function describeEvent(change: Event, category: string) {
       return 'Edited details'
     case 'progress':
       if (change.page !== undefined) return `Reached page ${change.page}`
-      return change.playtimeHours !== undefined
-        ? `Logged ${plural(change.playtimeHours, 'hour')} played`
+      return change.playtimeMinutes !== undefined
+        ? `Logged ${playtimeText(change.playtimeMinutes)} played`
         : 'Updated the play log'
     case 'episodes': {
       const where = category === 'series' ? `S${change.season} ` : ''

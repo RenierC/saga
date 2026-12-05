@@ -84,9 +84,9 @@ export function page(value: number) {
   return value
 }
 
-export function playtimeHours(value: number | null) {
-  if (value !== null && (!Number.isFinite(value) || value < 0 || value > 100_000))
-    fail('Playtime must be between 0 and 100,000 hours')
+export function playtimeMinutes(value: number | null) {
+  if (value !== null && (!Number.isSafeInteger(value) || value < 0 || value > 6_000_000))
+    fail('Playtime must be a whole number of minutes, up to 100,000 hours')
   return value
 }
 

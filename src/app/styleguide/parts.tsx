@@ -13,6 +13,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import type { ItemDoc } from '@/features/item/facts'
 import { PLATFORMS } from '@/features/item/progress/PlayLog'
 import { categoryOf, type CategoryKey } from '@/lib/categories'
+import { playtimeText } from '@/lib/format'
 import { STATUS_UI, isStatus, statusWord } from '@/lib/status'
 import { cn } from '@/lib/utils'
 
@@ -249,11 +250,11 @@ function usePlatformChoices(gamePlatforms: string | undefined) {
 
 function usePlay(item: ItemDoc) {
   const logPlay = useMutation(api.progress.logPlay)
-  const play = item.progress.kind === 'play' ? item.progress : { playtimeHours: undefined, playedOn: undefined }
-  const save = (change: { playtimeHours?: number | null; playedOn?: string | null }) =>
+  const play = item.progress.kind === 'play' ? item.progress : { playtimeMinutes: undefined, playedOn: undefined }
+  const save = (change: { playtimeMinutes?: number | null; playedOn?: string | null }) =>
     void logPlay({
       id: item._id,
-      playtimeHours: play.playtimeHours ?? null,
+      playtimeMinutes: play.playtimeMinutes ?? null,
       playedOn: play.playedOn ?? null,
       ...change,
     }).catch(() => toast.error('Could not save the play log'))
@@ -347,13 +348,6 @@ export function PlatformValue({ item, gamePlatforms }: { item: ItemDoc; gamePlat
   )
 }
 
-/** "8h 34m", "8h", "34m": whole hours and minutes, never a decimal. */
-export const playtimeText = (hours: number) => {
-  const total = Math.round(hours * 60)
-  const [h, m] = [Math.floor(total / 60), total % 60]
-  return h && m ? `${h}h ${m}m` : m ? `${m}m` : `${h}h`
-}
-
 /** One number in the segmented field: as wide as its digits, highlighted while focused, ↑ / ↓ step it. */
 function Segment({
   label,
@@ -398,8 +392,8 @@ function Segment({
  * No divider between the two (decided): the units already separate them.
  * Not a time picker: those are clock times (23:59 at most), and playtime runs past a day. */
 export function PlaytimeValue({ item }: { item: ItemDoc }) {
-  const { playtimeHours, save } = usePlay(item)
-  const stored = playtimeHours === undefined ? null : Math.round(playtimeHours * 60)
+  const { playtimeMinutes, save } = usePlay(item)
+  const stored = playtimeMinutes ?? null
   const split = (total: number | null) =>
     total === null ? { h: '', m: '' } : { h: String(Math.floor(total / 60)), m: String(total % 60).padStart(2, '0') }
   const [draft, setDraft] = useState(() => split(stored))
@@ -421,7 +415,7 @@ export function PlaytimeValue({ item }: { item: ItemDoc }) {
         if (event.currentTarget.contains(event.relatedTarget)) return
         setEditing(false)
         const minutes = total(draft)
-        if (minutes !== stored) save({ playtimeHours: minutes === null ? null : minutes / 60 })
+        if (minutes !== stored) save({ playtimeMinutes: minutes })
       }}
     >
       <Segment
@@ -589,7 +583,7 @@ type EventChange = {
   to?: string | number | null
   action?: string
   page?: number
-  playtimeHours?: number
+  playtimeMinutes?: number
   season?: number
   added?: Range[]
   removed?: Range[]
@@ -652,7 +646,7 @@ function shortEvent(change: EventChange, category: CategoryKey): { kind: string;
       return {
         kind: 'Progress',
         tone: active,
-        detail: change.page !== undefined ? `p. ${change.page}` : playtimeText(change.playtimeHours ?? 0),
+        detail: change.page !== undefined ? `p. ${change.page}` : playtimeText(change.playtimeMinutes ?? 0),
       }
     case 'episodes': {
       const where = category === 'series' ? `S${change.season} ` : ''

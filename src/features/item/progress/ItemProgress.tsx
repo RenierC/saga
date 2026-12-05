@@ -14,7 +14,7 @@ export function ItemProgress({ item }: { item: ItemDoc }) {
       <PlayLog
         key={item._id}
         id={item._id}
-        playtimeHours={item.progress.playtimeHours}
+        playtimeMinutes={item.progress.playtimeMinutes}
         playedOn={item.progress.playedOn}
       />
     )

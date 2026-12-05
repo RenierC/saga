@@ -72,14 +72,19 @@ test('setting a book page starts a queued book, and only books track pages', asy
 test('logging a play records playtime and where it was played', async () => {
   const t = backend()
   const { id } = await t.mutation(api.items.create, { category: 'games', title: 'Celeste' })
-  await t.mutation(api.progress.logPlay, { id, playtimeHours: 12.5, playedOn: ' Switch ' })
+  await t.mutation(api.progress.logPlay, { id, playtimeMinutes: 750, playedOn: ' Switch ' })
   expect(await t.query(api.items.get, { id })).toMatchObject({
     status: 'active',
-    progress: { kind: 'play', playtimeHours: 12.5, playedOn: 'Switch' },
+    progress: { kind: 'play', playtimeMinutes: 750, playedOn: 'Switch' },
   })
-  await t.mutation(api.progress.logPlay, { id, playtimeHours: null, playedOn: null })
+  await t.mutation(api.progress.logPlay, { id, playtimeMinutes: null, playedOn: null })
   expect(await t.query(api.items.get, { id })).toMatchObject({ progress: { kind: 'play' } })
-  await expect(t.mutation(api.progress.logPlay, { id, playtimeHours: -1, playedOn: null })).rejects.toThrow('Playtime')
+  await expect(t.mutation(api.progress.logPlay, { id, playtimeMinutes: -1, playedOn: null })).rejects.toThrow(
+    'Playtime',
+  )
+  await expect(t.mutation(api.progress.logPlay, { id, playtimeMinutes: 1.5, playedOn: null })).rejects.toThrow(
+    'Playtime',
+  )
 })
 
 const send = (

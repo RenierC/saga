@@ -16,9 +16,9 @@ import {
 } from '@/features/activity/period'
 import '@/features/activity/activity.css'
 import { CATEGORIES, type CategoryKey } from '@/lib/categories'
-import { describeEvent, plural } from '@/lib/format'
+import { describeEvent, playtimeText, plural } from '@/lib/format'
 import { cn } from '@/lib/utils'
-import { dayDate, HistoryRows, playtimeText } from './parts'
+import { dayDate, HistoryRows } from './parts'
 
 export type ActivityOptions = {
   /** The heatmaps on your scratch library, or on made-up years to see how a long history looks. */
@@ -79,7 +79,7 @@ function periodSummary(title: Title) {
   const rating = latest('rating')
   if (rating?.to != null) parts.push(`rated ${rating.to}`)
   const progress = latest('progress')
-  if (progress?.playtimeHours != null) parts.push(`${playtimeText(progress.playtimeHours)} played in all`)
+  if (progress?.playtimeMinutes != null) parts.push(`${playtimeText(progress.playtimeMinutes)} played in all`)
   if (progress?.page != null) parts.push(`on p. ${progress.page}`)
   if (has((change) => change.type === 'note')) parts.push('wrote in the note')
   if (!parts.length && has((change) => change.type === 'added')) parts.push('added')

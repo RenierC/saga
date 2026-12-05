@@ -35,7 +35,11 @@ export const details = v.union(
 export const progress = v.union(
   v.object({ kind: v.literal('none') }),
   v.object({ kind: v.literal('page'), page: v.number() }),
-  v.object({ kind: v.literal('play'), playtimeHours: v.optional(v.number()), playedOn: v.optional(v.string()) }),
+  v.object({
+    kind: v.literal('play'),
+    playtimeMinutes: v.optional(v.number()),
+    playedOn: v.optional(v.string()),
+  }),
 )
 export const cover = v.union(
   v.object({ kind: v.literal('url'), url: v.string() }), // the provider's, or one the user pasted
@@ -51,7 +55,11 @@ export const change = v.union(
   v.object({ type: v.literal('rating'), to: v.union(v.number(), v.null()) }),
   v.object({ type: v.literal('note'), action: v.union(v.literal('added'), v.literal('edited'), v.literal('removed')) }),
   v.object({ type: v.literal('details') }),
-  v.object({ type: v.literal('progress'), page: v.optional(v.number()), playtimeHours: v.optional(v.number()) }),
+  v.object({
+    type: v.literal('progress'),
+    page: v.optional(v.number()),
+    playtimeMinutes: v.optional(v.number()),
+  }),
   v.object({
     type: v.literal('episodes'),
     viewing: v.number(),

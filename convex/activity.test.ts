@@ -25,7 +25,7 @@ async function oneOfEach(t: ReturnType<typeof backend>) {
   })
   await t.mutation(api.progress.setPage, { id: book.id, page: 50 })
   const game = await t.mutation(api.items.create, { category: 'games', title: 'Hades' })
-  await t.mutation(api.progress.logPlay, { id: game.id, playtimeHours: 12, playedOn: null })
+  await t.mutation(api.progress.logPlay, { id: game.id, playtimeMinutes: 720, playedOn: null })
   return { movie, series, anime, book, game }
 }
 

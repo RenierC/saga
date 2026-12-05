@@ -24,7 +24,7 @@ export const setPage = mutation({
 
 /** Games: total playtime and where it was played. */
 export const logPlay = mutation({
-  args: { id: v.id('items'), playtimeHours: v.union(v.number(), v.null()), playedOn: v.union(v.string(), v.null()) },
+  args: { id: v.id('items'), playtimeMinutes: v.union(v.number(), v.null()), playedOn: v.union(v.string(), v.null()) },
   handler: async (ctx, { id, ...play }) => progress.logPlay(ctx, await items.requireItem(ctx, id), play),
 })
 

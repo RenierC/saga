@@ -116,7 +116,11 @@ function progress(old: OldItem) {
   if (old.category === 'books') return { kind: 'page' as const, page: old.currentPage ?? 0 }
   if (old.category === 'games') {
     const playedOn = old.platform ? (PLAYED_ON[old.platform] ?? old.platform) : undefined
-    return { kind: 'play' as const, playtimeHours: old.playtime || undefined, playedOn }
+    return {
+      kind: 'play' as const,
+      playtimeMinutes: old.playtime ? Math.round(old.playtime * 60) : undefined,
+      playedOn,
+    }
   }
   return { kind: 'none' as const }
 }

@@ -56,7 +56,7 @@ describe('Activity page', () => {
     show(
       overview({ episodes: 0, completions: 1, progress: 0, additions: 0 }, [
         title('movies', 'Arrival', { type: 'completed', count: 1 }),
-        title('games', 'Hades', { type: 'progress', playtimeHours: 12 }),
+        title('games', 'Hades', { type: 'progress', playtimeMinutes: 720 }),
       ]),
     )
     expect(screen.getByText('Arrival')).toBeInTheDocument()

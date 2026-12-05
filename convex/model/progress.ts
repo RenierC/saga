@@ -28,23 +28,24 @@ export async function setPage(ctx: MutationCtx, item: Item, pageNumber: number) 
 export async function logPlay(
   ctx: MutationCtx,
   item: Item,
-  input: { playtimeHours: number | null; playedOn: string | null },
+  input: { playtimeMinutes: number | null; playedOn: string | null },
 ) {
   if (item.progress.kind !== 'play') throw new Error('Only games log plays')
-  const playtimeHours = valid.playtimeHours(input.playtimeHours)
+  const playtimeMinutes = valid.playtimeMinutes(input.playtimeMinutes)
   const playedOn = valid.playedOn(input.playedOn)
-  if ((item.progress.playtimeHours ?? null) === playtimeHours && (item.progress.playedOn ?? null) === playedOn) return
+  if ((item.progress.playtimeMinutes ?? null) === playtimeMinutes && (item.progress.playedOn ?? null) === playedOn)
+    return
   const now = Date.now()
   await activateIfQueued(ctx, item, now)
   await ctx.db.patch('items', item._id, {
     progress: {
       kind: 'play',
-      ...(playtimeHours === null ? {} : { playtimeHours }),
+      ...(playtimeMinutes === null ? {} : { playtimeMinutes }),
       ...(playedOn === null ? {} : { playedOn }),
     },
     updatedAt: now,
   })
-  await record(ctx, item, { type: 'progress', ...(playtimeHours === null ? {} : { playtimeHours }) }, now)
+  await record(ctx, item, { type: 'progress', ...(playtimeMinutes === null ? {} : { playtimeMinutes }) }, now)
 }
 
 export type EpisodeCommand =

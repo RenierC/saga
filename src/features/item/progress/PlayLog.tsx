@@ -19,15 +19,15 @@ export const PLATFORMS = [
 /** Games: total hours played and the platform last played on. */
 export function PlayLog({
   id,
-  playtimeHours,
+  playtimeMinutes,
   playedOn,
 }: {
   id: Id<'items'>
-  playtimeHours?: number
+  playtimeMinutes?: number
   playedOn?: string
 }) {
   const logPlay = useMutation(api.progress.logPlay)
-  const [hours, setHours] = useState(playtimeHours === undefined ? '' : String(playtimeHours))
+  const [hours, setHours] = useState(playtimeMinutes === undefined ? '' : String(playtimeMinutes / 60))
   const [platform, setPlatform] = useState(playedOn ?? '')
   const [error, setError] = useState('')
   const save = async (nextHours: string, nextPlatform: string) => {
@@ -38,7 +38,11 @@ export function PlayLog({
     }
     setError('')
     try {
-      await logPlay({ id, playtimeHours: value, playedOn: nextPlatform.trim() || null })
+      await logPlay({
+        id,
+        playtimeMinutes: value === null ? null : Math.round(value * 60),
+        playedOn: nextPlatform.trim() || null,
+      })
     } catch {
       toast.error('Could not save the play log')
     }
