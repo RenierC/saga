@@ -174,7 +174,7 @@ export function TopBar({ shelf, counts }: { shelf: Shelf; counts: Record<Categor
               Clear filters
             </Button>
             <Button onClick={() => setFiltersOpen(false)}>
-              Show {count ?? ''} {count === 1 ? 'title' : 'titles'}
+              {count === undefined ? 'Show titles' : `Show ${count} ${count === 1 ? 'title' : 'titles'}`}
             </Button>
           </>
         }
