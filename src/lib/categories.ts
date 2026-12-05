@@ -103,10 +103,27 @@ export function getCategoryLabel(key?: string | null) {
   return isCategory(key) ? categoryOf(key).label : (key ?? 'Items')
 }
 
+/** A shelf is one category or `all`, the cross-category view. */
+export type Shelf = CategoryKey | 'all'
+
+export function isShelf(key: unknown): key is Shelf {
+  return key === 'all' || isCategory(key)
+}
+
+export function getShelfLabel(shelf: Shelf) {
+  return shelf === 'all' ? 'All' : categoryOf(shelf).label
+}
+
 /** The category a path starts with, if any (`/movies/abc` → movies). */
 export function categoryOfPath(pathname: string): CategoryKey | undefined {
   const segment = pathname.split('/')[1]
   return isCategory(segment) ? segment : undefined
+}
+
+/** The shelf a path starts with (`/all`, `/movies/abc`), if any. */
+export function shelfOfPath(pathname: string): Shelf | undefined {
+  const segment = pathname.split('/')[1]
+  return isShelf(segment) ? segment : undefined
 }
 
 export const PROVIDER_LABELS: Record<string, string> = {

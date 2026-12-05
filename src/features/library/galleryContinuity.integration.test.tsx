@@ -25,11 +25,15 @@ function Page() {
               position: null,
             },
           ]}
-          category="anime"
+          shelf="anime"
+          search="?sort=title"
           loading={false}
-          fetchingMore={false}
+          canLoadMore={false}
+          loadingMore={false}
+          onLoadMore={() => {}}
+          hideStatus={false}
           filtered={false}
-          onOpen={(item) => navigate(`/anime/${item.id}?sort=title`)}
+          count={1}
           onAdd={() => {}}
           onClearFilter={() => {}}
         />
@@ -50,9 +54,9 @@ describe('fixed category gallery continuity', () => {
     )
     const region = screen.getByRole('region', { name: 'Gallery results' })
     region.scrollTop = 120
-    fireEvent.click(screen.getByRole('button', { name: /One/ }))
+    fireEvent.click(screen.getByRole('link', { name: /One/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Back' }))
-    await waitFor(() => expect(screen.getByRole('button', { name: /One/ })).toHaveFocus())
+    await waitFor(() => expect(screen.getByRole('link', { name: /One/ })).toHaveFocus())
     expect(screen.getByRole('region', { name: 'Gallery results' }).scrollTop).toBe(120)
   })
 })

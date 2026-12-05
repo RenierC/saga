@@ -3,12 +3,13 @@ import { ActivityPage } from '@/features/activity/ActivityPage'
 import { ItemDetail } from '@/features/item/ItemDetail'
 import { GalleryPage } from '@/features/library/GalleryPage'
 import { SettingsPage } from '@/features/settings/SettingsPage'
-import { getCategoryLabel, isCategory } from '@/lib/categories'
+import { getCategoryLabel, isShelf } from '@/lib/categories'
 import { useCategoryPreferences } from '@/lib/categoryPreferences'
 import { Shell } from './Shell'
 import { StyleguidePage } from './styleguide/StyleguidePage'
 
-/** The URL is the state: `/:category` is a gallery, `/:category/:id` its item, filters live in the query string. */
+/** The URL is the state: `/:shelf` (a category or `/all`) is a gallery, `/:shelf/:id` its item, filters live in the
+ * query string. */
 export function AppRoutes() {
   return (
     <Routes>
@@ -34,8 +35,8 @@ export function FirstVisibleCategory() {
 export function CategoryRoute() {
   const { category } = useParams()
   const { isVisible } = useCategoryPreferences()
-  if (!isCategory(category)) return <FirstVisibleCategory />
-  if (!isVisible(category))
+  if (!isShelf(category)) return <FirstVisibleCategory />
+  if (category !== 'all' && !isVisible(category))
     return (
       <div className="flex h-full min-h-0 items-center justify-center p-6 text-center">
         <section className="max-w-md space-y-3">
@@ -47,5 +48,5 @@ export function CategoryRoute() {
         </section>
       </div>
     )
-  return <GalleryPage key={category} category={category} />
+  return <GalleryPage key={category} shelf={category} />
 }

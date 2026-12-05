@@ -273,40 +273,109 @@ export async function removeHistory(ctx: MutationCtx, itemId: Id<'items'>) {
 
 // ── reads ───────────────────────────────────────────────────────────────────
 
-export const gallerySort = v.union(v.literal('added'), v.literal('title'), v.literal('rating'), v.literal('year'))
-type GalleryArgs = {
-  category: Item['category']
+export const browseSort = v.union(v.literal('added'), v.literal('title'), v.literal('rating'), v.literal('year'))
+type Shelf = {
+  /** Absent = the All shelf. */
+  category?: Item['category']
+  /** Categories left out of All (the ones hidden in Settings). */
+  exclude?: Item['category'][]
   status?: Status
-  sort?: Infer<typeof gallerySort>
+}
+type BrowseArgs = Shelf & {
+  sort?: Infer<typeof browseSort>
+  genre?: string
+  /** Only items marked as ones to revisit. */
+  again?: boolean
   paginationOpts: PaginationOptions
 }
 
-export async function gallery(ctx: QueryCtx, { category, status, sort = 'added', paginationOpts }: GalleryArgs) {
-  valid.pageSize(paginationOpts.numItems)
+/** What stays on the shelf once it is read: not in a hidden category, and matching the genre and revisit filters. */
+function onShelf(
+  item: Item,
+  { exclude = [], genre, again }: Pick<Shelf, 'exclude'> & { genre?: string; again?: boolean },
+) {
+  return (
+    !exclude.includes(item.category) && (!genre || item.genres.includes(genre)) && (!again || item.revisit === true)
+  )
+}
+
+/** The shelf's rows in one index order. A category shelf uses the per-category indexes; All has only `addedAt`. */
+function shelfRows(
+  ctx: QueryCtx,
+  { category, status, sort = 'added' }: Pick<Shelf, 'category' | 'status'> & { sort?: string },
+) {
   const table = ctx.db.query('items')
-  const ordered = status
-    ? sort === 'title'
-      ? table.withIndex('by_category_status_title', (q) => q.eq('category', category).eq('status', status)).order('asc')
-      : sort === 'rating'
+  if (!category) {
+    const rows = status
+      ? table.withIndex('by_status_added', (q) => q.eq('status', status))
+      : table.withIndex('by_added')
+    return rows.order('desc')
+  }
+  const order = sort === 'title' ? 'asc' : 'desc'
+  switch (sort) {
+    case 'title':
+      return status
+        ? table
+            .withIndex('by_category_status_title', (q) => q.eq('category', category).eq('status', status))
+            .order(order)
+        : table.withIndex('by_category_title', (q) => q.eq('category', category)).order(order)
+    case 'rating':
+      return status
         ? table
             .withIndex('by_category_status_rating', (q) => q.eq('category', category).eq('status', status))
-            .order('desc')
-        : sort === 'year'
-          ? table
-              .withIndex('by_category_status_year', (q) => q.eq('category', category).eq('status', status))
-              .order('desc')
-          : table
-              .withIndex('by_category_status_added', (q) => q.eq('category', category).eq('status', status))
-              .order('desc')
-    : sort === 'title'
-      ? table.withIndex('by_category_title', (q) => q.eq('category', category)).order('asc')
-      : sort === 'rating'
-        ? table.withIndex('by_category_rating', (q) => q.eq('category', category)).order('desc')
-        : sort === 'year'
-          ? table.withIndex('by_category_year', (q) => q.eq('category', category)).order('desc')
-          : table.withIndex('by_category_added', (q) => q.eq('category', category)).order('desc')
-  const page = await ordered.paginate(paginationOpts)
-  return { ...page, page: await Promise.all(page.page.map((item) => toCard(ctx, item))) }
+            .order(order)
+        : table.withIndex('by_category_rating', (q) => q.eq('category', category)).order(order)
+    case 'year':
+      return status
+        ? table
+            .withIndex('by_category_status_year', (q) => q.eq('category', category).eq('status', status))
+            .order(order)
+        : table.withIndex('by_category_year', (q) => q.eq('category', category)).order(order)
+    default:
+      return status
+        ? table
+            .withIndex('by_category_status_added', (q) => q.eq('category', category).eq('status', status))
+            .order(order)
+        : table.withIndex('by_category_added', (q) => q.eq('category', category)).order(order)
+  }
+}
+
+/** One shelf of cards, a bounded page at a time. Hidden categories, genre and revisit are filtered after the page is
+ * read, so a page can come back short; the client keeps loading until the shelf is exhausted. */
+export async function browse(ctx: QueryCtx, { genre, again, paginationOpts, ...shelf }: BrowseArgs) {
+  valid.pageSize(paginationOpts.numItems)
+  const page = await shelfRows(ctx, shelf).paginate(paginationOpts)
+  const kept = page.page.filter((item) => onShelf(item, { exclude: shelf.exclude, genre, again }))
+  return { ...page, page: await Promise.all(kept.map((item) => toCard(ctx, item))) }
+}
+
+const FACET_ROWS = 1000
+
+/** What the browse controls need to know about a shelf: item counts per status, and for the chosen status the
+ * genres with their counts and how many items have a genre at all. Reads at most FACET_ROWS items. */
+export async function browseFacets(
+  ctx: QueryCtx,
+  { genre, again, ...shelf }: Shelf & { genre?: string; again?: boolean },
+) {
+  const everything = (await shelfRows(ctx, { ...shelf, status: undefined }).take(FACET_ROWS)).filter((item) =>
+    onShelf(item, { exclude: shelf.exclude }),
+  )
+  const byStatus: Partial<Record<Status, number>> = {}
+  for (const item of everything) byStatus[item.status] = (byStatus[item.status] ?? 0) + 1
+  const inStatus = shelf.status ? everything.filter((item) => item.status === shelf.status) : everything
+  const genres = new Map<string, number>()
+  for (const item of inStatus) for (const name of item.genres) genres.set(name, (genres.get(name) ?? 0) + 1)
+  const matching = inStatus.filter(
+    (item) => (!genre || item.genres.includes(genre)) && (!again || item.revisit === true),
+  )
+  return {
+    total: everything.length,
+    byStatus,
+    count: matching.length,
+    genres: [...genres].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])),
+    withGenres: inStatus.filter((item) => item.genres.length > 0).length,
+    inStatus: inStatus.length,
+  }
 }
 
 export async function bySource(
@@ -339,9 +408,6 @@ export async function toCard(ctx: QueryCtx, item: Item) {
     status: item.status,
     rating: item.rating,
     completions: item.completions,
-    revisit: item.revisit,
-    genres: item.genres,
-    addedAt: item.addedAt,
     coverUrl: await coverUrl(ctx, item.cover),
     position: await positionLabel(ctx, item),
   }

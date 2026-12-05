@@ -1,5 +1,14 @@
 import { Link } from 'react-router-dom'
-import { BarChart2, ChevronLeft, ChevronRight, Plus, Search, Settings, type LucideIcon } from 'lucide-react'
+import {
+  BarChart2,
+  LibraryBig,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Plus,
+  Search,
+  Settings,
+  type LucideIcon,
+} from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Kbd, ShortcutTooltip, platformModifier } from '@/components/saga/ShortcutTooltip'
 import { categoryOf } from '@/lib/categories'
@@ -16,9 +25,14 @@ interface SidebarProps {
 }
 
 /** The quiet sidebar (desktop): category rows with one active signal (a bar), Search as a field with a filled Add
- * beside it, Activity and Settings at the bottom. A pull tab on its right edge collapses it to a rail. */
+ * beside it, Activity and Settings at the bottom. The toggle in its top row collapses it to a rail, where it stays
+ * at the top above Search. */
 export function Sidebar({ collapsed, counts, pathname, onToggle, onSearch, onAdd }: SidebarProps) {
   const { categoryOrder, isVisible } = useCategoryPreferences()
+  const visible = categoryOrder.filter(isVisible)
+  const total = visible.every((key) => counts[key] !== undefined)
+    ? visible.reduce((sum, key) => sum + (counts[key] ?? 0), 0)
+    : undefined
   const row = (href: string, label: string, Icon: LucideIcon, active: boolean, count?: number) => (
     <Link
       key={href}
@@ -57,26 +71,32 @@ export function Sidebar({ collapsed, counts, pathname, onToggle, onSearch, onAdd
   )
   return (
     <aside
+      id="sidebar"
       className={cn(
         'relative z-10 hidden shrink-0 flex-col gap-2 border-r border-border bg-sidebar p-3 transition-[width] duration-base ease-out motion-reduce:transition-none md:flex',
         collapsed ? 'w-14 items-center' : 'w-56',
       )}
     >
-      <button
-        type="button"
-        onClick={onToggle}
-        aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-        title={collapsed ? 'Expand sidebar  [' : 'Collapse sidebar  ['}
-        className="absolute top-4 -right-5 z-10 grid h-6 w-5 place-items-center rounded-r-md border border-l-0 border-border bg-sidebar text-muted-foreground transition-colors duration-fast ease-out hover:border-selected-border hover:text-foreground before:absolute before:-inset-y-1 before:right-[-4px] before:left-0 before:content-['']"
-      >
-        {collapsed ? <ChevronRight size={13} aria-hidden="true" /> : <ChevronLeft size={13} aria-hidden="true" />}
-      </button>
       <div className={cn('mb-3', collapsed ? 'flex flex-col items-center gap-1.5' : 'space-y-3')}>
-        {!collapsed && (
-          <Link to="/" className="t-title block pl-1 text-foreground">
-            saga
-          </Link>
-        )}
+        <div className={cn('flex items-center', collapsed ? 'flex-col' : 'justify-between')}>
+          {!collapsed && (
+            <Link to="/" className="t-title block pl-1 text-foreground">
+              saga
+            </Link>
+          )}
+          <ShortcutTooltip label="Sidebar" shortcut={<Kbd>[</Kbd>}>
+            <Button
+              variant="secondary"
+              size="icon-sm"
+              aria-label="Sidebar"
+              aria-expanded={!collapsed}
+              aria-controls="sidebar"
+              onClick={onToggle}
+            >
+              {collapsed ? <PanelLeftOpen aria-hidden="true" /> : <PanelLeftClose aria-hidden="true" />}
+            </Button>
+          </ShortcutTooltip>
+        </div>
         <div className={cn('flex gap-1.5', collapsed ? 'flex-col items-center' : 'items-center')}>
           <ShortcutTooltip label={searchLabel} shortcut={searchShortcut}>
             <Button
@@ -102,8 +122,8 @@ export function Sidebar({ collapsed, counts, pathname, onToggle, onSearch, onAdd
         </div>
       </div>
       <nav aria-label="Categories" className="flex flex-col gap-1">
-        {categoryOrder
-          .filter(isVisible)
+        {row('/all', 'All', LibraryBig, pathname.startsWith('/all'), total)}
+        {visible
           .map(categoryOf)
           .map((cat) => row(`/${cat.key}`, cat.label, cat.icon, pathname.startsWith(`/${cat.key}`), counts[cat.key]))}
       </nav>

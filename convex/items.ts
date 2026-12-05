@@ -9,15 +9,24 @@ import * as covers from './model/covers'
 
 const source = v.object({ provider: v.string(), id: v.string(), url: v.optional(v.string()) })
 
-/** One category's gallery, filtered by status and ordered by an index. */
-export const gallery = query({
-  args: {
-    category: category,
-    status: v.optional(status),
-    sort: v.optional(items.gallerySort),
-    paginationOpts: paginationOptsValidator,
-  },
-  handler: (ctx, args) => items.gallery(ctx, args),
+const shelfArgs = {
+  category: v.optional(category), // absent = the All shelf
+  exclude: v.optional(v.array(category)),
+  status: v.optional(status),
+  genre: v.optional(v.string()),
+  again: v.optional(v.boolean()),
+}
+
+/** A shelf (one category, or All) filtered by status, genre and revisit, ordered by an index. */
+export const browse = query({
+  args: { ...shelfArgs, sort: v.optional(items.browseSort), paginationOpts: paginationOptsValidator },
+  handler: (ctx, args) => items.browse(ctx, args),
+})
+
+/** Counts and genres for the shelf's controls. */
+export const browseFacets = query({
+  args: shelfArgs,
+  handler: (ctx, args) => items.browseFacets(ctx, args),
 })
 
 export const get = query({

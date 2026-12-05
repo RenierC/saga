@@ -6,7 +6,7 @@ import { BottomBar, useHideOnScroll, type BottomBarPage } from '@/components/sag
 import { Toaster } from '@/components/ui/sonner'
 import { Palette } from '@/features/palette/Palette'
 import { GalleryContinuityProvider } from '@/features/library/galleryContinuity'
-import { CATEGORIES, categoryOfPath, type CategoryKey } from '@/lib/categories'
+import { CATEGORIES, categoryOfPath, shelfOfPath, type CategoryKey } from '@/lib/categories'
 import { useCategoryPreferences } from '@/lib/categoryPreferences'
 import { isTyping, useCommandPalette } from '@/lib/palette'
 import { useMediaQuery } from '@/lib/useMediaQuery'
@@ -42,10 +42,11 @@ export function Shell() {
   const bar = useHideOnScroll()
   const { pathname } = useLocation()
   const category = categoryOfPath(pathname)
-  const isGalleryRoute = category !== undefined && pathname.split('/').filter(Boolean).length === 1
+  const shelf = shelfOfPath(pathname)
+  const isGalleryRoute = shelf !== undefined && pathname.split('/').filter(Boolean).length === 1
   const collapsed = narrowDesktop ? (narrowOverride ?? true) : sidebarCollapsed
   const current: BottomBarPage | null =
-    pathname === '/activity' ? 'activity' : pathname.startsWith('/settings') ? 'settings' : category ? 'shelf' : null
+    pathname === '/activity' ? 'activity' : pathname.startsWith('/settings') ? 'settings' : shelf ? 'shelf' : null
 
   const toggleSidebar = () => {
     if (narrowDesktop) setNarrowOverride(!collapsed)
@@ -83,7 +84,7 @@ export function Shell() {
           onToggle={toggleSidebar}
         />
         <div className="grain flex min-w-0 flex-1 flex-col overflow-hidden" onScrollCapture={bar.onScrollCapture}>
-          {isGalleryRoute && <TopBar category={category} counts={counts} />}
+          {isGalleryRoute && <TopBar shelf={shelf} counts={counts} />}
           <div className="min-h-0 min-w-0 flex-1 overflow-y-auto max-md:pb-14">
             <Outlet />
           </div>
@@ -92,7 +93,7 @@ export function Shell() {
       <BottomBar
         hidden={bar.hidden}
         current={current}
-        shelfHref={`/${category ?? visibleCategories[0]}`}
+        shelfHref={`/${shelf ?? visibleCategories[0]}`}
         onSearch={openSearch}
         onAdd={openAdd}
       />

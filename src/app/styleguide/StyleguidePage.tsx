@@ -6,12 +6,11 @@ import { useCommandPalette } from '@/lib/palette'
 import { useTheme } from '@/lib/theme'
 import { cn } from '@/lib/utils'
 import { ActivityVariant, type ActivityOptions } from './Activity'
-import { BrowseVariant, type Shelf } from './Browse'
 import { ItemPageDesktop, type ItemOptions } from './ItemPage'
 import { ItemPhone } from './ItemPhone'
 import { PaletteVariant, type PaletteOptions } from './Palette'
 import { SAMPLES, useSampleItem, type SampleKey } from './parts'
-import { Foundations, MotionSection, QuietSidebar } from './Sections'
+import { CardSpecimen, Foundations, MotionSection, QuietSidebar } from './Sections'
 import './styleguide.css'
 
 const SECTIONS = [
@@ -168,8 +167,7 @@ function ShellSectionPage() {
 }
 
 function BrowseSectionPage() {
-  const [shelf, setShelf] = useParam<Shelf>('shelf', 'movies')
-  const frame = useFrame()
+  const [category] = useParam<CategoryKey>('shelf', 'movies')
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap gap-x-6 gap-y-2">
@@ -177,14 +175,14 @@ function BrowseSectionPage() {
           label="Shelf"
           name="shelf"
           fallback="movies"
-          options={[['all', 'All'] as const, ...CATEGORIES.map((c) => [c.key, c.label] as const)]}
+          options={CATEGORIES.map((c) => [c.key, c.label] as const)}
         />
       </div>
       <p className="t-body text-muted-foreground">
-        Live on scratch. The Shelf choice stands in for the sidebar rows. Try Completed (sorts by rating, offers the
-        rewatch filter), the genre menu, and scrolling to the end of a long shelf. Phone 390 shows the phone header.
+        The gallery card as built, on live items (some without the status tag, one with the All shelf's category icon).
+        The browse controls are the real ones at /all and /movies.
       </p>
-      {frame(<BrowseVariant key={shelf} shelf={shelf} onShelf={setShelf} />)}
+      <CardSpecimen category={category} />
     </div>
   )
 }

@@ -1,127 +1,94 @@
-import { Plus, Star } from 'lucide-react'
-import { CoverImage } from '@/components/saga/CoverImage'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Plus } from 'lucide-react'
 import { EmptyState } from '@/components/saga/EmptyState'
-import { StatusBadge } from '@/components/saga/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { getCategoryLabel, type CategoryKey } from '@/lib/categories'
-import { statusWord, type Status } from '@/lib/status'
+import { getShelfLabel, type Shelf } from '@/lib/categories'
+import { GalleryCard, type GalleryCardData } from './GalleryCard'
 import { useGalleryContinuity } from './galleryContinuity'
-import './gallery.css'
 
-export type GalleryCard = {
-  id: string
-  category: CategoryKey
-  title: string
-  year: number | null
-  status: Status
-  rating: number | null
-  coverUrl: string | null
-  position: string | null
-}
-
-function Card({ item, onOpen }: { item: GalleryCard; onOpen: (item: GalleryCard) => void }) {
-  return (
-    <button
-      type="button"
-      data-item-id={item.id}
-      className="gallery-card group cursor-pointer text-inherit no-underline"
-      onClick={() => onOpen(item)}
-      aria-label={[item.title, statusWord(item.status, item.category), item.year, item.position]
-        .filter(Boolean)
-        .join(', ')}
-    >
-      <div className="relative aspect-[2/3] w-full overflow-hidden bg-secondary">
-        <CoverImage
-          src={item.coverUrl}
-          alt={item.title}
-          category={item.category}
-          className="gallery-card-img transition-transform duration-slow group-hover:scale-[1.02]"
-        />
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-background/90 via-background/25 to-transparent" />
-        <StatusBadge
-          status={item.status}
-          category={item.category}
-          className="absolute top-2 left-2 shadow-sm backdrop-blur-md"
-        />
-        {item.rating !== null && item.rating > 0 && (
-          <div className="gallery-rating absolute right-2 bottom-2">
-            <Star size={12} />
-            <span>{item.rating}/10</span>
-          </div>
-        )}
-      </div>
-      <div className="gallery-card-body">
-        <p className="gallery-card-title group-hover:text-foreground/95">{item.title}</p>
-        <div className="gallery-card-meta">
-          <span>{item.year ?? ''}</span>
-          <span>{item.position ?? ''}</span>
-        </div>
-      </div>
-    </button>
-  )
-}
-
-/** The cover grid for one category, with its loading and empty states. */
+/** The shelf's cover grid with its loading and empty states. The next page loads as the end comes into view. */
 export function GalleryGrid({
   items,
-  category,
+  shelf,
+  search,
   loading,
-  fetchingMore,
+  canLoadMore,
+  loadingMore,
+  onLoadMore,
+  hideStatus,
   filtered,
-  onOpen,
+  count,
   onAdd,
   onClearFilter,
 }: {
-  items: GalleryCard[]
-  category: CategoryKey
+  items: GalleryCardData[]
+  shelf: Shelf
+  /** The shelf's query string, kept on item links so Back returns to the same view. */
+  search: string
   loading: boolean
-  fetchingMore: boolean
+  canLoadMore: boolean
+  loadingMore: boolean
+  onLoadMore: () => void
+  /** A status tab is selected, so the cards leave their status tag out. */
+  hideStatus: boolean
+  /** Some filter is on, so an empty shelf means "nothing matches", not "nothing yet". */
   filtered: boolean
-  onOpen: (item: GalleryCard) => void
+  /** The shelf's total under the filters, shown at the end. */
+  count: number | undefined
   onAdd: () => void
   onClearFilter: () => void
 }) {
   const { capture } = useGalleryContinuity()
-  const open = (item: GalleryCard) => {
-    capture(item.id)
-    onOpen(item)
-  }
+  const end = useRef<HTMLDivElement>(null)
+  const [atEnd, setAtEnd] = useState(false)
+  const more = canLoadMore || loadingMore
+  useEffect(() => {
+    const node = end.current
+    if (!node) return
+    const observer = new IntersectionObserver((entries) => setAtEnd(entries.some((entry) => entry.isIntersecting)))
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [more])
+  // Short pages are normal when a filter thins them, so ask again for as long as the end stays in view.
+  useEffect(() => {
+    if (atEnd && canLoadMore) onLoadMore()
+  })
   return (
     <div
-      className="min-h-0 flex-1 overflow-y-auto px-3 pt-4 pb-5 md:px-5"
+      className="min-h-0 flex-1 overflow-y-auto px-3 py-4 [scrollbar-gutter:stable] md:px-5"
       data-gallery-scrollport
-      data-gallery-ready={!loading && !fetchingMore ? 'true' : 'false'}
+      data-gallery-ready={!loading ? 'true' : 'false'}
       tabIndex={-1}
       role="region"
       aria-label="Gallery results"
     >
       {loading ? (
-        <div className="gallery-grid">
+        <Grid>
           {Array.from({ length: 12 }, (_, i) => (
             <div key={i} className="space-y-2">
-              <Skeleton className="aspect-[2/3] rounded-lg" />
+              <Skeleton className="aspect-[2/3] rounded-md" />
               <Skeleton className="h-3 w-3/4 rounded" />
             </div>
           ))}
-        </div>
-      ) : items.length === 0 ? (
+        </Grid>
+      ) : items.length === 0 && !more ? (
         filtered ? (
           <EmptyState
-            title="No matching items"
-            hint="Change or clear the current filter to see more."
+            title="Nothing matches"
+            hint="Change or clear the filters to see more."
             action={
-              <Button variant="secondary" className="text-sm" onClick={onClearFilter}>
-                Clear filter
+              <Button variant="secondary" onClick={onClearFilter}>
+                Clear filters
               </Button>
             }
           />
         ) : (
           <EmptyState
             title="No items yet"
-            hint={`Add your first ${getCategoryLabel(category)} item.`}
+            hint={shelf === 'all' ? 'Add your first item.' : `Add your first ${getShelfLabel(shelf)} item.`}
             action={
-              <Button size="sm" className="gap-1.5 text-sm" onClick={onAdd}>
+              <Button size="sm" className="gap-1.5" onClick={onAdd}>
                 <Plus size={13} strokeWidth={2.5} />
                 Add item
               </Button>
@@ -129,12 +96,36 @@ export function GalleryGrid({
           />
         )
       ) : (
-        <div className="gallery-grid">
+        <Grid>
           {items.map((item) => (
-            <Card key={item.id} item={item} onOpen={open} />
+            <GalleryCard
+              key={item.id}
+              item={item}
+              filtered={hideStatus}
+              showCategory={shelf === 'all'}
+              to={`/${shelf}/${item.id}${search}`}
+              onOpen={() => capture(item.id)}
+            />
           ))}
+        </Grid>
+      )}
+      {more ? (
+        <div ref={end} className="t-label py-5 text-center">
+          Loading more
         </div>
+      ) : (
+        !loading &&
+        items.length > 0 &&
+        count !== undefined && (
+          <p className="t-label py-5 text-center">
+            {count} {count === 1 ? 'title' : 'titles'}
+          </p>
+        )
       )}
     </div>
   )
+}
+
+function Grid({ children }: { children: ReactNode }) {
+  return <div className="grid grid-cols-[repeat(auto-fill,minmax(8.75rem,1fr))] gap-x-3.5 gap-y-5">{children}</div>
 }

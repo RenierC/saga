@@ -1,18 +1,19 @@
 import { useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { usePaginatedQuery } from 'convex/react'
-import { BarChart2, ChevronLeft, ChevronRight, LibraryBig, Plus, Search, Settings, Star } from 'lucide-react'
+import { BarChart2, ChevronLeft, ChevronRight, LibraryBig, Plus, Search, Settings } from 'lucide-react'
 import { api } from '@convex/_generated/api'
 import { CoverImage } from '@/components/saga/CoverImage'
+import { GalleryCard } from '@/features/library/GalleryCard'
 import { CATEGORIES, type CategoryKey } from '@/lib/categories'
-import { STATUS_UI, statusWord, type Status } from '@/lib/status'
+import type { Status } from '@/lib/status'
 import { cn } from '@/lib/utils'
 import { useCategoryCount } from '../Shell'
 import { Notes } from '@/features/item/Notes'
 import { useSampleItem } from './parts'
 import { noSave } from './ItemPage'
 
-/* ── Gallery card (D-1, focused pass) ────────────────────────────────── */
+/* ── Gallery card ────────────────────────────────────────────────────── */
 
 export type Card = {
   id: string
@@ -26,7 +27,7 @@ export type Card = {
 }
 
 function useCards(category: CategoryKey, status?: Status) {
-  const page = usePaginatedQuery(api.items.gallery, { category, status }, { initialNumItems: 28 })
+  const page = usePaginatedQuery(api.items.browse, { category, status }, { initialNumItems: 28 })
   return page.results.map((row): Card => ({
     id: row._id,
     category: row.category,
@@ -39,57 +40,15 @@ function useCards(category: CategoryKey, status?: Status) {
   }))
 }
 
-/** The rating on the cover (kept from today): a solid chip with a star, legible on any art. */
-function RatingChip({ rating }: { rating: number }) {
+/** The real gallery card on a few of the category's items, in the states a shelf shows. */
+export function CardSpecimen({ category }: { category: CategoryKey }) {
+  const cards = useCards(category).slice(0, 12)
   return (
-    <span className="absolute right-1.5 bottom-1.5 inline-flex items-center gap-1 rounded-md border border-border bg-background px-1.5 py-0.5 shadow-sm">
-      <Star size={11} aria-hidden="true" className="fill-rating text-rating" />
-      <span className="t-value text-xs text-foreground">{rating}</span>
-    </span>
-  )
-}
-
-/** Status on the cover (decided: quiet tag): a chip on the canvas color with a colored dot and the word, hidden when
- * the tab already filters by it. */
-function StatusTag({ status, category }: { status: Status; category: CategoryKey }) {
-  return (
-    <span className="absolute top-1.5 left-1.5 inline-flex items-center gap-1.5 rounded-md border border-border bg-background/90 px-1.5 py-0.5 t-micro text-foreground shadow-sm">
-      <span aria-hidden="true" className={cn('size-2 rounded-full bg-current', STATUS_UI[status].text)} />
-      {statusWord(status, category)}
-    </span>
-  )
-}
-
-/** The gallery card (decided): cover and caption in one bordered box; lift and zoom on hover; sans title with two
- * lines always reserved, so the year / episode row lines up across a row whatever the title length. Games use the
- * same portrait card, their art shown whole (wide art, such as the old RAWG imports, is letterboxed until replaced). */
-export function GalleryCard({ card, filtered, yearLine }: { card: Card; filtered: boolean; yearLine?: ReactNode }) {
-  return (
-    <a
-      href={`/${card.category}/${card.id}`}
-      aria-label={[card.title, statusWord(card.status, card.category), card.year, card.position]
-        .filter(Boolean)
-        .join(', ')}
-      className="sg-card group block min-w-0 overflow-hidden rounded-md border border-border bg-background text-inherit no-underline"
-    >
-      <div className="sg-card-cover relative aspect-[2/3] overflow-hidden bg-surface">
-        <CoverImage
-          src={card.coverUrl}
-          alt=""
-          category={card.category}
-          className="sg-card-zoom absolute inset-0 size-full transition-[transform,filter] duration-slow ease-out group-hover:brightness-110"
-        />
-        {!filtered && <StatusTag status={card.status} category={card.category} />}
-        {card.rating !== null && card.rating > 0 && <RatingChip rating={card.rating} />}
-      </div>
-      <div className="px-2.5 pt-2 pb-2.5">
-        <p className="line-clamp-2 min-h-[2lh] text-sm leading-snug font-medium">{card.title}</p>
-        <p className="t-value mt-1 flex justify-between gap-2 text-xs text-muted-foreground">
-          <span className="flex items-center gap-1.5">{yearLine ?? card.year ?? ''}</span>
-          <span className="truncate">{card.position ?? ''}</span>
-        </p>
-      </div>
-    </a>
+    <div className="grid grid-cols-[repeat(auto-fill,minmax(8.75rem,1fr))] gap-x-3.5 gap-y-5">
+      {cards.map((card, i) => (
+        <GalleryCard key={card.id} item={card} filtered={i % 4 === 3} showCategory={i % 6 === 5} to="#" />
+      ))}
+    </div>
   )
 }
 

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { CategoryPreferencesProvider } from '@/lib/categoryPreferences'
 import { Sidebar } from './Sidebar'
@@ -37,12 +37,15 @@ describe('Sidebar category preferences', () => {
     expect(
       nav
         .getAllByRole('link')
+        .slice(1)
         .map((link) =>
           ['Games', 'Movies', 'Books', 'Series'].find((label) => link.textContent?.trim().startsWith(label)),
         ),
     ).toEqual(['Games', 'Movies', 'Books', 'Series'])
     expect(nav.queryByText('23')).not.toBeInTheDocument()
     expect(nav.getByText('5')).toBeInTheDocument()
+    // All counts the visible categories only: 5 + 2 + 3 + 4.
+    expect(nav.getByRole('link', { name: /^All/ })).toHaveTextContent('14')
   })
 
   it('shows all five categories without stored preferences', () => {
@@ -51,6 +54,28 @@ describe('Sidebar category preferences', () => {
         <Sidebar {...props} />
       </MemoryRouter>,
     )
-    expect(within(screen.getByRole('navigation', { name: 'Categories' })).getAllByRole('link')).toHaveLength(5)
+    expect(within(screen.getByRole('navigation', { name: 'Categories' })).getAllByRole('link')).toHaveLength(6)
+  })
+})
+
+describe('Sidebar toggle', () => {
+  it('is one "Sidebar" button that says whether the sidebar is open', () => {
+    let toggled = 0
+    const { rerender } = render(
+      <MemoryRouter>
+        <Sidebar {...props} onToggle={() => toggled++} />
+      </MemoryRouter>,
+    )
+    const toggle = screen.getByRole('button', { name: 'Sidebar' })
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(toggle).toHaveAttribute('aria-controls', 'sidebar')
+    fireEvent.click(toggle)
+    expect(toggled).toBe(1)
+    rerender(
+      <MemoryRouter>
+        <Sidebar {...props} collapsed />
+      </MemoryRouter>,
+    )
+    expect(screen.getByRole('button', { name: 'Sidebar' })).toHaveAttribute('aria-expanded', 'false')
   })
 })

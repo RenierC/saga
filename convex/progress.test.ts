@@ -61,7 +61,7 @@ test('setting a book page starts a queued book, and only books track pages', asy
     { type: 'status', from: 'queued', to: 'active' },
     { type: 'progress', page: 120 },
   ])
-  expect((await t.query(api.items.gallery, { category: 'books', paginationOpts: page })).page[0]).toMatchObject({
+  expect((await t.query(api.items.browse, { category: 'books', paginationOpts: page })).page[0]).toMatchObject({
     position: 'p. 120/600',
   })
   await expect(t.mutation(api.progress.setPage, { id, page: -1 })).rejects.toThrow('Page')
@@ -147,7 +147,7 @@ test('marking through an episode fills the gap, and unmarking removes just that 
       ],
     },
   ])
-  expect((await t.query(api.items.gallery, { category: 'series', paginationOpts: page })).page[0]).toMatchObject({
+  expect((await t.query(api.items.browse, { category: 'series', paginationOpts: page })).page[0]).toMatchObject({
     position: 'S1 · E1',
   })
   await expect(send(t, id, { type: 'only', episode: 0 })).rejects.toThrow('Episode')
@@ -193,7 +193,7 @@ test('anime has one season', async () => {
   })
   await send(t, id, { type: 'through', episode: 3 })
   await expect(send(t, id, { type: 'only', season: 2, episode: 1 })).rejects.toThrow('one season')
-  expect((await t.query(api.items.gallery, { category: 'anime', paginationOpts: page })).page[0]).toMatchObject({
+  expect((await t.query(api.items.browse, { category: 'anime', paginationOpts: page })).page[0]).toMatchObject({
     position: 'Ep 3/26',
   })
   const movie = await t.mutation(api.items.create, { category: 'movies', title: 'Heat' })

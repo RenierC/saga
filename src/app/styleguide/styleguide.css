@@ -1,32 +1,5 @@
 /* D4 design prototypes that D6 builds into the app. Tokens (fonts, type roles, motion, grain) live in
    styles/index.css; only prototype-only classes stay here. Colors come only from the theme tokens. */
-/* Gallery card hover (decided: lift + zoom): the card rises with a soft shadow and the art scales inside its frame.
-   Focus shows the same as hover. Off under reduced motion. */
-.sg-card {
-  outline: none;
-  transition:
-    transform var(--transition-duration-base) var(--ease-out),
-    box-shadow var(--transition-duration-base) var(--ease-out);
-}
-.sg-card:is(:hover, :focus-visible) {
-  transform: translateY(-3px);
-  box-shadow: 0 8px 24px color-mix(in oklab, var(--foreground) 14%, transparent);
-}
-.sg-card:focus-visible .sg-card-cover {
-  outline: 2px solid var(--selected-border);
-  outline-offset: 2px;
-}
-.sg-card:is(:hover, :focus-visible) .sg-card-zoom {
-  transform: scale(1.05);
-}
-@media (prefers-reduced-motion: reduce) {
-  .sg-card,
-  .sg-card-zoom {
-    transform: none !important;
-    transition: none;
-  }
-}
-
 /* Cover-to-detail motion (View Transitions). */
 ::view-transition-group(*) {
   animation-duration: var(--transition-duration-slow);

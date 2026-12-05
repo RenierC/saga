@@ -30,7 +30,7 @@ test('adding the same Cinemeta result twice gives one item', async () => {
   ])
   expect(second.id).toBe(first.id)
   expect([first.created, second.created].sort()).toEqual([false, true])
-  expect((await t.query(api.items.gallery, { category: 'movies', paginationOpts: page })).page).toHaveLength(1)
+  expect((await t.query(api.items.browse, { category: 'movies', paginationOpts: page })).page).toHaveLength(1)
   expect(
     await t.query(api.items.bySource, {
       category: 'movies',
@@ -71,7 +71,7 @@ test('the gallery filters by status and sorts by title, rating and year', async 
   await make('alien', 1979, 9, 'queued')
   await make('Brazil', 1985, null, 'completed')
   const titles = async (args: { status?: 'completed'; sort?: 'title' | 'rating' | 'year' | 'added' }) =>
-    (await t.query(api.items.gallery, { category: 'movies', paginationOpts: page, ...args })).page.map(
+    (await t.query(api.items.browse, { category: 'movies', paginationOpts: page, ...args })).page.map(
       (card) => card.title,
     )
   expect(await titles({})).toEqual(['Brazil', 'alien', 'Élan'])
@@ -327,4 +327,33 @@ test('Edit details saves genres in the shared vocabulary, on a manual item too',
     details: { category: 'games' },
   })
   expect((await t.query(api.items.get, { id }))?.genres).toEqual(['RPG', 'Sci-Fi', 'Cozy'])
+})
+
+test('browse filters by genre and revisit, spans categories on All, and the facets count the shelf', async () => {
+  const t = backend()
+  const make = async (category: 'movies' | 'games', title: string, genres: string[], again: boolean) => {
+    const { id } = await t.mutation(api.items.create, { category, title, status: 'completed' })
+    await t.mutation(api.items.editDetails, {
+      id,
+      title,
+      year: null,
+      description: null,
+      genres,
+      details: { category },
+    })
+    if (again) await t.mutation(api.items.update, { id, change: { field: 'revisit', value: true } })
+  }
+  await make('movies', 'Alien', ['Horror', 'Sci-Fi'], true)
+  await make('movies', 'Heat', ['Crime'], false)
+  await make('games', 'Doom', ['Horror'], true)
+  const titles = async (args: Record<string, unknown>) =>
+    (await t.query(api.items.browse, { paginationOpts: page, ...args })).page.map((card) => card.title).sort()
+  expect(await titles({})).toEqual(['Alien', 'Doom', 'Heat'])
+  expect(await titles({ exclude: ['games'] })).toEqual(['Alien', 'Heat'])
+  expect(await titles({ category: 'movies', genre: 'Horror' })).toEqual(['Alien'])
+  expect(await titles({ genre: 'Horror', again: true, status: 'completed' })).toEqual(['Alien', 'Doom'])
+  expect(await titles({ category: 'movies', again: true })).toEqual(['Alien'])
+  const facets = await t.query(api.items.browseFacets, { category: 'movies', status: 'completed', genre: 'Horror' })
+  expect(facets).toMatchObject({ total: 2, byStatus: { completed: 2 }, count: 1, withGenres: 2 })
+  expect(facets.genres[0]).toEqual(['Crime', 1])
 })

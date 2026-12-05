@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
+import { isShelf } from '@/lib/categories'
 import { parseGalleryParams } from '@/lib/galleryParams'
 
 type Snapshot = { key: string; itemId: string; index: number; scrollTop: number }
@@ -7,9 +8,9 @@ type Continuity = { capture: (itemId: string) => void }
 const Context = createContext<Continuity>({ capture: () => {} })
 
 /** Match the effective gallery view, not query parameter ordering or irrelevant values. */
-export function getGalleryViewKey(category: string | undefined, search: string) {
-  const { status, sort } = parseGalleryParams(search)
-  return JSON.stringify([category ?? '', status ?? '', sort])
+export function getGalleryViewKey(shelf: string | undefined, search: string) {
+  const { status, sort, genre, again } = parseGalleryParams(search, isShelf(shelf) ? shelf : 'all')
+  return JSON.stringify([shelf ?? '', status ?? '', sort, genre ?? '', again])
 }
 
 export function GalleryContinuityProvider({ children }: { children: ReactNode }) {

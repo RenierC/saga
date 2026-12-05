@@ -96,6 +96,8 @@ export default defineSchema({
     addedAt: v.number(),
     updatedAt: v.number(), // addedAt survives the milestone 6 import (not _creationTime)
   })
+    .index('by_added', ['addedAt'])
+    .index('by_status_added', ['status', 'addedAt'])
     .index('by_category_added', ['category', 'addedAt'])
     .index('by_category_status_added', ['category', 'status', 'addedAt'])
     .index('by_category_title', ['category', 'titleSort'])

@@ -18,7 +18,11 @@ describe('gallery view continuity identity', () => {
       getGalleryViewKey('anime', ''),
       getGalleryViewKey('books', ''),
       getGalleryViewKey('anime', '?status=paused'),
+      getGalleryViewKey('anime', '?status=completed'),
       getGalleryViewKey('anime', '?sort=rating'),
+      getGalleryViewKey('anime', '?genre=Horror'),
+      getGalleryViewKey('anime', '?status=completed&again=1'),
+      getGalleryViewKey('all', ''),
     ]
     expect(new Set(views).size).toBe(views.length)
   })

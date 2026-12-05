@@ -1,34 +1,34 @@
 import { Outlet, useLocation, useNavigate, useParams } from 'react-router-dom'
-import { usePaginatedQuery, useQuery } from 'convex/react'
+import { usePaginatedQuery } from 'convex/react'
 import { api } from '@convex/_generated/api'
-import { Button } from '@/components/ui/button'
-import { getCategoryLabel, type CategoryKey } from '@/lib/categories'
-import { useGalleryParams } from '@/lib/galleryParams'
+import { useCategoryPreferences } from '@/lib/categoryPreferences'
+import type { Shelf } from '@/lib/categories'
 import { useCommandPalette } from '@/lib/palette'
 import { GalleryGrid } from './GalleryGrid'
+import { useFacets, useShelf } from './useShelf'
 
-/** `/:category`: the category's gallery. With an item open (`/:category/:id`) it renders the item instead,
- * keeping the gallery's subscription warm so going back is instant. */
-export function GalleryPage({ category }: { category: CategoryKey }) {
+const PAGE = 48
+
+/** `/:shelf`: one category's gallery, or `/all`. With an item open (`/:shelf/:id`) it renders the item instead,
+ * keeping the shelf's subscription warm so Back is instant and lands where you were. */
+export function GalleryPage({ shelf }: { shelf: Shelf }) {
   const { id } = useParams()
   const { search } = useLocation()
   const navigate = useNavigate()
-  const { status, sort } = useGalleryParams()
-  const page = usePaginatedQuery(api.items.gallery, { category, status, sort }, { initialNumItems: 50 })
-  const hasItems = useQuery(api.runtime.categoryHasItems, status ? { category } : 'skip')
+  const { params, args } = useShelf(shelf)
+  const page = usePaginatedQuery(api.items.browse, { ...args, sort: params.sort }, { initialNumItems: PAGE })
+  const facets = useFacets(shelf)
   const { openCmdK } = useCommandPalette()
+  const { visibleCategories } = useCategoryPreferences()
+  const { status, genre, again } = params
   if (id) return <Outlet />
 
-  const clearFilter = () => {
-    const next = new URLSearchParams(search)
-    next.delete('status')
-    void navigate({ pathname: `/${category}`, search: next.size ? `?${next}` : '' }, { replace: true })
-  }
+  const filtered = status !== undefined || genre !== undefined || again
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col">
       <GalleryGrid
-        category={category}
-        filtered={status !== undefined && hasItems === true}
+        shelf={shelf}
+        search={search}
         items={page.results.map((row) => ({
           id: row._id,
           category: row.category,
@@ -39,17 +39,16 @@ export function GalleryPage({ category }: { category: CategoryKey }) {
           coverUrl: row.coverUrl,
           position: row.position,
         }))}
-        loading={page.status === 'LoadingFirstPage' || (status !== undefined && hasItems === undefined)}
-        fetchingMore={page.status === 'LoadingMore'}
-        onOpen={(item) => navigate(`/${category}/${item.id}${search}`)}
-        onAdd={() => openCmdK({ mode: 'add', addCategory: category })}
-        onClearFilter={clearFilter}
+        loading={page.status === 'LoadingFirstPage'}
+        canLoadMore={page.status === 'CanLoadMore'}
+        loadingMore={page.status === 'LoadingMore'}
+        onLoadMore={() => page.loadMore(PAGE)}
+        hideStatus={status !== undefined}
+        filtered={filtered}
+        count={facets?.count}
+        onAdd={() => openCmdK({ mode: 'add', addCategory: shelf === 'all' ? visibleCategories[0] : shelf })}
+        onClearFilter={() => void navigate({ pathname: `/${shelf}` }, { replace: true })}
       />
-      {page.status === 'CanLoadMore' && (
-        <Button variant="secondary" size="sm" className="mx-auto my-3" onClick={() => page.loadMore(50)}>
-          Load more {getCategoryLabel(category).toLowerCase()}
-        </Button>
-      )}
     </div>
   )
 }
