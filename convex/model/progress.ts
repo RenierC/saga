@@ -45,7 +45,9 @@ export async function logPlay(
     },
     updatedAt: now,
   })
-  await record(ctx, item, { type: 'progress', ...(playtimeMinutes === null ? {} : { playtimeMinutes }) }, now)
+  // Changing only the platform is not progress.
+  if ((item.progress.playtimeMinutes ?? null) !== playtimeMinutes)
+    await record(ctx, item, { type: 'progress', ...(playtimeMinutes === null ? {} : { playtimeMinutes }) }, now)
 }
 
 export type EpisodeCommand =

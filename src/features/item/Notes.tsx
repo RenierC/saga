@@ -1,16 +1,26 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { RichTextToolbar } from './RichTextToolbar'
+import './item.css'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { EditorContent, useEditor, type Editor } from '@tiptap/react'
+import { Placeholder } from '@tiptap/extensions'
+import { Markdown } from '@tiptap/markdown'
+import StarterKit from '@tiptap/starter-kit'
+import { cn } from '@/lib/utils'
 
-/** The personal note: autosaves half a second after typing stops, on blur and on leaving the page.
- * A failed save keeps the draft and offers Retry; closing the tab with unsaved text asks first. */
+const ENTITIES: Record<string, string> = { '&gt;': '>', '&lt;': '<', '&amp;': '&' }
+
+/** The note as Markdown. The serializer writes `>`, `<` and `&` as HTML entities; a note is plain text, so put them back. */
+export const noteMarkdown = (editor: Pick<Editor, 'getMarkdown'>) =>
+  editor.getMarkdown().replace(/&(?:gt|lt|amp);/g, (entity) => ENTITIES[entity] ?? entity)
+
+/** The personal note, formatted as you type and stored as Markdown. Autosaves half a second after typing stops, on
+ * blur and on leaving the page. A failed save keeps the draft and offers Retry; closing the tab with unsaved text
+ * asks first. Filled so it reads as yours, outlined while you write. */
 export function Notes({ value, save }: { value: string; save: (text: string) => Promise<void> }) {
   const [draft, setDraft] = useState(value)
   const [saved, setSaved] = useState(value)
   const [status, setStatus] = useState<'idle' | 'saving' | 'failed'>('idle')
-  const [focused, setFocused] = useState(false)
-  const textareaRef = useRef<HTMLTextAreaElement>(null)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
-  const latest = useRef({ draft, saved, save, saving: false })
+  const latest = useRef({ draft, saved, save, saving: false, failed: false })
   latest.current = { ...latest.current, draft, saved, save }
 
   const flush = useCallback(async () => {
@@ -23,29 +33,44 @@ export function Notes({ value, save }: { value: string; save: (text: string) => 
     try {
       await current.save(text)
       latest.current.saved = text
+      latest.current.failed = false
       setSaved(text)
       setStatus('idle')
       latest.current.saving = false
       if (latest.current.draft !== text) void flush()
     } catch {
       latest.current.saving = false
+      latest.current.failed = true
       setStatus('failed')
     }
   }, [])
 
   const edit = (text: string) => {
     setDraft(text)
+    latest.current.draft = text
     clearTimeout(timer.current)
-    if (status !== 'failed') timer.current = setTimeout(() => void flush(), 500)
+    if (!latest.current.failed) timer.current = setTimeout(() => void flush(), 500)
   }
+
+  const editor = useEditor({
+    extensions: [StarterKit, Markdown, Placeholder.configure({ placeholder: 'No notes yet.' })],
+    content: value,
+    contentType: 'markdown',
+    editorProps: { attributes: { 'aria-label': 'Personal note', role: 'textbox', 'aria-multiline': 'true' } },
+    onUpdate: ({ editor }) => edit(noteMarkdown(editor)),
+    onBlur: () => {
+      if (latest.current.draft !== latest.current.saved) void flush()
+    },
+  })
 
   // Take the stored note when it changes elsewhere, unless there is unsaved text here.
   useEffect(() => {
-    if (latest.current.draft === latest.current.saved) {
-      setDraft(value)
-      setSaved(value)
-    }
-  }, [value])
+    if (latest.current.draft !== latest.current.saved || !editor) return
+    setDraft(value)
+    setSaved(value)
+    if (noteMarkdown(editor) !== value)
+      editor.commands.setContent(value, { contentType: 'markdown', emitUpdate: false })
+  }, [value, editor])
   useEffect(
     () => () => {
       void flush()
@@ -62,43 +87,24 @@ export function Notes({ value, save }: { value: string; save: (text: string) => 
     window.addEventListener('beforeunload', warn)
     return () => window.removeEventListener('beforeunload', warn)
   }, [dirty])
-  useLayoutEffect(() => {
-    const element = textareaRef.current
-    if (!element) return
-    element.style.height = 'auto'
-    const style = getComputedStyle(element)
-    const borders = parseFloat(style.borderTopWidth) + parseFloat(style.borderBottomWidth)
-    element.style.height = `${element.scrollHeight + (Number.isFinite(borders) ? borders : 0)}px`
-  }, [draft])
 
   return (
-    <div
-      className="min-w-0"
-      onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) {
-          setFocused(false)
-          if (status !== 'failed') void flush()
-        }
-      }}
-    >
-      {focused && <RichTextToolbar textareaRef={textareaRef} value={draft} onChange={edit} />}
-      <textarea
-        ref={textareaRef}
-        aria-label="Personal note"
-        placeholder="Leave your thoughts here…"
-        value={draft}
-        rows={3}
-        onFocus={() => setFocused(true)}
-        onChange={(event) => edit(event.target.value)}
-        className="block min-h-22 w-full resize-none overflow-hidden rounded-lg border border-border bg-surface/55 p-3 leading-normal text-foreground placeholder:text-sm placeholder:font-light placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-      />
+    <div className="min-w-0">
+      <div
+        className={cn(
+          'note t-note rounded-md border border-transparent bg-surface px-3 py-2 transition-colors duration-fast ease-out',
+          'focus-within:border-selected-border',
+        )}
+      >
+        <EditorContent editor={editor} />
+      </div>
       {status === 'saving' && (
-        <p role="status" className="mt-1.5 text-xs text-muted-foreground">
+        <p role="status" className="t-label mt-1.5">
           Saving…
         </p>
       )}
       {status === 'failed' && (
-        <p role="alert" className="mt-1.5 text-xs text-muted-foreground">
+        <p role="alert" className="t-label mt-1.5">
           Could not save note.{' '}
           <button type="button" className="text-foreground underline" onClick={() => void flush()}>
             Retry

@@ -1,10 +1,19 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { Notes } from './Notes'
+import { Editor } from '@tiptap/core'
+import { Markdown } from '@tiptap/markdown'
+import StarterKit from '@tiptap/starter-kit'
+import { Notes, noteMarkdown } from './Notes'
 
 const save = vi.fn<(text: string) => Promise<void>>()
 const note = () => screen.getByRole('textbox', { name: 'Personal note' })
-const type = (value: string) => fireEvent.change(note(), { target: { value } })
+/** Type into the editor the way the page does: through ProseMirror's own transaction. */
+const type = async (text: string) => {
+  await act(async () => {
+    const view = (note() as unknown as { editor: Editor }).editor
+    view.commands.setContent(text, { contentType: 'markdown', emitUpdate: true })
+  })
+}
 const wait = async (ms = 500) => {
   await act(async () => {
     await vi.advanceTimersByTimeAsync(ms)
@@ -25,10 +34,22 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
+describe('noteMarkdown', () => {
+  // Real notes (They/Them, Iron Lung, Vicious) use "->" and ">" as plain text; the serializer used to turn them into entities.
+  it.each([
+    'Blood contacts the seed -> mutates into a tree -> bursts the hull',
+    'kids see wacky behavior ahead > villain reveal & a < b',
+    'Plain text with 5 > 3 and "quotes"',
+  ])('round-trips %j as written', (text) => {
+    const editor = new Editor({ extensions: [StarterKit, Markdown], content: text, contentType: 'markdown' })
+    expect(noteMarkdown(editor)).toBe(text)
+  })
+})
+
 describe('Notes', () => {
   it('saves half a second after typing stops', async () => {
     render(<Notes value="" save={save} />)
-    type('Loved the ending')
+    await type('Loved the ending')
     await wait(300)
     expect(save).not.toHaveBeenCalled()
     await wait(200)
@@ -38,12 +59,14 @@ describe('Notes', () => {
   it('keeps the draft after a failed save and saves it on Retry', async () => {
     save.mockRejectedValueOnce(new Error('offline'))
     render(<Notes value="" save={save} />)
-    type('Draft')
+    await type('Draft')
     await wait()
     expect(screen.getByRole('alert')).toHaveTextContent('Could not save note')
-    expect(note()).toHaveValue('Draft')
+    expect(note()).toHaveTextContent('Draft')
     expect(unloadBlocked()).toBe(true)
-    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    await act(async () => {
+      screen.getByRole('button', { name: 'Retry' }).click()
+    })
     await wait(0)
     expect(save).toHaveBeenLastCalledWith('Draft')
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
@@ -52,7 +75,7 @@ describe('Notes', () => {
 
   it('saves unsaved text when the page is left', async () => {
     const { unmount } = render(<Notes value="" save={save} />)
-    type('Halfway through')
+    await type('Halfway through')
     unmount()
     await wait(0)
     expect(save).toHaveBeenCalledWith('Halfway through')
@@ -61,9 +84,9 @@ describe('Notes', () => {
   it('shows a note changed elsewhere unless there is unsaved text', async () => {
     const { rerender } = render(<Notes value="first" save={save} />)
     rerender(<Notes value="from another tab" save={save} />)
-    expect(note()).toHaveValue('from another tab')
-    type('mine')
+    expect(note()).toHaveTextContent('from another tab')
+    await type('mine')
     rerender(<Notes value="newer elsewhere" save={save} />)
-    expect(note()).toHaveValue('mine')
+    expect(note()).toHaveTextContent('mine')
   })
 })

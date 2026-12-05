@@ -18,7 +18,7 @@ import '@/features/activity/activity.css'
 import { CATEGORIES, type CategoryKey } from '@/lib/categories'
 import { dayDate, describeEvent, playtimeText, plural } from '@/lib/format'
 import { cn } from '@/lib/utils'
-import { HistoryRows } from './parts'
+import { HistoryRows } from '@/features/item/History'
 
 export type ActivityOptions = {
   /** The heatmaps on your scratch library, or on made-up years to see how a long history looks. */

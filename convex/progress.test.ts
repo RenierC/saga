@@ -69,6 +69,15 @@ test('setting a book page starts a queued book, and only books track pages', asy
   await expect(t.mutation(api.progress.setPage, { id: movie.id, page: 3 })).rejects.toThrow('books')
 })
 
+test('changing only the platform is not progress in History', async () => {
+  const t = backend()
+  const { id } = await t.mutation(api.items.create, { category: 'games', title: 'Celeste' })
+  await t.mutation(api.progress.logPlay, { id, playtimeMinutes: 90, playedOn: 'PC' })
+  await t.mutation(api.progress.logPlay, { id, playtimeMinutes: 90, playedOn: 'Switch' })
+  const events = await t.run((ctx) => ctx.db.query('events').collect())
+  expect(events.filter((event) => event.change.type === 'progress')).toHaveLength(1)
+})
+
 test('logging a play records playtime and where it was played', async () => {
   const t = backend()
   const { id } = await t.mutation(api.items.create, { category: 'games', title: 'Celeste' })

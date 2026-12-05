@@ -1,5 +1,5 @@
 import { isCategory } from './categories'
-import { isStatus, statusWord } from './status'
+import { isStatus, statusWord, type Status } from './status'
 
 type Range = { from: number; to: number }
 
@@ -41,9 +41,74 @@ export function plural(count: number, one: string, many = `${one}s`) {
   return `${count} ${count === 1 ? one : many}`
 }
 
-/** "Watched once", "Read twice", "Finished 3 times". */
-export function timesLabel(done: string, count: number) {
-  return `${done} ${count === 1 ? 'once' : count === 2 ? 'twice' : `${count} times`}`
+const ordinal = (n: number) => {
+  const suffix =
+    n % 10 === 1 && n % 100 !== 11
+      ? 'st'
+      : n % 10 === 2 && n % 100 !== 12
+        ? 'nd'
+        : n % 10 === 3 && n % 100 !== 13
+          ? 'rd'
+          : 'th'
+  return `${n}${suffix}`
+}
+
+/** What colors a piece of an event: a status's own color, the rating's, or quiet. */
+export type EventTone = Status | 'rating' | 'muted'
+export type EventPart = { text: string; tone?: EventTone }
+
+/** An event in as few words as possible, for the item page's History: a kind (colored by meaning) and what changed. */
+export function eventParts(change: Event, category: string): { kind: string; tone: EventTone; detail: EventPart[] } {
+  const status = (value: unknown): EventPart =>
+    isStatus(value)
+      ? { text: statusWord(value, isCategory(category) ? category : 'all'), tone: value }
+      : { text: String(value), tone: 'muted' }
+  switch (change.type) {
+    case 'added':
+      return { kind: 'Added', tone: 'muted', detail: [{ text: 'to the library', tone: 'muted' }] }
+    case 'status':
+      return {
+        kind: 'Status',
+        tone: isStatus(change.to) ? change.to : 'muted',
+        detail: [status(change.from), { text: ' → ', tone: 'muted' }, status(change.to)],
+      }
+    case 'rating':
+      return {
+        kind: 'Rating',
+        tone: 'rating',
+        detail: [change.to === null ? { text: 'cleared', tone: 'muted' } : { text: `${change.to}/10`, tone: 'rating' }],
+      }
+    case 'note':
+      return {
+        kind: 'Note',
+        tone: 'muted',
+        detail: [{ text: change.action === 'added' ? 'added' : change.action === 'removed' ? 'removed' : 'edited' }],
+      }
+    case 'details':
+      return { kind: 'Details', tone: 'muted', detail: [{ text: 'edited' }] }
+    case 'progress':
+      return {
+        kind: 'Progress',
+        tone: 'active',
+        detail: [{ text: change.page !== undefined ? `p. ${change.page}` : playtimeText(change.playtimeMinutes ?? 0) }],
+      }
+    case 'episodes': {
+      const where = category === 'series' ? `S${change.season} ` : ''
+      return {
+        kind: 'Episodes',
+        tone: 'active',
+        detail: change.added?.length
+          ? [{ text: `${where}${episodeRanges(change.added)}` }]
+          : [{ text: `unmarked ${where}${episodeRanges(change.removed ?? [])}`, tone: 'muted' }],
+      }
+    }
+    case 'viewing_started':
+      return { kind: 'Viewing', tone: 'active', detail: [{ text: `${ordinal(change.viewing ?? 1)} started` }] }
+    case 'completed':
+      return { kind: 'Finished', tone: 'completed', detail: [{ text: `${ordinal(change.count ?? 1)} time` }] }
+    default:
+      return { kind: change.type, tone: 'muted', detail: [] }
+  }
 }
 
 /** One plain sentence for an Activity event on the item's history. */

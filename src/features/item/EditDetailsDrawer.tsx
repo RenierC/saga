@@ -11,19 +11,8 @@ import { categoryOf } from '@/lib/categories'
 type Item = NonNullable<FunctionReturnType<typeof api.items.get>>
 
 /** Metadata only: title, year, description, genres and the category's own fields. Tracking lives on the page. */
-export function EditDetailsDrawer({
-  item,
-  onChangeCover,
-  onRemoved,
-  onClose,
-}: {
-  item: Item
-  onChangeCover: () => void
-  onRemoved: () => void
-  onClose: () => void
-}) {
+export function EditDetailsDrawer({ item, onClose }: { item: Item; onClose: () => void }) {
   const editDetails = useMutation(api.items.editDetails)
-  const remove = useMutation(api.items.remove)
   const fields = categoryOf(item.category).fields
   const stored = item.details as Record<string, unknown>
   const [title, setTitle] = useState(item.title)
@@ -37,7 +26,6 @@ export function EditDetailsDrawer({
   )
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const [confirmRemove, setConfirmRemove] = useState(false)
 
   const save = async () => {
     const details: Record<string, string | number> = { category: item.category }
@@ -80,34 +68,8 @@ export function EditDetailsDrawer({
       setBusy(false)
     }
   }
-  const footer = confirmRemove ? (
+  const footer = (
     <>
-      <span className="mr-auto text-sm">Remove this item and its history?</span>
-      <Button
-        type="button"
-        variant="destructive"
-        disabled={busy}
-        onClick={() =>
-          void remove({ id: item._id }).then(onRemoved, () => setError('Could not remove this item. Try again.'))
-        }
-      >
-        Remove
-      </Button>
-      <Button type="button" variant="secondary" onClick={() => setConfirmRemove(false)}>
-        Keep
-      </Button>
-    </>
-  ) : (
-    <>
-      <Button
-        type="button"
-        variant="secondary"
-        className="mr-auto"
-        disabled={busy}
-        onClick={() => setConfirmRemove(true)}
-      >
-        Delete
-      </Button>
       <Button type="button" variant="secondary" disabled={busy} onClick={onClose}>
         Cancel
       </Button>
@@ -150,9 +112,6 @@ export function EditDetailsDrawer({
           onChange={(event) => setDescription(event.target.value)}
         />
       </DrawerField>
-      <Button type="button" variant="secondary" disabled={busy} onClick={onChangeCover}>
-        Change artwork
-      </Button>
       {error && (
         <p role="alert" className="text-sm text-destructive">
           {error}

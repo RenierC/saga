@@ -36,8 +36,8 @@ test.beforeAll(async () => {
 test('add a movie, a series and a game, track them, see Activity', async ({ page }) => {
   // A friend recommends a movie: find it, rate it, log a watch.
   await addFromProvider(page, 'movies', 'Arrival', 'Arrival')
-  await page.getByRole('button', { name: 'Set rating to 9 or 10' }).click()
-  await page.getByRole('button', { name: 'Log watch' }).click()
+  await page.getByRole('button', { name: 'Rate 9 of 10' }).first().click()
+  await page.getByRole('button', { name: 'Log watch' }).first().click()
   await expect(page.getByText('Completed').first()).toBeVisible()
 
   // The completion survives a reload.
@@ -48,14 +48,14 @@ test('add a movie, a series and a game, track them, see Activity', async ({ page
   // Partner asks what to watch: a series, one episode marked.
   await addFromProvider(page, 'series', 'Severance', 'Severance')
   await page
-    .getByRole('button', { name: /^Mark next/ })
+    .getByRole('button', { name: /^Mark (S\d+ )?E\d+ watched$/ })
     .first()
     .click()
-  await expect(page.getByText(/^Watched /).first()).toBeVisible()
+  await expect(page.getByRole('region', { name: 'History' }).getByText('Episodes', { exact: true })).toBeVisible()
 
   // Finish a game and review it: Steam doesn't have Pokémon Yellow, the broader games lookup does.
   await addFromProvider(page, 'games', 'Pokémon Yellow', 'Pokémon Yellow')
-  await page.getByRole('button', { name: 'Log finish' }).click()
+  await page.getByRole('button', { name: 'Log finish' }).first().click()
   await expect(page.getByText('Completed').first()).toBeVisible()
 
   // Activity shows what happened.

@@ -8,7 +8,9 @@ import { CATEGORIES, type CategoryKey } from '@/lib/categories'
 import { STATUS_UI, statusWord, type Status } from '@/lib/status'
 import { cn } from '@/lib/utils'
 import { useCategoryCount } from '../Shell'
-import { NoteEditor, useSampleItem } from './parts'
+import { Notes } from '@/features/item/Notes'
+import { useSampleItem } from './parts'
+import { noSave } from './ItemPage'
 
 /* ── Gallery card (D-1, focused pass) ────────────────────────────────── */
 
@@ -230,7 +232,7 @@ export function MotionSection({ category }: { category: CategoryKey }) {
             <button key={card.id} type="button" onClick={() => swap(card)} className="text-left">
               <div
                 style={name(card)}
-                className="sg-cover-hover relative aspect-[2/3] overflow-hidden rounded-cover bg-surface"
+                className="cover-hover relative aspect-[2/3] overflow-hidden rounded-cover bg-surface"
               >
                 <CoverImage
                   src={card.coverUrl}
@@ -329,7 +331,7 @@ export function Foundations() {
             {long === undefined || short === undefined ? (
               <p className="t-label">Loading notes…</p>
             ) : (
-              [long, short].map((item) => (item ? <NoteEditor key={item._id} note={item.note} /> : null))
+              [long, short].map((item) => (item ? <Notes key={item._id} value={item.note} save={noSave} /> : null))
             )}
           </div>
         </Specimen>

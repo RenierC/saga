@@ -1,7 +1,9 @@
+import type { ReactNode } from 'react'
 import type { FunctionReturnType } from 'convex/server'
 import type { api } from '@convex/_generated/api'
 import { categoryOf } from '@/lib/categories'
-import type { Fact } from './ItemFrame'
+
+export type Fact = { label: string; value: ReactNode }
 
 export type ItemDoc = NonNullable<FunctionReturnType<typeof api.items.get>>
 

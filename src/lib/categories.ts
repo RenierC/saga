@@ -11,11 +11,11 @@ type CategoryUI = {
   icon: LucideIcon
   /** The metadata the category keeps, in the order "Edit details" and the About facts show it. */
   fields: DetailField[]
-  /** How "finishing" reads: "Watched twice" and its log button. */
-  completion: { done: string; log: string; none: string }
+  /** How "finishing" reads: the label for the count ("Watched") and its log button. */
+  completion: { done: string; log: string }
 }
 
-const WATCHED = { done: 'Watched', log: 'Log watch', none: 'No watches logged' }
+const WATCHED = { done: 'Watched', log: 'Log watch' }
 
 /** One entry per category, in the default navigation order. A category difference goes here, not in a copied component. */
 export const CATEGORIES: CategoryUI[] = [
@@ -48,7 +48,7 @@ export const CATEGORIES: CategoryUI[] = [
     label: 'Books',
     emoji: '📚',
     icon: BookOpen,
-    completion: { done: 'Read', log: 'Log read', none: 'No reads logged' },
+    completion: { done: 'Read', log: 'Log read' },
     fields: [
       { key: 'author', label: 'Author' },
       { key: 'publisher', label: 'Publisher' },
@@ -74,9 +74,21 @@ export const CATEGORIES: CategoryUI[] = [
     label: 'Games',
     emoji: '🎮',
     icon: Gamepad2,
-    completion: { done: 'Finished', log: 'Log finish', none: 'No finishes logged' },
+    completion: { done: 'Finished', log: 'Log finish' },
     fields: [{ key: 'platform', label: 'Platform availability' }],
   },
+]
+
+/** The platforms offered for a game when its provider lists none. */
+export const PLATFORMS = [
+  'PC',
+  'PlayStation',
+  'Xbox',
+  'Nintendo Switch',
+  'Game Boy',
+  'Game Boy Color',
+  'Game Boy Advance',
+  'Steam Deck',
 ]
 
 export function isCategory(key: unknown): key is CategoryKey {
