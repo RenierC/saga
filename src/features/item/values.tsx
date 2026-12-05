@@ -19,7 +19,7 @@ export function usePersonal(id: Id<'items'>) {
   const update = useMutation(api.items.update)
   return (change: PersonalChange) =>
     update({ id, change }).catch(() => {
-      toast.error('Could not save')
+      toast.error('Couldn’t save that.')
     })
 }
 
@@ -169,7 +169,7 @@ export function CountValue({ item, size = 'sm' }: { item: ItemDoc; size?: Size }
   const count = item.completions
   const lg = size === 'lg'
   const save = (count: number) =>
-    void setCompletions({ id: item._id, count }).catch(() => toast.error('Could not save'))
+    void setCompletions({ id: item._id, count }).catch(() => toast.error('Couldn’t save that.'))
   // Enter commits and unmounts the field; a blur fired by that unmount must not save a second time.
   const committed = useRef(false)
   const commit = () => {
@@ -231,7 +231,7 @@ export function CountValue({ item, size = 'sm' }: { item: ItemDoc; size?: Size }
         className={step[size]}
         aria-label={copy.log}
         title={copy.log}
-        onClick={() => void logCompletion({ id: item._id }).catch(() => toast.error('Could not log that'))}
+        onClick={() => void logCompletion({ id: item._id }).catch(() => toast.error('Couldn’t log that.'))}
       >
         <Plus size={lg ? 16 : 12} strokeWidth={lg ? 2.25 : 2.5} />
       </button>
@@ -338,8 +338,8 @@ export function PageValue({ item, size = 'sm' }: { item: ItemDoc; size?: Size })
     const next = Number(draft)
     setDraft(null)
     if (draft === null || draft.trim() === '' || !Number.isSafeInteger(next) || next === page) return
-    if (total !== null && next > total) return void toast.error(`Page must be ${total} or less`)
-    void setPage({ id: item._id, page: next }).catch(() => toast.error('Could not save the page'))
+    if (total !== null && next > total) return void toast.error(`The page is ${total} or less.`)
+    void setPage({ id: item._id, page: next }).catch(() => toast.error('Couldn’t save the page.'))
   }
   const field = cn(
     't-value rounded-md border border-input bg-background text-center text-foreground',

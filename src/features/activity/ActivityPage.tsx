@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { RowsSkeleton } from '@/components/saga/RowsSkeleton'
 import { useQuery } from 'convex/react'
 import { api } from '@convex/_generated/api'
 import { Chip } from '@/components/saga/Chip'
@@ -114,7 +115,7 @@ export function ActivityPage() {
               )}
             </div>
             {!days ? (
-              <div className="h-48" />
+              <RowsSkeleton rows={4} />
             ) : nothing ? (
               <p className="t-body text-muted-foreground">Nothing logged in {label}.</p>
             ) : day ? (

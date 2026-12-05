@@ -38,7 +38,7 @@ export function CoverDrawer({
       setError(
         cause instanceof Error && !cause.message.includes('[CONVEX')
           ? cause.message
-          : 'Could not save artwork. Check the image or URL, then retry.',
+          : 'Couldn’t save the cover. Check the image or link and try again.',
       )
     } finally {
       setBusy(false)
@@ -51,7 +51,7 @@ export function CoverDrawer({
       headers: { 'Content-Type': image.type },
       body: image,
     })
-    if (!response.ok) throw new Error('Upload failed')
+    if (!response.ok) throw new Error('Couldn’t upload the image.')
     const { storageId } = (await response.json()) as { storageId: Id<'_storage'> }
     return { kind: 'upload', storageId }
   }

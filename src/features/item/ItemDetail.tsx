@@ -31,13 +31,21 @@ export function ItemDetail() {
 
   if (item === undefined)
     return (
-      <div className="space-y-4 p-5">
-        <Skeleton className="h-8 w-48" />
-        <Skeleton className="h-4 w-32" />
+      <div
+        className="mx-auto grid max-w-6xl gap-6 p-5 md:grid-cols-[minmax(0,1fr)_17rem]"
+        role="status"
+        aria-label="Loading"
+      >
+        <div className="space-y-4">
+          <Skeleton className="h-9 w-2/3" />
+          <Skeleton className="h-4 w-32" />
+          <Skeleton className="h-24 w-full" />
+        </div>
+        <Skeleton className="aspect-[2/3] w-40 md:w-full" />
       </div>
     )
   if (!item || !isShelf(shelf) || (shelf !== 'all' && item.category !== shelf))
-    return <EmptyState title="Item not found" />
+    return <EmptyState title="This item isn’t in your library." />
 
   const actions = {
     edit: () => setOverlay('details'),
@@ -80,7 +88,7 @@ export function ItemDetail() {
               () => void navigate(back),
               () => {
                 setRemoving(false)
-                toast.error('Could not delete this item')
+                toast.error('Couldn’t delete this item.')
               },
             )
           }}

@@ -103,7 +103,7 @@ function usePlay(item: ItemDoc) {
       playtimeMinutes: play.playtimeMinutes ?? null,
       playedOn: play.playedOn ?? null,
       ...change,
-    }).catch(() => toast.error('Could not save the play log'))
+    }).catch(() => toast.error('Couldn’t save the play log.'))
   return { ...play, save }
 }
 

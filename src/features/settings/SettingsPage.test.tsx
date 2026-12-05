@@ -33,10 +33,7 @@ describe('Settings page', () => {
       ['Catppuccin Latte', 'catppuccin-latte'],
       ['Tokyo Night', 'tokyo-night'],
     ]) {
-      expect(screen.getByRole('radio', { name }).querySelector('.settings-theme-swatch')).toHaveAttribute(
-        'data-theme',
-        id,
-      )
+      expect(screen.getByRole('radio', { name }).querySelector('[data-theme]')).toHaveAttribute('data-theme', id)
     }
     expect(screen.queryByText('Media sources')).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('radio', { name: /Tokyo Night/ }))
@@ -98,7 +95,7 @@ describe('Settings page', () => {
       effectAllowed: 'move',
       dropEffect: 'move',
     }
-    const row = (name: string) => screen.getByText(name, { selector: '.settings-category-name' }).closest('li')!
+    const row = (name: string) => screen.getByText(name, { selector: '[data-category-name]' }).closest('li')!
 
     fireEvent.dragStart(row('Anime'), { dataTransfer })
     fireEvent.drop(row('Movies'), { dataTransfer })

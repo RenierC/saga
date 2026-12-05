@@ -2,17 +2,24 @@ import { Chip } from '@/components/saga/Chip'
 import { CATEGORIES, type CategoryKey } from '@/lib/categories'
 
 interface CategoryChipsProps {
-  mode: 'search' | 'provider' | 'manual'
+  /** `search` toggles any number of categories (none is All); `single` picks exactly one. */
+  mode: 'search' | 'single'
   value: CategoryKey[]
   onChange: (categories: CategoryKey[]) => void
   disabled?: boolean
   categories?: CategoryKey[]
+  label?: string
 }
 
-export function CategoryChips({ mode, value, onChange, disabled = false, categories }: CategoryChipsProps) {
-  const single = mode !== 'search'
-  const label =
-    mode === 'provider' ? 'Choose one category' : mode === 'manual' ? 'Category' : 'Filter library categories'
+export function CategoryChips({
+  mode,
+  value,
+  onChange,
+  disabled = false,
+  categories,
+  label = 'Category',
+}: CategoryChipsProps) {
+  const single = mode === 'single'
   const available = (categories ?? CATEGORIES.map((item) => item.key))
     .map((key) => CATEGORIES.find((item) => item.key === key))
     .filter((item): item is (typeof CATEGORIES)[number] => Boolean(item))
@@ -50,13 +57,13 @@ export function CategoryChips({ mode, value, onChange, disabled = false, categor
 
   return (
     <div
-      className={`category-chips category-chips-${mode}`}
+      className="flex flex-wrap items-center gap-1"
       role={single ? 'radiogroup' : 'group'}
       aria-label={label}
       onKeyDown={handleKeyDown}
     >
       {mode === 'search' && (
-        <Chip selected={!selected.length} disabled={disabled} onClick={() => onChange([])}>
+        <Chip selected={!selected.length} disabled={disabled} className="max-md:h-touch" onClick={() => onChange([])}>
           All
         </Chip>
       )}
@@ -70,10 +77,9 @@ export function CategoryChips({ mode, value, onChange, disabled = false, categor
             selected={active}
             tabIndex={single ? (active || (!selected.length && available[0]?.key === category) ? 0 : -1) : undefined}
             disabled={disabled}
-            className={mode === 'manual' ? 'max-md:h-touch max-md:justify-center' : undefined}
+            className="max-md:h-touch"
             onClick={() => select(category)}
           >
-            {mode === 'manual' && <span aria-hidden="true">{item.emoji}</span>}
             {item.label}
           </Chip>
         )

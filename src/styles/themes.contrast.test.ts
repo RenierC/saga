@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { THEMES } from '@/lib/themes'
 
-// Every theme keeps its words readable: status and muted text reach WCAG AA (4.5:1) on the canvas and on cards,
+// Every theme keeps its words readable: status, destructive and muted text reach WCAG AA (4.5:1) on the canvas and on cards,
 // labels on status fills do too, and muted text still recedes from the foreground. Reads the theme files as written, so a new theme or a new
 // mapping can't regress it (F2–F4 in docs/ux-audit.md).
 
@@ -89,7 +89,7 @@ function contrast(text: Rgba, surface: Rgba) {
 }
 
 const STATUSES = ['queued', 'active', 'paused', 'completed', 'dropped']
-const TEXT = ['foreground', 'muted-foreground', ...STATUSES.map((status) => `status-${status}`)]
+const TEXT = ['foreground', 'muted-foreground', 'destructive', ...STATUSES.map((status) => `status-${status}`)]
 const SURFACES = ['background', 'surface']
 
 describe.each(THEMES.map((theme) => theme.id))('theme %s', (id) => {
@@ -102,6 +102,10 @@ describe.each(THEMES.map((theme) => theme.id))('theme %s', (id) => {
 
   it.each(STATUSES)('the %s fill keeps its label readable', (status) => {
     expect(contrast(color(`status-${status}-foreground`), color(`status-${status}`))).toBeGreaterThanOrEqual(4.5)
+  })
+
+  it('the destructive fill keeps its label readable', () => {
+    expect(contrast(color('destructive-foreground'), color('destructive'))).toBeGreaterThanOrEqual(4.5)
   })
 
   it('muted text recedes from the foreground', () => {

@@ -35,8 +35,8 @@
   --ring: var(--kanagawa-crystalBlue);
   --primary: var(--kanagawa-crystalBlue);
   --primary-foreground: var(--kanagawa-sumiInk3);
-  --destructive: var(--kanagawa-samuraiRed);
-  --destructive-foreground: var(--kanagawa-fujiWhite);
+  --destructive: var(--kanagawa-peachRed);
+  --destructive-foreground: var(--kanagawa-sumiInk0);
   --status-queued: var(--kanagawa-roninYellow);
   --status-queued-foreground: var(--kanagawa-sumiInk0);
   --status-active: color-mix(in oklab, var(--kanagawa-oniViolet) 85%, var(--kanagawa-fujiWhite));

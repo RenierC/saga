@@ -16,7 +16,11 @@ const card = (category: CategoryKey, extra: Partial<GalleryCard> = {}): GalleryC
   position: null,
   ...extra,
 })
-const renderGrid = (items: GalleryCard[], filtered = false, shelf: 'all' | 'movies' = 'movies') =>
+const renderGrid = (
+  items: GalleryCard[],
+  filter: { status?: 'queued'; refined?: boolean } = {},
+  shelf: 'all' | 'movies' | 'books' = 'movies',
+) =>
   render(
     <MemoryRouter>
       <GalleryGrid
@@ -27,8 +31,8 @@ const renderGrid = (items: GalleryCard[], filtered = false, shelf: 'all' | 'movi
         canLoadMore={false}
         loadingMore={false}
         onLoadMore={() => {}}
-        hideStatus={false}
-        filtered={filtered}
+        status={filter.status}
+        refined={filter.refined ?? false}
         count={items.length}
         onAdd={() => {}}
         onClearFilter={() => {}}
@@ -59,20 +63,23 @@ describe('GalleryGrid', () => {
   it('falls back to the category icon when the cover fails to load', () => {
     renderGrid([card('movies')])
     fireEvent.error(screen.getByRole('img', { name: 'A title' }))
-    expect(screen.getByRole('img', { name: 'Movies cover unavailable' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'A title, no cover' })).toBeInTheDocument()
   })
 
   it('links each card to its item under the shelf, keeping the filters, and tags it with its category on All', () => {
-    renderGrid([card('anime', { id: 'abc' })], false, 'all')
+    renderGrid([card('anime', { id: 'abc' })], {}, 'all')
     expect(screen.getByRole('link', { name: /A title/ })).toHaveAttribute('href', '/all/abc?status=completed')
     expect(screen.getByRole('img', { name: 'Anime' })).toBeInTheDocument()
   })
 
-  it('tells an empty category from an empty filter', () => {
+  it('says what is empty in the shelf’s own words', () => {
     const { unmount } = renderGrid([])
-    expect(screen.getByText('No items yet')).toBeInTheDocument()
+    expect(screen.getByText('No movies yet.')).toBeInTheDocument()
     unmount()
-    renderGrid([], true)
+    const queued = renderGrid([], { status: 'queued' }, 'books')
+    expect(screen.getByText('Nothing on your reading list.')).toBeInTheDocument()
+    queued.unmount()
+    renderGrid([], { refined: true })
     expect(screen.getByRole('button', { name: 'Clear filters' })).toBeInTheDocument()
   })
 })

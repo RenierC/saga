@@ -26,6 +26,7 @@ export function Picker<T extends string>({
   options,
   onChange,
   active = false,
+  className,
 }: {
   /** The sheet's title and the control's accessible name. */
   label: string
@@ -36,6 +37,8 @@ export function Picker<T extends string>({
   options: readonly PickerOption<T>[]
   onChange: (value: T) => void
   active?: boolean
+  /** Extra classes for the control (the palette's added rows colour it by status). */
+  className?: string
 }) {
   const phone = useIsPhone()
   const [open, setOpen] = useState(false)
@@ -43,7 +46,7 @@ export function Picker<T extends string>({
     <button
       type="button"
       aria-label={typeof buttonLabel === 'string' ? `${label}: ${buttonLabel}` : label}
-      className={cn(pickerControl, active && 'border-selected-border bg-selected')}
+      className={cn(pickerControl, active && 'border-selected-border bg-selected', className)}
       onClick={phone ? () => setOpen(true) : undefined}
     >
       {icon}

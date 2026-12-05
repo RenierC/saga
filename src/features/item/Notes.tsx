@@ -105,7 +105,7 @@ export function Notes({ value, save }: { value: string; save: (text: string) => 
       )}
       {status === 'failed' && (
         <p role="alert" className="t-label mt-1.5">
-          Could not save note.{' '}
+          Couldn’t save the note.{' '}
           <button type="button" className="text-foreground underline" onClick={() => void flush()}>
             Retry
           </button>

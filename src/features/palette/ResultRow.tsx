@@ -1,31 +1,38 @@
-import { Search } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { Search, X } from 'lucide-react'
+import { CoverImage } from '@/components/saga/CoverImage'
 import { getCategoryLabel } from '@/lib/categories'
 import { STATUS_UI, statusWord } from '@/lib/status'
+import { cn } from '@/lib/utils'
 import type { PaletteRow } from './usePaletteData'
 
+/** The query field: inside the well (the same one the segment sits in), with a clear button once there is text. */
 export function SearchInput({
   value,
   onInput,
   inputRef,
   placeholder,
+  label,
+  onKeyDown,
 }: {
   value: string
   onInput: (text: string) => void
   inputRef: React.RefObject<HTMLInputElement | null>
   placeholder: string
+  label: string
+  onKeyDown: (event: React.KeyboardEvent<HTMLInputElement>) => void
 }) {
   return (
-    <div className="palette-input-row">
-      <span className="palette-input-lead" aria-hidden="true">
-        <Search size={16} />
-      </span>
+    <div className="flex h-10 min-w-[12rem] flex-1 items-center gap-2 rounded-[calc(var(--radius-sm)+4px)] border border-input bg-background px-3 focus-within:border-ring max-md:h-touch max-md:basis-full">
+      <Search size={16} className="shrink-0 text-muted-foreground" aria-hidden="true" />
       <input
         ref={inputRef}
-        className="palette-input"
-        aria-label={placeholder.replace(/[.…]+$/, '')}
+        className="t-body min-w-0 flex-1 bg-transparent text-foreground outline-none placeholder:text-muted-foreground"
+        aria-label={label}
         placeholder={placeholder}
         value={value}
         onChange={(event) => onInput(event.target.value)}
+        onKeyDown={onKeyDown}
         autoComplete="off"
         autoCorrect="off"
         autoCapitalize="off"
@@ -36,69 +43,80 @@ export function SearchInput({
       {value && (
         <button
           type="button"
-          className="palette-input-clear"
           aria-label="Clear search"
+          className="flex size-6 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:text-foreground max-md:size-touch"
           onClick={() => {
             onInput('')
             requestAnimationFrame(() => inputRef.current?.focus())
           }}
         >
-          ×
+          <X size={14} aria-hidden="true" />
         </button>
       )}
     </div>
   )
 }
 
-/** One result: cover, title, then category · year · source, and the item's status and rating when it's in the library. */
+/** One result: cover, title, then category · year · source, and the item's status and rating when it's in the library.
+ * In Add, an added result drops the status (its own menu, passed as `trailing`, says it) and reads "Added". */
 export function ResultRow({
   index,
   row,
   selected,
-  showAdded = false,
+  inAdd = false,
+  trailing,
   onClick,
   onMouseEnter,
 }: {
   index?: number
   row: PaletteRow
   selected: boolean
-  showAdded?: boolean
+  inAdd?: boolean
+  trailing?: ReactNode
   onClick: () => void
   onMouseEnter: () => void
 }) {
   const subtitle = row.subtitle?.trim() && row.subtitle.trim() !== String(row.year ?? '') ? row.subtitle.trim() : null
   const meta = [getCategoryLabel(row.category), row.year, subtitle].filter((value) => value != null)
+  const added = inAdd && row.itemId
   return (
-    <button
-      type="button"
-      className={`result-item ${selected ? 'selected' : ''} ${row.itemId ? 'in-library' : ''}`}
-      data-ri={index}
-      data-selected={selected || undefined}
-      onClick={onClick}
-      onMouseEnter={onMouseEnter}
-    >
-      <div className="result-img">
-        {row.coverUrl ? <img src={row.coverUrl} alt="" loading="lazy" decoding="async" /> : row.title.slice(0, 1)}
-      </div>
-      <div className="result-info">
-        <p className="result-title">{row.title}</p>
-        <p className="result-sub">
-          {meta.join(' · ')}
-          {row.status && (
-            <>
-              {' '}
-              · <span className={STATUS_UI[row.status].text}>{statusWord(row.status, row.category)}</span>
-            </>
-          )}
-          {row.rating != null && (
-            <>
-              {' '}
-              · <span className="result-rating">★ {row.rating}/10</span>
-            </>
-          )}
-        </p>
-      </div>
-      {showAdded && row.itemId && <span className="result-added">✓ Added</span>}
-    </button>
+    <div className="relative">
+      <button
+        type="button"
+        data-ri={index}
+        data-selected={selected || undefined}
+        onClick={onClick}
+        onMouseEnter={onMouseEnter}
+        className={cn(
+          'flex min-h-[4.5rem] w-full items-center gap-3 rounded-md border border-transparent p-2 text-left transition-colors duration-fast hover:bg-hover',
+          selected && 'border-selected-border bg-selected',
+          trailing && 'pr-36 max-md:pr-32',
+        )}
+      >
+        <span className="relative block h-[66px] w-11 shrink-0 overflow-hidden rounded-cover bg-surface">
+          <CoverImage src={row.coverUrl} alt="" title={row.title} category={row.category} compact />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="t-caption line-clamp-2 break-words">{row.title}</span>
+          <span className="result-sub t-body block truncate text-muted-foreground">
+            {meta.join(' · ')}
+            {!inAdd && row.status && (
+              <>
+                {' '}
+                · <span className={STATUS_UI[row.status].text}>{statusWord(row.status, row.category)}</span>
+              </>
+            )}
+            {!inAdd && row.rating != null && (
+              <>
+                {' '}
+                · <span className="t-value text-rating">★ {row.rating}/10</span>
+              </>
+            )}
+            {added && <span className="sr-only"> · Added</span>}
+          </span>
+        </span>
+      </button>
+      {trailing && <div className="absolute top-1/2 right-3 -translate-y-1/2">{trailing}</div>}
+    </div>
   )
 }

@@ -97,6 +97,7 @@
   --status-completed: color-mix(in oklab, var(--ctp-green) 80%, black);
   --status-completed-foreground: var(--ctp-base);
   --status-dropped: color-mix(in oklab, var(--ctp-red) 95%, black);
+  --destructive: color-mix(in oklab, var(--ctp-red) 90%, black);
   --rating: var(--status-queued);
   --grain: 0.07;
 }

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { RowsSkeleton } from '@/components/saga/RowsSkeleton'
 import { ChevronDown } from 'lucide-react'
 import { useQuery } from 'convex/react'
 import { api } from '@convex/_generated/api'
@@ -13,7 +14,7 @@ export type Span = { from: number; to: number }
 export function PeriodTitles({ span, category, empty }: { span: Span; category: CategoryKey | 'all'; empty: string }) {
   const titles = useQuery(api.activity.titles, { ...span, ...(category === 'all' ? {} : { category }) })
   const [addedOpen, setAddedOpen] = useState(false)
-  if (!titles) return <div className="h-24" />
+  if (!titles) return <RowsSkeleton />
   return (
     <>
       {titles.journal.length ? (

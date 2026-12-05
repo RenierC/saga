@@ -7,7 +7,6 @@ type DetailField = { key: string; label: string; number?: boolean }
 type CategoryUI = {
   key: CategoryKey
   label: string
-  emoji: string
   icon: LucideIcon
   /** The metadata the category keeps, in the order "Edit details" and the About facts show it. */
   fields: DetailField[]
@@ -22,7 +21,6 @@ export const CATEGORIES: CategoryUI[] = [
   {
     key: 'anime',
     label: 'Anime',
-    emoji: '✦',
     icon: Sparkles,
     completion: WATCHED,
     fields: [
@@ -35,7 +33,6 @@ export const CATEGORIES: CategoryUI[] = [
   {
     key: 'movies',
     label: 'Movies',
-    emoji: '🎬',
     icon: Film,
     completion: WATCHED,
     fields: [
@@ -46,7 +43,6 @@ export const CATEGORIES: CategoryUI[] = [
   {
     key: 'books',
     label: 'Books',
-    emoji: '📚',
     icon: BookOpen,
     completion: { done: 'Read', log: 'Log read' },
     fields: [
@@ -59,7 +55,6 @@ export const CATEGORIES: CategoryUI[] = [
   {
     key: 'series',
     label: 'Series',
-    emoji: '📺',
     icon: Clapperboard,
     completion: WATCHED,
     fields: [
@@ -72,7 +67,6 @@ export const CATEGORIES: CategoryUI[] = [
   {
     key: 'games',
     label: 'Games',
-    emoji: '🎮',
     icon: Gamepad2,
     completion: { done: 'Finished', log: 'Log finish' },
     fields: [{ key: 'platform', label: 'Platform availability' }],

@@ -34,7 +34,7 @@ export function Cover({ item, className }: { item: ItemDoc; className?: string }
         {url ? (
           <img src={url} alt="" onError={() => setBroken(url)} className="block h-auto w-full" />
         ) : (
-          <CoverImage src={null} alt="" category={item.category} />
+          <CoverImage src={null} alt="" title={item.title} category={item.category} />
         )}
       </button>
       <Lightbox src={url} alt={item.title} open={open} onClose={() => setOpen(false)} returnFocusRef={ref} />
@@ -147,7 +147,7 @@ export function ConfirmRemove({
   return (
     <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
       <DialogContent className="rounded-xl">
-        <DialogTitle className="t-section pr-8">Delete {title}?</DialogTitle>
+        <DialogTitle className="t-section pr-8 break-words">Delete {title}</DialogTitle>
         <DialogDescription className="t-body text-muted-foreground">
           This removes the item and its history. It can’t be undone.
         </DialogDescription>

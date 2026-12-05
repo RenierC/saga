@@ -7,7 +7,7 @@ async function addFromProvider(page: Page, category: string, query: string, titl
   await page.keyboard.press('+')
   await page.getByPlaceholder(/.+/).first().fill(query)
   await expect(page.getByRole('dialog').getByText(title, { exact: true }).first()).toBeVisible()
-  await page.keyboard.press('Enter')
+  await page.keyboard.press('Shift+Enter')
   await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible()
 }
 

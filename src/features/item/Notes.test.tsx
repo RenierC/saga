@@ -61,7 +61,7 @@ describe('Notes', () => {
     render(<Notes value="" save={save} />)
     await type('Draft')
     await wait()
-    expect(screen.getByRole('alert')).toHaveTextContent('Could not save note')
+    expect(screen.getByRole('alert')).toHaveTextContent('Couldn’t save the note')
     expect(note()).toHaveTextContent('Draft')
     expect(unloadBlocked()).toBe(true)
     await act(async () => {

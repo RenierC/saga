@@ -56,6 +56,8 @@ export function Shell() {
   const category = categoryOfPath(pathname)
   const shelf = shelfOfPath(pathname)
   const isGalleryRoute = shelf !== undefined && pathname.split('/').filter(Boolean).length === 1
+  // Phones show one top bar per screen; the shelf draws its own, and these pages take the shell's.
+  const pageTitle = pathname === '/activity' ? 'Activity' : pathname.startsWith('/settings') ? 'Settings' : null
   const collapsed = narrowDesktop ? (narrowOverride ?? true) : sidebarCollapsed
   const current: BottomBarPage | null =
     pathname === '/activity' ? 'activity' : pathname.startsWith('/settings') ? 'settings' : shelf ? 'shelf' : null
@@ -97,9 +99,9 @@ export function Shell() {
         />
         <div className="grain flex min-w-0 flex-1 flex-col overflow-hidden" onScrollCapture={bar.onScrollCapture}>
           {isGalleryRoute && <TopBar shelf={shelf} counts={counts} />}
-          {pathname === '/activity' && (
+          {pageTitle && (
             <header className="border-b border-border px-4 pt-4 pb-3 md:hidden">
-              <h1 className="t-title">Activity</h1>
+              <h1 className="t-title">{pageTitle}</h1>
             </header>
           )}
           <div className="min-h-0 min-w-0 flex-1 overflow-y-auto max-md:pb-14">

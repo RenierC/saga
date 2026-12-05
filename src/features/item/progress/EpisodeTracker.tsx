@@ -77,7 +77,7 @@ export function EpisodeTracker({ item }: { item: ItemDoc }) {
     try {
       await send({ id: item._id, command })
     } catch (cause) {
-      toast.error(cause instanceof Error && !cause.message.includes('[CONVEX') ? cause.message : 'Could not save that')
+      toast.error(cause instanceof Error && !cause.message.includes('[CONVEX') ? cause.message : 'Couldn’t save that.')
     } finally {
       setBusy(false)
     }

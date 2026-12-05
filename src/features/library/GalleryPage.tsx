@@ -23,7 +23,6 @@ export function GalleryPage({ shelf }: { shelf: Shelf }) {
   const { status, genre, again } = params
   if (id) return <Outlet />
 
-  const filtered = status !== undefined || genre !== undefined || again
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col">
       <GalleryGrid
@@ -43,8 +42,8 @@ export function GalleryPage({ shelf }: { shelf: Shelf }) {
         canLoadMore={page.status === 'CanLoadMore'}
         loadingMore={page.status === 'LoadingMore'}
         onLoadMore={() => page.loadMore(PAGE)}
-        hideStatus={status !== undefined}
-        filtered={filtered}
+        status={status}
+        refined={genre !== undefined || again}
         count={facets?.count}
         onAdd={() => openCmdK({ mode: 'add', addCategory: shelf === 'all' ? visibleCategories[0] : shelf })}
         onClearFilter={() => void navigate({ pathname: `/${shelf}` }, { replace: true })}

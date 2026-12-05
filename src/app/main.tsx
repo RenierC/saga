@@ -37,7 +37,7 @@ if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(LOCAL_LIBRARY ?? '')) {
           <BrowserRouter>
             <CategoryPreferencesProvider>
               <PaletteProvider>
-                <ErrorBoundary message="Could not load the library.">
+                <ErrorBoundary message="Couldn’t load your library.">
                   <AppRoutes />
                 </ErrorBoundary>
               </PaletteProvider>

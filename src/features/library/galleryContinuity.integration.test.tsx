@@ -31,8 +31,8 @@ function Page() {
           canLoadMore={false}
           loadingMore={false}
           onLoadMore={() => {}}
-          hideStatus={false}
-          filtered={false}
+          status={undefined}
+          refined={false}
           count={1}
           onAdd={() => {}}
           onClearFilter={() => {}}

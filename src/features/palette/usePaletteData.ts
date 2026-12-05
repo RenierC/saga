@@ -157,3 +157,20 @@ export function providerRow(
     ...match,
   }
 }
+
+/** Where each category's Add search looks, as the palette says it. */
+export const SOURCE_NAMES: Record<CategoryKey, string> = {
+  movies: 'IMDb',
+  series: 'TVmaze',
+  anime: 'Kitsu',
+  books: 'Open Library',
+  games: 'Wikidata or Steam',
+}
+
+/** What a failed provider search says: rate limits read as busy, anything else as plain "couldn't search". */
+export function searchFailure(category: CategoryKey, error: string | undefined) {
+  const source = SOURCE_NAMES[category]
+  return /429|rate.?limit|busy|too many/i.test(error ?? '')
+    ? `${source} is busy. Try again in a few seconds.`
+    : `Couldn’t search ${source}. Try again.`
+}

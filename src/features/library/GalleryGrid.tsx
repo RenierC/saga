@@ -1,11 +1,24 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Plus } from 'lucide-react'
+import { LoaderCircle, Plus } from 'lucide-react'
 import { EmptyState } from '@/components/saga/EmptyState'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { getShelfLabel, type Shelf } from '@/lib/categories'
+import { queueName, type Status } from '@/lib/status'
 import { GalleryCard, type GalleryCardData } from './GalleryCard'
 import { useGalleryContinuity } from './galleryContinuity'
+
+/** The calm line for an empty status tab: the category's own word for the queue, plain words for the rest. */
+function emptyStatus(shelf: Shelf, status: Status) {
+  if (status === 'queued')
+    return shelf === 'all' ? 'Nothing queued.' : `Nothing on your ${queueName(shelf).toLowerCase()}.`
+  return {
+    active: 'Nothing in progress.',
+    paused: 'Nothing paused.',
+    completed: 'Nothing completed yet.',
+    dropped: 'Nothing dropped.',
+  }[status]
+}
 
 /** The shelf's cover grid with its loading and empty states. The next page loads as the end comes into view. */
 export function GalleryGrid({
@@ -16,8 +29,8 @@ export function GalleryGrid({
   canLoadMore,
   loadingMore,
   onLoadMore,
-  hideStatus,
-  filtered,
+  status,
+  refined,
   count,
   onAdd,
   onClearFilter,
@@ -30,10 +43,10 @@ export function GalleryGrid({
   canLoadMore: boolean
   loadingMore: boolean
   onLoadMore: () => void
-  /** A status tab is selected, so the cards leave their status tag out. */
-  hideStatus: boolean
-  /** Some filter is on, so an empty shelf means "nothing matches", not "nothing yet". */
-  filtered: boolean
+  /** The selected status tab, if any: the cards leave their status tag out. */
+  status: Status | undefined
+  /** A genre or rewatch filter is on, on top of any status. */
+  refined: boolean
   /** The shelf's total under the filters, shown at the end. */
   count: number | undefined
   onAdd: () => void
@@ -73,24 +86,24 @@ export function GalleryGrid({
           ))}
         </Grid>
       ) : items.length === 0 && !more ? (
-        filtered ? (
+        refined ? (
           <EmptyState
-            title="Nothing matches"
-            hint="Change or clear the filters to see more."
+            title="Nothing matches these filters."
             action={
               <Button variant="secondary" onClick={onClearFilter}>
                 Clear filters
               </Button>
             }
           />
+        ) : status ? (
+          <EmptyState title={emptyStatus(shelf, status)} />
         ) : (
           <EmptyState
-            title="No items yet"
-            hint={shelf === 'all' ? 'Add your first item.' : `Add your first ${getShelfLabel(shelf)} item.`}
+            title={shelf === 'all' ? 'Nothing in your library yet.' : `No ${getShelfLabel(shelf).toLowerCase()} yet.`}
             action={
-              <Button size="sm" className="gap-1.5" onClick={onAdd}>
-                <Plus size={13} strokeWidth={2.5} />
-                Add item
+              <Button size="sm" onClick={onAdd}>
+                <Plus size={13} strokeWidth={2.5} aria-hidden="true" />
+                Add
               </Button>
             }
           />
@@ -101,7 +114,7 @@ export function GalleryGrid({
             <GalleryCard
               key={item.id}
               item={item}
-              filtered={hideStatus}
+              filtered={status !== undefined}
               showCategory={shelf === 'all'}
               to={`/${shelf}/${item.id}${search}`}
               onOpen={() => capture(item.id)}
@@ -110,8 +123,8 @@ export function GalleryGrid({
         </Grid>
       )}
       {more ? (
-        <div ref={end} className="t-label py-5 text-center">
-          Loading more
+        <div ref={end} className="flex justify-center py-5 text-muted-foreground">
+          <LoaderCircle size={16} aria-label="Loading more" className="animate-spin motion-reduce:animate-none" />
         </div>
       ) : (
         !loading &&

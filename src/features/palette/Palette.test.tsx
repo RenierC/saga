@@ -30,6 +30,7 @@ vi.mock('@/components/ui/command', () => ({
     open ? <div>{children}</div> : null,
 }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
+vi.mock('./RowStatus', () => ({ RowStatus: () => <button>Status</button> }))
 
 const book: PaletteRow = {
   key: 'saved-id',
@@ -102,14 +103,29 @@ describe('palette Search', () => {
 })
 
 describe('palette Add', () => {
-  it('searches the chosen category and adds exactly the picked result', async () => {
+  it('adds the picked result and stays; Shift+Enter adds and opens it', async () => {
     renderPalette('add')
     typeQuery('dune')
     await screen.findByRole('button', { name: /Dune/ })
     expect(state.providerSearch).toHaveBeenCalledWith('movies', 'dune')
     fireEvent.click(screen.getByRole('button', { name: /Dune/ }))
+    await waitFor(() => expect(state.fromProvider).toHaveBeenCalledExactlyOnceWith(dune))
+    expect(state.navigate).not.toHaveBeenCalled()
+    fireEvent.keyDown(screen.getByRole('textbox', { name: /Search/ }), { key: 'Enter', shiftKey: true })
     await waitFor(() => expect(state.navigate).toHaveBeenCalledWith('/movies/new-id'))
-    expect(state.fromProvider).toHaveBeenCalledExactlyOnceWith(dune)
+  })
+
+  it('leaves Tab to move focus out of the field', async () => {
+    renderPalette('add')
+    const field = screen.getByRole('textbox', { name: /Search/ })
+    expect(fireEvent.keyDown(field, { key: 'Tab' })).toBe(true)
+    expect(fireEvent.keyDown(field, { key: 'Tab', shiftKey: true })).toBe(true)
+  })
+
+  it('switches mode when / or + is typed into an empty field', () => {
+    renderPalette('default')
+    fireEvent.keyDown(screen.getByRole('textbox', { name: /Search/ }), { key: '+' })
+    expect(screen.getByRole('button', { name: /^Add$/ })).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('opens a result that is already in the library instead of adding it again', async () => {
@@ -126,17 +142,18 @@ describe('palette Add', () => {
     renderPalette('add')
     typeQuery('dune')
     fireEvent.click(await screen.findByRole('button', { name: /Dune/ }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('Provider timed out')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Couldn’t add Dune.')
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
-    await waitFor(() => expect(state.navigate).toHaveBeenCalledWith('/movies/new-id'))
+    await waitFor(() => expect(state.fromProvider).toHaveBeenCalledTimes(2))
     expect(state.fromProvider).toHaveBeenLastCalledWith(dune)
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
   })
 
-  it('shows a provider failure with Retry and keeps manual entry available', async () => {
+  it('shows a failed search plainly with Retry and keeps manual entry available', async () => {
     state.providerSearch.mockRejectedValueOnce(new Error('Search could not complete'))
     renderPalette('add')
     typeQuery('dune')
-    expect(await screen.findByRole('alert')).toHaveTextContent('Search could not complete')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Couldn’t search IMDb. Try again.')
     expect(screen.getByRole('button', { name: /Add manually/ })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
     await screen.findByRole('button', { name: /Dune/ })
@@ -150,8 +167,9 @@ describe('palette Add', () => {
     })
     fireEvent.click(screen.getByRole('radio', { name: 'Games' }))
     expect(screen.getByLabelText(/Title/)).toHaveValue('Pokémon Yellow')
-    fireEvent.click(screen.getByRole('button', { name: 'Add to library' }))
-    await waitFor(() => expect(state.navigate).toHaveBeenCalledWith('/games/manual-id'))
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+    await waitFor(() => expect(state.manual).toHaveBeenCalled())
+    expect(state.navigate).not.toHaveBeenCalled()
     expect(state.manual).toHaveBeenCalledWith({
       category: 'games',
       title: 'Pokémon Yellow',

@@ -100,7 +100,8 @@ function TitleRow({ title, words }: { title: Title; words: CategoryKey | 'all' }
             src={title.coverUrl}
             alt=""
             category={title.category}
-            iconSize={16}
+            title={title.title}
+            compact
             className="absolute inset-0 size-full object-cover"
           />
         </span>

@@ -2,7 +2,6 @@ import type { ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { CATEGORIES, type CategoryKey } from '@/lib/categories'
 import { THEMES, type ThemeId } from '@/lib/themes'
-import { useCommandPalette } from '@/lib/palette'
 import { useTheme } from '@/lib/theme'
 import { cn } from '@/lib/utils'
 import { ActivityPage } from '@/features/activity/ActivityPage'
@@ -194,9 +193,7 @@ function PaletteSectionPage() {
   const options: PaletteOptions = {
     switcher: pick('switcher', 'segment'),
     backdrop: pick('backdrop', 'blur'),
-    preview: pick('preview', 'live'),
   }
-  const { openCmdK } = useCommandPalette()
   const frame = useFrame()
   return (
     <div className="space-y-4">
@@ -223,31 +220,12 @@ function PaletteSectionPage() {
             ] as const
           }
         />
-        <Choice
-          label="Add shows"
-          name="ppreview"
-          fallback="live"
-          options={
-            [
-              ['live', 'Live results'],
-              ['empty', 'No results'],
-              ['busy', 'Provider busy'],
-            ] as const
-          }
-        />
-        <button
-          type="button"
-          onClick={() => openCmdK({ mode: 'add' })}
-          className="t-body h-7 rounded-md border border-border px-2.5 text-muted-foreground hover:bg-hover hover:text-foreground"
-        >
-          Open today’s palette
-        </button>
       </div>
       <p className="t-body text-muted-foreground">
-        Live on scratch: searches hit the providers and adds are real. Try Enter, Shift+Enter, Tab and Shift+Tab in the
-        field, and typing / or + into an empty field.
+        Live on scratch: searches hit the providers and adds are real. Try Enter, Shift+Enter and the status menu on an
+        added row, and typing / or + into an empty field.
       </p>
-      {frame(<PaletteVariant key={options.preview} options={options} />)}
+      {frame(<PaletteVariant options={options} />)}
     </div>
   )
 }

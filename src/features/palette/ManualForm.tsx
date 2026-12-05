@@ -1,60 +1,88 @@
-import { useState } from 'react'
-import { ChevronDown } from 'lucide-react'
-import { Select } from 'radix-ui'
+import { useState, type ReactNode } from 'react'
+import { ArrowLeft } from 'lucide-react'
+import { Kbd, platformModifier } from '@/components/saga/ShortcutTooltip'
+import { CoverImage } from '@/components/saga/CoverImage'
+import { Picker } from '@/components/saga/Picker'
+import { Button } from '@/components/ui/button'
 import type { CategoryKey } from '@/lib/categories'
 import { STATUSES, statusWord, type Status } from '@/lib/status'
+import { cn } from '@/lib/utils'
 import { CategoryChips } from './CategoryChips'
-import type { ManualDraft } from './usePaletteData'
+import { useAddItem, type ManualDraft } from './usePaletteData'
 
-/** Checks a draft and returns the problem to show, if any. */
-function draftProblem(draft: ManualDraft): string | null {
-  if (!draft.title.trim()) return 'Title is required'
+type Problems = { title?: string; year?: string; cover?: string; save?: string }
+
+/** Checks a draft; each problem is worded for the field it sits under. */
+function draftProblems(draft: ManualDraft): Problems {
+  const problems: Problems = {}
+  if (!draft.title) problems.title = 'Add a title.'
   if (draft.year !== null && (!Number.isInteger(draft.year) || draft.year < 1800 || draft.year > 2100))
-    return 'Enter a year between 1800 and 2100'
+    problems.year = 'Year is between 1800 and 2100.'
   if (draft.coverUrl) {
-    if (draft.coverUrl.length > 2000) return 'Artwork URL is too long'
-    let url: URL
     try {
-      url = new URL(draft.coverUrl)
+      const url = new URL(draft.coverUrl)
+      if (url.protocol !== 'https:' || url.username || url.password) throw new Error()
+      if (draft.coverUrl.length > 2000) problems.cover = 'That link is too long.'
     } catch {
-      return 'Enter a valid HTTPS cover URL.'
+      problems.cover = 'Cover URL has to start with https://'
     }
-    if (url.protocol !== 'https:' || url.username || url.password)
-      return 'Cover URL must use HTTPS without credentials.'
   }
-  return null
+  return problems
 }
 
-/** Manual entry: always works without a provider. Ctrl/⌘+Enter in the notes submits. */
+const inputClass =
+  't-body h-9 w-full min-w-0 rounded-md border border-input bg-background px-3 text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-ring disabled:opacity-50 max-md:h-touch'
+
+function Field({ label, error, children }: { label: string; error?: string; children: ReactNode }) {
+  return (
+    <label className="flex min-w-0 flex-col gap-1">
+      <span className="t-label">{label}</span>
+      {children}
+      {error && (
+        <span className="t-body text-destructive" role="alert">
+          {error}
+        </span>
+      )}
+    </label>
+  )
+}
+
+/** The cover tile: the typed cover once it loads, else the one placeholder with the title. */
+function CoverTile({ url, title, category }: { url: string; title: string; category: CategoryKey }) {
+  return (
+    <div className="relative aspect-[2/3] w-full overflow-hidden rounded-cover bg-surface-raised">
+      <CoverImage src={url.startsWith('https://') ? url : null} alt="Cover preview" title={title} category={category} />
+    </div>
+  )
+}
+
+/** Manual entry: always works without a provider. A back link and the category chips on top, the cover tile beside
+ * title, status and year, then notes and the cover URL. Each problem sits under its own field. ⌘/Ctrl+Enter adds. */
 export function ManualForm({
   categories,
-  initialCategory,
+  category,
+  onCategory,
   initialTitle,
-  onCategoryChange,
-  onSubmit,
-  onCancel,
-  onEscape,
+  onBack,
+  onAdded,
 }: {
   categories: CategoryKey[]
-  initialCategory: CategoryKey
+  category: CategoryKey
+  onCategory: (category: CategoryKey) => void
   initialTitle: string
-  onCategoryChange: (category: CategoryKey) => void
-  onSubmit: (draft: ManualDraft) => Promise<void>
-  onCancel: () => void
-  onEscape: () => void
+  onBack: () => void
+  onAdded: (category: CategoryKey, itemId: string, title: string) => void
 }) {
-  const [picked, setPicked] = useState(initialCategory)
-  const category = categories.includes(picked) ? picked : categories[0]
+  const add = useAddItem()
   const [title, setTitle] = useState(initialTitle)
-  const [year, setYear] = useState('')
   const [status, setStatus] = useState<Status>('queued')
+  const [year, setYear] = useState('')
   const [note, setNote] = useState('')
   const [cover, setCover] = useState('')
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [problems, setProblems] = useState<Problems>({})
 
-  const submit = async (event?: React.FormEvent) => {
-    event?.preventDefault()
+  const submit = async () => {
     if (busy) return
     const draft: ManualDraft = {
       category,
@@ -64,166 +92,120 @@ export function ManualForm({
       note,
       coverUrl: cover.trim() || null,
     }
-    const problem = draftProblem(draft)
-    if (problem) {
-      setError(problem)
-      return
-    }
+    const found = draftProblems(draft)
+    setProblems(found)
+    if (Object.keys(found).length) return
     setBusy(true)
-    setError(null)
     try {
-      await onSubmit(draft)
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not add item')
-    } finally {
+      onAdded(category, await add.manual(draft), draft.title)
+    } catch {
+      setProblems({ save: `Couldn’t add ${draft.title}. Try again.` })
       setBusy(false)
     }
   }
 
   return (
     <form
-      className="add-form add-form-manual"
       noValidate
-      onSubmit={submit}
+      className="flex min-h-0 flex-1 flex-col"
+      onSubmit={(event) => {
+        event.preventDefault()
+        void submit()
+      }}
       onKeyDown={(event) => {
-        if (event.target instanceof HTMLTextAreaElement && event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
+        if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
           event.preventDefault()
-          event.stopPropagation()
           void submit()
         }
       }}
     >
-      <CategoryChips
-        mode="manual"
-        categories={categories}
-        value={[category]}
-        disabled={busy}
-        onChange={([next]) => {
-          if (next) {
-            setPicked(next)
-            onCategoryChange(next)
-          }
-        }}
-      />
-      <div className="manual-form-layout">
-        <div className="manual-form-fields">
-          <div className="add-field">
-            <label htmlFor="manual-title">
-              Title <span aria-hidden="true">*</span>
-            </label>
-            <input
-              id="manual-title"
-              value={title}
-              onChange={(event) => setTitle(event.target.value)}
-              autoFocus
-              required
-              disabled={busy}
-            />
-          </div>
-          <div className="manual-metadata-row">
-            <div className="add-field">
-              <label htmlFor="manual-year">
-                Year <span>(optional)</span>
-              </label>
+      <div className="flex flex-col gap-2 border-b border-border p-3">
+        <div className="flex items-center gap-2">
+          <Button type="button" variant="quiet" size="sm" className="px-2" onClick={onBack}>
+            <ArrowLeft aria-hidden="true" />
+            Back
+          </Button>
+          <span aria-hidden="true" className="h-4 w-px bg-border" />
+          <h2 className="t-body font-medium">Add manually</h2>
+        </div>
+        <CategoryChips
+          mode="single"
+          categories={categories}
+          value={[category]}
+          disabled={busy}
+          onChange={([next]) => next && onCategory(next)}
+        />
+      </div>
+      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
+        <div className="grid grid-cols-[5rem_minmax(0,1fr)] gap-4 sm:grid-cols-[7.5rem_minmax(0,1fr)]">
+          <CoverTile url={cover.trim()} title={title.trim()} category={category} />
+          <div className="flex min-w-0 flex-col gap-3">
+            <Field label="Title" error={problems.title}>
               <input
-                className="manual-year-input"
-                id="manual-year"
-                type="number"
-                min="1800"
-                max="2100"
-                value={year}
-                onChange={(event) => setYear(event.target.value)}
+                className={inputClass}
+                value={title}
+                autoFocus
                 disabled={busy}
+                onChange={(event) => setTitle(event.target.value)}
               />
+            </Field>
+            <div className="grid grid-cols-[minmax(0,1fr)_6rem] gap-3">
+              <div className="flex min-w-0 flex-col gap-1">
+                <span className="t-label">Status</span>
+                <Picker
+                  label="Status"
+                  buttonLabel={statusWord(status, category)}
+                  className="h-9 w-full justify-between max-md:h-touch"
+                  value={status}
+                  options={STATUSES.map((value) => ({ value, label: statusWord(value, category) }))}
+                  onChange={setStatus}
+                />
+              </div>
+              <Field label="Year" error={problems.year}>
+                <input
+                  className={cn(inputClass, 't-value')}
+                  inputMode="numeric"
+                  value={year}
+                  disabled={busy}
+                  onChange={(event) => setYear(event.target.value)}
+                />
+              </Field>
             </div>
-            <div className="add-field">
-              <label id="manual-status-label">Status</label>
-              <Select.Root value={status} onValueChange={(value) => setStatus(value as Status)} disabled={busy}>
-                <Select.Trigger
-                  id="manual-status"
-                  className="manual-status-trigger"
-                  aria-labelledby="manual-status-label"
-                >
-                  <Select.Value />
-                  <Select.Icon aria-hidden="true">
-                    <ChevronDown size={14} />
-                  </Select.Icon>
-                </Select.Trigger>
-                <Select.Portal>
-                  <Select.Content
-                    className="manual-status-content"
-                    position="popper"
-                    sideOffset={4}
-                    onKeyDown={(event) => event.stopPropagation()}
-                    onEscapeKeyDown={(event) => {
-                      event.preventDefault()
-                      onEscape()
-                    }}
-                  >
-                    <Select.Viewport>
-                      {STATUSES.map((value) => (
-                        <Select.Item className="manual-status-item" value={value} key={value}>
-                          <Select.ItemText>{statusWord(value, category)}</Select.ItemText>
-                        </Select.Item>
-                      ))}
-                    </Select.Viewport>
-                  </Select.Content>
-                </Select.Portal>
-              </Select.Root>
-            </div>
-          </div>
-          <div className="manual-notes-field">
-            <label htmlFor="manual-notes">
-              Notes <span>(optional)</span>
-            </label>
-            <textarea
-              id="manual-notes"
-              value={note}
-              onChange={(event) => setNote(event.target.value)}
-              placeholder="Anything you'd like to remember…"
-              disabled={busy}
-            />
           </div>
         </div>
-        <div className="add-field manual-cover-field">
-          <label htmlFor="manual-cover">
-            Cover URL <span>(optional)</span>
-          </label>
+        <Field label="Notes">
+          <textarea
+            className={cn(inputClass, 'h-24 resize-y py-2')}
+            value={note}
+            disabled={busy}
+            onChange={(event) => setNote(event.target.value)}
+          />
+        </Field>
+        <Field label="Cover URL" error={problems.cover}>
           <input
-            id="manual-cover"
-            type="url"
-            placeholder="https://…"
+            className={inputClass}
+            placeholder="https://"
             value={cover}
             disabled={busy}
             onChange={(event) => setCover(event.target.value)}
           />
-          {cover && (
-            <img
-              className="manual-cover-preview"
-              src={cover}
-              alt="Cover preview"
-              onError={(event) => {
-                event.currentTarget.style.display = 'none'
-              }}
-              onLoad={(event) => {
-                event.currentTarget.style.display = ''
-              }}
-            />
-          )}
-        </div>
+        </Field>
+        {problems.save && (
+          <p className="t-body text-destructive" role="alert">
+            {problems.save}
+          </p>
+        )}
       </div>
-      {error && (
-        <p className="add-form-error" role="alert">
-          {error}
-        </p>
-      )}
-      <div className="add-footer">
-        <button type="submit" className="add-submit" disabled={busy || !title.trim()}>
-          {busy ? 'Adding…' : 'Add to library'}
-        </button>
-        <button type="button" className="add-cancel" onClick={onCancel} disabled={busy}>
+      <div className="flex items-center justify-end gap-2 border-t border-border px-4 py-3">
+        <span className="t-label mr-auto max-md:hidden">
+          <Kbd>{platformModifier()}</Kbd> <Kbd>↵</Kbd> adds
+        </span>
+        <Button type="button" variant="quiet" size="sm" onClick={onBack} disabled={busy}>
           Cancel
-        </button>
+        </Button>
+        <Button type="submit" size="sm" disabled={busy}>
+          {busy ? 'Adding' : 'Add'}
+        </Button>
       </div>
     </form>
   )

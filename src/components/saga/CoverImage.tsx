@@ -1,34 +1,27 @@
 import { useState } from 'react'
-import { categoryOf, type CategoryKey } from '@/lib/categories'
+import { ImageIcon } from 'lucide-react'
+import type { CategoryKey } from '@/lib/categories'
 import { cn } from '@/lib/utils'
 
-/** A cover from a URL, or the category's icon when there is none or it fails to load. Fills its (positioned) parent. */
+/** A cover from a URL. With none, or when it fails to load, the one placeholder: the title in the serif on a raised
+ * tile, like a book spine. `compact` (small thumbnails) keeps only the icon. Fills its (positioned) parent. */
 export function CoverImage({
   src,
   alt,
+  title = alt,
   category,
   className,
-  iconSize = 28,
+  compact = false,
 }: {
   src: string | null
   alt: string
+  title?: string
   category: CategoryKey
   className?: string
-  iconSize?: number
+  compact?: boolean
 }) {
   const [failed, setFailed] = useState<string | null>(null)
-  const { icon: Icon, label } = categoryOf(category)
-  if (!src || failed === src) {
-    return (
-      <div
-        role="img"
-        aria-label={`${label} cover unavailable`}
-        className="absolute inset-0 flex items-center justify-center text-muted-foreground"
-      >
-        <Icon aria-hidden="true" size={iconSize} />
-      </div>
-    )
-  }
+  if (!src || failed === src) return <CoverPlaceholder title={title} compact={compact} />
   return (
     <img
       src={src}
@@ -38,5 +31,27 @@ export function CoverImage({
       onError={() => setFailed(src)}
       className={cn('absolute inset-0 size-full', category === 'games' ? 'object-contain' : 'object-cover', className)}
     />
+  )
+}
+
+function CoverPlaceholder({ title, compact = false }: { title: string; compact?: boolean }) {
+  return (
+    <div
+      role="img"
+      aria-label={title ? `${title}, no cover` : 'No cover'}
+      className="absolute inset-0 flex flex-col justify-between overflow-hidden bg-surface-raised p-[8%] text-muted-foreground"
+    >
+      {compact ? (
+        <ImageIcon aria-hidden="true" size={16} className="m-auto" />
+      ) : (
+        <>
+          <p className="t-caption line-clamp-5 break-words text-foreground">{title}</p>
+          <span className="t-micro flex items-center gap-1">
+            <ImageIcon aria-hidden="true" size={12} />
+            No cover
+          </span>
+        </>
+      )}
+    </div>
   )
 }

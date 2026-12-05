@@ -11,11 +11,11 @@ test('a failure offers a retry that remounts its child', () => {
   const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
   try {
     render(
-      <ErrorBoundary message="Could not load the library.">
+      <ErrorBoundary message="Couldn’t load your library.">
         <Query />
       </ErrorBoundary>,
     )
-    expect(screen.getByRole('alert')).toHaveTextContent('Could not load the library')
+    expect(screen.getByRole('alert')).toHaveTextContent('Couldn’t load your library')
     failed = false
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
     expect(screen.getByText('Library loaded')).toBeInTheDocument()
