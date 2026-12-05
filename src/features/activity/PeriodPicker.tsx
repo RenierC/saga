@@ -1,7 +1,17 @@
 import { useState } from 'react'
 import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react'
+import { cn } from '@/lib/utils'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { addDays, localDate, localKey, periodLabel, periodStart, shiftPeriod, type PeriodMode } from './period'
+
+const step =
+  'grid size-8 place-items-center rounded-md text-muted-foreground transition-colors duration-fast hover:bg-hover hover:text-foreground max-md:size-touch'
+const cell = (selected: boolean, dim = false) =>
+  cn(
+    't-value rounded-md py-2 transition-colors duration-fast hover:bg-hover',
+    dim && 'text-muted-foreground',
+    selected && 'bg-selected text-foreground ring-1 ring-selected-border',
+  )
 
 export function PeriodPicker({
   mode,
@@ -35,8 +45,13 @@ export function PeriodPicker({
           ),
     )
   return (
-    <div className="activity-date-nav">
-      <button aria-label="Previous period" onClick={() => onChange(localKey(shiftPeriod(mode, selected, -1)))}>
+    <div className="flex items-center rounded-md border border-border bg-surface">
+      <button
+        type="button"
+        className={step}
+        aria-label="Previous period"
+        onClick={() => onChange(localKey(shiftPeriod(mode, selected, -1)))}
+      >
         <ChevronLeft size={16} />
       </button>
       <Popover
@@ -50,22 +65,41 @@ export function PeriodPicker({
         }}
       >
         <PopoverTrigger asChild>
-          <button className="activity-date-trigger" aria-label={`Choose ${mode}: ${periodLabel(mode, dateKey)}`}>
-            <CalendarDays size={14} />
+          <button
+            type="button"
+            className="t-body flex h-8 items-center gap-1.5 border-x border-border px-3 hover:bg-hover max-md:h-touch"
+            aria-label={`Choose ${mode}: ${periodLabel(mode, dateKey)}`}
+          >
+            <CalendarDays size={14} aria-hidden="true" className="text-muted-foreground" />
             {periodLabel(mode, dateKey)}
           </button>
         </PopoverTrigger>
-        <PopoverContent align="center" collisionPadding={12} className="activity-picker" aria-label={`Choose ${mode}`}>
-          <div className="activity-picker-header">
-            <button aria-label="Previous calendar page" onClick={() => browse(-1)}>
+        <PopoverContent
+          align="center"
+          collisionPadding={12}
+          className="w-[min(20rem,calc(100vw-1.5rem))] p-3"
+          aria-label={`Choose ${mode}`}
+        >
+          <div className="t-body mb-2 flex items-center justify-between">
+            <button type="button" className={step} aria-label="Previous calendar page" onClick={() => browse(-1)}>
               <ChevronLeft size={16} />
             </button>
             {mode === 'week' && !yearGrid ? (
-              <button onClick={() => setYearGrid(true)} aria-label="Choose calendar year">
+              <button
+                type="button"
+                className="rounded-md px-2 py-1 hover:bg-hover"
+                onClick={() => setYearGrid(true)}
+                aria-label="Choose calendar year"
+              >
                 {draft.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}
               </button>
             ) : mode === 'month' && !yearGrid ? (
-              <button onClick={() => setYearGrid(true)} aria-label="Choose calendar year">
+              <button
+                type="button"
+                className="rounded-md px-2 py-1 hover:bg-hover"
+                onClick={() => setYearGrid(true)}
+                aria-label="Choose calendar year"
+              >
                 {draft.getFullYear()}
               </button>
             ) : (
@@ -73,14 +107,16 @@ export function PeriodPicker({
                 {yearBase}–{yearBase + 11}
               </span>
             )}
-            <button aria-label="Next calendar page" onClick={() => browse(1)}>
+            <button type="button" className={step} aria-label="Next calendar page" onClick={() => browse(1)}>
               <ChevronRight size={16} />
             </button>
           </div>
           {yearGrid || mode === 'year' ? (
-            <div className="activity-picker-grid months">
+            <div className="grid grid-cols-3 gap-1 text-center">
               {Array.from({ length: 12 }, (_, i) => yearBase + i).map((year) => (
                 <button
+                  type="button"
+                  className={cell(selected.getFullYear() === year)}
                   key={year}
                   aria-pressed={selected.getFullYear() === year}
                   onClick={() =>
@@ -94,9 +130,11 @@ export function PeriodPicker({
               ))}
             </div>
           ) : mode === 'month' ? (
-            <div className="activity-picker-grid months">
+            <div className="grid grid-cols-3 gap-1 text-center">
               {Array.from({ length: 12 }, (_, month) => (
                 <button
+                  type="button"
+                  className={cell(selected.getFullYear() === draft.getFullYear() && selected.getMonth() === month)}
                   key={month}
                   aria-pressed={selected.getFullYear() === draft.getFullYear() && selected.getMonth() === month}
                   onClick={() => commit(new Date(draft.getFullYear(), month, 1))}
@@ -106,9 +144,9 @@ export function PeriodPicker({
               ))}
             </div>
           ) : (
-            <div className="activity-picker-grid days">
+            <div className="grid grid-cols-7 gap-1 text-center">
               {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((day, i) => (
-                <span key={i} aria-hidden="true">
+                <span key={i} aria-hidden="true" className="t-label py-2">
                   {day}
                 </span>
               ))}
@@ -116,8 +154,12 @@ export function PeriodPicker({
                 const day = addDays(calendarStart, i)
                 return (
                   <button
+                    type="button"
                     key={i}
-                    className={day.getMonth() !== draft.getMonth() ? 'outside' : ''}
+                    className={cell(
+                      localKey(periodStart('week', day)) === localKey(selected),
+                      day.getMonth() !== draft.getMonth(),
+                    )}
                     aria-label={`Week of ${periodLabel('week', localKey(day))}, select ${day.toLocaleDateString()}`}
                     aria-pressed={localKey(periodStart('week', day)) === localKey(selected)}
                     onClick={() => commit(day)}
@@ -130,7 +172,12 @@ export function PeriodPicker({
           )}
         </PopoverContent>
       </Popover>
-      <button aria-label="Next period" onClick={() => onChange(localKey(shiftPeriod(mode, selected, 1)))}>
+      <button
+        type="button"
+        className={step}
+        aria-label="Next period"
+        onClick={() => onChange(localKey(shiftPeriod(mode, selected, 1)))}
+      >
         <ChevronRight size={16} />
       </button>
     </div>

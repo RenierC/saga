@@ -5,7 +5,7 @@ import { THEMES, type ThemeId } from '@/lib/themes'
 import { useCommandPalette } from '@/lib/palette'
 import { useTheme } from '@/lib/theme'
 import { cn } from '@/lib/utils'
-import { ActivityVariant, type ActivityOptions } from './Activity'
+import { ActivityPage } from '@/features/activity/ActivityPage'
 import { ItemPageDesktop, type ItemOptions } from './ItemPage'
 import { ItemPhone } from './ItemPhone'
 import { PaletteVariant, type PaletteOptions } from './Palette'
@@ -253,29 +253,8 @@ function PaletteSectionPage() {
 }
 
 function ActivitySectionPage() {
-  const [params] = useSearchParams()
-  const options: ActivityOptions = {
-    sample: (params.get('sample') as ActivityOptions['sample'] | null) ?? 'mine',
-  }
   const frame = useFrame()
-  return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap gap-x-6 gap-y-2">
-        <Choice
-          label="Heatmap data"
-          name="sample"
-          fallback="mine"
-          options={
-            [
-              ['mine', 'Your scratch library'],
-              ['demo', 'Sample years'],
-            ] as const
-          }
-        />
-      </div>
-      {frame(<ActivityVariant options={options} />)}
-    </div>
-  )
+  return frame(<ActivityPage />)
 }
 
 export function StyleguidePage() {

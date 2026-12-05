@@ -3,7 +3,7 @@
 import type { MutationCtx } from '../_generated/server'
 import type { Doc } from '../_generated/dataModel'
 import type { Item } from './items'
-import { record } from './events'
+import { record, remove } from './events'
 import * as ranges from './episodes'
 import * as valid from './validators'
 
@@ -142,9 +142,9 @@ async function undo(ctx: MutationCtx, item: Item) {
         event.change.to === 'active',
     )
     if (start) {
-      await ctx.db.delete('events', start._id)
+      await remove(ctx, start)
       if (item.status === 'active') await ctx.db.patch('items', item._id, { status: 'queued' })
     }
   }
-  await ctx.db.delete('events', target._id)
+  await remove(ctx, target)
 }

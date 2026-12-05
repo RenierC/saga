@@ -7,7 +7,7 @@ import type { Doc, Id } from '../_generated/dataModel'
 import { internal } from '../_generated/api'
 import type { Status } from '../shared/status'
 import type { details as detailsValidator } from '../schema'
-import { record } from './events'
+import { record, remove as removeEvent } from './events'
 import { coverUrl, deleteUpload } from './covers'
 import { positionLabel } from './episodes'
 import * as valid from './validators'
@@ -264,7 +264,7 @@ export async function removeHistory(ctx: MutationCtx, itemId: Id<'items'>) {
     .query('viewings')
     .withIndex('by_item_number', (q) => q.eq('itemId', itemId))
     .take(CASCADE_BATCH)
-  for (const row of events) await ctx.db.delete('events', row._id)
+  for (const row of events) await removeEvent(ctx, row)
   for (const row of viewings) await ctx.db.delete('viewings', row._id)
   if (events.length === CASCADE_BATCH || viewings.length === CASCADE_BATCH) {
     await ctx.scheduler.runAfter(0, internal.items.removeHistory, { itemId })

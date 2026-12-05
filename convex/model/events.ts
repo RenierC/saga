@@ -3,6 +3,7 @@ import type { PaginationOptions } from 'convex/server'
 import type { MutationCtx, QueryCtx } from '../_generated/server'
 import type { Doc, Id } from '../_generated/dataModel'
 import type { change } from '../schema'
+import * as days from './days'
 import * as valid from './validators'
 
 export type Change = Infer<typeof change>
@@ -15,6 +16,13 @@ export async function record(
   at = Date.now(),
 ) {
   await ctx.db.insert('events', { itemId: item._id, category: item.category, at, change })
+  await days.refresh(ctx, item, at)
+}
+
+/** Removes one event (undo, or its item going away) and recounts its day. */
+export async function remove(ctx: MutationCtx, event: Doc<'events'>) {
+  await ctx.db.delete('events', event._id)
+  await days.refresh(ctx, { _id: event.itemId, category: event.category }, event.at)
 }
 
 export async function history(

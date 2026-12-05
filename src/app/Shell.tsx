@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
-import { usePaginatedQuery } from 'convex/react'
+import { useMutation, usePaginatedQuery, useQuery } from 'convex/react'
 import { api } from '@convex/_generated/api'
 import { BottomBar, useHideOnScroll, type BottomBarPage } from '@/components/saga/BottomBar'
 import { Toaster } from '@/components/ui/sonner'
@@ -24,8 +24,20 @@ export function useCategoryCount(category: CategoryKey) {
   return page.status === 'Exhausted' ? page.results.reduce((sum, count) => sum + count, 0) : undefined
 }
 
+/** Stores the browser's time zone as the library's the first time the app opens: it decides which day Activity puts
+ * an event on. */
+function useCaptureTimeZone() {
+  const settings = useQuery(api.settings.get)
+  const capture = useMutation(api.settings.captureTimeZone)
+  const missing = settings !== undefined && settings.timeZone === null
+  useEffect(() => {
+    if (missing) void capture({ timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone })
+  }, [missing, capture])
+}
+
 /** The desktop sidebar or the phone bottom bar, the shelf's header, the routed page, the palette and toasts. */
 export function Shell() {
+  useCaptureTimeZone()
   // One count query per category: a fixed list, so the hook order never changes.
   // eslint-disable-next-line react-hooks/rules-of-hooks
   const counts = Object.fromEntries(CATEGORIES.map(({ key }) => [key, useCategoryCount(key)])) as Record<
@@ -85,6 +97,11 @@ export function Shell() {
         />
         <div className="grain flex min-w-0 flex-1 flex-col overflow-hidden" onScrollCapture={bar.onScrollCapture}>
           {isGalleryRoute && <TopBar shelf={shelf} counts={counts} />}
+          {pathname === '/activity' && (
+            <header className="border-b border-border px-4 pt-4 pb-3 md:hidden">
+              <h1 className="t-title">Activity</h1>
+            </header>
+          )}
           <div className="min-h-0 min-w-0 flex-1 overflow-y-auto max-md:pb-14">
             <Outlet />
           </div>

@@ -26,7 +26,8 @@ function episodeRanges(ranges: Range[]) {
 
 /** "8h 34m", "8h", "34m": whole hours and minutes, never a decimal. */
 export function playtimeText(minutes: number) {
-  const [h, m] = [Math.floor(minutes / 60), minutes % 60]
+  const whole = Math.round(minutes)
+  const [h, m] = [Math.floor(whole / 60), whole % 60]
   return h && m ? `${h}h ${m}m` : m ? `${m}m` : `${h}h`
 }
 

@@ -1,0 +1,150 @@
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import type { FunctionReturnType } from 'convex/server'
+import { api } from '@convex/_generated/api'
+import { CoverImage } from '@/components/saga/CoverImage'
+import { HistoryRows } from '@/components/saga/HistoryRows'
+import type { CategoryKey } from '@/lib/categories'
+import { dayDate, describeEvent, playtimeText } from '@/lib/format'
+import { statusWord } from '@/lib/status'
+import { cn } from '@/lib/utils'
+
+type Titles = FunctionReturnType<typeof api.activity.titles>
+export type Title = Titles['journal'][number]
+type Change = Title['records'][number]['change']
+
+export const PAGE = 30
+
+/** "E1–8", "E3, E5–6": the episodes watched, merged across the period's events. */
+function episodeRanges(numbers: number[]) {
+  const sorted = [...new Set(numbers)].sort((a, b) => a - b)
+  const out: { from: number; to: number }[] = []
+  for (const n of sorted) {
+    const last = out.at(-1)
+    if (last && n === last.to + 1) last.to = n
+    else out.push({ from: n, to: n })
+  }
+  return out.map(({ from, to }) => (from === to ? `E${from}` : `E${from}–${to}`)).join(', ')
+}
+
+/** What one title saw in the period, as one phrase: "Watched S4 E1–8, finished, rated 8". `words` is the category
+ * filter: status words are the category's own ("Watchlist") on one shelf and the plain ones ("Queued") in a mix. */
+export function periodSummary(title: Title, words: CategoryKey | 'all') {
+  const changes = title.records.map((record) => record.change)
+  const has = (test: (change: Change) => boolean) => changes.some(test)
+  const latest = <T extends Change['type']>(type: T) =>
+    changes.find((change) => change.type === type) as Extract<Change, { type: T }> | undefined
+  const watched = new Map<number, number[]>()
+  for (const change of changes)
+    if (change.type === 'episodes')
+      for (const range of change.added)
+        for (let n = range.from; n <= range.to; n++)
+          watched.set(change.season, [...(watched.get(change.season) ?? []), n])
+  const finished = has(
+    (change) => change.type === 'completed' || (change.type === 'status' && change.to === 'completed'),
+  )
+  const moved = latest('status')
+  const parts: string[] = []
+  if (!finished && has((change) => change.type === 'status' && change.to === 'active')) parts.push('started')
+  if (watched.size)
+    parts.push(
+      `watched ${[...watched]
+        .sort((a, b) => a[0] - b[0])
+        .map(([season, numbers]) => `${title.category === 'series' ? `S${season} ` : ''}${episodeRanges(numbers)}`)
+        .join(', ')}`,
+    )
+  if (finished) parts.push('finished')
+  else if (moved && moved.to !== 'active') parts.push(statusWord(moved.to, words).toLowerCase())
+  const rating = latest('rating')
+  if (rating?.to != null) parts.push(`rated ${rating.to}`)
+  const progress = latest('progress')
+  if (progress?.playtimeMinutes != null) parts.push(`${playtimeText(progress.playtimeMinutes)} played in all`)
+  if (progress?.page != null) parts.push(`on p. ${progress.page}`)
+  if (has((change) => change.type === 'note')) parts.push('wrote in the note')
+  if (!parts.length && has((change) => change.type === 'added')) parts.push('added')
+  const text = parts.join(', ') || describeEvent(changes[0]!, title.category)
+  return text.charAt(0).toUpperCase() + text.slice(1)
+}
+
+const sameDay = (a: number, b: number) => new Date(a).toDateString() === new Date(b).toDateString()
+
+/** "14 – 26 Nov", "14 Nov – 3 Dec", or one day. */
+function dateRange(first: number, last: number) {
+  if (sameDay(first, last)) return dayDate(last)
+  const [from, to] = [new Date(first), new Date(last)]
+  return `${dayDate(first)} – ${from.getMonth() === to.getMonth() ? to.getDate() : dayDate(last)}`
+}
+
+/** One title: cover, title, what you did with it in the period, and the date range. A click opens it as a card
+ * (row and events in one filled frame) with its events in the period, like the item page's History. */
+function TitleRow({ title, words }: { title: Title; words: CategoryKey | 'all' }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <li
+      className={cn(
+        'rounded-md transition-colors duration-fast ease-out',
+        open && 'my-2 bg-surface ring-1 ring-border',
+      )}
+    >
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+        className={cn(
+          'grid w-full grid-cols-[2.75rem_minmax(0,1fr)_auto] items-center gap-3 rounded-md px-2 py-2 text-left transition-colors duration-fast ease-out @3xl:grid-cols-[3rem_minmax(0,1fr)_auto] @3xl:gap-4 max-md:min-h-touch',
+          open ? 'hover:bg-hover/60' : 'hover:bg-hover',
+        )}
+      >
+        <span className="relative block aspect-[2/3] w-full overflow-hidden rounded-cover bg-surface">
+          <CoverImage
+            src={title.coverUrl}
+            alt=""
+            category={title.category}
+            iconSize={16}
+            className="absolute inset-0 size-full object-cover"
+          />
+        </span>
+        <span className="min-w-0">
+          <span className="t-caption line-clamp-2">{title.title}</span>
+          <span className="t-body line-clamp-2 text-muted-foreground">{periodSummary(title, words)}</span>
+        </span>
+        <span className="t-value text-right text-muted-foreground">
+          {dateRange(title.records.at(-1)!.at, title.latestAt)}
+        </span>
+      </button>
+      {open && (
+        <div className="mx-2 space-y-2 border-t border-border py-3 pl-[3.5rem] @3xl:pl-[4rem]">
+          <HistoryRows
+            rows={title.records.map((record) => ({ _id: record.id, at: record.at, change: record.change }))}
+            category={title.category}
+          />
+          <Link to={`/${title.category}/${title.itemId}`} className="t-label inline-block hover:text-foreground">
+            Open {title.title} →
+          </Link>
+        </div>
+      )}
+    </li>
+  )
+}
+
+export const quietButton =
+  't-body inline-flex h-7 items-center gap-1.5 rounded-md border border-border px-2.5 text-muted-foreground transition-colors duration-fast ease-out hover:border-selected-border hover:bg-hover hover:text-foreground max-md:h-touch'
+
+/** Titles, 30 at a time with "Show more", so a busy month stays light. */
+export function TitleList({ titles, words }: { titles: Title[]; words: CategoryKey | 'all' }) {
+  const [shown, setShown] = useState(PAGE)
+  return (
+    <>
+      <ul className="-mx-2">
+        {titles.slice(0, shown).map((title) => (
+          <TitleRow key={title.itemId} title={title} words={words} />
+        ))}
+      </ul>
+      {titles.length > shown && (
+        <button type="button" className={quietButton} onClick={() => setShown((value) => value + PAGE)}>
+          Show {Math.min(PAGE, titles.length - shown)} more of {titles.length}
+        </button>
+      )}
+    </>
+  )
+}

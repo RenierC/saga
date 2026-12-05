@@ -1,339 +1,138 @@
 import { useState } from 'react'
-import { ChevronRight } from 'lucide-react'
-import { Link } from 'react-router-dom'
 import { useQuery } from 'convex/react'
-import type { FunctionReturnType } from 'convex/server'
 import { api } from '@convex/_generated/api'
-import { CoverImage } from '@/components/saga/CoverImage'
-import { PageLoading } from '@/components/saga/PageLoading'
+import { Chip } from '@/components/saga/Chip'
 import { CATEGORIES, getCategoryLabel, type CategoryKey } from '@/lib/categories'
-import { describeEvent, plural } from '@/lib/format'
+import { dayDate } from '@/lib/format'
+import { AllTimeHeatmap, MonthGrid, YearHeatmap, type Go } from './Heatmaps'
+import { GenreSection } from './Genres'
 import { PeriodPicker } from './PeriodPicker'
-import { localKey, periodBounds, type PeriodMode } from './period'
-import './activity.css'
+import { MonthGroups, PeriodTitles } from './PeriodTitles'
+import { localDate, localKey, periodBounds, periodLabel, periodStart, type PeriodMode } from './period'
+import { daySpan, monthGroups, perDay, titlesPerYear, totals } from './rollup'
 
-export type Overview = FunctionReturnType<typeof api.activity.overview>
-export type Genres = FunctionReturnType<typeof api.activity.genres>
-type Title = Overview['journal'][number]
-type GenreTitle = Genres['genres'][number]['titles'][number]
-export type ActivityFilters = { mode: PeriodMode; dateKey: string; category: CategoryKey | 'all' }
-
-const MODES: { key: PeriodMode; label: string }[] = [
-  { key: 'week', label: 'Week' },
-  { key: 'month', label: 'Month' },
-  { key: 'year', label: 'Year' },
-  { key: 'all', label: 'All time' },
+const MODES: [PeriodMode, string][] = [
+  ['week', 'Week'],
+  ['month', 'Month'],
+  ['year', 'Year'],
+  ['all', 'All time'],
 ]
-const PAGE_SIZE = 10
+const segmented = 'flex flex-wrap rounded-md border border-border p-0.5'
 
-const dateText = (at: number) =>
-  new Date(at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
-
-function Cover({ url, category }: { url: string | null; category: CategoryKey }) {
+/** The counts in one line, non-zero only: "12 titles · 23 episodes · 11 finished · 14 added". */
+export function Counts({ counts }: { counts: ReturnType<typeof totals> }) {
+  const parts = [
+    [counts.titles, counts.titles === 1 ? 'title' : 'titles'],
+    [counts.episodes, counts.episodes === 1 ? 'episode' : 'episodes'],
+    [counts.finished, 'finished'],
+    [counts.added, 'added'],
+  ] as const
+  const shown = parts.filter(([count]) => count > 0)
+  if (!shown.length) return null
   return (
-    <span className="activity-cover relative">
-      <CoverImage src={url} alt="" category={category} iconSize={18} />
-    </span>
+    <p className="t-body text-muted-foreground">
+      {shown.map(([count, word], i) => (
+        <span key={word}>
+          {i > 0 && ' · '}
+          <span className="t-value text-foreground">{count}</span> {word}
+        </span>
+      ))}
+    </p>
   )
 }
 
-function Chevron({ open, size = 16 }: { open: boolean; size?: number }) {
-  return <ChevronRight className={open ? 'activity-chevron open' : 'activity-chevron'} size={size} />
-}
-
-function TitleRow({ title }: { title: Title }) {
-  const [open, setOpen] = useState(false)
-  return (
-    <div className="activity-row-wrap">
-      <button
-        className="activity-journal-row"
-        aria-expanded={open}
-        aria-label={`${open ? 'Hide' : 'Show'} records for ${title.title}`}
-        onClick={() => setOpen(!open)}
-      >
-        <Cover url={title.coverUrl} category={title.category} />
-        <span className="activity-title">
-          <strong>{title.title}</strong>
-          <small>{getCategoryLabel(title.category)}</small>
-        </span>
-        <span className="activity-summary">{describeEvent(title.records[0]!.change, title.category)}</span>
-        <span className="activity-dates">
-          {dateText(title.latestAt)}
-          <small>{plural(title.recordCount, 'record')}</small>
-        </span>
-        <Chevron open={open} />
-      </button>
-      {open && (
-        <div className="activity-records">
-          {title.records.map((record) => (
-            <div className="activity-record" key={record.id}>
-              <time>{dateText(record.at)}</time>
-              <span>{describeEvent(record.change, title.category)}</span>
-            </div>
-          ))}
-          {title.recordCount > title.records.length && (
-            <p className="activity-subtle">
-              Showing the latest {title.records.length} of {title.recordCount} records.
-            </p>
-          )}
-          <Link className="activity-link" to={`/${title.category}/${title.itemId}`}>
-            View title
-          </Link>
-        </div>
-      )}
-    </div>
-  )
-}
-
-function GenreRow({ genre }: { genre: Genres['genres'][number] }) {
-  const [open, setOpen] = useState(false)
-  const [visible, setVisible] = useState(PAGE_SIZE)
-  return (
-    <div className="activity-genre">
-      <button className="activity-genre-button" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <span>
-          <strong>{genre.genre}</strong>
-          <small>
-            {genre.meanRating === null
-              ? 'No saved ratings'
-              : `Current saved mean ${Number(genre.meanRating.toFixed(1))}/10`}{' '}
-            · {genre.ratedCount} rated · {genre.unratedCount} unrated
-          </small>
-        </span>
-        <span className="activity-genre-count">
-          {plural(genre.titleCount, 'title')} <Chevron open={open} size={15} />
-        </span>
-      </button>
-      {open && (
-        <div className="activity-genre-titles">
-          {genre.titles.slice(0, visible).map((title: GenreTitle) => (
-            <div className="activity-genre-title" key={title.itemId}>
-              <Link to={`/${title.category}/${title.itemId}`}>
-                <Cover url={title.coverUrl} category={title.category} />
-                <span className="activity-title">
-                  <strong>{title.title}</strong>
-                  <small>
-                    {getCategoryLabel(title.category)}
-                    {title.rating === null ? '' : ` · ${title.rating}/10`}
-                  </small>
-                </span>
-              </Link>
-            </div>
-          ))}
-          {visible < genre.titles.length && (
-            <button className="activity-link" onClick={() => setVisible(visible + PAGE_SIZE)}>
-              Show more titles
-            </button>
-          )}
-        </div>
-      )}
-    </div>
-  )
-}
-
-function Additions({ titles }: { titles: Title[] }) {
-  const [open, setOpen] = useState(false)
-  return (
-    <section className="activity-additions">
-      <button className="activity-section-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <Chevron open={open} /> Also added to library ({titles.length})
-      </button>
-      {open && (
-        <div className="activity-panel">
-          {titles.map((title) => (
-            <TitleRow key={title.itemId} title={title} />
-          ))}
-        </div>
-      )}
-    </section>
-  )
-}
-
-/** `/activity`: the chosen period and category, read live from the event log. */
+/** `/activity`: what you did, read from the per-day rollup; a period's titles load only for the span on screen. */
 export function ActivityPage() {
-  const [filters, setFilters] = useState<ActivityFilters>(() => ({
-    mode: 'month',
-    dateKey: localKey(new Date()),
-    category: 'all',
-  }))
-  const period = {
-    ...periodBounds(filters.mode, filters.dateKey),
-    ...(filters.category === 'all' ? {} : { category: filters.category }),
-  }
-  const overview = useQuery(api.activity.overview, period)
+  const [mode, setMode] = useState<PeriodMode>('month')
+  const [dateKey, setDateKey] = useState(() => localKey(new Date()))
+  const [category, setCategory] = useState<CategoryKey | 'all'>('all')
+  const [day, setDay] = useState<string | null>(null)
+  const bounds = periodBounds(mode, dateKey)
+  const period = { ...bounds, ...(category === 'all' ? {} : { category }) }
+  const days = useQuery(api.activity.days, period)
   const genres = useQuery(api.activity.genres, period)
-  return (
-    <ActivityOverview
-      filters={filters}
-      onFilters={(change) => setFilters((current) => ({ ...current, ...change }))}
-      overview={overview}
-      genres={genres}
-    />
-  )
-}
+  const label = mode === 'all' ? 'all time' : periodLabel(mode, dateKey)
+  const change = (next: () => void) => {
+    setDay(null)
+    next()
+  }
+  const go: Go = (nextMode, date) =>
+    change(() => {
+      setMode(nextMode)
+      setDateKey(localKey(date))
+    })
 
-export function ActivityOverview({
-  filters,
-  onFilters,
-  overview,
-  genres,
-}: {
-  filters: ActivityFilters
-  onFilters: (change: Partial<ActivityFilters>) => void
-  overview: Overview | undefined
-  genres: Genres | undefined
-}) {
-  const { mode, dateKey, category } = filters
-  const [visible, setVisible] = useState(PAGE_SIZE)
-  const journal = overview?.journal ?? []
+  const counts = days ? perDay(days) : new Map<string, number>()
+  const start = periodStart(mode === 'all' ? 'month' : mode, localDate(dateKey))
+  const calendar = !days ? null : mode === 'year' ? (
+    <YearHeatmap start={start} perDay={counts} day={day} onDay={setDay} go={go} />
+  ) : mode === 'all' ? (
+    <AllTimeHeatmap perDay={counts} yearTitles={titlesPerYear(days)} day={day} onDay={setDay} go={go} />
+  ) : (
+    <MonthGrid mode={mode} start={start} perDay={counts} day={day} onDay={setDay} />
+  )
+  const wide = mode === 'year' || mode === 'all'
+  const nothing = days?.length === 0
+
   return (
-    <div className="activity-scroll">
-      <main className="activity-page">
-        <header className="activity-header">
-          <h1>Activity</h1>
-        </header>
-        <div className="activity-filters">
-          <div className="activity-period">
-            <div className="activity-modes" role="group" aria-label="Period">
-              {MODES.map((option) => (
-                <button
-                  key={option.key}
-                  aria-pressed={mode === option.key}
-                  onClick={() => {
-                    setVisible(PAGE_SIZE)
-                    onFilters({ mode: option.key })
-                  }}
-                >
-                  {option.label}
-                </button>
+    <div className="@container min-h-full px-4 py-6 @3xl:px-8 @3xl:py-8">
+      <div className="mx-auto max-w-6xl space-y-8">
+        <header className="space-y-4">
+          <h1 className="t-display max-md:hidden">Activity</h1>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <div className={segmented} role="group" aria-label="Period">
+              {MODES.map(([key, text]) => (
+                <Chip key={key} selected={mode === key} onClick={() => change(() => setMode(key))}>
+                  {text}
+                </Chip>
               ))}
             </div>
-            <PeriodPicker
-              mode={mode}
-              dateKey={dateKey}
-              onChange={(value) => {
-                setVisible(PAGE_SIZE)
-                onFilters({ dateKey: value })
-              }}
-            />
-          </div>
-          <div className="activity-categories">
-            <div role="group" aria-label="Media category">
-              <button
-                aria-pressed={category === 'all'}
-                onClick={() => {
-                  setVisible(PAGE_SIZE)
-                  onFilters({ category: 'all' })
-                }}
-              >
+            <PeriodPicker mode={mode} dateKey={dateKey} onChange={(key) => change(() => setDateKey(key))} />
+            <div className="flex flex-wrap gap-0.5" role="group" aria-label="Category">
+              <Chip selected={category === 'all'} onClick={() => change(() => setCategory('all'))}>
                 All
-              </button>
+              </Chip>
               {CATEGORIES.map(({ key }) => (
-                <button
-                  key={key}
-                  aria-pressed={category === key}
-                  onClick={() => {
-                    setVisible(PAGE_SIZE)
-                    onFilters({ category: key })
-                  }}
-                >
+                <Chip key={key} selected={category === key} onClick={() => change(() => setCategory(key))}>
                   {getCategoryLabel(key)}
-                </button>
+                </Chip>
               ))}
             </div>
           </div>
-        </div>
-        <a className="activity-jump" href="#genre-breakdown">
-          Jump to genres ↓
-        </a>
-        {!overview ? (
-          <PageLoading label="Loading activity…" />
-        ) : (
-          <>
-            <div className="activity-totals">
-              <span>
-                <strong>{overview.totals.episodes}</strong> {overview.totals.episodes === 1 ? 'episode' : 'episodes'}{' '}
-                watched
-              </span>
-              <span>
-                <strong>{overview.totals.completions}</strong>{' '}
-                {overview.totals.completions === 1 ? 'completion' : 'completions'} logged
-              </span>
-              <span>
-                <strong>{overview.totals.progress}</strong> progress{' '}
-                {overview.totals.progress === 1 ? 'update' : 'updates'}
-              </span>
-              <span>
-                <strong>{overview.totals.additions}</strong> {overview.totals.additions === 1 ? 'title' : 'titles'}{' '}
-                added
-              </span>
+          {days && <Counts counts={totals(days)} />}
+          {wide && calendar}
+        </header>
+        <div className="grid gap-x-12 gap-y-8 @4xl:grid-cols-[minmax(0,1fr)_17rem] @4xl:grid-rows-[auto_1fr]">
+          {calendar && !wide && <div className="@4xl:col-start-2 @4xl:row-start-1">{calendar}</div>}
+          <section className="min-w-0 space-y-3 @4xl:col-start-1 @4xl:row-span-2 @4xl:row-start-1">
+            <div className="flex items-baseline gap-3">
+              <h2 className="t-section">{day ? `Titles on ${dayDate(localDate(day).getTime())}` : 'Titles'}</h2>
+              {day && (
+                <button type="button" className="t-label hover:text-foreground" onClick={() => setDay(null)}>
+                  Show all of {label}
+                </button>
+              )}
             </div>
-            {overview.truncated && (
-              <p className="activity-subtle">This period has more events than can be shown; the newest are included.</p>
+            {!days ? (
+              <div className="h-48" />
+            ) : nothing ? (
+              <p className="t-body text-muted-foreground">Nothing logged in {label}.</p>
+            ) : day ? (
+              <PeriodTitles key={`${day}:${category}`} span={daySpan(day)} category={category} empty="Nothing here." />
+            ) : wide ? (
+              <MonthGroups key={`${mode}:${dateKey}:${category}`} months={monthGroups(days)} category={category} />
+            ) : (
+              <PeriodTitles
+                key={`${mode}:${dateKey}:${category}`}
+                span={{ from: bounds.from!, to: bounds.to! }}
+                category={category}
+                empty={`Nothing logged in ${label}.`}
+              />
             )}
-            <div className="activity-columns">
-              <section id="on-record" tabIndex={-1}>
-                <div className="activity-section-heading">
-                  <h2>On record</h2>
-                  <small>
-                    {Math.min(visible, journal.length)} of {plural(journal.length, 'title')}
-                  </small>
-                </div>
-                <div className="activity-panel">
-                  {journal.length ? (
-                    journal.slice(0, visible).map((title) => <TitleRow key={title.itemId} title={title} />)
-                  ) : (
-                    <p className="activity-empty">No records for these filters. Try another period or All time.</p>
-                  )}
-                </div>
-                {visible < journal.length && (
-                  <button className="activity-link activity-more" onClick={() => setVisible(visible + PAGE_SIZE)}>
-                    Load more
-                  </button>
-                )}
-                {overview.additions.length > 0 && <Additions titles={overview.additions} />}
-              </section>
-              <section id="genre-breakdown" tabIndex={-1}>
-                <div className="activity-section-heading">
-                  <h2>Genre breakdown</h2>
-                  <a className="activity-back" href="#on-record">
-                    Back to records ↑
-                  </a>
-                </div>
-                <div className="activity-genre-panel">
-                  <p className="activity-subtle">Distinct titles with recorded evidence · current saved ratings</p>
-                  {!genres ? (
-                    <p className="activity-subtle">Loading genres…</p>
-                  ) : genres.genres.length ? (
-                    genres.genres.map((genre) => <GenreRow key={genre.genre} genre={genre} />)
-                  ) : (
-                    <p className="activity-empty">
-                      {genres.eligibleTitleCount
-                        ? 'These titles have no saved genres yet.'
-                        : 'No genre breakdown for these filters yet.'}
-                    </p>
-                  )}
-                  {genres && (
-                    <p className="activity-subtle">
-                      {genres.missingGenreTitleCount} of {plural(genres.eligibleTitleCount, 'title')} with recorded
-                      progress or completion {genres.missingGenreTitleCount === 1 ? 'has' : 'have'} no saved genres.
-                    </p>
-                  )}
-                  <details>
-                    <summary>About these figures</summary>
-                    <p>
-                      Genres count titles you watched episodes of, made progress in or finished; not every change
-                      qualifies. A title can appear in more than one genre. Ratings are your current saved ratings;
-                      missing genres and unrated titles do not mean dislike.
-                    </p>
-                    <p>Entries show when you logged an update, not necessarily when you watched or read it.</p>
-                  </details>
-                </div>
-              </section>
-            </div>
-          </>
-        )}
-      </main>
+          </section>
+          <GenreSection genres={genres} label={label} />
+        </div>
+      </div>
     </div>
   )
 }

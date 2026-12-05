@@ -1,14 +1,16 @@
-// The Activity overview: plain reads over `events` for one period. The client passes the
-// period (no `Date.now()` in queries), so each result is a live subscription on those rows.
+// Activity reads. `days` and `genres` read the per-day rollup (model/days.ts), at most a year's rows per year shown;
+// `titles` reads the events of one bounded period, so the client asks it for a week, a month or one day only.
+// The client passes the period (no `Date.now()` in queries), so each result is a live subscription on those rows.
 import type { Doc, Id } from '../_generated/dataModel'
-import type { QueryCtx } from '../_generated/server'
+import type { MutationCtx, QueryCtx } from '../_generated/server'
 import type { Category } from '../shared/categories'
 import { coverUrl } from './covers'
+import * as days from './days'
 import type { Change } from './events'
 
 export type Period = { from?: number; to?: number; category?: Category }
 
-/** Most events one overview reads. A period with more is cut at its newest events (`truncated`). */
+/** Most events one `titles` read takes; a month is far under it. */
 const EVENT_LIMIT = 3000
 const RECORDS_PER_TITLE = 50
 
@@ -24,7 +26,7 @@ async function load(ctx: QueryCtx, { from = 0, to = Number.MAX_SAFE_INTEGER, cat
   const items = (await Promise.all([...byItem.keys()].map((id) => ctx.db.get('items', id)))).filter(
     (item) => item !== null,
   )
-  return { rows, byItem, items, truncated: rows.length === EVENT_LIMIT }
+  return { rows, byItem, items }
 }
 
 async function identity(ctx: QueryCtx, item: Doc<'items'>) {
@@ -37,20 +39,10 @@ async function identity(ctx: QueryCtx, item: Doc<'items'>) {
   }
 }
 
-const rangeSize = (ranges: { from: number; to: number }[]) =>
-  ranges.reduce((sum, range) => sum + range.to - range.from + 1, 0)
-
-/** What the user did in the period: counts, then one entry per title with its events newest first. */
-export async function overview(ctx: QueryCtx, period: Period) {
-  const { rows, byItem, items, truncated } = await load(ctx, period)
-  const totals = { episodes: 0, completions: 0, additions: 0, progress: 0 }
-  for (const { change } of rows) {
-    if (change.type === 'episodes') totals.episodes += rangeSize(change.added)
-    else if (change.type === 'completed') totals.completions += 1
-    else if (change.type === 'added') totals.additions += 1
-    else if (change.type === 'progress') totals.progress += 1
-  }
-  const titles = await Promise.all(
+/** One entry per title with its events newest first, for a week, a month or a day. */
+export async function titles(ctx: QueryCtx, period: Period) {
+  const { byItem, items } = await load(ctx, period)
+  const result = await Promise.all(
     items.map(async (item) => {
       const events = byItem.get(item._id)!
       return {
@@ -64,28 +56,35 @@ export async function overview(ctx: QueryCtx, period: Period) {
       }
     }),
   )
-  titles.sort((a, b) => b.latestAt - a.latestAt)
+  result.sort((a, b) => b.latestAt - a.latestAt)
   return {
-    totals,
-    truncated,
-    journal: titles.filter((title) => !title.onlyAdded),
-    additions: titles.filter((title) => title.onlyAdded),
+    journal: result.filter((title) => !title.onlyAdded),
+    additions: result.filter((title) => title.onlyAdded),
   }
 }
 
+/** Per day: the titles touched (anything but being added), titles added, episodes watched, and finishes. */
+export async function daily(ctx: QueryCtx, { from, to, category }: Period) {
+  const rows = await days.between(ctx, from, to)
+  return rows.map(({ day, entries }) => {
+    const mine = category ? entries.filter((entry) => entry.category === category) : entries
+    return {
+      day,
+      touched: mine.filter((entry) => entry.events > entry.added).map((entry) => entry.itemId),
+      added: mine.reduce((sum, entry) => sum + entry.added, 0),
+      episodes: mine.reduce((sum, entry) => sum + entry.episodes, 0),
+      finished: mine.filter((entry) => entry.finished).length,
+    }
+  })
+}
+
 /** Genres of the titles the user made progress in or finished during the period. */
-export async function genres(ctx: QueryCtx, period: Period) {
-  const { items, byItem } = await load(ctx, period)
-  const eligible = items.filter((item) =>
-    byItem
-      .get(item._id)!
-      .some(
-        ({ change }) =>
-          (change.type === 'episodes' && change.added.length > 0) ||
-          change.type === 'progress' ||
-          change.type === 'completed',
-      ),
-  )
+export async function genres(ctx: QueryCtx, { from, to, category }: Period) {
+  const rows = await days.between(ctx, from, to)
+  const ids = new Set<Id<'items'>>()
+  for (const { entries } of rows)
+    for (const entry of entries) if (entry.progress && (!category || entry.category === category)) ids.add(entry.itemId)
+  const eligible = (await Promise.all([...ids].map((id) => ctx.db.get('items', id)))).filter((item) => item !== null)
   const groups = new Map<string, Doc<'items'>[]>()
   for (const item of eligible) for (const genre of item.genres) groups.set(genre, [...(groups.get(genre) ?? []), item])
   const result = await Promise.all(
@@ -107,4 +106,18 @@ export async function genres(ctx: QueryCtx, period: Period) {
     missingGenreTitleCount: eligible.filter((item) => item.genres.length === 0).length,
     genres: result,
   }
+}
+
+/** Most day rows one backfill start clears (about eleven years of days). */
+const CLEAR_LIMIT = 4000
+
+/** One page of events: recounts each item-day they fall on. Safe to repeat; needs the stored time zone. */
+export async function backfill(ctx: MutationCtx, { cursor, numItems }: { cursor: string | null; numItems: number }) {
+  if (!(await days.timeZone(ctx))) throw new Error('Open the app once so it stores this library’s time zone first.')
+  // Rows written before the time zone was stored used UTC days; the first page clears them so none are left stale.
+  if (cursor === null)
+    for (const row of await ctx.db.query('days').take(CLEAR_LIMIT)) await ctx.db.delete('days', row._id)
+  const page = await ctx.db.query('events').withIndex('by_at').paginate({ cursor, numItems })
+  for (const event of page.page) await days.refresh(ctx, { _id: event.itemId, category: event.category }, event.at)
+  return { cursor: page.continueCursor, done: page.isDone, events: page.page.length }
 }
