@@ -102,6 +102,28 @@ describe('palette Search', () => {
   })
 })
 
+describe('palette Search keys', () => {
+  it('Tab steps the scope (All, then each category) and ArrowDown still moves the selection', () => {
+    const second: PaletteRow = { ...book, key: 'second-id', itemId: 'second-id', title: 'Another book' }
+    state.library.mockReset().mockReturnValue([book, second])
+    renderPalette('default')
+    const field = screen.getByRole('textbox', { name: /Search/ })
+    field.focus()
+    const group = screen.getByRole('group', { name: 'Search in' })
+    expect(screen.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.keyDown(field, { key: 'Tab' })
+    expect(screen.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'false')
+    expect(group.querySelectorAll('[aria-pressed="true"]')).toHaveLength(1)
+    expect(document.activeElement).toBe(field)
+    fireEvent.keyDown(field, { key: 'Tab', shiftKey: true })
+    expect(screen.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.keyDown(field, { key: 'Tab' })
+    fireEvent.keyDown(field, { key: 'ArrowDown' })
+    fireEvent.keyDown(field, { key: 'Enter' })
+    expect(state.navigate).toHaveBeenCalledWith('/books/second-id')
+  })
+})
+
 describe('palette Add', () => {
   it('adds the picked result and stays; Shift+Enter adds and opens it', async () => {
     renderPalette('add')
@@ -115,11 +137,18 @@ describe('palette Add', () => {
     await waitFor(() => expect(state.navigate).toHaveBeenCalledWith('/movies/new-id'))
   })
 
-  it('leaves Tab to move focus out of the field', async () => {
+  it('Tab and Shift+Tab cycle the category and focus stays in the field', () => {
     renderPalette('add')
     const field = screen.getByRole('textbox', { name: /Search/ })
-    expect(fireEvent.keyDown(field, { key: 'Tab' })).toBe(true)
-    expect(fireEvent.keyDown(field, { key: 'Tab', shiftKey: true })).toBe(true)
+    field.focus()
+    const picked = () => screen.getByRole('radio', { checked: true }).textContent?.trim()
+    const first = picked()
+    expect(fireEvent.keyDown(field, { key: 'Tab' })).toBe(false)
+    const second = picked()
+    expect(second).not.toBe(first)
+    expect(fireEvent.keyDown(field, { key: 'Tab', shiftKey: true })).toBe(false)
+    expect(picked()).toBe(first)
+    expect(document.activeElement).toBe(field)
   })
 
   it('switches mode when / or + is typed into an empty field', () => {

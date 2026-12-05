@@ -185,9 +185,27 @@ export function PalettePanel({
     if (hit) void addHit(hit, thenOpen)
   }
 
-  // Tab is left alone (it moves focus); the field owns the arrows, Enter and the mode keys.
+  // Tab / Shift+Tab step the category (Add) or the scope (Search: All, then each category).
+  const cycleCategory = (step: 1 | -1) => {
+    if (!visibleCategories.length) return
+    if (mode === 'add') {
+      const at = visibleCategories.indexOf(category)
+      chooseCategory(visibleCategories[(at + step + visibleCategories.length) % visibleCategories.length])
+    } else {
+      const ring: (CategoryKey | null)[] = [null, ...visibleCategories]
+      const at = scoped.length === 1 ? ring.indexOf(scoped[0]) : 0
+      const next = ring[(at + step + ring.length) % ring.length]
+      setScope(next ? [next] : [])
+    }
+  }
+
+  // Focus stays in the field for as long as the palette is open: Tab cycles categories and the arrows always move
+  // through the results. Not a WCAG 2.1.2 keyboard trap: the palette is a modal and Escape (the dialog's) closes it.
   const onFieldKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
-    if ((event.key === '/' || event.key === '+') && event.currentTarget.value === '') {
+    if (event.key === 'Tab' && !event.altKey && !event.ctrlKey && !event.metaKey) {
+      event.preventDefault()
+      cycleCategory(event.shiftKey ? -1 : 1)
+    } else if ((event.key === '/' || event.key === '+') && event.currentTarget.value === '') {
       event.preventDefault()
       switchMode(event.key === '/' ? 'default' : 'add')
     } else if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && rows.length) {
