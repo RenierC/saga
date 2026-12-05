@@ -26,31 +26,6 @@ export function present<T extends Record<string, unknown>>(value: T) {
   }
 }
 
-const GENRE_ALIASES = new Map([
-  ['sci-fi', 'Science Fiction'],
-  ['sci fi', 'Science Fiction'],
-  ['science-fiction', 'Science Fiction'],
-  ['science fiction', 'Science Fiction'],
-])
-
-/** Trimmed, de-duplicated genre names, with the science-fiction spellings made one so Activity groups them together. */
-export function genreList(value: unknown): string[] {
-  if (!Array.isArray(value)) return []
-  const seen = new Set<string>()
-  const result: string[] = []
-  for (const entry of value) {
-    if (typeof entry !== 'string' || !entry.trim()) continue
-    const label = entry.trim().slice(0, 100)
-    const genre = GENRE_ALIASES.get(label.toLocaleLowerCase()) ?? label
-    const key = genre.toLocaleLowerCase()
-    if (!seen.has(key)) {
-      seen.add(key)
-      result.push(genre)
-    }
-  }
-  return result.slice(0, 50)
-}
-
 export const MAX_BYTES = 1_000_000
 
 /** Reads a response body, failing once it passes `limit` bytes even when no content-length was sent. */

@@ -1,0 +1,52 @@
+{
+  "data": [
+    {
+      "id": "1",
+      "type": "genres",
+      "attributes": {
+        "name": "Action",
+        "slug": "action"
+      }
+    },
+    {
+      "id": "2",
+      "type": "genres",
+      "attributes": {
+        "name": "Adventure",
+        "slug": "adventure"
+      }
+    },
+    {
+      "id": "3",
+      "type": "genres",
+      "attributes": {
+        "name": "Comedy",
+        "slug": "comedy"
+      }
+    },
+    {
+      "id": "4",
+      "type": "genres",
+      "attributes": {
+        "name": "Drama",
+        "slug": "drama"
+      }
+    },
+    {
+      "id": "5",
+      "type": "genres",
+      "attributes": {
+        "name": "Sci-Fi",
+        "slug": "sci-fi"
+      }
+    },
+    {
+      "id": "6",
+      "type": "genres",
+      "attributes": {
+        "name": "Space",
+        "slug": "space"
+      }
+    }
+  ]
+}

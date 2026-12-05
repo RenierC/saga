@@ -3,7 +3,10 @@ import type { Fetcher } from './types'
 import cinemetaMeta from './__fixtures__/cinemeta-meta.json'
 import cinemetaSearch from './__fixtures__/cinemeta-search.json'
 import kitsuAnime from './__fixtures__/kitsu-anime.json'
+import kitsuCategories from './__fixtures__/kitsu-categories.json'
+import kitsuGenres from './__fixtures__/kitsu-genres.json'
 import kitsuSearch from './__fixtures__/kitsu-search.json'
+import openlibraryWork from './__fixtures__/openlibrary-work.json'
 import openlibrarySearch from './__fixtures__/openlibrary-search.json'
 import steamDetails from './__fixtures__/steam-details.json'
 import steamSearch from './__fixtures__/steam-search.json'
@@ -21,7 +24,10 @@ const FIXTURES: Record<string, unknown> = {
   'cinemeta-meta.json': cinemetaMeta,
   'cinemeta-search.json': cinemetaSearch,
   'kitsu-anime.json': kitsuAnime,
+  'kitsu-categories.json': kitsuCategories,
+  'kitsu-genres.json': kitsuGenres,
   'kitsu-search.json': kitsuSearch,
+  'openlibrary-work.json': openlibraryWork,
   'openlibrary-search.json': openlibrarySearch,
   'steam-details.json': steamDetails,
   'steam-search.json': steamSearch,

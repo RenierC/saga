@@ -1,6 +1,8 @@
 // Bounds checks shared by all public functions. Public functions are callable
 // without the UI, so every user-supplied value goes through one of these.
 
+import { normalizeGenres } from '../shared/genres'
+
 function fail(message: string): never {
   throw new Error(message)
 }
@@ -40,9 +42,8 @@ export function description(value: string | null) {
 }
 
 export function genres(values: string[]) {
-  const cleaned = [...new Set(values.map((g) => g.trim()).filter(Boolean))]
-  if (cleaned.length > 50 || cleaned.some((g) => g.length > 100)) fail('Too many or too long genres')
-  return cleaned
+  if (values.length > 50 || values.some((g) => g.length > 100)) fail('Too many or too long genres')
+  return normalizeGenres(values)
 }
 
 export function pageSize(numItems: number) {

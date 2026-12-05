@@ -1,4 +1,5 @@
 // Anime: Kitsu.
+import { normalizeGenres } from '../shared/genres'
 import type { Fetcher, Hit, Metadata, Provider } from './types'
 import { fetchJson, httpsUrl, present, record, text } from './util'
 
@@ -47,6 +48,48 @@ function parse(value: unknown) {
   }
 }
 
+/** Kitsu's tag-like categories that are real genres; the rest (Japan, Violence, Swordplay, ...) are not. */
+const CATEGORY_GENRES = new Set([
+  'action',
+  'adventure',
+  'comedy',
+  'drama',
+  'fantasy',
+  'horror',
+  'mystery',
+  'romance',
+  'science fiction',
+  'slice of life',
+  'supernatural',
+  'psychological',
+  'thriller',
+  'sports',
+  'mecha',
+  'music',
+  'historical',
+  'school life',
+])
+
+/**
+ * Genres of an anime: Kitsu's own genre list when it has one, else the most used of its categories that
+ * are real genres (newer titles only have categories). A failing request only costs the genres.
+ */
+async function kitsuGenres(get: (path: string) => Promise<unknown>, id: string): Promise<string[]> {
+  const names = (payload: unknown, field: string) =>
+    record(payload) && Array.isArray(payload.data)
+      ? payload.data.flatMap((row) =>
+          record(row) && record(row.attributes) && row.attributes.nsfw !== true ? [row.attributes[field]] : [],
+        )
+      : []
+  const own = normalizeGenres(names(await get(`/anime/${id}/genres`).catch(() => null), 'name'))
+  if (own.length) return own.slice(0, 5)
+  const query = new URLSearchParams({ 'page[limit]': '20', sort: '-totalMediaCount' })
+  const categories = names(await get(`/anime/${id}/categories?${query}`).catch(() => null), 'title')
+  return normalizeGenres(
+    categories.filter((title) => typeof title === 'string' && CATEGORY_GENRES.has(title.toLowerCase())),
+  ).slice(0, 5)
+}
+
 export function createKitsu(fetcher: Fetcher = fetch): Provider {
   const get = (path: string) => fetchJson(fetcher, 'Kitsu', `${BASE}${path}`, { accept: 'application/vnd.api+json' })
   return {
@@ -77,7 +120,9 @@ export function createKitsu(fetcher: Fetcher = fetch): Provider {
       if (!record(payload) || !record(payload.data) || payload.data.id !== id)
         throw new Error('Kitsu anime identity mismatch')
       const anime = parse(payload.data)
+      const genres = await kitsuGenres(get, id)
       return {
+        ...(genres.length ? { genres } : {}),
         ...present({ year: anime.year, description: anime.description, coverUrl: anime.coverUrl }),
         details: {
           category: 'anime',

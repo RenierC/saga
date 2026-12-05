@@ -1,0 +1,100 @@
+{
+  "data": [
+    {
+      "id": "156",
+      "type": "categories",
+      "attributes": {
+        "title": "Fantasy",
+        "nsfw": false
+      }
+    },
+    {
+      "id": "150",
+      "type": "categories",
+      "attributes": {
+        "title": "Action",
+        "nsfw": false
+      }
+    },
+    {
+      "id": "172",
+      "type": "categories",
+      "attributes": {
+        "title": "School Life",
+        "nsfw": false
+      }
+    },
+    {
+      "id": "233",
+      "type": "categories",
+      "attributes": {
+        "title": "Supernatural",
+        "nsfw": false
+      }
+    },
+    {
+      "id": "243",
+      "type": "categories",
+      "attributes": {
+        "title": "Shounen",
+        "nsfw": false
+      }
+    },
+    {
+      "id": "81",
+      "type": "categories",
+      "attributes": {
+        "title": "Japan",
+        "nsfw": false
+      }
+    },
+    {
+      "id": "30",
+      "type": "categories",
+      "attributes": {
+        "title": "Martial Arts",
+        "nsfw": false
+      }
+    },
+    {
+      "id": "67",
+      "type": "categories",
+      "attributes": {
+        "title": "Demon",
+        "nsfw": false
+      }
+    },
+    {
+      "id": "108",
+      "type": "categories",
+      "attributes": {
+        "title": "Violence",
+        "nsfw": false
+      }
+    },
+    {
+      "id": "69",
+      "type": "categories",
+      "attributes": {
+        "title": "Contemporary Fantasy",
+        "nsfw": false
+      }
+    },
+    {
+      "id": "46",
+      "type": "categories",
+      "attributes": {
+        "title": "Swordplay",
+        "nsfw": false
+      }
+    },
+    {
+      "id": "153",
+      "type": "categories",
+      "attributes": {
+        "title": "Angst",
+        "nsfw": false
+      }
+    }
+  ]
+}

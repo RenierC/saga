@@ -1,6 +1,7 @@
 // Movies: Cinemeta (IMDb ids). Search is a catalog query, lookup is the full meta record.
+import { normalizeGenres } from '../shared/genres'
 import type { Fetcher, Hit, Metadata, Provider } from './types'
-import { fetchJson, genreList, httpsUrl, present, record } from './util'
+import { fetchJson, httpsUrl, present, record } from './util'
 
 const HOST = 'https://v3-cinemeta.strem.io'
 const RESULT_LIMIT = 8
@@ -63,7 +64,7 @@ function metadata(meta: Meta): Metadata {
       : null
   const rating = typeof meta.imdbRating === 'number' ? meta.imdbRating : ratingText === null ? NaN : Number(ratingText)
   const director = Array.isArray(meta.director) ? meta.director.join(', ') : meta.director
-  const genres = genreList(meta.genres)
+  const genres = normalizeGenres(meta.genres)
   return {
     ...present({
       year: yearOf(meta),

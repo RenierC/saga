@@ -99,7 +99,7 @@ export function EditDetailsDrawer({ item, onClose }: { item: Item; onClose: () =
       <DrawerField id="edit-genres" label="Genres">
         <Input
           id="edit-genres"
-          placeholder="Comma-separated"
+          placeholder="Comma-separated, e.g. Drama, Sci-Fi"
           value={genres}
           onChange={(event) => setGenres(event.target.value)}
         />

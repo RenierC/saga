@@ -203,6 +203,14 @@ function canonical(value: unknown) {
   )
 }
 
+/** Backfill: sets genres on an item that has none. Touches nothing else, so notes and personal state are safe. */
+export async function fillGenres(ctx: MutationCtx, item: Item, genres: string[]) {
+  const next = valid.genres(genres)
+  if (item.genres.length || !next.length) return false
+  await ctx.db.patch('items', item._id, { genres: next })
+  return true
+}
+
 /** Provider enrichment: fills only what is still empty, so user edits always win. A provider field that fails validation is skipped. */
 export async function applyMetadata(ctx: MutationCtx, item: Item, metadata: Metadata) {
   const details =

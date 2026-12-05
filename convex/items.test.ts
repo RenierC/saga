@@ -314,3 +314,17 @@ test('every category adds from its provider, and sources stay separate per categ
     await t.query(api.items.bySource, { category: 'books', sources: [{ provider: 'tvmaze', id: '1' }] }),
   ).toHaveLength(0)
 })
+
+test('Edit details saves genres in the shared vocabulary, on a manual item too', async () => {
+  const t = backend()
+  const { id } = await t.mutation(api.items.create, { category: 'games', title: 'Hand-entered' })
+  await t.mutation(api.items.editDetails, {
+    id,
+    title: 'Hand-entered',
+    year: null,
+    description: null,
+    genres: [' role-playing ', 'RPG', 'science fiction', 'Cozy'],
+    details: { category: 'games' },
+  })
+  expect((await t.query(api.items.get, { id }))?.genres).toEqual(['RPG', 'Sci-Fi', 'Cozy'])
+})

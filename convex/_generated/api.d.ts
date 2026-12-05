@@ -9,6 +9,7 @@
  */
 
 import type * as activity from "../activity.js";
+import type * as genreBackfill from "../genreBackfill.js";
 import type * as importOld from "../importOld.js";
 import type * as items from "../items.js";
 import type * as model_activity from "../model/activity.js";
@@ -32,6 +33,7 @@ import type * as providers_util from "../providers/util.js";
 import type * as providers_wikidata from "../providers/wikidata.js";
 import type * as runtime from "../runtime.js";
 import type * as shared_categories from "../shared/categories.js";
+import type * as shared_genres from "../shared/genres.js";
 import type * as shared_status from "../shared/status.js";
 
 import type {
@@ -42,6 +44,7 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   activity: typeof activity;
+  genreBackfill: typeof genreBackfill;
   importOld: typeof importOld;
   items: typeof items;
   "model/activity": typeof model_activity;
@@ -65,6 +68,7 @@ declare const fullApi: ApiFromModules<{
   "providers/wikidata": typeof providers_wikidata;
   runtime: typeof runtime;
   "shared/categories": typeof shared_categories;
+  "shared/genres": typeof shared_genres;
   "shared/status": typeof shared_status;
 }>;
 

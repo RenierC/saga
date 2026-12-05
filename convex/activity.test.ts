@@ -80,7 +80,7 @@ test('the genre breakdown covers titles with progress or a completion, and count
     title: 'Arrival',
     year: 2016,
     description: null,
-    genres: ['Drama', 'Science Fiction'],
+    genres: ['Drama', 'Sci-Fi'],
     details: { category: 'movies' },
   })
   await t.mutation(api.items.editDetails, {
@@ -98,7 +98,7 @@ test('the genre breakdown covers titles with progress or a completion, and count
   expect(result).toMatchObject({ eligibleTitleCount: 5, missingGenreTitleCount: 3 })
   expect(result.genres.map((genre) => [genre.genre, genre.titleCount])).toEqual([
     ['Drama', 2],
-    ['Science Fiction', 1],
+    ['Sci-Fi', 1],
   ])
   expect(result.genres[0]).toMatchObject({ meanRating: 7, ratedCount: 2, unratedCount: 0 })
   expect(result.genres[0]?.titles.map((title) => title.title).sort()).toEqual(['Arrival', 'Severance'])

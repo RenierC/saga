@@ -1,4 +1,5 @@
 // Books: Open Library search (with the median page count) and a lookup of the work's description.
+import { normalizeGenres } from '../shared/genres'
 import type { Fetcher, Hit, Metadata, Provider } from './types'
 import { fetchJson, present, record, text } from './util'
 
@@ -64,6 +65,33 @@ function describe(value: unknown): string | undefined {
   return text(body, 10_000) ?? undefined
 }
 
+/** Open Library subjects are free-form (places, characters, translations). Only those that clearly name a genre count. */
+const SUBJECT_GENRES: [RegExp, string][] = [
+  [/\b(science[- ]fiction|sci-fi)\b/i, 'Sci-Fi'],
+  [/\bfantasy\b/i, 'Fantasy'],
+  [/\b(mystery|detective)\b/i, 'Mystery'],
+  [/\b(thriller|suspense)\b/i, 'Thriller'],
+  [/\bhorror\b/i, 'Horror'],
+  [/\b(romance|love stories)\b/i, 'Romance'],
+  [/^(historical fiction|history)$/i, 'History'],
+  [/^biograph(y|ies)$/i, 'Biography'],
+  [/^(adventure stories|adventure fiction)$/i, 'Adventure'],
+  [/^(humor|humorous stories)$/i, 'Comedy'],
+  [/^dystopias?$/i, 'Dystopian'],
+  [/^graphic novels$/i, 'Graphic Novel'],
+  [/^poetry$/i, 'Poetry'],
+]
+
+function subjectGenres(subjects: unknown): string[] | undefined {
+  if (!Array.isArray(subjects)) return undefined
+  const genres = normalizeGenres(
+    subjects.flatMap((subject) =>
+      typeof subject === 'string' ? [SUBJECT_GENRES.find(([pattern]) => pattern.test(subject.trim()))?.[1]] : [],
+    ),
+  ).slice(0, 5)
+  return genres.length ? genres : undefined
+}
+
 export function createOpenLibrary(fetcher: Fetcher = fetch): Provider {
   return {
     async search(text) {
@@ -86,7 +114,7 @@ export function createOpenLibrary(fetcher: Fetcher = fetch): Provider {
       if (work === null) return null
       if (!record(work) || work.key !== id)
         throw new Error('Open Library returned a different work than the one asked for')
-      return present({ description: describe(work.description) })
+      return present({ description: describe(work.description), genres: subjectGenres(work.subjects) })
     },
   }
 }

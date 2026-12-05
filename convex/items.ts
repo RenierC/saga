@@ -112,6 +112,34 @@ export const sourceOf = internalQuery({
   handler: async (ctx, { id }) => (await items.getItem(ctx, id))?.source ?? null,
 })
 
+// The genre backfill (genreBackfill.ts): a bounded page of items, and the write for one.
+
+export const genreBatch = internalQuery({
+  args: { cursor: v.union(v.string(), v.null()), numItems: v.number() },
+  handler: async (ctx, { cursor, numItems }) => {
+    const page = await ctx.db.query('items').paginate({ cursor, numItems })
+    return {
+      cursor: page.continueCursor,
+      done: page.isDone,
+      items: page.page.map((item) => ({
+        id: item._id,
+        title: item.title,
+        category: item.category,
+        source: item.source ? { provider: item.source.provider, id: item.source.id } : null,
+        hasGenres: item.genres.length > 0,
+      })),
+    }
+  },
+})
+
+export const fillGenres = internalMutation({
+  args: { id: v.id('items'), genres: v.array(v.string()) },
+  handler: async (ctx, { id, genres }) => {
+    const item = await items.getItem(ctx, id)
+    return item ? items.fillGenres(ctx, item, genres) : false
+  },
+})
+
 export const applyMetadata = internalMutation({
   args: {
     id: v.id('items'),

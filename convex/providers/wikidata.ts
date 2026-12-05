@@ -1,8 +1,9 @@
 // Games: Wikidata knows any game on any platform; Wikipedia supplies the box art.
 // Search is two light requests (Wikimedia rate-limits hard). Platforms, genres and the cover are
 // fetched in `lookup`, which runs once per added game.
+import { normalizeGenres } from '../shared/genres'
 import type { Fetcher, Hit, Metadata, Provider } from './types'
-import { fetchJson, genreList, httpsUrl, present, record, text } from './util'
+import { fetchJson, httpsUrl, present, record, text } from './util'
 
 const WIKIDATA = 'https://www.wikidata.org/w/api.php'
 const WIKIPEDIA = 'https://en.wikipedia.org/w/api.php'
@@ -172,7 +173,7 @@ export function createWikidata(fetcher: Fetcher = fetch): Provider {
           return title ? [title] : []
         })
       const platform = named(platformIds).join(', ') || null
-      const genres = genreList(named(genreIds).map(genreName)).slice(0, 5)
+      const genres = normalizeGenres(named(genreIds).map(genreName)).slice(0, 5)
       return {
         ...present({
           year: releaseYear(entity) ?? yearOf(entity.description),

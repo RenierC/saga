@@ -4,6 +4,7 @@ import { ConvexError, v } from 'convex/values'
 import { internal } from '../_generated/api'
 import { action, internalAction } from '../_generated/server'
 import { category, type Category } from '../shared/categories'
+import { backfillPage } from '../genreBackfill'
 import { createCinemeta } from './cinemeta'
 import { searchGames } from './games'
 import { createKitsu } from './kitsu'
@@ -60,6 +61,12 @@ export const enrich = internalAction({
     const metadata = await provider.lookup(source.id)
     if (metadata) await ctx.runMutation(internal.items.applyMetadata, { id: itemId, metadata })
   },
+})
+
+/** One page of the genre backfill; `scripts/backfill-genres.ts` loops it. Only fills items with no genres. */
+export const backfillGenres = internalAction({
+  args: { cursor: v.union(v.string(), v.null()) },
+  handler: (ctx, { cursor }) => backfillPage(ctx, (provider, id) => BY_NAME[provider]?.lookup(id), cursor),
 })
 
 /** Seasons and episode names for a series added from TVmaze. */

@@ -77,7 +77,7 @@ describe('Cinemeta (movies)', () => {
       }),
     ).toEqual({ details: { category: 'movies' } })
     expect((await lookup({ genres: ['Sci-Fi', 'science fiction', 'Drama'], director: ['A', 'B'] }))?.genres).toEqual([
-      'Science Fiction',
+      'Sci-Fi',
       'Drama',
     ])
   })
@@ -105,7 +105,7 @@ describe('TVmaze (series)', () => {
     const metadata = await createTvmaze(async () =>
       json({ ...show, genres: [' Science-Fiction ', 'Drama', 'drama', ''] }),
     ).lookup('44933')
-    expect(metadata?.genres).toEqual(['Science Fiction', 'Drama'])
+    expect(metadata?.genres).toEqual(['Sci-Fi', 'Drama'])
   })
   test('lookup normalises description text and reads the TVmaze rating', async () => {
     const { fetcher } = fakeFetch({ '/shows/44933': fixture('tvmaze-show.json') })
@@ -179,6 +179,35 @@ describe('Kitsu (anime)', () => {
     expect((await rated('82.5'))?.providerRating).toEqual({ label: 'Kitsu', value: 8.3 })
     expect((await rated(null))?.providerRating).toBeUndefined()
     expect((await rated('250'))?.providerRating).toBeUndefined()
+  })
+  test("lookup reads Kitsu's genre list, and a failing genre request only costs the genres", async () => {
+    const routes = { '/anime/1/genres': fixture('kitsu-genres.json'), '/anime/1': fixture('kitsu-anime.json') }
+    expect((await createKitsu(fakeFetch(routes).fetcher).lookup('1'))?.genres).toEqual([
+      'Action',
+      'Adventure',
+      'Comedy',
+      'Drama',
+      'Sci-Fi',
+    ])
+    const flaky = fakeFetch({ ...routes, '/anime/1/genres': failures.down })
+    const metadata = await createKitsu(flaky.fetcher).lookup('1')
+    expect(metadata).toMatchObject({ description: expect.any(String) })
+    expect(metadata).not.toHaveProperty('genres')
+  })
+  test('a newer title with no genre list gets its real-genre categories, most used first', async () => {
+    const routes = {
+      '/anime/42765/genres': { data: [] },
+      '/anime/42765/categories': fixture('kitsu-categories.json'),
+      '/anime/42765': {
+        data: { ...(fixture('kitsu-anime.json') as { data: object }).data, id: '42765' },
+      },
+    }
+    expect((await createKitsu(fakeFetch(routes).fetcher).lookup('42765'))?.genres).toEqual([
+      'Fantasy',
+      'Action',
+      'School',
+      'Supernatural',
+    ])
   })
   test('lookup rejects another anime than the one asked for, and unsafe ids', async () => {
     const { fetcher } = fakeFetch({ '/anime/2': fixture('kitsu-anime.json') })
@@ -255,6 +284,16 @@ describe('Steam (games)', () => {
     })
     expect(metadata?.genres?.length).toBeGreaterThan(0)
     expect(await createSteam(store()).lookup('999')).toBeNull()
+  })
+  test('Steam genres use the shared names, and store flags are not genres', async () => {
+    const data = { ...details['1145360']!.data }
+    const genres = ['Indie', 'Role-Playing', 'Free To Play', 'Early Access', 'Action'].map((description) => ({
+      description,
+    }))
+    const metadata = await createSteam(async () =>
+      json({ 1145360: { success: true, data: { ...data, genres } } }),
+    ).lookup('1145360')
+    expect(metadata?.genres).toEqual(['RPG', 'Action'])
   })
   test('lookup refuses bad ids and an answer for a different app', async () => {
     await expect(createSteam(store()).lookup('../../bad')).rejects.toThrow('Invalid Steam app ID')
@@ -335,6 +374,12 @@ describe('Open Library (books)', () => {
     ).toEqual({ description: 'See the review.' })
     expect(await lookup(undefined)).toEqual({})
   })
+  test('lookup keeps only the subjects that clearly are genres (a recorded work with 40 subjects)', async () => {
+    const { fetcher } = fakeFetch({ '/works/OL59800W.json': fixture('openlibrary-work.json') })
+    expect((await createOpenLibrary(fetcher).lookup('/works/OL59800W'))?.genres).toEqual(['Sci-Fi', 'Fantasy'])
+    const none = json({ key: '/works/OL59800W', title: 'T', subjects: ['Fiction', 'Gender', 'Betrayal'] })
+    expect(await createOpenLibrary(async () => none).lookup('/works/OL59800W')).not.toHaveProperty('genres')
+  })
   test('lookup: a work that is gone is null; bad ids and another work are errors', async () => {
     expect(await createOpenLibrary(async () => new Response(null, { status: 404 })).lookup('/works/OL1W')).toBeNull()
     await expect(createOpenLibrary().lookup('/books/OL1M')).rejects.toThrow('Invalid Open Library work ID')
@@ -380,7 +425,7 @@ describe('Wikidata (games)', () => {
     expect(metadata).toEqual({
       year: 2017,
       description: '2017 action-adventure video game developed by Nintendo',
-      genres: ['Action-adventure', 'Role-playing', 'Post-apocalyptic'],
+      genres: ['Action-adventure', 'RPG', 'Post-apocalyptic'],
       coverUrl: 'https://upload.wikimedia.org/wikipedia/en/c/c6/The_Legend_of_Zelda_Breath_of_the_Wild.jpg',
       details: { category: 'games', platform: 'Wii U, Nintendo Switch, Nintendo Switch 2' },
     })

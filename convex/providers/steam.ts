@@ -1,4 +1,5 @@
 // Games: Steam store. Search probes each candidate's details, so only real games come back.
+import { normalizeGenres } from '../shared/genres'
 import type { Fetcher, Hit, Metadata, Provider } from './types'
 import { boundedBody, fetchJson, httpsUrl, present, record } from './util'
 
@@ -64,15 +65,9 @@ function parseGame(id: string, value: unknown): Game | null {
       .replace(/\s+/g, ' ')
       .trim()
       .slice(0, 10_000) || null
-  const genres = Array.isArray(value.genres)
-    ? value.genres
-        .slice(0, 50)
-        .flatMap((genre) =>
-          record(genre) && typeof genre.description === 'string' && genre.description.trim()
-            ? [genre.description.trim().slice(0, 100)]
-            : [],
-        )
-    : []
+  const genres = normalizeGenres(
+    Array.isArray(value.genres) ? value.genres.map((genre) => (record(genre) ? genre.description : null)) : [],
+  )
   const year = yearOf(value.release_date)
   return {
     id,

@@ -1,6 +1,7 @@
 // Series: TVmaze. Search and lookup return the show; `guide` adds seasons and episode names.
+import { normalizeGenres } from '../shared/genres'
 import type { Fetcher, Hit, Metadata, Provider } from './types'
-import { fetchJson, genreList, httpsUrl, present, record, text } from './util'
+import { fetchJson, httpsUrl, present, record, text } from './util'
 
 const HOST = 'https://api.tvmaze.com'
 const ID = /^[1-9][0-9]{0,9}$/
@@ -74,7 +75,7 @@ function parseShow(value: unknown): Show {
     value.rating.average <= 10
       ? value.rating.average
       : null
-  const genres = genreList(value.genres)
+  const genres = normalizeGenres(value.genres)
   return {
     id,
     title: value.name.trim().slice(0, 500),

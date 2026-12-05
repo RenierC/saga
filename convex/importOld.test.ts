@@ -42,7 +42,7 @@ test('a finished movie keeps its dates, count, rating, note and history', async 
         updatedAt: day(5),
         source: { provider: 'cinemeta', id: 'tt2543164', url: 'https://www.imdb.com/title/tt2543164/' },
         coverUrl: 'https://images.example/arrival.jpg',
-        genres: ['Drama', 'Sci-Fi'],
+        genres: ['Drama', 'Science Fiction'],
         imdbRating: 7.9,
         runtime: 116,
         activity: [
