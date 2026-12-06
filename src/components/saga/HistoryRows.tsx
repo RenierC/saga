@@ -27,7 +27,7 @@ export function HistoryRows({ rows, category }: { rows: Row[]; category: Categor
             <time className="t-value text-muted-foreground" dateTime={new Date(row.at).toISOString()}>
               {date(row.at)}
             </time>
-            <span className={cn('t-label font-semibold', toneClass(event.tone))}>{event.kind}</span>
+            <span className={cn('t-label', toneClass(event.tone))}>{event.kind}</span>
             <span className="t-body min-w-0">
               {event.detail.map((part, index) => (
                 <span key={index} className={toneClass(part.tone)}>

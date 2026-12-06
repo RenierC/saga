@@ -53,7 +53,7 @@ export function StatusTabs({
             )}
           >
             {tab === 'all' ? 'All' : statusWord(tab, category)}
-            {selected && count !== undefined && <span className="t-value text-xs text-muted-foreground">{count}</span>}
+            {selected && count !== undefined && <span className="t-value text-muted-foreground">{count}</span>}
           </button>
         )
       })}

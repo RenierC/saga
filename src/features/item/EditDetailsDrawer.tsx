@@ -113,7 +113,7 @@ export function EditDetailsDrawer({ item, onClose }: { item: Item; onClose: () =
         />
       </DrawerField>
       {error && (
-        <p role="alert" className="text-sm text-destructive">
+        <p role="alert" className="t-body text-destructive">
           {error}
         </p>
       )}

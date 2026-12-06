@@ -9,10 +9,12 @@ import { useCategoryPreferences } from '@/lib/categoryPreferences'
 import { useTheme } from '@/lib/theme'
 import { THEMES } from '@/lib/themes'
 import { cn } from '@/lib/utils'
+import { useDocumentTitle } from '@/lib/useDocumentTitle'
 
 /** `/settings`: theme, which categories show and in what order, and the keyboard shortcuts. On phones the shell's top
  * bar carries the title. */
 export function SettingsPage() {
+  useDocumentTitle('Settings')
   const { theme, setTheme } = useTheme()
   const { categoryOrder, visibleCategories, isVisible, setVisible, moveCategory, restoreDefaults } =
     useCategoryPreferences()
@@ -245,6 +247,7 @@ const SHORTCUTS = (modifier: string): [string, string[][]][] => [
   ['Search your library', [['/'], [modifier, 'K']]],
   ['Add an item', [['+']]],
   ['Add and open the item', [['⇧', '↵']]],
+  ['Change the status (on an item)', [['S']]],
   ['Collapse the sidebar', [['[']]],
   ['Close the palette', [['Esc']]],
 ]

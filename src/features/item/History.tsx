@@ -5,7 +5,8 @@ import type { Id } from '@convex/_generated/dataModel'
 import type { CategoryKey } from '@/lib/categories'
 import { HistoryRows } from '@/components/saga/HistoryRows'
 
-/** The item's events, newest first, and the dates derived from them: when you started and last finished. */
+/** The item's events, newest first, and the dates derived from them: when you started and last finished. `settled`
+ * is true once every event has loaded, so a missing date can be told from one still on its way. */
 export function useItemHistory(id: Id<'items'>) {
   const result = usePaginatedQuery(api.activity.history, { itemId: id }, { initialNumItems: 100 })
   const { status, loadMore } = result
@@ -19,7 +20,7 @@ export function useItemHistory(id: Id<'items'>) {
     if (change.type === 'status' && change.to === 'active') started = row.at
     if ((change.type === 'status' && change.to === 'completed') || change.type === 'completed') finished ??= row.at
   }
-  return { started, finished, rows: result.results }
+  return { started, finished, settled: status === 'Exhausted', rows: result.results }
 }
 
 type Row = { _id: string; at: number; change: unknown }

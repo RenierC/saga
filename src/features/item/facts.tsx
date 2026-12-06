@@ -44,7 +44,7 @@ export function itemFacts(item: ItemDoc): Fact[] {
             label: `${item.providerRating.label} rating`,
             value: (
               <>
-                <strong className="font-semibold text-primary">{item.providerRating.value.toFixed(1)}</strong> / 10
+                <span className="text-primary">{item.providerRating.value.toFixed(1)}</span> / 10
               </>
             ),
           },

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { CategoryPreferencesProvider } from '@/lib/categoryPreferences'
@@ -77,5 +77,27 @@ describe('Sidebar toggle', () => {
       </MemoryRouter>,
     )
     expect(screen.getByRole('button', { name: 'Sidebar' })).toHaveAttribute('aria-expanded', 'false')
+  })
+})
+
+describe('Sidebar Search field', () => {
+  it('opens the palette with the first letter typed, and announces a dialog', () => {
+    const onSearch = vi.fn()
+    render(
+      <MemoryRouter>
+        <CategoryPreferencesProvider>
+          <Sidebar {...props} onSearch={onSearch} />
+        </CategoryPreferencesProvider>
+      </MemoryRouter>,
+    )
+    const search = screen.getByRole('button', { name: 'Search your library' })
+    expect(search).toHaveAttribute('aria-haspopup', 'dialog')
+    fireEvent.keyDown(search, { key: 'd' })
+    expect(onSearch).toHaveBeenCalledWith(search, 'd')
+    // "/" and "[" are shortcuts of their own and Space presses the button: none is a typed letter.
+    fireEvent.keyDown(search, { key: '/' })
+    fireEvent.keyDown(search, { key: '[' })
+    fireEvent.keyDown(search, { key: ' ' })
+    expect(onSearch).toHaveBeenCalledTimes(1)
   })
 })

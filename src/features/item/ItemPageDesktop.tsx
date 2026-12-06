@@ -1,14 +1,14 @@
 import { useId, type ReactNode } from 'react'
 import { StatusPicker } from '@/components/saga/StatusPicker'
 import { categoryOf } from '@/lib/categories'
-import { shortDate } from '@/lib/format'
+import { DATES_UNKNOWN, shortDate } from '@/lib/format'
 import { itemFacts, type ItemDoc } from './facts'
 import { History, useItemHistory } from './History'
 import { Cover, Facts, ItemMenu, MetaLine, Synopsis, type ItemActions } from './ItemParts'
 import { Notes } from './Notes'
 import { PlatformValue, PlaytimeValue } from './play'
 import { EpisodeTracker } from './progress/EpisodeTracker'
-import { CountValue, PageValue, RatingValue, RevisitValue, revisitLabel, usePersonal } from './values'
+import { CountValue, PageValue, RatingValue, RevisitValue, revisitLabel, showsPage, usePersonal } from './values'
 
 const labels = 'grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-3'
 
@@ -24,7 +24,17 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 
 /** Your state as one family of controls, every value in the same field well; then the derived dates as plain text
  * under a hairline (they aren't controls). */
-function StateList({ item, started, finished }: { item: ItemDoc; started: number | null; finished: number | null }) {
+function StateList({
+  item,
+  started,
+  finished,
+  settled,
+}: {
+  item: ItemDoc
+  started: number | null
+  finished: number | null
+  settled: boolean
+}) {
   const personal = usePersonal(item._id)
   const copy = categoryOf(item.category).completion
   const date = (value: number) => <span className="t-value text-muted-foreground">{shortDate(value)}</span>
@@ -44,7 +54,7 @@ function StateList({ item, started, finished }: { item: ItemDoc; started: number
         <Row label={revisitLabel(item.category)}>
           <RevisitValue item={item} />
         </Row>
-        {item.category === 'books' && (
+        {showsPage(item) && (
           <Row label="Page">
             <PageValue item={item} />
           </Row>
@@ -63,10 +73,14 @@ function StateList({ item, started, finished }: { item: ItemDoc; started: number
           <CountValue item={item} />
         </Row>
       </dl>
-      {(started || finished) && (
+      {(started || finished || (settled && item.completions > 0)) && (
         <dl className={`${labels} gap-y-1.5 border-t border-border pt-4`}>
           {started && <Row label="Started">{date(started)}</Row>}
-          {finished && <Row label={`Last ${copy.done.toLowerCase()}`}>{date(finished)}</Row>}
+          {(finished || (settled && item.completions > 0)) && (
+            <Row label={`Last ${copy.done.toLowerCase()}`}>
+              {finished ? date(finished) : <span className="t-value text-muted-foreground">{DATES_UNKNOWN}</span>}
+            </Row>
+          )}
         </dl>
       )}
     </div>
@@ -85,7 +99,7 @@ export function ItemPageDesktop({
   actions: ItemActions
   saveNote: (text: string) => Promise<void>
 }) {
-  const { started, finished, rows } = useItemHistory(item._id)
+  const { started, finished, settled, rows } = useItemHistory(item._id)
   const episodic = item.category === 'series' || item.category === 'anime'
   const notesId = useId()
   return (
@@ -110,7 +124,7 @@ export function ItemPageDesktop({
             className="min-w-0 @4xl:sticky @4xl:top-6 @4xl:col-start-2 @4xl:row-start-1 @4xl:max-h-[calc(100dvh-3rem)] @4xl:self-start @4xl:overflow-y-auto"
             aria-label="Your state"
           >
-            <StateList item={item} started={started} finished={finished} />
+            <StateList item={item} started={started} finished={finished} settled={settled} />
           </aside>
           <main className="min-w-0 space-y-8 @4xl:col-start-1 @4xl:row-start-1">
             {episodic && <EpisodeTracker key={`tracker-${item._id}`} item={item} />}

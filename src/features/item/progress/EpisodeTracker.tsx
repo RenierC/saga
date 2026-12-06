@@ -157,7 +157,7 @@ export function EpisodeTracker({ item }: { item: ItemDoc }) {
           disabled={busy}
           onClick={markNext}
           aria-label={`Mark ${label(upNext.season, upNext.episode)} watched`}
-          className="t-value relative h-7 min-w-10 px-2 font-semibold max-md:h-9 max-md:min-w-12 max-md:px-3 max-md:after:absolute max-md:after:-inset-1 max-md:after:content-['']"
+          className="t-value relative h-7 min-w-10 px-2 max-md:h-9 max-md:min-w-12 max-md:px-3 max-md:after:absolute max-md:after:-inset-1 max-md:after:content-['']"
         >
           +1
         </Button>
@@ -395,7 +395,10 @@ export function EpisodeTracker({ item }: { item: ItemDoc }) {
         ) : (
           <span className="flex items-center gap-3">
             <span className="t-label font-normal">
-              {viewing.number > 1 ? `Viewing ${viewing.number} · ` : ''}since {shortDate(viewing.startedAt)}
+              {viewing.number > 1
+                ? `${item.status === 'active' ? 'Watching again · viewing' : 'Viewing'} ${viewing.number} · `
+                : ''}
+              since {shortDate(viewing.startedAt)}
             </span>
             {viewing.marks.length > 0 && (
               <Button variant="secondary" size="sm" onClick={() => setConfirmNew(true)}>

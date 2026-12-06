@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { ImageUp } from 'lucide-react'
 import { useMutation } from 'convex/react'
 import type { FunctionArgs } from 'convex/server'
 import { api } from '@convex/_generated/api'
 import type { Id } from '@convex/_generated/dataModel'
-import { Drawer, DrawerField } from '@/components/saga/Drawer'
+import { Drawer } from '@/components/saga/Drawer'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { resizeCover } from './resizeCover'
@@ -25,7 +26,8 @@ export function CoverDrawer({
   const setCover = useMutation(api.items.setCover)
   const uploadUrl = useMutation(api.items.generateCoverUploadUrl)
   const [url, setUrl] = useState('')
-  const [file, setFile] = useState<File | null>(null)
+  const fileInput = useRef<HTMLInputElement>(null)
+  const [confirmRemove, setConfirmRemove] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const save = async (choose: () => Promise<Choice>) => {
@@ -74,45 +76,48 @@ export function CoverDrawer({
       }
     >
       {coverUrl && <img src={coverUrl} alt="Current artwork" className="mx-auto max-h-48 max-w-full object-contain" />}
-      <DrawerField id="cover-url" label="HTTPS image URL">
-        <Input
-          id="cover-url"
-          type="url"
-          value={url}
-          onChange={(event) => setUrl(event.target.value)}
-          placeholder="https://…"
-        />
-        <Button
-          type="button"
-          variant="secondary"
-          disabled={busy || !validUrl}
-          onClick={() => void save(async () => ({ kind: 'url', url }))}
-        >
-          Use image URL
+      <div className="flex flex-col gap-1.5">
+        <Button type="button" variant="secondary" disabled={busy} onClick={() => fileInput.current?.click()}>
+          <ImageUp aria-hidden="true" /> {busy ? 'Saving' : 'Upload an image'}
         </Button>
-      </DrawerField>
-      <DrawerField
-        id="cover-file"
-        label="Upload image"
-        hint="PNG, JPEG, or WebP · resized in your browser before upload"
-      >
+        <small className="t-label">PNG, JPEG or WebP. It’s resized here before it uploads.</small>
         <input
-          id="cover-file"
-          className="block w-full text-sm"
+          ref={fileInput}
           type="file"
           accept="image/png,image/jpeg,image/webp"
-          disabled={busy}
-          onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+          tabIndex={-1}
+          aria-hidden="true"
+          className="hidden"
+          onChange={(event) => {
+            const picked = event.target.files?.[0]
+            event.target.value = ''
+            if (picked) void save(() => upload(picked))
+          }}
         />
-        <Button
-          type="button"
-          variant="secondary"
-          disabled={busy || !file}
-          onClick={() => file && void save(() => upload(file))}
-        >
-          Save uploaded artwork
-        </Button>
-      </DrawerField>
+      </div>
+      <form
+        className="flex flex-col gap-1.5"
+        onSubmit={(event) => {
+          event.preventDefault()
+          if (validUrl && !busy) void save(async () => ({ kind: 'url', url }))
+        }}
+      >
+        <label htmlFor="cover-url" className="t-label">
+          Or paste an HTTPS image link
+        </label>
+        <div className="flex gap-2">
+          <Input
+            id="cover-url"
+            type="url"
+            value={url}
+            onChange={(event) => setUrl(event.target.value)}
+            placeholder="https://example.com/cover.jpg"
+          />
+          <Button type="submit" variant="secondary" disabled={busy || !validUrl}>
+            Use link
+          </Button>
+        </div>
+      </form>
       {hasProviderCover && (
         <Button
           type="button"
@@ -123,16 +128,38 @@ export function CoverDrawer({
           Use provider artwork
         </Button>
       )}
-      <Button
-        type="button"
-        variant="secondary"
-        disabled={busy}
-        onClick={() => void save(async () => ({ kind: 'none' }))}
-      >
-        Remove artwork
-      </Button>
+      {coverUrl &&
+        (confirmRemove ? (
+          <p className="t-body flex flex-wrap items-center gap-2">
+            <span>Remove this artwork?</span>
+            <Button type="button" variant="secondary" size="sm" disabled={busy} onClick={() => setConfirmRemove(false)}>
+              Keep it
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              disabled={busy}
+              className="border-destructive text-destructive"
+              onClick={() => void save(async () => ({ kind: 'none' }))}
+            >
+              Remove
+            </Button>
+          </p>
+        ) : (
+          <Button
+            type="button"
+            variant="quiet"
+            size="sm"
+            className="self-start"
+            disabled={busy}
+            onClick={() => setConfirmRemove(true)}
+          >
+            Remove artwork
+          </Button>
+        ))}
       {error && (
-        <p role="alert" className="text-sm text-destructive">
+        <p role="alert" className="t-body text-destructive">
           {error}
         </p>
       )}

@@ -2,8 +2,9 @@ import { Outlet, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { usePaginatedQuery } from 'convex/react'
 import { api } from '@convex/_generated/api'
 import { useCategoryPreferences } from '@/lib/categoryPreferences'
-import type { Shelf } from '@/lib/categories'
+import { getShelfLabel, type Shelf } from '@/lib/categories'
 import { useCommandPalette } from '@/lib/palette'
+import { useDocumentTitle } from '@/lib/useDocumentTitle'
 import { GalleryGrid } from './GalleryGrid'
 import { useFacets, useShelf } from './useShelf'
 
@@ -21,6 +22,7 @@ export function GalleryPage({ shelf }: { shelf: Shelf }) {
   const { openCmdK } = useCommandPalette()
   const { visibleCategories } = useCategoryPreferences()
   const { status, genre, again } = params
+  useDocumentTitle(id ? null : getShelfLabel(shelf))
   if (id) return <Outlet />
 
   return (

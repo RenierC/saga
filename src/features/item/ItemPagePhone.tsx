@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { Check, ChevronDown, ChevronRight } from 'lucide-react'
 import { Drawer, sheetRow } from '@/components/saga/Drawer'
 import { categoryOf } from '@/lib/categories'
-import { shortDate } from '@/lib/format'
+import { DATES_UNKNOWN, shortDate } from '@/lib/format'
 import { STATUS_UI, STATUSES, statusWord } from '@/lib/status'
 import { cn } from '@/lib/utils'
 import { itemFacts, type ItemDoc } from './facts'
@@ -11,7 +11,7 @@ import { Cover, Facts, ItemMenu, MetaLine, Synopsis, type ItemActions } from './
 import { Notes } from './Notes'
 import { PlatformValue, PlaytimeValue } from './play'
 import { EpisodeTracker } from './progress/EpisodeTracker'
-import { CountValue, PageValue, RatingScale, RevisitValue, revisitLabel, usePersonal } from './values'
+import { CountValue, PageValue, RatingScale, RevisitValue, revisitLabel, showsPage, usePersonal } from './values'
 
 const doneVerb = (category: ItemDoc['category']) =>
   category === 'games' ? 'played' : category === 'books' ? 'read' : 'watched'
@@ -55,7 +55,7 @@ export function ItemPagePhone({
   saveNote: (text: string) => Promise<void>
 }) {
   const personal = usePersonal(item._id)
-  const { started, finished, rows } = useItemHistory(item._id)
+  const { started, finished, settled, rows } = useItemHistory(item._id)
   const [statusOpen, setStatusOpen] = useState(false)
   const [aboutOpen, setAboutOpen] = useState(false)
   const copy = categoryOf(item.category).completion
@@ -122,7 +122,7 @@ export function ItemPagePhone({
           <span className="t-label">{revisitLabel(item.category)}</span>
           <RevisitValue item={item} size="lg" />
         </div>
-        {item.category === 'books' && (
+        {showsPage(item) && (
           <Row label="Page">
             <PageValue item={item} size="lg" />
           </Row>
@@ -140,12 +140,14 @@ export function ItemPagePhone({
         <Row label={copy.done}>
           <CountValue item={item} size="lg" />
         </Row>
-        {(started || finished) && (
+        {(started || finished || (settled && item.completions > 0)) && (
           <Row label="Dates">
             <span className="t-value text-muted-foreground">
               {[
                 started && `started ${shortDate(started)}`,
-                finished && `last ${doneVerb(item.category)} ${shortDate(finished)}`,
+                finished
+                  ? `last ${doneVerb(item.category)} ${shortDate(finished)}`
+                  : settled && item.completions > 0 && DATES_UNKNOWN,
               ]
                 .filter(Boolean)
                 .join(' · ')}

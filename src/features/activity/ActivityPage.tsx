@@ -5,6 +5,7 @@ import { api } from '@convex/_generated/api'
 import { Chip } from '@/components/saga/Chip'
 import { CATEGORIES, getCategoryLabel, type CategoryKey } from '@/lib/categories'
 import { dayDate } from '@/lib/format'
+import { useDocumentTitle } from '@/lib/useDocumentTitle'
 import { AllTimeHeatmap, MonthGrid, YearHeatmap, type Go } from './Heatmaps'
 import { GenreSection } from './Genres'
 import { PeriodPicker } from './PeriodPicker'
@@ -44,6 +45,7 @@ export function Counts({ counts }: { counts: ReturnType<typeof totals> }) {
 
 /** `/activity`: what you did, read from the per-day rollup; a period's titles load only for the span on screen. */
 export function ActivityPage() {
+  useDocumentTitle('Activity')
   const [mode, setMode] = useState<PeriodMode>('month')
   const [dateKey, setDateKey] = useState(() => localKey(new Date()))
   const [category, setCategory] = useState<CategoryKey | 'all'>('all')

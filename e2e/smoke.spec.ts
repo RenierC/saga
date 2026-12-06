@@ -36,7 +36,7 @@ test.beforeAll(async () => {
 test('add a movie, a series and a game, track them, see Activity', async ({ page }) => {
   // A friend recommends a movie: find it, rate it, log a watch.
   await addFromProvider(page, 'movies', 'Arrival', 'Arrival')
-  await page.getByRole('button', { name: 'Rate 9 of 10' }).first().click()
+  await page.getByRole('radio', { name: '9 of 10' }).first().click()
   await page.getByRole('button', { name: 'Log watch' }).first().click()
   await expect(page.getByText('Completed').first()).toBeVisible()
 

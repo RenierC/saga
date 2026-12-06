@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useRef, useState, type KeyboardEvent } from 'react'
 import { useMutation } from 'convex/react'
 import { Minus, Plus } from 'lucide-react'
 import { toast } from 'sonner'
@@ -33,26 +33,56 @@ const verb = (category: CategoryKey) => (category === 'games' ? 'play' : categor
 export const revisitLabel = (category: CategoryKey) =>
   category === 'games' ? 'Replay' : category === 'books' ? 'Reread' : 'Rewatch'
 
+/** The rating as a radio group (decided): one tab stop, ←/→ (or ↑/↓) step the value and it applies at once, 1–9 and 0
+ * (= 10) jump to a value, Backspace or Delete clears it. Spread `radio(value)` on each step and `keys` on the group. */
+function useRatingRadios(item: ItemDoc) {
+  const personal = usePersonal(item._id)
+  const steps = useRef<(HTMLElement | null)[]>([])
+  const set = (value: number | null) => void personal({ field: 'rating', value })
+  const keys = (event: KeyboardEvent) => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return
+    const current = item.rating
+    let next: number | null | undefined
+    if (event.key === 'ArrowRight' || event.key === 'ArrowUp') next = Math.min(10, (current ?? 0) + 1)
+    else if (event.key === 'ArrowLeft' || event.key === 'ArrowDown') next = Math.max(1, (current ?? 2) - 1)
+    else if (/^[0-9]$/.test(event.key)) next = event.key === '0' ? 10 : Number(event.key)
+    else if (event.key === 'Backspace' || event.key === 'Delete') next = null
+    if (next === undefined) return
+    event.preventDefault()
+    if (next !== current) set(next)
+    steps.current[next ?? current ?? 1]?.focus()
+  }
+  const radio = (value: number) => ({
+    ref: (element: HTMLElement | null) => {
+      steps.current[value] = element
+    },
+    role: 'radio' as const,
+    'aria-checked': value === item.rating,
+    'aria-label': `${value} of 10`,
+    tabIndex: value === (item.rating ?? 1) ? 0 : -1,
+  })
+  return { set, keys, radio }
+}
+
 /** The rating on desktop (decided: inline scale): ten steps that fill as you hover; click the current one to clear. */
 export function RatingValue({ item }: { item: ItemDoc }) {
-  const personal = usePersonal(item._id)
+  const { set, keys, radio } = useRatingRadios(item)
   const [hover, setHover] = useState<number | null>(null)
-  const set = (value: number | null) => void personal({ field: 'rating', value })
   const shown = hover ?? item.rating ?? 0
   return (
     <span className={cn(fieldWell, 'justify-between gap-2 px-2')}>
       <span
         className="flex items-center gap-0.5"
-        role="group"
+        role="radiogroup"
         aria-label="Rating"
+        onKeyDown={keys}
         onPointerLeave={() => setHover(null)}
       >
         {Array.from({ length: 10 }, (_, i) => i + 1).map((value) => (
           <button
             key={value}
             type="button"
-            aria-label={`Rate ${value} of 10`}
-            aria-pressed={value === item.rating}
+            {...radio(value)}
             onPointerEnter={() => setHover(value)}
             onClick={() => set(value === item.rating ? null : value)}
             className="group/step grid h-6 w-2.5 place-items-center"
@@ -141,10 +171,8 @@ export function RevisitValue({ item, size = 'field' }: { item: ItemDoc; size?: S
           onClick={() => set(option.value)}
           className={cn(
             'relative rounded-sm whitespace-nowrap transition-colors duration-base',
-            size === 'lg' ? 't-body' : 'text-xs',
-            option === chosen
-              ? cn('font-medium', option.ink)
-              : 'text-foreground/70 hover:bg-hover hover:text-foreground',
+            size === 'lg' ? 't-body' : 't-label',
+            option === chosen ? option.ink : 'text-foreground/70 hover:bg-hover hover:text-foreground',
           )}
         >
           {option.text}
@@ -185,7 +213,7 @@ export function CountValue({ item, size = 'field' }: { item: ItemDoc; size?: Siz
   const field = cn(
     't-value text-center text-foreground',
     lg
-      ? 'h-9 w-14 rounded-md border border-input bg-background text-sm'
+      ? 'h-9 w-14 rounded-md border border-input bg-background'
       : 'h-6 w-12 rounded-sm border border-transparent bg-hover',
   )
   return (
@@ -247,7 +275,7 @@ export function CountValue({ item, size = 'field' }: { item: ItemDoc; size?: Siz
 /** The rating at touch size (decided: tap or slide): ten 44 px tall steps across the row. Tap a step, or slide along the
  * row and let go; the number follows your finger. Tapping the current value clears it. Buttons stay for the keyboard. */
 export function RatingScale({ item }: { item: ItemDoc }) {
-  const personal = usePersonal(item._id)
+  const { set, keys, radio } = useRatingRadios(item)
   const [preview, setPreview] = useState<number | null>(null)
   const [moved, setMoved] = useState(false)
   const valueAt = (event: React.PointerEvent<HTMLElement>) => {
@@ -259,7 +287,7 @@ export function RatingScale({ item }: { item: ItemDoc }) {
     <div className="flex flex-col gap-2">
       <span className="flex items-baseline justify-between">
         <span className="t-label">Rating</span>
-        <span className="t-value text-base">
+        <span className="t-value">
           {shown ? (
             <>
               <span className="text-rating">{shown}</span>
@@ -272,8 +300,9 @@ export function RatingScale({ item }: { item: ItemDoc }) {
       </span>
       <span
         className="grid h-touch touch-pan-y grid-cols-10 gap-1"
-        role="group"
+        role="radiogroup"
         aria-label="Rating"
+        onKeyDown={keys}
         onPointerDown={(event) => {
           event.currentTarget.setPointerCapture(event.pointerId)
           setMoved(false)
@@ -290,7 +319,7 @@ export function RatingScale({ item }: { item: ItemDoc }) {
         onPointerUp={(event) => {
           const value = valueAt(event)
           setPreview(null)
-          void personal({ field: 'rating', value: !moved && value === item.rating ? null : value })
+          set(!moved && value === item.rating ? null : value)
         }}
         onPointerCancel={() => setPreview(null)}
       >
@@ -298,11 +327,10 @@ export function RatingScale({ item }: { item: ItemDoc }) {
           <button
             key={value}
             type="button"
-            aria-label={`Rate ${value} of 10`}
-            aria-pressed={value === item.rating}
+            {...radio(value)}
             // Pointer taps are handled by the row; this is for the keyboard (Enter / Space give detail 0).
             onClick={(event) => {
-              if (event.detail === 0) void personal({ field: 'rating', value: value === item.rating ? null : value })
+              if (event.detail === 0) set(value === item.rating ? null : value)
             }}
             className="grid place-items-center"
           >
@@ -318,6 +346,10 @@ export function RatingScale({ item }: { item: ItemDoc }) {
     </div>
   )
 }
+
+/** A queued book has no page yet, so its page control stays out of the way until one is set. */
+export const showsPage = (item: ItemDoc) =>
+  item.category === 'books' && (item.status !== 'queued' || (item.progress.kind === 'page' && item.progress.page > 0))
 
 /** Books: the current page and, when known, the total. Type a page; Enter or leaving the field saves, Esc cancels. */
 export function PageValue({ item, size = 'field' }: { item: ItemDoc; size?: Size }) {

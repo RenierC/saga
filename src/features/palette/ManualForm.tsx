@@ -126,7 +126,7 @@ export function ManualForm({
             Back
           </Button>
           <span aria-hidden="true" className="h-4 w-px bg-border" />
-          <h2 className="t-body font-medium">Add manually</h2>
+          <h2 className="t-section">Add manually</h2>
         </div>
         <CategoryChips
           mode="single"

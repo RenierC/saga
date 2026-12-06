@@ -25,7 +25,7 @@ const root = createRoot(document.getElementById('root')!)
 
 if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(LOCAL_LIBRARY ?? '')) {
   root.render(
-    <p role="alert" className="p-6 text-sm">
+    <p role="alert" className="p-6 t-body">
       Saga needs its local library. Start it with `bun dev`.
     </p>,
   )

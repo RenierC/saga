@@ -20,7 +20,7 @@ interface SidebarProps {
   counts: Record<string, number | undefined>
   pathname: string
   onToggle: () => void
-  onSearch: (element: HTMLButtonElement) => void
+  onSearch: (element: HTMLButtonElement, query?: string) => void
   onAdd: (element: HTMLButtonElement) => void
 }
 
@@ -103,11 +103,20 @@ export function Sidebar({ collapsed, counts, pathname, onToggle, onSearch, onAdd
               variant="secondary"
               data-palette-trigger
               aria-label={searchLabel}
+              aria-haspopup="dialog"
               className={cn(
                 'font-normal text-muted-foreground',
                 collapsed ? 'size-8 px-0' : 'h-8 min-w-0 flex-1 justify-start px-2.5',
               )}
               onClick={(event) => onSearch(event.currentTarget)}
+              // Search looks like a field, so typing into it works like one: the first letter opens the palette.
+              onKeyDown={(event) => {
+                const letter = event.key
+                if (letter.length !== 1 || /[\s/+[]/.test(letter) || event.ctrlKey || event.metaKey || event.altKey)
+                  return
+                event.preventDefault()
+                onSearch(event.currentTarget, letter)
+              }}
             >
               <Search size={15} aria-hidden="true" />
               {!collapsed && (

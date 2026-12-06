@@ -40,9 +40,9 @@ export function CategoryRoute() {
     return (
       <div className="flex h-full min-h-0 items-center justify-center p-6 text-center">
         <section className="max-w-md space-y-3">
-          <h1 className="text-lg font-semibold">This item’s category is hidden</h1>
+          <h1 className="t-section">This item’s category is hidden</h1>
           <p>Show {getCategoryLabel(category)} in Settings to view this item again.</p>
-          <Link className="text-sm text-primary underline" to="/settings#visible-categories">
+          <Link className="t-body text-primary underline" to="/settings#visible-categories">
             Manage visible categories
           </Link>
         </section>

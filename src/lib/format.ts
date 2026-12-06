@@ -31,6 +31,9 @@ export function playtimeText(minutes: number) {
   return h && m ? `${h}h ${m}m` : m ? `${m}m` : `${h}h`
 }
 
+/** What a finish with no recorded date reads as (imported completions). */
+export const DATES_UNKNOWN = 'dates unknown'
+
 /** "4 Dec 2026". */
 export const shortDate = (at: number) =>
   new Date(at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })

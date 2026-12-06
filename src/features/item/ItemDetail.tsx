@@ -9,6 +9,7 @@ import { buttonVariants } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { getShelfLabel, isShelf } from '@/lib/categories'
 import { useIsPhone } from '@/lib/useMediaQuery'
+import { useDocumentTitle } from '@/lib/useDocumentTitle'
 import { CoverDrawer } from './CoverDrawer'
 import { EditDetailsDrawer } from './EditDetailsDrawer'
 import { ConfirmRemove } from './ItemParts'
@@ -28,6 +29,7 @@ export function ItemDetail() {
   const phone = useIsPhone()
   const [overlay, setOverlay] = useState<'cover' | 'details' | 'remove' | null>(null)
   const [removing, setRemoving] = useState(false)
+  useDocumentTitle(item?.title ?? null)
 
   if (item === undefined)
     return (
