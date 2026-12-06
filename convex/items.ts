@@ -8,6 +8,15 @@ import * as items from './model/items'
 import * as covers from './model/covers'
 
 const source = v.object({ provider: v.string(), id: v.string(), url: v.optional(v.string()) })
+/** What a provider lookup can fill (`providers/types.ts` → Metadata). */
+const metadata = {
+  year: v.optional(v.number()),
+  description: v.optional(v.string()),
+  genres: v.optional(v.array(v.string())),
+  coverUrl: v.optional(v.string()),
+  details: v.optional(details),
+  providerRating: v.optional(v.object({ label: v.string(), value: v.number() })),
+}
 
 const shelfArgs = {
   category: v.optional(category), // absent = the All shelf
@@ -96,6 +105,18 @@ export const setCover = mutation({
   handler: async (ctx, { id, choice }) => covers.setCover(ctx, await items.requireItem(ctx, id), choice),
 })
 
+/** "Find on a provider": the picked result becomes the item's source. Empty fields are filled; `replace` names the
+ * filled ones to overwrite. Notes and personal state are never touched. */
+export const relink = mutation({
+  args: {
+    id: v.id('items'),
+    source,
+    found: v.object({ title: v.string(), ...metadata }),
+    replace: v.array(v.string()),
+  },
+  handler: async (ctx, { id, ...link }) => items.relink(ctx, await items.requireItem(ctx, id), link),
+})
+
 export const generateCoverUploadUrl = mutation({
   args: {},
   handler: (ctx) => ctx.storage.generateUploadUrl(),
@@ -152,14 +173,7 @@ export const fillGenres = internalMutation({
 export const applyMetadata = internalMutation({
   args: {
     id: v.id('items'),
-    metadata: v.object({
-      year: v.optional(v.number()),
-      description: v.optional(v.string()),
-      genres: v.optional(v.array(v.string())),
-      coverUrl: v.optional(v.string()),
-      details: v.optional(details),
-      providerRating: v.optional(v.object({ label: v.string(), value: v.number() })),
-    }),
+    metadata: v.object(metadata),
   },
   handler: async (ctx, { id, metadata }) => {
     const item = await items.getItem(ctx, id)

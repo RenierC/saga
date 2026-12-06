@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { ResultRow } from './ResultRow'
-import type { PaletteRow } from './usePaletteData'
+import type { ResultItem } from './ResultRow'
 
-const row: PaletteRow = {
+const row: ResultItem = {
   key: 'series-1',
   category: 'series',
   title: 'The Good Place',

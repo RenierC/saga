@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { categoryOf } from '@/lib/categories'
+import { errorText } from '@/lib/utils'
 
 type Item = NonNullable<FunctionReturnType<typeof api.items.get>>
 
@@ -59,11 +60,7 @@ export function EditDetailsDrawer({ item, onClose }: { item: Item; onClose: () =
       })
       onClose()
     } catch (cause) {
-      setError(
-        cause instanceof Error && !cause.message.includes('[CONVEX')
-          ? cause.message
-          : 'Check the fields and try again.',
-      )
+      setError(errorText(cause, 'Check the fields and try again.'))
     } finally {
       setBusy(false)
     }

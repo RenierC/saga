@@ -4,7 +4,8 @@ import { MemoryRouter } from 'react-router-dom'
 import { CategoryPreferencesProvider } from '@/lib/categoryPreferences'
 import { PaletteProvider, useCommandPalette } from '@/lib/palette'
 import { Palette } from './Palette'
-import type { PaletteRow, ProviderHit } from './usePaletteData'
+import type { ResultItem } from '@/components/saga/ResultRow'
+import type { ProviderHit } from '@/lib/providerSearch'
 
 const state = vi.hoisted(() => ({
   navigate: vi.fn(),
@@ -18,8 +19,11 @@ vi.mock('./usePaletteData', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./usePaletteData')>()),
   useLibrarySearch: (text: string, categories: string[]) => state.library(text, categories),
   useLibraryMatches: () => state.matches,
-  useProviderSearch: () => state.providerSearch,
   useAddItem: () => ({ fromProvider: state.fromProvider, manual: state.manual }),
+}))
+vi.mock('@/lib/providerSearch', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/providerSearch')>()),
+  useProviderSearch: () => state.providerSearch,
 }))
 vi.mock('react-router-dom', async (importOriginal) => ({
   ...(await importOriginal<typeof import('react-router-dom')>()),
@@ -32,7 +36,7 @@ vi.mock('@/components/ui/command', () => ({
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 vi.mock('./RowStatus', () => ({ RowStatus: () => <button>Status</button> }))
 
-const book: PaletteRow = {
+const book: ResultItem = {
   key: 'saved-id',
   itemId: 'saved-id',
   category: 'books',
@@ -104,7 +108,7 @@ describe('palette Search', () => {
 
 describe('palette Search keys', () => {
   it('Tab steps the scope (All, then each category) and ArrowDown still moves the selection', () => {
-    const second: PaletteRow = { ...book, key: 'second-id', itemId: 'second-id', title: 'Another book' }
+    const second: ResultItem = { ...book, key: 'second-id', itemId: 'second-id', title: 'Another book' }
     state.library.mockReset().mockReturnValue([book, second])
     renderPalette('default')
     const field = screen.getByRole('textbox', { name: /Search/ })

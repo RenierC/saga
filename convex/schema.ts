@@ -55,6 +55,7 @@ export const change = v.union(
   v.object({ type: v.literal('rating'), to: v.union(v.number(), v.null()) }),
   v.object({ type: v.literal('note'), action: v.union(v.literal('added'), v.literal('edited'), v.literal('removed')) }),
   v.object({ type: v.literal('details') }),
+  v.object({ type: v.literal('source'), provider: v.string() }), // linked to a provider ("Find on a provider")
   v.object({
     type: v.literal('progress'),
     page: v.optional(v.number()),

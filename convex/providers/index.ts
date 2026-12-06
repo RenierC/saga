@@ -51,6 +51,21 @@ export const search = action({
   },
 })
 
+/** One result's full metadata, for the preview in "Find on a provider" (search hits carry only a title, year and
+ * cover, and Wikidata's not even a cover). Null when the provider no longer has it. */
+export const lookup = action({
+  args: { provider: v.string(), id: v.string() },
+  handler: async (_ctx, { provider, id }) => {
+    const source = BY_NAME[provider]
+    if (!source || !id || id.length > 200) throw new ConvexError('Unknown provider result')
+    try {
+      return await source.lookup(id)
+    } catch (error) {
+      throw failure(error, 'Lookup could not complete')
+    }
+  },
+})
+
 /** Runs once after an item with a provider source is added. Fills only what is still empty. */
 export const enrich = internalAction({
   args: { itemId: v.id('items') },

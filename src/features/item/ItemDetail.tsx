@@ -12,6 +12,7 @@ import { useIsPhone } from '@/lib/useMediaQuery'
 import { useDocumentTitle } from '@/lib/useDocumentTitle'
 import { CoverDrawer } from './CoverDrawer'
 import { EditDetailsDrawer } from './EditDetailsDrawer'
+import { FindOnProviderDrawer } from './FindOnProviderDrawer'
 import { ConfirmRemove } from './ItemParts'
 import { ItemPageDesktop } from './ItemPageDesktop'
 import { ItemPagePhone } from './ItemPagePhone'
@@ -27,7 +28,7 @@ export function ItemDetail() {
   const remove = useMutation(api.items.remove)
   const navigate = useNavigate()
   const phone = useIsPhone()
-  const [overlay, setOverlay] = useState<'cover' | 'details' | 'remove' | null>(null)
+  const [overlay, setOverlay] = useState<'cover' | 'details' | 'find' | 'remove' | null>(null)
   const [removing, setRemoving] = useState(false)
   useDocumentTitle(item?.title ?? null)
 
@@ -53,6 +54,7 @@ export function ItemDetail() {
   const actions = {
     edit: () => setOverlay('details'),
     changeCover: () => setOverlay('cover'),
+    find: () => setOverlay('find'),
     remove: () => setOverlay('remove'),
   }
   const saveNote = async (text: string) => {
@@ -80,6 +82,7 @@ export function ItemDetail() {
         />
       )}
       {overlay === 'details' && <EditDetailsDrawer item={item} onClose={() => setOverlay(null)} />}
+      {overlay === 'find' && <FindOnProviderDrawer item={item} onClose={() => setOverlay(null)} />}
       {overlay === 'remove' && (
         <ConfirmRemove
           title={item.title}

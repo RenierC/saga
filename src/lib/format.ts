@@ -1,4 +1,4 @@
-import { isCategory } from './categories'
+import { isCategory, PROVIDER_LABELS } from './categories'
 import { isStatus, statusWord, type Status } from './status'
 
 type Range = { from: number; to: number }
@@ -15,10 +15,13 @@ type Event = {
   removed?: Range[]
   viewing?: number
   count?: number
+  provider?: string
 }
 
 const label = (value: unknown, category: string) =>
   isStatus(value) ? statusWord(value, isCategory(category) ? category : 'all') : String(value)
+
+const providerName = (provider = '') => PROVIDER_LABELS[provider] ?? provider
 
 function episodeRanges(ranges: Range[]) {
   return ranges.map(({ from, to }) => (from === to ? `E${from}` : `E${from}–${to}`)).join(', ')
@@ -90,6 +93,8 @@ export function eventParts(change: Event, category: string): { kind: string; ton
       }
     case 'details':
       return { kind: 'Details', tone: 'muted', detail: [{ text: 'edited' }] }
+    case 'source':
+      return { kind: 'Source', tone: 'muted', detail: [{ text: `linked to ${providerName(change.provider)}` }] }
     case 'progress':
       return {
         kind: 'Progress',
@@ -132,6 +137,8 @@ export function describeEvent(change: Event, category: string) {
           : 'Edited the note'
     case 'details':
       return 'Edited details'
+    case 'source':
+      return `Linked to ${providerName(change.provider)}`
     case 'progress':
       if (change.page !== undefined) return `Reached page ${change.page}`
       return change.playtimeMinutes !== undefined

@@ -4,7 +4,21 @@ import { CoverImage } from '@/components/saga/CoverImage'
 import { getCategoryLabel } from '@/lib/categories'
 import { STATUS_UI, statusWord } from '@/lib/status'
 import { cn } from '@/lib/utils'
-import type { PaletteRow } from './usePaletteData'
+import type { CategoryKey } from '@/lib/categories'
+import type { Status } from '@/lib/status'
+
+/** One result line: a library item, or a provider result (with `itemId` once it is in the library). */
+export type ResultItem = {
+  key: string
+  category: CategoryKey
+  title: string
+  year: number | null
+  coverUrl: string | null
+  subtitle?: string
+  status?: Status
+  rating?: number | null
+  itemId?: string
+}
 
 /** The query field: inside the well (the same one the segment sits in), with a clear button once there is text. */
 export function SearchInput({
@@ -69,7 +83,7 @@ export function ResultRow({
   onMouseEnter,
 }: {
   index?: number
-  row: PaletteRow
+  row: ResultItem
   selected: boolean
   inAdd?: boolean
   trailing?: ReactNode

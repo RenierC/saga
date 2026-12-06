@@ -8,6 +8,7 @@ import { Drawer } from '@/components/saga/Drawer'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { resizeCover } from './resizeCover'
+import { errorText } from '@/lib/utils'
 
 type Choice = FunctionArgs<typeof api.items.setCover>['choice']
 
@@ -37,11 +38,7 @@ export function CoverDrawer({
       await setCover({ id, choice: await choose() })
       onClose()
     } catch (cause) {
-      setError(
-        cause instanceof Error && !cause.message.includes('[CONVEX')
-          ? cause.message
-          : 'Couldn’t save the cover. Check the image or link and try again.',
-      )
+      setError(errorText(cause, 'Couldn’t save the cover. Check the image or link and try again.'))
     } finally {
       setBusy(false)
     }

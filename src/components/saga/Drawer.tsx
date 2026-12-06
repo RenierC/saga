@@ -10,6 +10,7 @@ export function Drawer({
   onClose,
   busy = false,
   footer,
+  onEscapeKeyDown,
   children,
 }: {
   title: string
@@ -18,6 +19,8 @@ export function Drawer({
   onClose: () => void
   busy?: boolean
   footer?: ReactNode
+  /** Call `event.preventDefault()` to keep the drawer open (a step inside it going back instead). */
+  onEscapeKeyDown?: (event: KeyboardEvent) => void
   children: ReactNode
 }) {
   return (
@@ -27,7 +30,7 @@ export function Drawer({
         if (!open && !busy) onClose()
       }}
     >
-      <DialogContent variant="drawer" aria-describedby={undefined}>
+      <DialogContent variant="drawer" aria-describedby={undefined} onEscapeKeyDown={onEscapeKeyDown}>
         <header className="border-b border-border px-5 py-4">
           <span aria-hidden="true" className="mx-auto mb-3 block h-1 w-10 rounded-full bg-border md:hidden" />
           <DialogTitle className="t-section">{title}</DialogTitle>

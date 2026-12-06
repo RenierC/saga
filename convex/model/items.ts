@@ -232,6 +232,65 @@ export async function applyMetadata(ctx: MutationCtx, item: Item, metadata: Meta
   })
 }
 
+/** What "Find on a provider" previewed: the picked result's title plus its lookup. */
+export type Found = Metadata & { title: string }
+
+/** Makes a provider result the item's source ("Find on a provider"). An empty field is filled; one that has a value
+ * is replaced only when named in `replace` ('cover', 'title', 'year', 'description', 'genres' or a details key).
+ * The personal layer (note, status, rating, progress, history) is never touched; the link is one History event. */
+export async function relink(
+  ctx: MutationCtx,
+  item: Item,
+  { source, found, replace }: { source: Source; found: Found; replace: string[] },
+) {
+  if (replace.length > 20) throw new Error('Too many fields to replace')
+  const linked = valid.source(source)
+  const key = sourceKey(item.category, linked)
+  const owner = await ctx.db
+    .query('items')
+    .withIndex('by_source', (q) => q.eq('sourceKey', key))
+    .first()
+  if (owner && owner._id !== item._id) throw new Error(`“${owner.title}” already has this source`)
+  const take = (field: string, filled: boolean) => !filled || replace.includes(field)
+
+  // A provider value that is missing or fails validation keeps the item's own.
+  const title = take('title', true) ? lenient(() => valid.title(found.title), item.title) : item.title
+  const year = take('year', item.year !== null) ? lenient(() => valid.year(found.year ?? null), null) : null
+  const description = take('description', item.description !== null)
+    ? lenient(() => valid.description(found.description ?? null), null)
+    : null
+  const genres = take('genres', item.genres.length > 0) ? lenient(() => valid.genres(found.genres ?? []), []) : []
+  const mine = stripUndefined(item.details) as Record<string, unknown>
+  const theirs =
+    found.details?.category === item.category
+      ? Object.fromEntries(
+          Object.entries(stripUndefined(found.details)).filter(([field]) => take(field, mine[field] !== undefined)),
+        )
+      : {}
+  const details = lenient(() => valid.details({ ...mine, ...theirs } as Details), item.details)
+  const cover = found.coverUrl ? lenient(() => valid.httpsUrl(found.coverUrl!), null) : null
+  const newCover = cover !== null && take('cover', item.cover !== null)
+  const now = Date.now()
+  await ctx.db.patch('items', item._id, {
+    title,
+    titleSort: titleSort(title),
+    searchText: searchText(title, details),
+    year: year ?? item.year,
+    description: description ?? item.description,
+    genres: genres.length ? genres : item.genres,
+    details,
+    providerRating: lenient(() => valid.providerRating(found.providerRating ?? null), null),
+    source: linked,
+    sourceKey: key,
+    providerCoverUrl: cover,
+    ...(newCover ? { cover: { kind: 'url' as const, url: cover } } : {}),
+    enrichedAt: now,
+    updatedAt: now,
+  })
+  if (newCover) await deleteUpload(ctx, item)
+  await record(ctx, item, { type: 'source', provider: linked.provider }, now)
+}
+
 function lenient<T>(check: () => T, fallback: T) {
   try {
     return check()

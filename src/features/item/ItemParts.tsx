@@ -99,7 +99,7 @@ export function MetaLine({ item, label }: { item: ItemDoc; label: string }) {
   )
 }
 
-export type ItemActions = { edit: () => void; changeCover: () => void; remove: () => void }
+export type ItemActions = { edit: () => void; changeCover: () => void; find: () => void; remove: () => void }
 
 /** The rare actions on an item behind one outlined ⋯ button by the title. */
 export function ItemMenu({ actions }: { actions: ItemActions }) {
@@ -121,6 +121,9 @@ export function ItemMenu({ actions }: { actions: ItemActions }) {
         </DropdownMenuItem>
         <DropdownMenuItem className={entry} onSelect={actions.changeCover}>
           Change cover
+        </DropdownMenuItem>
+        <DropdownMenuItem className={entry} onSelect={actions.find}>
+          Find on a provider
         </DropdownMenuItem>
         <DropdownMenuItem className={cn(entry, 'text-destructive')} onSelect={actions.remove}>
           Delete

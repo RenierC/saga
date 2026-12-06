@@ -19,7 +19,12 @@ export function withOptions(item: ItemDoc, options: ItemOptions): ItemDoc {
 
 /** The real item page on a sample item. Edits to the item go to the scratch library; the ⋯ actions and the note
  * save do nothing here. */
-export const noActions = { edit: () => undefined, changeCover: () => undefined, remove: () => undefined }
+export const noActions = {
+  edit: () => undefined,
+  changeCover: () => undefined,
+  find: () => undefined,
+  remove: () => undefined,
+}
 export const noSave = () => Promise.resolve()
 
 export function ItemPageDesktop({ item, options }: { item: ItemDoc; options: ItemOptions }) {

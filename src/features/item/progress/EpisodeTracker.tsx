@@ -7,7 +7,7 @@ import { api } from '@convex/_generated/api'
 import type { ItemDoc } from '@/features/item/facts'
 import { Button } from '@/components/ui/button'
 import { shortDate } from '@/lib/format'
-import { cn } from '@/lib/utils'
+import { cn, errorText } from '@/lib/utils'
 
 type Command = FunctionArgs<typeof api.progress.episodeCommand>['command']
 type Guide = {
@@ -77,7 +77,7 @@ export function EpisodeTracker({ item }: { item: ItemDoc }) {
     try {
       await send({ id: item._id, command })
     } catch (cause) {
-      toast.error(cause instanceof Error && !cause.message.includes('[CONVEX') ? cause.message : 'Couldn’t save that.')
+      toast.error(errorText(cause, 'Couldn’t save that.'))
     } finally {
       setBusy(false)
     }

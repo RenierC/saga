@@ -379,3 +379,120 @@ test('searching All ranks the best title match first, across categories', async 
   expect((await titles('arrival'))[0]).toBe('Arrival')
   expect(await titles('of')).toEqual([])
 })
+
+// ── Find on a provider (relink) ─────────────────────────────────────────────
+
+const eldenRing = {
+  title: 'ELDEN RING',
+  year: 2022,
+  description: 'An action RPG in the Lands Between.',
+  genres: ['RPG', 'Action'],
+  coverUrl: 'https://images.example/elden-ring-portrait.jpg',
+  details: { category: 'games' as const, platform: 'windows' },
+}
+const steamSource = { provider: 'steam', id: '1245620', url: 'https://store.steampowered.com/app/1245620' }
+
+/** A game imported without a source, with an old landscape cover and the owner's own layer on it. */
+async function importedGame(t: ReturnType<typeof backend>) {
+  const { id } = await t.mutation(api.items.create, {
+    category: 'games',
+    title: 'Elden Ring',
+    year: 2022,
+    status: 'active',
+    note: 'Beat Margit on the fifth try.',
+    coverUrl: 'https://media.rawg.io/landscape.jpg',
+  })
+  await t.mutation(api.items.update, { id, change: { field: 'rating', value: 9 } })
+  await t.mutation(api.progress.logPlay, { id, playtimeMinutes: 600, playedOn: 'PC' })
+  return id
+}
+
+test('linking an item to a provider fills empty fields and leaves the personal layer alone', async () => {
+  const t = backend()
+  const id = await importedGame(t)
+  const before = await t.query(api.items.get, { id })
+  const eventsBefore = await history(t, id)
+  await t.mutation(api.items.relink, { id, source: steamSource, found: eldenRing, replace: [] })
+  const after = await t.query(api.items.get, { id })
+  expect(after).toMatchObject({
+    // filled, because they were empty
+    description: eldenRing.description,
+    genres: ['RPG', 'Action'],
+    details: { category: 'games', platform: 'windows' },
+    source: steamSource,
+    hasProviderCover: true,
+    // kept, because they had a value and were not chosen
+    title: 'Elden Ring',
+    year: 2022,
+    coverUrl: 'https://media.rawg.io/landscape.jpg',
+    // the personal layer, untouched
+    status: before?.status,
+    rating: before?.rating,
+    note: before?.note,
+    revisit: before?.revisit,
+    completions: before?.completions,
+    progress: before?.progress,
+  })
+  expect(await history(t, id)).toEqual([...eventsBefore, { type: 'source', provider: 'steam' }])
+})
+
+test('the provider cover and filled fields are replaced only when chosen', async () => {
+  const t = backend()
+  const id = await importedGame(t)
+  await t.mutation(api.items.relink, {
+    id,
+    source: steamSource,
+    found: eldenRing,
+    replace: ['cover', 'title'],
+  })
+  expect(await t.query(api.items.get, { id })).toMatchObject({
+    title: 'ELDEN RING',
+    coverUrl: eldenRing.coverUrl,
+    coverKind: 'url',
+    year: 2022,
+  })
+})
+
+test('replacing an uploaded cover on relink deletes the upload', async () => {
+  const t = backend()
+  const id = await importedGame(t)
+  const storageId = await t.run((ctx) => ctx.storage.store(new Blob(['jpeg'], { type: 'image/jpeg' })))
+  await t.mutation(api.items.setCover, { id, choice: { kind: 'upload', storageId } })
+  await t.mutation(api.items.relink, { id, source: steamSource, found: eldenRing, replace: [] })
+  expect((await t.query(api.items.get, { id }))?.coverKind).toBe('upload')
+  await t.mutation(api.items.relink, { id, source: steamSource, found: eldenRing, replace: ['cover'] })
+  expect((await t.query(api.items.get, { id }))?.coverUrl).toBe(eldenRing.coverUrl)
+  expect(await t.run((ctx) => ctx.db.system.get('_storage', storageId))).toBeNull()
+})
+
+test('a source another item already has is refused, and relinking moves an item off its old source', async () => {
+  const t = backend()
+  const { id: owner } = await t.mutation(api.items.create, {
+    category: 'games',
+    title: 'Elden Ring',
+    source: steamSource,
+  })
+  const id = await importedGame(t)
+  await expect(
+    t.mutation(api.items.relink, { id, source: steamSource, found: eldenRing, replace: [] }),
+  ).rejects.toThrow('already has this source')
+  await t.mutation(api.items.relink, {
+    id: owner,
+    source: { provider: 'wikidata', id: 'Q64826862' },
+    found: { title: 'Elden Ring' },
+    replace: [],
+  })
+  await t.mutation(api.items.relink, { id, source: steamSource, found: eldenRing, replace: [] })
+  expect(
+    await t.query(api.items.bySource, {
+      category: 'games',
+      sources: [
+        { provider: 'steam', id: '1245620' },
+        { provider: 'wikidata', id: 'Q64826862' },
+      ],
+    }),
+  ).toEqual([
+    expect.objectContaining({ provider: 'steam', itemId: id }),
+    expect.objectContaining({ provider: 'wikidata', itemId: owner }),
+  ])
+})

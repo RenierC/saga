@@ -2,30 +2,28 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Plus, X } from 'lucide-react'
 import { toast } from 'sonner'
+import { ResultRow, SearchInput, type ResultItem } from '@/components/saga/ResultRow'
 import { RowsSkeleton } from '@/components/saga/RowsSkeleton'
 import { Kbd } from '@/components/saga/ShortcutTooltip'
 import { Button } from '@/components/ui/button'
 import { getCategoryLabel, isCategory, type CategoryKey } from '@/lib/categories'
 import { useCategoryPreferences } from '@/lib/categoryPreferences'
 import type { PaletteMode } from '@/lib/palette'
-import { queueName } from '@/lib/status'
-import { CategoryChips } from './CategoryChips'
-import { ManualForm } from './ManualForm'
-import { ModeSwitch } from './ModeSwitch'
-import { ResultRow, SearchInput } from './ResultRow'
-import { RowStatus } from './RowStatus'
 import {
   hitKey,
   providerRow,
   searchFailure,
   SOURCE_NAMES,
-  useAddItem,
-  useLibraryMatches,
-  useLibrarySearch,
+  useProviderResults,
   useProviderSearch,
-  type PaletteRow,
   type ProviderHit,
-} from './usePaletteData'
+} from '@/lib/providerSearch'
+import { queueName } from '@/lib/status'
+import { CategoryChips } from './CategoryChips'
+import { ManualForm } from './ManualForm'
+import { ModeSwitch } from './ModeSwitch'
+import { RowStatus } from './RowStatus'
+import { useAddItem, useLibraryMatches, useLibrarySearch } from './usePaletteData'
 
 const ADD_CATEGORY_KEY = 'saga.palette.addCategory'
 function rememberedAddCategory(): string | null {
@@ -35,8 +33,6 @@ function rememberedAddCategory(): string | null {
     return null
   }
 }
-
-type ProviderSearch = { status: 'idle' | 'searching' | 'done' | 'failed'; hits: ProviderHit[]; error?: string }
 
 const notice = 't-body px-4 py-6 text-muted-foreground'
 const retryButton = 'ml-2 align-middle'
@@ -72,7 +68,6 @@ export function PalettePanel({
     return initialCategory ?? (isCategory(remembered) ? remembered : 'movies')
   })
   const [manual, setManual] = useState(false)
-  const [provider, setProvider] = useState<ProviderSearch>({ status: 'idle', hits: [] })
   const [addError, setAddError] = useState<{ hit: ProviderHit; thenOpen: boolean } | null>(null)
   const [selectedIndex, setSelectedIndex] = useState(0)
   const [searchRetry, setSearchRetry] = useState(0)
@@ -93,36 +88,16 @@ export function PalettePanel({
   const category = visibleCategories.includes(addPick) ? addPick : visibleCategories[0]
   const scoped = scope.filter((key) => visibleCategories.includes(key))
   const library = useLibrarySearch(searchQuery, scoped.length ? scoped : visibleCategories, mode === 'default')
+  const addText = addQuery.trim()
+  const provider = useProviderResults(searchProvider, category, addText, {
+    enabled: mode === 'add' && !manual,
+    retry: searchRetry,
+  })
   const hits = provider.hits.filter((hit) => hit.category === category)
   const matches = useLibraryMatches(hits)
-  const addText = addQuery.trim()
   const searchText = searchQuery.trim()
 
-  // Provider search: two characters or more, debounced; a newer query or category discards older results.
-  useEffect(() => {
-    if (mode !== 'add' || manual || addText.length < 2) {
-      setProvider({ status: 'idle', hits: [] })
-      return
-    }
-    let current = true
-    setProvider({ status: 'searching', hits: [] })
-    const timer = setTimeout(() => {
-      searchProvider(category, addText)
-        .then((found) => {
-          if (current) setProvider({ status: 'done', hits: found })
-        })
-        .catch((cause: unknown) => {
-          if (current)
-            setProvider({ status: 'failed', hits: [], error: cause instanceof Error ? cause.message : undefined })
-        })
-    }, 200)
-    return () => {
-      current = false
-      clearTimeout(timer)
-    }
-  }, [mode, manual, addText, category, searchRetry]) // eslint-disable-line react-hooks/exhaustive-deps
-
-  const rows: PaletteRow[] =
+  const rows: ResultItem[] =
     mode === 'default' ? (library ?? []) : hits.map((hit) => providerRow(hit, matches.get(hitKey(hit))))
   useEffect(() => setSelectedIndex(0), [mode, searchText, addText, category, provider.status])
   useEffect(() => setAddError(null), [mode, addText, category])
