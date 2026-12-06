@@ -1,14 +1,12 @@
 import { useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { usePaginatedQuery } from 'convex/react'
-import { BarChart2, ChevronLeft, ChevronRight, LibraryBig, Plus, Search, Settings } from 'lucide-react'
 import { api } from '@convex/_generated/api'
 import { CoverImage } from '@/components/saga/CoverImage'
 import { GalleryCard } from '@/features/library/GalleryCard'
-import { CATEGORIES, type CategoryKey } from '@/lib/categories'
+import type { CategoryKey } from '@/lib/categories'
 import type { Status } from '@/lib/status'
 import { cn } from '@/lib/utils'
-import { useCategoryCount } from '../Shell'
 import { Notes } from '@/features/item/Notes'
 import { useSampleItem } from './parts'
 import { noSave } from './ItemPage'
@@ -48,105 +46,6 @@ export function CardSpecimen({ category }: { category: CategoryKey }) {
       {cards.map((card, i) => (
         <GalleryCard key={card.id} item={card} filtered={i % 4 === 3} showCategory={i % 6 === 5} to="#" />
       ))}
-    </div>
-  )
-}
-
-/* ── Shell (O1–O3) ───────────────────────────────────────────────────── */
-
-function Counts() {
-  // A fixed list, so the hook order never changes.
-  // eslint-disable-next-line react-hooks/rules-of-hooks
-  return Object.fromEntries(CATEGORIES.map(({ key }) => [key, useCategoryCount(key)])) as Record<
-    CategoryKey,
-    number | undefined
-  >
-}
-
-const outlined = 'border border-border bg-surface text-foreground hover:border-selected-border hover:bg-hover'
-const filled = 'bg-primary text-primary-foreground hover:bg-primary/85'
-
-/** The quiet sidebar (decided): quiet rows with one active signal (a bar); under the wordmark, Search shaped like a
- * field with its "/" key and Add filled in the accent beside it. A pull tab on the outside of the right edge (it
- * covers the border, so it reads as part of the sidebar), level with the top row, collapses it to the rail and back; the rail keeps Search and Add as icons and names rows on hover. */
-export function QuietSidebar({ startRail }: { startRail: boolean }) {
-  const [rail, setRail] = useState(startRail)
-  const counts = Counts()
-  const active: CategoryKey = 'games'
-  const row = (key: string, label: string, Icon: typeof Search, isActive: boolean, count?: number) => (
-    <a
-      key={key}
-      href="#"
-      title={rail ? label : undefined}
-      onClick={(event) => event.preventDefault()}
-      className={cn(
-        't-body relative flex h-8 items-center gap-2.5 rounded-md px-2.5 text-muted-foreground transition-colors hover:bg-hover hover:text-foreground',
-        isActive &&
-          'bg-hover text-foreground before:absolute before:inset-y-1.5 before:-left-2 before:w-0.5 before:rounded-full before:bg-foreground',
-        rail && 'w-8 justify-center px-0',
-      )}
-    >
-      <Icon size={16} aria-hidden="true" />
-      {!rail && <span>{label}</span>}
-      {!rail && count !== undefined && <span className="t-value ml-auto text-xs">{count}</span>}
-    </a>
-  )
-  const iconButton = 'grid size-8 shrink-0 place-items-center rounded-md transition-colors duration-fast ease-out'
-  return (
-    <div
-      className={cn(
-        'relative flex h-[34rem] flex-col gap-2 border-r border-border bg-sidebar p-3 transition-[width] duration-base ease-out motion-reduce:transition-none',
-        rail ? 'w-14 items-center' : 'w-56',
-      )}
-    >
-      <button
-        type="button"
-        onClick={() => setRail((value) => !value)}
-        aria-label={rail ? 'Expand sidebar' : 'Collapse sidebar'}
-        title={rail ? 'Expand sidebar  [' : 'Collapse sidebar  ['}
-        className="absolute top-4 -right-5 z-10 grid h-6 w-5 place-items-center rounded-r-md border border-l-0 border-border bg-sidebar text-muted-foreground transition-colors duration-fast ease-out hover:border-selected-border hover:text-foreground before:absolute before:-inset-y-1 before:right-[-4px] before:left-0 before:content-['']"
-      >
-        {rail ? <ChevronRight size={13} aria-hidden="true" /> : <ChevronLeft size={13} aria-hidden="true" />}
-      </button>
-      {rail ? (
-        <div className="mb-3 flex flex-col items-center gap-1.5">
-          <button type="button" title="Search  /" aria-label="Search" className={cn(iconButton, outlined)}>
-            <Search size={16} />
-          </button>
-          <button type="button" title="Add  +" aria-label="Add" className={cn(iconButton, filled)}>
-            <Plus size={16} />
-          </button>
-        </div>
-      ) : (
-        <div className="mb-3 space-y-3">
-          <span className="t-title block pl-1 text-foreground">saga</span>
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              title="Search  /"
-              className={cn(
-                't-body flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md px-2.5 text-muted-foreground transition-colors duration-fast ease-out',
-                outlined,
-              )}
-            >
-              <Search size={15} aria-hidden="true" />
-              <span className="mr-auto">Search</span>
-              <kbd className="t-micro rounded-sm border border-border px-1">/</kbd>
-            </button>
-            <button type="button" title="Add  +" aria-label="Add" className={cn(iconButton, filled)}>
-              <Plus size={16} />
-            </button>
-          </div>
-        </div>
-      )}
-      <nav className="flex flex-col gap-1">
-        {row('all', 'All', LibraryBig, false, undefined)}
-        {CATEGORIES.map((cat) => row(cat.key, cat.label, cat.icon, cat.key === active, counts[cat.key]))}
-      </nav>
-      <nav className="mt-auto flex flex-col gap-1">
-        {row('activity', 'Activity', BarChart2, false)}
-        {row('settings', 'Settings', Settings, false)}
-      </nav>
     </div>
   )
 }

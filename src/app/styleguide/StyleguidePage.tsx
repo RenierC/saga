@@ -7,9 +7,10 @@ import { cn } from '@/lib/utils'
 import { ActivityPage } from '@/features/activity/ActivityPage'
 import { ItemPageDesktop, type ItemOptions } from './ItemPage'
 import { ItemPhone } from './ItemPhone'
-import { PaletteVariant, type PaletteOptions } from './Palette'
+import { PaletteSpecimen } from './Palette'
 import { SAMPLES, useSampleItem, type SampleKey } from './parts'
-import { CardSpecimen, Foundations, MotionSection, QuietSidebar } from './Sections'
+import { CardSpecimen, Foundations, MotionSection } from './Sections'
+import { Sidebar } from '../Sidebar'
 import './styleguide.css'
 
 const SECTIONS = [
@@ -149,17 +150,29 @@ function ItemSection() {
   )
 }
 
-/** `/styleguide`: the designs decided in D4, on real scratch data: the reference for D5 and D6. */
+/** The real sidebar, open and as a rail. */
 function ShellSectionPage() {
+  const sidebar = (collapsed: boolean) => (
+    <div className="flex h-[34rem] [&>aside]:flex">
+      <Sidebar
+        collapsed={collapsed}
+        pathname="/games"
+        counts={{}}
+        onToggle={() => undefined}
+        onSearch={() => undefined}
+        onAdd={() => undefined}
+      />
+    </div>
+  )
   return (
     <div className="flex flex-wrap items-start gap-10">
       <div className="space-y-2">
-        <p className="t-label">Open (the tab on the edge collapses it)</p>
-        <QuietSidebar startRail={false} />
+        <p className="t-label">Open</p>
+        {sidebar(false)}
       </div>
       <div className="space-y-2">
         <p className="t-label">Rail</p>
-        <QuietSidebar startRail />
+        {sidebar(true)}
       </div>
     </div>
   )
@@ -187,45 +200,14 @@ function BrowseSectionPage() {
 }
 
 function PaletteSectionPage() {
-  const [params] = useSearchParams()
-  const pick = <K extends keyof PaletteOptions>(key: K, fallback: PaletteOptions[K]) =>
-    (params.get(`p${key}`) as PaletteOptions[K] | null) ?? fallback
-  const options: PaletteOptions = {
-    switcher: pick('switcher', 'segment'),
-    backdrop: pick('backdrop', 'blur'),
-  }
   const frame = useFrame()
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap gap-x-6 gap-y-2">
-        <Choice
-          label="Search / Add"
-          name="pswitcher"
-          fallback="segment"
-          options={
-            [
-              ['segment', 'Segment by the field'],
-              ['tabs', 'Small tabs above'],
-            ] as const
-          }
-        />
-        <Choice
-          label="Backdrop"
-          name="pbackdrop"
-          fallback="blur"
-          options={
-            [
-              ['blur', 'Blur (today)'],
-              ['wash', 'Heavy blur, softer dim'],
-            ] as const
-          }
-        />
-      </div>
       <p className="t-body text-muted-foreground">
         Live on scratch: searches hit the providers and adds are real. Try Enter, Shift+Enter and the status menu on an
         added row, and typing / or + into an empty field.
       </p>
-      {frame(<PaletteVariant options={options} />)}
+      {frame(<PaletteSpecimen />)}
     </div>
   )
 }

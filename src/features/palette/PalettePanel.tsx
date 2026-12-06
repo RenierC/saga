@@ -49,14 +49,12 @@ export function PalettePanel({
   initialQuery,
   initialCategory,
   onClose,
-  switcher = 'segment',
   active = true,
 }: {
   initialMode: PaletteMode
   initialQuery: string
   initialCategory?: CategoryKey
   onClose: () => void
-  switcher?: 'segment' | 'tabs'
   /** False once the palette is dismissed (it stays mounted through its exit animation). */
   active?: boolean
 }) {
@@ -272,11 +270,6 @@ export function PalettePanel({
           ? `${selected.title}, ${getCategoryLabel(selected.category)}${selected.year ? `, ${selected.year}` : ''}`
           : ''}
       </div>
-      {switcher === 'tabs' && !manual && (
-        <div className="border-b border-border pt-1">
-          <ModeSwitch mode={mode} onMode={switchMode} shape="tabs" />
-        </div>
-      )}
       {manual ? (
         <ManualForm
           categories={visibleCategories}
@@ -297,7 +290,7 @@ export function PalettePanel({
       ) : (
         <>
           <div className="flex flex-wrap items-center gap-2 px-3 pt-3">
-            {switcher === 'segment' && <ModeSwitch mode={mode} onMode={switchMode} />}
+            <ModeSwitch mode={mode} onMode={switchMode} />
             <Button
               type="button"
               variant="quiet"
