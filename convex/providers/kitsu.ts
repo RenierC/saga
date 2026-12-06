@@ -1,7 +1,7 @@
 // Anime: Kitsu.
 import { normalizeGenres } from '../shared/genres'
 import type { Fetcher, Hit, Metadata, Provider } from './types'
-import { fetchJson, httpsUrl, present, record, text } from './util'
+import { fetchJson, htmlText, httpsUrl, present, record, text } from './util'
 
 const BASE = 'https://kitsu.io/api/edge'
 const ID = /^[0-9]{1,20}$/
@@ -41,7 +41,7 @@ function parse(value: unknown) {
     coverUrl:
       httpsUrl(poster.original) ?? httpsUrl(poster.large) ?? httpsUrl(poster.medium) ?? httpsUrl(poster.small) ?? null,
     totalEpisodes,
-    description: text(a.synopsis, 10_000),
+    description: htmlText(a.synopsis),
     format: text(a.showType),
     airingStatus: text(a.status),
     rating: rating(a.averageRating),

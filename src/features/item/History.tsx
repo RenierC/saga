@@ -10,7 +10,7 @@ export function useItemHistory(id: Id<'items'>) {
   const result = usePaginatedQuery(api.activity.history, { itemId: id }, { initialNumItems: 100 })
   const { status, loadMore } = result
   useEffect(() => {
-    if (status === 'CanLoadMore') loadMore(200)
+    if (status === 'CanLoadMore') loadMore(100)
   }, [status, loadMore])
   let started: number | null = null
   let finished: number | null = null

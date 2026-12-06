@@ -20,7 +20,7 @@ test.beforeAll(async () => {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({
-            path: 'runtime:paletteLibrary',
+            path: 'library:search',
             args: { text: '', categories: ['movies'] },
             format: 'json',
           }),

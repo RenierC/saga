@@ -16,7 +16,7 @@ import { TopBar } from './TopBar'
 const NARROW_DESKTOP = '(min-width: 768px) and (max-width: 1100px)'
 
 export function useCategoryCount(category: CategoryKey) {
-  const page = usePaginatedQuery(api.runtime.categoryCountPage, { category }, { initialNumItems: 200 })
+  const page = usePaginatedQuery(api.library.categoryCountPage, { category }, { initialNumItems: 200 })
   const { status, loadMore } = page
   useEffect(() => {
     if (status === 'CanLoadMore') loadMore(200)

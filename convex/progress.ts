@@ -31,17 +31,7 @@ export const logPlay = mutation({
 /** Games: the platforms you've played on, most-used first, with how many games each. */
 export const platforms = query({
   args: {},
-  handler: async (ctx) => {
-    const games = await ctx.db
-      .query('items')
-      .withIndex('by_category_added', (q) => q.eq('category', 'games'))
-      .take(2000)
-    const counts = new Map<string, number>()
-    for (const game of games)
-      if (game.progress.kind === 'play' && game.progress.playedOn)
-        counts.set(game.progress.playedOn, (counts.get(game.progress.playedOn) ?? 0) + 1)
-    return [...counts].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count)
-  },
+  handler: (ctx) => items.platforms(ctx),
 })
 
 /** Series and anime: one change to the episodes watched. */

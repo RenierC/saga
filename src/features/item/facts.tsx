@@ -7,7 +7,22 @@ export type Fact = { label: string; value: ReactNode }
 
 export type ItemDoc = NonNullable<FunctionReturnType<typeof api.items.get>>
 
+/** Provider status words (Kitsu "finished", TVmaze "Running") as the page reads them. */
+const AIRING: Record<string, string> = {
+  finished: 'Finished airing',
+  current: 'Airing',
+  running: 'Airing',
+  ended: 'Ended',
+  upcoming: 'Upcoming',
+  unreleased: 'Unreleased',
+  tba: 'To be announced',
+  'to be determined': 'To be announced',
+  'in development': 'In development',
+}
+
 function formatFact(key: string, value: unknown) {
+  if (key === 'airingStatus' && typeof value === 'string')
+    return AIRING[value.trim().toLowerCase()] ?? value.charAt(0).toUpperCase() + value.slice(1)
   if (key === 'runtime' && typeof value === 'number') return `${Math.floor(value / 60)}h ${value % 60}m`
   return String(value)
 }

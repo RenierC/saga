@@ -8,6 +8,33 @@ export function text(value: unknown, max = 500): string | null {
   return typeof value === 'string' && value.trim() ? value.trim().slice(0, max) : null
 }
 
+/** Provider markup as plain text: tags dropped, entities decoded, `<br>` and `</p>` kept as line and paragraph breaks. */
+export function htmlText(value: unknown, max = 10_000): string | null {
+  if (typeof value !== 'string') return null
+  const clean = value
+    .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, ' ')
+    .replace(/<\/(?:p|div|h[1-6])\s*>/gi, '\n\n')
+    .replace(/<br\s*\/?>|<\/li\s*>/gi, '\n')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&(#x[\da-f]+|#\d+|amp|lt|gt|quot|apos|nbsp);/gi, (_match, code: string) => {
+      if (code[0] === '#') {
+        const hex = code[1]?.toLowerCase() === 'x'
+        const n = Number.parseInt(code.slice(hex ? 2 : 1), hex ? 16 : 10)
+        return Number.isSafeInteger(n) && n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : ' '
+      }
+      return (
+        ({ amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' } as Record<string, string>)[
+          code.toLowerCase()
+        ] ?? ' '
+      )
+    })
+    .replace(/[^\S\n]+/g, ' ')
+    .replace(/ ?\n ?/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+  return clean ? clean.slice(0, max) : null
+}
+
 /** The URL if it is a plain https link, else undefined. */
 export function httpsUrl(value: unknown): string | undefined {
   if (typeof value !== 'string' || value.length > 2000) return undefined

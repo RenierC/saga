@@ -43,7 +43,7 @@ export const hitKey = (hit: Pick<ProviderHit, 'category' | 'provider' | 'id'>) =
 
 /** Library items matching `text` in `categories`; a blank search gives the ten most recently added. */
 export function useLibrarySearch(text: string, categories: CategoryKey[], enabled = true): PaletteRow[] | undefined {
-  const rows = useQuery(api.runtime.paletteLibrary, enabled ? { text, categories } : 'skip')
+  const rows = useQuery(api.library.search, enabled ? { text, categories } : 'skip')
   return rows?.map((row) => ({
     key: row.id,
     itemId: row.id,

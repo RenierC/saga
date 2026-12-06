@@ -19,7 +19,7 @@ export type SampleKey = (typeof SAMPLES)[number]['key']
 /** A real item from the scratch library, found by its title. */
 export function useSampleItem(key: SampleKey) {
   const sample = SAMPLES.find((entry) => entry.key === key) ?? SAMPLES[0]
-  const rows = useQuery(api.runtime.paletteLibrary, { text: sample.title, categories: [sample.category] })
+  const rows = useQuery(api.library.search, { text: sample.title, categories: [sample.category] })
   const match = rows?.find((row) => row.title === sample.title) ?? rows?.[0]
   const item = useQuery(api.items.get, match ? { id: match.id } : 'skip')
   return rows === undefined || (match && item === undefined) ? undefined : (item ?? null)

@@ -1,35 +1,12 @@
 // Series: TVmaze. Search and lookup return the show; `guide` adds seasons and episode names.
 import { normalizeGenres } from '../shared/genres'
 import type { Fetcher, Hit, Metadata, Provider } from './types'
-import { fetchJson, httpsUrl, present, record, text } from './util'
+import { fetchJson, htmlText, httpsUrl, present, record, text } from './util'
 
 const HOST = 'https://api.tvmaze.com'
 const ID = /^[1-9][0-9]{0,9}$/
 
 type Show = { id: string; title: string; year: number | null; url: string; coverUrl: string | null; metadata: Metadata }
-
-function summary(value: unknown): string | null {
-  if (typeof value !== 'string') return null
-  const clean = value
-    .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, ' ')
-    .replace(/<br\s*\/?>|<\/(?:p|div|li|h[1-6])\s*>/gi, ' ')
-    .replace(/<[^>]*>/g, ' ')
-    .replace(/&(#x[\da-f]+|#\d+|amp|lt|gt|quot|apos|nbsp);/gi, (_match, code: string) => {
-      if (code[0] === '#') {
-        const hex = code[1]?.toLowerCase() === 'x'
-        const n = Number.parseInt(code.slice(hex ? 2 : 1), hex ? 16 : 10)
-        return Number.isSafeInteger(n) && n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : ' '
-      }
-      return (
-        ({ amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' } as Record<string, string>)[
-          code.toLowerCase()
-        ] ?? ' '
-      )
-    })
-    .replace(/\s+/g, ' ')
-    .trim()
-  return clean ? clean.slice(0, 10_000) : null
-}
 
 function canonicalUrl(value: unknown, id: string): string | null {
   if (typeof value !== 'string' || value.length > 2000) return null
@@ -83,7 +60,7 @@ function parseShow(value: unknown): Show {
     url,
     coverUrl,
     metadata: {
-      ...present({ year, description: summary(value.summary), coverUrl }),
+      ...present({ year, description: htmlText(value.summary), coverUrl }),
       ...(genres.length ? { genres } : {}),
       details: { category: 'series', ...present({ network: network ?? webChannel, airingStatus: text(value.status) }) },
       ...(rating === null ? {} : { providerRating: { label: 'TVmaze', value: rating } }),

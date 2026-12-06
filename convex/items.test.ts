@@ -263,7 +263,7 @@ test('a book is found by its author and starts at page zero', async () => {
     details: { category: 'books', author: 'Frank Herbert' },
   })
   await t.mutation(api.items.create, { category: 'movies', title: 'Dune Part Two' })
-  const found = (author: string) => t.query(api.runtime.paletteLibrary, { text: author, categories: ['books'] })
+  const found = (author: string) => t.query(api.library.search, { text: author, categories: ['books'] })
   expect((await found('herbert')).map((row) => row.id)).toEqual([id])
   expect(await t.query(api.items.get, { id })).toMatchObject({
     progress: { kind: 'page', page: 0 },
@@ -356,4 +356,26 @@ test('browse filters by genre and revisit, spans categories on All, and the face
   const facets = await t.query(api.items.browseFacets, { category: 'movies', status: 'completed', genre: 'Horror' })
   expect(facets).toMatchObject({ total: 2, byStatus: { completed: 2 }, count: 1, withGenres: 2 })
   expect(facets.genres[0]).toEqual(['Crime', 1])
+})
+
+test('searching All ranks the best title match first, across categories', async () => {
+  const t = backend()
+  const add = (category: 'anime' | 'movies' | 'series' | 'games', title: string) =>
+    t.mutation(api.items.create, { category, title })
+  await add('anime', 'Saint Seiya: Knights of the Zodiac')
+  await add('anime', 'Fist of the North Star')
+  await add('movies', 'The Bad Guys')
+  await add('movies', 'Arrival')
+  await add('series', 'Breaking Bad')
+  await add('games', 'Call of Duty: Black Ops')
+  await add('games', 'Call of Duty')
+  await add('series', 'Arrival of the Fittest')
+  const titles = async (text: string) =>
+    (await t.query(api.library.search, { text, categories: [] })).map((r) => r.title)
+
+  expect((await titles('call of duty'))[0]).toBe('Call of Duty')
+  expect(await titles('call of duty')).toEqual(['Call of Duty', 'Call of Duty: Black Ops'])
+  expect((await titles('breaking bad'))[0]).toBe('Breaking Bad')
+  expect((await titles('arrival'))[0]).toBe('Arrival')
+  expect(await titles('of')).toEqual([])
 })
