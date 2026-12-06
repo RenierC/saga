@@ -285,7 +285,11 @@ export function Foundations() {
             <div className={role}>{sample[role]}</div>
           </Specimen>
         ))}
-        <Specimen role="t-note" spec="serif 400 · 15/25, 66ch" use="Your note, from the library (long, then short)">
+        <Specimen
+          role="t-note"
+          spec="serif 400 · 15/25 (the column sets the measure)"
+          use="Your note, from the library (long, then short)"
+        >
           <div className="space-y-4">
             {long === undefined || short === undefined ? (
               <p className="t-label">Loading notes…</p>

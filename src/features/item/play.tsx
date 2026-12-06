@@ -1,9 +1,10 @@
 import { useState, type ReactNode } from 'react'
 import { useMutation, useQuery } from 'convex/react'
-import { ChevronDown } from 'lucide-react'
+import { ChevronDown, Clock } from 'lucide-react'
 import { toast } from 'sonner'
 import { api } from '@convex/_generated/api'
 import { Drawer } from '@/components/saga/Drawer'
+import { fieldWell } from '@/components/saga/field'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { PLATFORMS } from '@/lib/categories'
 import { cn } from '@/lib/utils'
@@ -36,7 +37,7 @@ function ChipMenu({
     <button
       type="button"
       aria-label={label}
-      className={cn(chip, size === 'lg' ? 'h-touch px-3' : 'h-6 px-2')}
+      className={cn(chip, size === 'lg' ? 'h-touch px-3' : cn(fieldWell, 'justify-between px-2.5'))}
       onClick={size === 'lg' ? () => change(true) : undefined}
     >
       {children}
@@ -133,7 +134,7 @@ function PlatformRows({
  * three when the provider gave none), in the order you use them; "Another platform" turns the list into a
  * search over every platform, and Enter takes the top match or keeps what you typed.
  * `details.platform` is the provider's list. */
-export function PlatformValue({ item, size = 'sm' }: { item: ItemDoc; size?: Size }) {
+export function PlatformValue({ item, size = 'field' }: { item: ItemDoc; size?: Size }) {
   const { playedOn, save } = usePlay(item)
   const { game, rest, short } = usePlatformChoices((item.details as { platform?: string }).platform)
   const [text, setText] = useState<string | null>(null)
@@ -241,7 +242,7 @@ function Segment({
  * hours); typed 75 m becomes 1 h 15 m. Saved once, when focus leaves the field, so stepping doesn't fill History.
  * No divider between the two (decided): the units already separate them.
  * Not a time picker: those are clock times (23:59 at most), and playtime runs past a day. */
-export function PlaytimeValue({ item, size = 'sm' }: { item: ItemDoc; size?: Size }) {
+export function PlaytimeValue({ item, size = 'field' }: { item: ItemDoc; size?: Size }) {
   const { playtimeMinutes, save } = usePlay(item)
   const stored = playtimeMinutes ?? null
   const split = (total: number | null) =>
@@ -256,7 +257,7 @@ export function PlaytimeValue({ item, size = 'sm' }: { item: ItemDoc; size?: Siz
     <span
       className={cn(
         'inline-flex items-center gap-0.5 rounded-md border border-border bg-background px-1.5 transition-colors duration-fast ease-out focus-within:border-selected-border',
-        size === 'lg' ? 'h-touch px-3' : 'h-6',
+        size === 'lg' ? 'h-touch px-3' : cn(fieldWell, 'px-2.5'),
       )}
       role="group"
       aria-label="Playtime"
@@ -287,6 +288,8 @@ export function PlaytimeValue({ item, size = 'sm' }: { item: ItemDoc; size?: Siz
         onStep={stepBy}
       />
       <span className="t-value text-muted-foreground">m</span>
+      {/* In a field the right edge carries a glyph, like the chevron on the pickers beside it. */}
+      {size === 'field' && <Clock size={12} aria-hidden="true" className="ml-auto text-muted-foreground" />}
     </span>
   )
 }

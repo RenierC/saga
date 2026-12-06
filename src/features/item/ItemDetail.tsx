@@ -31,17 +31,18 @@ export function ItemDetail() {
 
   if (item === undefined)
     return (
-      <div
-        className="mx-auto grid max-w-6xl gap-6 p-5 md:grid-cols-[minmax(0,1fr)_17rem]"
-        role="status"
-        aria-label="Loading"
-      >
-        <div className="space-y-4">
-          <Skeleton className="h-9 w-2/3" />
-          <Skeleton className="h-4 w-32" />
-          <Skeleton className="h-24 w-full" />
+      <div className="@container px-4 py-6 @3xl:px-8 @3xl:py-8" role="status" aria-label="Loading">
+        <div className="mx-auto max-w-[60rem] space-y-8">
+          <div className="flex items-start gap-4 border-b border-border pb-8 @4xl:gap-8">
+            <Skeleton className="aspect-[2/3] w-20 shrink-0 @4xl:w-40" />
+            <div className="flex-1 space-y-4">
+              <Skeleton className="h-9 w-2/3" />
+              <Skeleton className="h-4 w-32" />
+              <Skeleton className="h-16 w-full" />
+            </div>
+          </div>
+          <Skeleton className="h-40 w-full @4xl:w-[40rem]" />
         </div>
-        <Skeleton className="aspect-[2/3] w-40 md:w-full" />
       </div>
     )
   if (!item || !isShelf(shelf) || (shelf !== 'all' && item.category !== shelf))
@@ -60,7 +61,7 @@ export function ItemDetail() {
   return (
     <>
       <div className="@container px-4 pt-4 @3xl:px-8 @3xl:pt-6">
-        <div className="mx-auto max-w-6xl">
+        <div className="mx-auto max-w-[60rem]">
           <Link to={back} className={buttonVariants({ variant: 'secondary', size: 'sm' })}>
             <ChevronLeft aria-hidden="true" />
             {getShelfLabel(shelf)}

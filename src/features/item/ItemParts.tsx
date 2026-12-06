@@ -50,9 +50,7 @@ export function Synopsis({ text }: { text: string }) {
       <h2 id="item-synopsis" className="t-section">
         Synopsis
       </h2>
-      <p className={cn('t-body max-w-[66ch] whitespace-pre-line text-muted-foreground', !open && 'line-clamp-3')}>
-        {text}
-      </p>
+      <p className={cn('t-body whitespace-pre-line text-muted-foreground', !open && 'line-clamp-3')}>{text}</p>
       {text.length > 200 && (
         <button type="button" className="t-label hover:text-foreground" onClick={() => setOpen((value) => !value)}>
           {open ? 'Less' : 'More'}

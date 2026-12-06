@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react'
+import { useRef, useState } from 'react'
 import { useMutation } from 'convex/react'
 import { Minus, Plus } from 'lucide-react'
 import { toast } from 'sonner'
@@ -6,11 +6,13 @@ import type { FunctionArgs } from 'convex/server'
 import { api } from '@convex/_generated/api'
 import type { Id } from '@convex/_generated/dataModel'
 import { categoryOf, type CategoryKey } from '@/lib/categories'
+import { fieldWell } from '@/components/saga/field'
 import { cn } from '@/lib/utils'
 import type { ItemDoc } from './facts'
 
-/** `sm` is the desktop rail; `lg` is the phone's 48 px rows, with 44 px to hit. */
-export type Size = 'sm' | 'lg'
+/** `field` is the desktop state list, every control in the same well (`fieldWell`); `lg` is the phone's 48 px rows,
+ * with 44 px to hit. */
+export type Size = 'field' | 'lg'
 
 type PersonalChange = FunctionArgs<typeof api.items.update>['change']
 
@@ -23,7 +25,7 @@ export function usePersonal(id: Id<'items'>) {
     })
 }
 
-/* ── Rail values that are also their controls ──────────────────────────── */
+/* ── State values that are also their controls ─────────────────────────── */
 
 const verb = (category: CategoryKey) => (category === 'games' ? 'play' : category === 'books' ? 'read' : 'watch')
 
@@ -31,14 +33,14 @@ const verb = (category: CategoryKey) => (category === 'games' ? 'play' : categor
 export const revisitLabel = (category: CategoryKey) =>
   category === 'games' ? 'Replay' : category === 'books' ? 'Reread' : 'Rewatch'
 
-/** The rating (decided: inline scale): ten steps that fill as you hover; click the current one to clear. */
+/** The rating on desktop (decided: inline scale): ten steps that fill as you hover; click the current one to clear. */
 export function RatingValue({ item }: { item: ItemDoc }) {
   const personal = usePersonal(item._id)
   const [hover, setHover] = useState<number | null>(null)
   const set = (value: number | null) => void personal({ field: 'rating', value })
   const shown = hover ?? item.rating ?? 0
   return (
-    <span className="inline-flex items-center gap-2.5">
+    <span className={cn(fieldWell, 'justify-between gap-2 px-2')}>
       <span
         className="flex items-center gap-0.5"
         role="group"
@@ -84,7 +86,7 @@ export function RatingValue({ item }: { item: ItemDoc }) {
  * Yes or No. In a well like the palette's segment: the chosen option is filled and outlined in its color (Yes the
  * completed color, No the dropped color, Not sure neutral) and the fill slides to a new choice (200 ms, off under
  * reduced motion); the others stay readable. `lg` is the phone size: 44 px tall, full width. */
-export function RevisitValue({ item, size = 'sm' }: { item: ItemDoc; size?: Size }) {
+export function RevisitValue({ item, size = 'field' }: { item: ItemDoc; size?: Size }) {
   const personal = usePersonal(item._id)
   const set = (value: boolean | null) => void personal({ field: 'revisit', value })
   const again = `${verb(item.category)} again`
@@ -117,7 +119,7 @@ export function RevisitValue({ item, size = 'sm' }: { item: ItemDoc; size?: Size
     <span
       className={cn(
         'relative grid grid-cols-3 gap-1 rounded-[calc(var(--radius-sm)+4px)] border border-input bg-background p-1',
-        size === 'lg' ? 'h-touch w-full' : 'h-8 w-full max-w-[13rem]',
+        size === 'lg' ? 'h-touch w-full' : 'h-8 w-full',
       )}
       role="group"
       aria-label={revisitLabel(item.category)}
@@ -152,16 +154,17 @@ export function RevisitValue({ item, size = 'sm' }: { item: ItemDoc; size?: Size
   )
 }
 
-/** The − and + buttons of the finish count: 24 px on desktop; on phones 36 px to see and 44 px to hit (the ::after
+/** The − and + buttons of the finish count: 24 px and borderless inside the desktop well; on phones 36 px to see and 44 px to hit (the ::after
  * reaches 4 px further), so they clear the row's separators. */
 const step = {
-  sm: 'grid size-6 place-items-center rounded-md border border-foreground/25 bg-surface text-foreground transition-colors duration-fast ease-out hover:border-selected-border hover:bg-surface-raised disabled:opacity-35 disabled:hover:bg-surface',
+  field:
+    'grid size-6 place-items-center rounded-sm text-foreground transition-colors duration-fast ease-out hover:bg-hover disabled:opacity-35 disabled:hover:bg-transparent',
   lg: "relative grid size-9 place-items-center rounded-md border border-foreground/40 bg-surface text-foreground transition-colors duration-fast after:absolute after:-inset-1 after:content-[''] hover:border-selected-border hover:bg-surface-raised disabled:opacity-40",
 }
 
 /** Times finished with − and +: + logs a dated finish, − takes one back. The number is a small field: tap it and type
  * (Enter or leaving the field saves, Esc cancels), so 10 is one edit, not ten taps. */
-export function CountValue({ item, size = 'sm' }: { item: ItemDoc; size?: Size }) {
+export function CountValue({ item, size = 'field' }: { item: ItemDoc; size?: Size }) {
   const logCompletion = useMutation(api.progress.logCompletion)
   const setCompletions = useMutation(api.progress.setCompletions)
   const [draft, setDraft] = useState<string | null>(null)
@@ -180,11 +183,13 @@ export function CountValue({ item, size = 'sm' }: { item: ItemDoc; size?: Size }
     setDraft(null)
   }
   const field = cn(
-    't-value rounded-md border border-input bg-background text-center text-foreground',
-    lg ? 'h-9 w-14 text-sm' : 'h-6 w-11',
+    't-value text-center text-foreground',
+    lg
+      ? 'h-9 w-14 rounded-md border border-input bg-background text-sm'
+      : 'h-6 w-12 rounded-sm border border-transparent bg-hover',
   )
   return (
-    <span className={cn('inline-flex items-center', lg ? 'gap-3' : 'gap-1.5')}>
+    <span className={lg ? 'inline-flex items-center gap-3' : cn(fieldWell, 'justify-between px-1')}>
       <button
         type="button"
         className={step[size]}
@@ -236,16 +241,6 @@ export function CountValue({ item, size = 'sm' }: { item: ItemDoc; size?: Size }
         <Plus size={lg ? 16 : 12} strokeWidth={lg ? 2.25 : 2.5} />
       </button>
     </span>
-  )
-}
-
-/** One labelled value in a state or facts list. */
-export function Field({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="contents">
-      <dt className="t-label self-start leading-6">{label}</dt>
-      <dd className="min-w-0 self-start">{children}</dd>
-    </div>
   )
 }
 
@@ -325,7 +320,7 @@ export function RatingScale({ item }: { item: ItemDoc }) {
 }
 
 /** Books: the current page and, when known, the total. Type a page; Enter or leaving the field saves, Esc cancels. */
-export function PageValue({ item, size = 'sm' }: { item: ItemDoc; size?: Size }) {
+export function PageValue({ item, size = 'field' }: { item: ItemDoc; size?: Size }) {
   const setPage = useMutation(api.progress.setPage)
   const page = item.progress.kind === 'page' ? item.progress.page : 0
   const stored = item.details as { totalPages?: number }
@@ -341,12 +336,15 @@ export function PageValue({ item, size = 'sm' }: { item: ItemDoc; size?: Size })
     if (total !== null && next > total) return void toast.error(`The page is ${total} or less.`)
     void setPage({ id: item._id, page: next }).catch(() => toast.error('Couldn’t save the page.'))
   }
+  const lg = size === 'lg'
   const field = cn(
-    't-value rounded-md border border-input bg-background text-center text-foreground',
-    size === 'lg' ? 'h-9 min-w-14 px-2' : 'h-6 min-w-11 px-1.5',
+    't-value text-center text-foreground',
+    lg
+      ? 'h-9 min-w-14 rounded-md border border-input bg-background px-2'
+      : 'h-6 min-w-12 rounded-sm border border-transparent bg-hover px-1.5',
   )
   return (
-    <span className="inline-flex items-center gap-1.5">
+    <span className={lg ? 'inline-flex items-center gap-1.5' : cn(fieldWell, 'justify-between px-1')}>
       {draft === null ? (
         <button
           type="button"
@@ -379,7 +377,7 @@ export function PageValue({ item, size = 'sm' }: { item: ItemDoc; size?: Size })
           className={cn(field, 'w-16 border-ring outline-none')}
         />
       )}
-      {total !== null && <span className="t-value text-muted-foreground">/ {total}</span>}
+      {total !== null && <span className={cn('t-value text-muted-foreground', !lg && 'pr-1.5')}>/ {total}</span>}
     </span>
   )
 }

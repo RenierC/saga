@@ -9,6 +9,7 @@ export const SAMPLES = [
   { key: 'cod', title: 'Call of Duty: Modern Warfare II', category: 'games', why: 'long note' },
   { key: 'invincible', title: 'Invincible', category: 'series', why: 'episode tracker' },
   { key: 'arrival', title: 'Arrival', category: 'movies', why: 'short note' },
+  { key: 'matrix', title: 'The Matrix', category: 'movies', why: 'no note, short history' },
   { key: 'frieren', title: 'Frieren', category: 'anime', why: 'no note' },
   { key: 'breaking', title: 'Breaking Bad', category: 'series', why: 'not started' },
 ] as const satisfies { key: string; title: string; category: CategoryKey; why: string }[]

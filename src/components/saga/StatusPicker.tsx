@@ -4,6 +4,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import type { CategoryKey } from '@/lib/categories'
 import { STATUSES, STATUS_UI, statusWord, type Status } from '@/lib/status'
 import { cn } from '@/lib/utils'
+import { fieldWell } from './field'
 
 const ICONS = {
   queued: Circle,
@@ -18,7 +19,8 @@ function StatusIcon({ status }: { status: Status }) {
   return <Icon size={13} aria-hidden="true" fill={status === 'active' ? 'currentColor' : 'none'} />
 }
 
-/** The item's status as a tinted pill that opens the list of statuses. */
+/** The item's status in a field well, the word in its color, opening the list of statuses (the desktop item page's
+ * state list; phones use a sheet). */
 export function StatusPicker({
   value,
   category,
@@ -36,13 +38,18 @@ export function StatusPicker({
           type="button"
           data-status={value}
           className={cn(
-            'group inline-flex h-6 w-fit items-center gap-1 justify-self-start rounded-lg border border-current/35 bg-current/12 px-2 text-xs leading-none font-semibold transition-colors hover:border-current/50 hover:bg-current/20',
+            fieldWell,
+            'group gap-1.5 px-2.5 text-xs leading-none font-semibold transition-colors hover:border-selected-border hover:bg-hover',
             STATUS_UI[value].text,
           )}
         >
           <StatusIcon status={value} />
-          <span>{statusWord(value, category)}</span>
-          <ChevronDown size={12} strokeWidth={3} className="transition-transform group-data-[state=open]:rotate-180" />
+          <span className="flex-1 text-left">{statusWord(value, category)}</span>
+          <ChevronDown
+            size={12}
+            strokeWidth={3}
+            className="text-muted-foreground transition-transform group-data-[state=open]:rotate-180"
+          />
         </button>
       </PopoverTrigger>
       <PopoverContent align="start" sideOffset={6} className="w-auto p-1.5">

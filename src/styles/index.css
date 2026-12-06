@@ -186,7 +186,6 @@
     font-family: var(--font-serif);
     font-size: 0.9375rem;
     line-height: 1.65;
-    max-width: 66ch;
   }
   .t-caption {
     font-family: var(--font-serif);
