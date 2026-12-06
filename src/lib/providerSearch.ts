@@ -113,3 +113,21 @@ export function providerRow(
     ...match,
   }
 }
+
+/** A title as comparable text: case, accents, punctuation and a leading "The" don't count. */
+const plain = (title: string) =>
+  title
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim()
+    .replace(/^the /, '')
+
+/** The one result that is plainly this item: same title, and the same year when the item has one. Two such
+ * results (remakes, ports) or none is `null`: the person chooses. */
+export function exactMatch(hits: ProviderHit[], item: { title: string; year: number | null }): ProviderHit | null {
+  const title = plain(item.title)
+  const same = hits.filter((hit) => plain(hit.title) === title && (item.year === null || hit.year === item.year))
+  return same.length === 1 ? same[0] : null
+}

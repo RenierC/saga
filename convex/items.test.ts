@@ -496,3 +496,50 @@ test('a source another item already has is refused, and relinking moves an item 
     expect.objectContaining({ provider: 'wikidata', itemId: owner }),
   ])
 })
+
+// ── Refresh details (refill blanks of a linked item) ────────────────────────
+
+test('refreshing fills only blanks, says what it filled, and writes one details event', async () => {
+  const t = backend()
+  const { id } = await t.mutation(api.items.create, { ...arrival, coverUrl: undefined })
+  await t.mutation(api.items.editDetails, {
+    id,
+    title: 'Arrival',
+    year: 2016,
+    description: 'My own summary',
+    genres: [],
+    details: { category: 'movies', director: 'Villeneuve' },
+  })
+  const before = await t.query(api.items.get, { id })
+  const eventsBefore = await history(t, id)
+  const refresh = (metadata: object) => t.mutation(internal.items.refreshMetadata, { id, metadata })
+  const found = {
+    year: 2017,
+    description: 'Provider plot',
+    genres: ['Sci-Fi'],
+    coverUrl: 'https://images.example/poster.jpg',
+    details: { category: 'movies' as const, runtime: 116, director: 'Denis Villeneuve' },
+  }
+  expect(await refresh(found)).toEqual(['genres', 'cover', 'runtime'])
+  expect(await t.query(api.items.get, { id })).toMatchObject({
+    year: 2016,
+    description: 'My own summary',
+    genres: ['Sci-Fi'],
+    details: { runtime: 116, director: 'Villeneuve' },
+    status: before?.status,
+    note: before?.note,
+    rating: before?.rating,
+  })
+  expect(await history(t, id)).toEqual([...eventsBefore, { type: 'details' }])
+  // Nothing left to fill: no change and no new event.
+  expect(await refresh(found)).toEqual([])
+  expect(await history(t, id)).toEqual([...eventsBefore, { type: 'details' }])
+})
+
+test('a provider with nothing new leaves the item and its History alone', async () => {
+  const t = backend()
+  const { id } = await t.mutation(api.items.create, { ...arrival, coverUrl: undefined })
+  const eventsBefore = await history(t, id)
+  expect(await t.mutation(internal.items.refreshMetadata, { id, metadata: { genres: [] } })).toEqual([])
+  expect(await history(t, id)).toEqual(eventsBefore)
+})

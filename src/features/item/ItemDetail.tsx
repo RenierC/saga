@@ -1,13 +1,14 @@
 import { useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { ChevronLeft } from 'lucide-react'
-import { useMutation, useQuery } from 'convex/react'
+import { useAction, useMutation, useQuery } from 'convex/react'
 import { toast } from 'sonner'
 import { api } from '@convex/_generated/api'
 import { EmptyState } from '@/components/saga/EmptyState'
 import { buttonVariants } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { getShelfLabel, isShelf } from '@/lib/categories'
+import { categoryOf, getShelfLabel, isShelf } from '@/lib/categories'
+import { errorText } from '@/lib/utils'
 import { useIsPhone } from '@/lib/useMediaQuery'
 import { useDocumentTitle } from '@/lib/useDocumentTitle'
 import { CoverDrawer } from './CoverDrawer'
@@ -16,6 +17,7 @@ import { FindOnProviderDrawer } from './FindOnProviderDrawer'
 import { ConfirmRemove } from './ItemParts'
 import { ItemPageDesktop } from './ItemPageDesktop'
 import { ItemPagePhone } from './ItemPagePhone'
+import type { ItemDoc } from './facts'
 
 /** The page for any item (`/:shelf/:id`, the shelf being its category or All): a Back link to that shelf with the
  * filters it had, then the desktop reading column with its rail or the phone's layered rows. The ⋯ menu's actions
@@ -28,7 +30,8 @@ export function ItemDetail() {
   const remove = useMutation(api.items.remove)
   const navigate = useNavigate()
   const phone = useIsPhone()
-  const [overlay, setOverlay] = useState<'cover' | 'details' | 'find' | 'remove' | null>(null)
+  const refresh = useAction(api.providers.index.refresh)
+  const [overlay, setOverlay] = useState<'cover' | 'details' | 'find' | 'match' | 'remove' | null>(null)
   const [removing, setRemoving] = useState(false)
   useDocumentTitle(item?.title ?? null)
 
@@ -54,7 +57,9 @@ export function ItemDetail() {
   const actions = {
     edit: () => setOverlay('details'),
     changeCover: () => setOverlay('cover'),
-    find: () => setOverlay('find'),
+    // A linked item refills its blanks from its source at once; one nothing can refresh looks for its source.
+    refresh: () => void refreshDetails(item, refresh, () => setOverlay('match')),
+    find: item.source ? () => setOverlay('find') : null,
     remove: () => setOverlay('remove'),
   }
   const saveNote = async (text: string) => {
@@ -82,7 +87,9 @@ export function ItemDetail() {
         />
       )}
       {overlay === 'details' && <EditDetailsDrawer item={item} onClose={() => setOverlay(null)} />}
-      {overlay === 'find' && <FindOnProviderDrawer item={item} onClose={() => setOverlay(null)} />}
+      {(overlay === 'find' || overlay === 'match') && (
+        <FindOnProviderDrawer item={item} autoPick={overlay === 'match'} onClose={() => setOverlay(null)} />
+      )}
       {overlay === 'remove' && (
         <ConfirmRemove
           title={item.title}
@@ -102,4 +109,26 @@ export function ItemDetail() {
       )}
     </>
   )
+}
+
+/** "Refresh details" on a linked item: the server refills its blanks; the toast says which. */
+async function refreshDetails(
+  item: ItemDoc,
+  refresh: (args: { itemId: ItemDoc['_id'] }) => Promise<string[] | null>,
+  find: () => void,
+) {
+  try {
+    const filled = await refresh({ itemId: item._id })
+    if (!filled) return find()
+    // Keys are 'year', 'description', 'genres', 'cover' (as said), 'rating' (the provider score) or a details field.
+    const label = (key: string) =>
+      key === 'rating'
+        ? 'score'
+        : (categoryOf(item.category)
+            .fields.find((field) => field.key === key)
+            ?.label.toLowerCase() ?? key)
+    toast(filled.length ? `Filled ${filled.map(label).join(', ')}` : 'Nothing missing')
+  } catch (cause) {
+    toast.error(errorText(cause, 'Couldn’t refresh details. Try again.'))
+  }
 }

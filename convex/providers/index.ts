@@ -78,6 +78,26 @@ export const enrich = internalAction({
   },
 })
 
+/** "Refresh details" on a linked item: looks its source up again and fills only what is still empty. Returns the
+ * fields filled (empty when nothing was missing) and writes one History event when there are any. Null when no
+ * provider here can refresh it (no source, or one that came from an import such as RAWG): the caller searches. */
+export const refresh = action({
+  args: { itemId: v.id('items') },
+  handler: async (ctx, { itemId }): Promise<string[] | null> => {
+    const source: Source = await ctx.runQuery(internal.items.sourceOf, { id: itemId })
+    const provider = source && BY_NAME[source.provider]
+    if (!source || !provider) return null
+    let metadata
+    try {
+      metadata = await provider.lookup(source.id)
+    } catch (error) {
+      throw failure(error, 'Refresh could not complete')
+    }
+    if (!metadata) throw new ConvexError('The provider no longer lists this')
+    return ctx.runMutation(internal.items.refreshMetadata, { id: itemId, metadata })
+  },
+})
+
 /** One page of the genre backfill; `scripts/backfill-genres.ts` loops it. Only fills items with no genres. */
 export const backfillGenres = internalAction({
   args: { cursor: v.union(v.string(), v.null()) },

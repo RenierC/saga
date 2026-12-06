@@ -212,24 +212,44 @@ export async function fillGenres(ctx: MutationCtx, item: Item, genres: string[])
   return true
 }
 
-/** Provider enrichment: fills only what is still empty, so user edits always win. A provider field that fails validation is skipped. */
-export async function applyMetadata(ctx: MutationCtx, item: Item, metadata: Metadata) {
+/** Provider enrichment: fills only what is still empty, so user edits always win. A provider field that fails
+ * validation is skipped. Returns what was filled ('year', 'description', 'genres', 'cover', 'rating' or a details
+ * key). With `log`, a refill that changed something is one `details` History event; one that changed nothing writes none. */
+export async function applyMetadata(ctx: MutationCtx, item: Item, metadata: Metadata, { log = false } = {}) {
   const details =
     metadata.details?.category === item.category
       ? lenient(() => valid.details({ ...metadata.details, ...stripUndefined(item.details) } as Details), item.details)
       : item.details
   const cover = metadata.coverUrl ? lenient(() => valid.httpsUrl(metadata.coverUrl!), null) : null
+  const year = item.year ?? lenient(() => valid.year(metadata.year ?? null), null)
+  const description = item.description ?? lenient(() => valid.description(metadata.description ?? null), null)
+  const genres = item.genres.length ? item.genres : lenient(() => valid.genres(metadata.genres ?? []), [])
+  const providerRating =
+    item.providerRating ?? lenient(() => valid.providerRating(metadata.providerRating ?? null), null)
+  const mine = stripUndefined(item.details) as Record<string, unknown>
+  const filled = [
+    ...(year !== item.year ? ['year'] : []),
+    ...(description !== item.description ? ['description'] : []),
+    ...(!item.genres.length && genres.length ? ['genres'] : []),
+    ...(cover && !item.cover && !item.providerCoverUrl ? ['cover'] : []),
+    ...(providerRating !== item.providerRating ? ['rating'] : []),
+    ...Object.keys(stripUndefined(details)).filter((key) => key !== 'category' && mine[key] === undefined),
+  ]
+  const now = Date.now()
   await ctx.db.patch('items', item._id, {
-    year: item.year ?? lenient(() => valid.year(metadata.year ?? null), null),
-    description: item.description ?? lenient(() => valid.description(metadata.description ?? null), null),
-    genres: item.genres.length ? item.genres : lenient(() => valid.genres(metadata.genres ?? []), []),
+    year,
+    description,
+    genres,
     details,
-    providerRating: item.providerRating ?? lenient(() => valid.providerRating(metadata.providerRating ?? null), null),
+    providerRating,
     ...(cover && !item.providerCoverUrl
       ? { providerCoverUrl: cover, ...(item.cover ? {} : { cover: { kind: 'url' as const, url: cover } }) }
       : {}),
-    enrichedAt: Date.now(),
+    enrichedAt: now,
+    ...(log && filled.length ? { updatedAt: now } : {}),
   })
+  if (log && filled.length) await record(ctx, item, { type: 'details' }, now)
+  return filled
 }
 
 /** What "Find on a provider" previewed: the picked result's title plus its lookup. */

@@ -180,3 +180,12 @@ export const applyMetadata = internalMutation({
     if (item) await items.applyMetadata(ctx, item, metadata)
   },
 })
+
+/** "Refresh details": the same fill-only-blanks, returning what it filled and logging it. */
+export const refreshMetadata = internalMutation({
+  args: { id: v.id('items'), metadata: v.object(metadata) },
+  handler: async (ctx, { id, metadata }) => {
+    const item = await items.getItem(ctx, id)
+    return item ? items.applyMetadata(ctx, item, metadata, { log: true }) : []
+  },
+})

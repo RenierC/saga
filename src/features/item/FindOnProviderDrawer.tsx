@@ -15,6 +15,7 @@ import { categoryOf, PROVIDER_LABELS } from '@/lib/categories'
 import { useIsPhone } from '@/lib/useMediaQuery'
 import { cn, errorText } from '@/lib/utils'
 import {
+  exactMatch,
   hitKey,
   providerError,
   providerRow,
@@ -36,8 +37,18 @@ const notice = 't-body px-2 py-6 text-muted-foreground'
 
 /** "Find on a provider" from the ⋯ menu: search the category's provider (the title prefilled), preview a result,
  * choose what to take, and link it. Arrows and Enter pick, Enter links, Escape steps back. Notes and personal state
- * are never touched; the item keeps its own fields unless one is switched on. */
-export function FindOnProviderDrawer({ item, onClose }: { item: ItemDoc; onClose: () => void }) {
+ * are never touched; the item keeps its own fields unless one is switched on. With `autoPick` ("Refresh details" on
+ * an unlinked item) the first search opens straight on the preview when one result is plainly this item; linking
+ * still waits for Enter on that preview. */
+export function FindOnProviderDrawer({
+  item,
+  onClose,
+  autoPick = false,
+}: {
+  item: ItemDoc
+  onClose: () => void
+  autoPick?: boolean
+}) {
   const search = useProviderSearch()
   const lookup = useAction(api.providers.index.lookup)
   const relink = useMutation(api.items.relink)
@@ -97,6 +108,13 @@ export function FindOnProviderDrawer({ item, onClose }: { item: ItemDoc; onClose
       },
     )
   }
+  const autoPicked = useRef(false)
+  useEffect(() => {
+    if (!autoPick || autoPicked.current || results.status !== 'done' || !owners || text !== item.title) return
+    autoPicked.current = true
+    const match = exactMatch(hits, item)
+    if (match) open(match)
+  }, [results, owners]) // eslint-disable-line react-hooks/exhaustive-deps
   const back = () => setPreview(null)
   const apply = async () => {
     if (!preview?.found || busy) return

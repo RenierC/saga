@@ -22,6 +22,7 @@ export function withOptions(item: ItemDoc, options: ItemOptions): ItemDoc {
 export const noActions = {
   edit: () => undefined,
   changeCover: () => undefined,
+  refresh: () => undefined,
   find: () => undefined,
   remove: () => undefined,
 }
