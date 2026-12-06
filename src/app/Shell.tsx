@@ -10,6 +10,7 @@ import { CATEGORIES, categoryOfPath, shelfOfPath, type CategoryKey } from '@/lib
 import { useCategoryPreferences } from '@/lib/categoryPreferences'
 import { isTyping, useCommandPalette } from '@/lib/palette'
 import { useMediaQuery } from '@/lib/useMediaQuery'
+import { ScratchLabel } from './ScratchLabel'
 import { Sidebar } from './Sidebar'
 import { TopBar } from './TopBar'
 
@@ -107,8 +108,9 @@ export function Shell() {
         <div className="grain flex min-w-0 flex-1 flex-col overflow-hidden" onScrollCapture={bar.onScrollCapture}>
           {isGalleryRoute && <TopBar shelf={shelf} counts={counts} />}
           {pageTitle && (
-            <header className="border-b border-border px-4 pt-4 pb-3 md:hidden">
+            <header className="flex items-center justify-between gap-2 border-b border-border px-4 pt-4 pb-3 md:hidden">
               <h1 className="t-title">{pageTitle}</h1>
+              <ScratchLabel />
             </header>
           )}
           <div id="content" tabIndex={-1} className="min-h-0 min-w-0 flex-1 overflow-y-auto outline-none max-md:pb-14">

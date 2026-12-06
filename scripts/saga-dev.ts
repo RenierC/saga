@@ -128,7 +128,8 @@ const web = start(
   ],
   {
     cwd: root,
-    env: { ...env, VITE_CONVEX_URL: endpoint },
+    // Only the default scratch library says so in the UI; `bun run library` and e2e never do.
+    env: { ...env, VITE_CONVEX_URL: endpoint, VITE_SAGA_SCRATCH: process.env.SAGA_DATA_ROOT ? '' : '1' },
   },
 )
 web.once('exit', (code) => stop(code ?? 1))

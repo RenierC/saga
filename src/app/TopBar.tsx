@@ -12,6 +12,7 @@ import { useCategoryPreferences } from '@/lib/categoryPreferences'
 import { againLabel, SORT_LABEL, sortsFor, type Sort } from '@/lib/galleryParams'
 import { STATUSES, statusWord, type Status } from '@/lib/status'
 import { cn } from '@/lib/utils'
+import { ScratchLabel } from './ScratchLabel'
 
 const GENRES_ON_PHONE = 12
 
@@ -126,15 +127,18 @@ export function TopBar({ shelf, counts }: { shelf: Shelf; counts: Record<Categor
         </div>
       </header>
       <header className="flex flex-col gap-3 border-b border-border px-4 pt-4 pb-3 md:hidden">
-        <button
-          type="button"
-          aria-label={`Category: ${label}`}
-          onClick={() => setCategoryOpen(true)}
-          className="-ml-1.5 flex w-fit min-w-0 items-center gap-1.5 rounded-md px-1.5 transition-colors duration-fast hover:bg-hover"
-        >
-          <h1 className="t-title truncate">{label}</h1>
-          <ChevronDown size={18} aria-hidden="true" className="shrink-0 text-muted-foreground" />
-        </button>
+        <div className="flex items-center justify-between gap-2">
+          <button
+            type="button"
+            aria-label={`Category: ${label}`}
+            onClick={() => setCategoryOpen(true)}
+            className="-ml-1.5 flex w-fit min-w-0 items-center gap-1.5 rounded-md px-1.5 transition-colors duration-fast hover:bg-hover"
+          >
+            <h1 className="t-title truncate">{label}</h1>
+            <ChevronDown size={18} aria-hidden="true" className="shrink-0 text-muted-foreground" />
+          </button>
+          <ScratchLabel />
+        </div>
         <div className="grid grid-cols-2 gap-2 [&>*]:justify-center">
           <Picker
             label="Status"

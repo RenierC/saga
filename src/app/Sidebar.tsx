@@ -14,6 +14,7 @@ import { Kbd, ShortcutTooltip, platformModifier } from '@/components/saga/Shortc
 import { categoryOf } from '@/lib/categories'
 import { useCategoryPreferences } from '@/lib/categoryPreferences'
 import { cn } from '@/lib/utils'
+import { ScratchLabel } from './ScratchLabel'
 
 interface SidebarProps {
   collapsed: boolean
@@ -80,9 +81,12 @@ export function Sidebar({ collapsed, counts, pathname, onToggle, onSearch, onAdd
       <div className={cn('mb-3', collapsed ? 'flex flex-col items-center gap-1.5' : 'space-y-3')}>
         <div className={cn('flex items-center', collapsed ? 'flex-col' : 'justify-between')}>
           {!collapsed && (
-            <Link to="/" className="t-title block pl-1 text-foreground">
-              saga
-            </Link>
+            <div className="flex items-baseline gap-2">
+              <Link to="/" className="t-title block pl-1 text-foreground">
+                saga
+              </Link>
+              <ScratchLabel />
+            </div>
           )}
           <ShortcutTooltip label="Sidebar" shortcut={<Kbd>[</Kbd>}>
             <Button
