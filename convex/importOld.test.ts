@@ -166,3 +166,19 @@ test('an untoggled "no" stays undecided, logged finishes are counted, and unmark
   const viewings = await t.run((ctx) => ctx.db.query('viewings').collect())
   expect(viewings).toMatchObject([{ itemId: items[3]._id, number: 1, season: 1, marks: [] }])
 })
+
+test('the clean-up turns imported synopsis markup into plain text and leaves clean ones alone', async () => {
+  const t = backend()
+  await t.mutation(internal.importOld.batch, {
+    items: [
+      old({ title: 'Marked up', description: 'One.<br><br>Two <i>words</i> &amp; more.' }),
+      old({ title: 'Plain', description: 'Nothing to change: 3 < 4.\n\nStill one line.' }),
+    ],
+  })
+  expect(await t.mutation(internal.importOld.cleanSynopses, { cursor: null })).toMatchObject({ done: true })
+  const items = await t.run((ctx) => ctx.db.query('items').collect())
+  expect(items.map((item) => item.description)).toEqual([
+    'One.\n\nTwo words & more.',
+    'Nothing to change: 3 < 4.\n\nStill one line.',
+  ])
+})

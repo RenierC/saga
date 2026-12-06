@@ -10,6 +10,7 @@ import { record, type Change } from './model/events'
 import { searchText, titleSort, type Details } from './model/items'
 import { MAX_EPISODE, MAX_SEASON, mark } from './model/episodes'
 import * as valid from './model/validators'
+import { htmlText } from './providers/util'
 
 /** One old item with the rows that hang off it, already flattened by the script. Times are ms. */
 export const oldItem = v.object({
@@ -324,5 +325,21 @@ export const counts = internalQuery({
           .take(10_000)
       ).length
     return result
+  },
+})
+
+/** Library clean-up, one shot: synopses imported with provider markup (`<br>`, `<i>`, entities) become plain text, the
+ * way the provider seam stores new ones. A page at a time; writes no History, since nothing happened to the title. */
+export const cleanSynopses = internalMutation({
+  args: { cursor: v.union(v.string(), v.null()) },
+  handler: async (ctx, { cursor }) => {
+    const page = await ctx.db.query('items').paginate({ cursor, numItems: 100 })
+    let cleaned = 0
+    for (const item of page.page) {
+      if (!item.description || !/<[a-z/!]|&(#?\w+);/i.test(item.description)) continue
+      await ctx.db.patch('items', item._id, { description: valid.description(htmlText(item.description)) })
+      cleaned += 1
+    }
+    return { cursor: page.continueCursor, done: page.isDone, cleaned }
   },
 })

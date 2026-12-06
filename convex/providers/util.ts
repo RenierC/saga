@@ -16,16 +16,30 @@ export function htmlText(value: unknown, max = 10_000): string | null {
     .replace(/<\/(?:p|div|h[1-6])\s*>/gi, '\n\n')
     .replace(/<br\s*\/?>|<\/li\s*>/gi, '\n')
     .replace(/<[^>]*>/g, ' ')
-    .replace(/&(#x[\da-f]+|#\d+|amp|lt|gt|quot|apos|nbsp);/gi, (_match, code: string) => {
+    .replace(/&(#x[\da-f]+|#\d+|amp|lt|gt|quot|apos|nbsp|[lr][sd]quo|[nm]dash|hellip);/gi, (_match, code: string) => {
       if (code[0] === '#') {
         const hex = code[1]?.toLowerCase() === 'x'
         const n = Number.parseInt(code.slice(hex ? 2 : 1), hex ? 16 : 10)
         return Number.isSafeInteger(n) && n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : ' '
       }
       return (
-        ({ amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' } as Record<string, string>)[
-          code.toLowerCase()
-        ] ?? ' '
+        (
+          {
+            amp: '&',
+            lt: '<',
+            gt: '>',
+            quot: '"',
+            apos: "'",
+            nbsp: ' ',
+            lsquo: '‘',
+            rsquo: '’',
+            ldquo: '“',
+            rdquo: '”',
+            ndash: '–',
+            mdash: '—',
+            hellip: '…',
+          } as Record<string, string>
+        )[code.toLowerCase()] ?? ' '
       )
     })
     .replace(/[^\S\n]+/g, ' ')
