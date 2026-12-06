@@ -6,7 +6,7 @@ import { v, type Infer } from 'convex/values'
 import { internalMutation, internalQuery, type MutationCtx } from './_generated/server'
 import type { Status } from './shared/status'
 import { CATEGORIES } from './shared/categories'
-import { record, type Change } from './model/events'
+import { record, remove, type Change } from './model/events'
 import { searchText, titleSort, type Details } from './model/items'
 import { MAX_EPISODE, MAX_SEASON, mark } from './model/episodes'
 import * as valid from './model/validators'
@@ -341,5 +341,20 @@ export const cleanSynopses = internalMutation({
       cleaned += 1
     }
     return { cursor: page.continueCursor, done: page.isDone, cleaned }
+  },
+})
+
+/** Library clean-up, one shot: drops the History the clean-up itself wrote (relinks, edits, merged notes), so the
+ * reimported library reads as if it came in clean. Removes events at or after `since`, a batch per call, recounting
+ * their days; item state is untouched. Returns how many it removed (0 when done). */
+export const dropEventsSince = internalMutation({
+  args: { since: v.number() },
+  handler: async (ctx, { since }) => {
+    const batch = await ctx.db
+      .query('events')
+      .withIndex('by_at', (q) => q.gte('at', since))
+      .take(100)
+    for (const event of batch) await remove(ctx, event)
+    return batch.length
   },
 })

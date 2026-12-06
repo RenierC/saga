@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { internal } from './_generated/api'
+import { api, internal } from './_generated/api'
 import type { OldItem } from './importOld'
 import { backend } from './test.setup'
 
@@ -181,4 +181,17 @@ test('the clean-up turns imported synopsis markup into plain text and leaves cle
     'One.\n\nTwo words & more.',
     'Nothing to change: 3 < 4.\n\nStill one line.',
   ])
+})
+
+test('dropping the clean-up History keeps older events and the item state', async () => {
+  const t = backend()
+  await t.mutation(internal.importOld.batch, { items: [old({ title: 'Old one' })] })
+  const [item] = await t.run((ctx) => ctx.db.query('items').collect())
+  const since = Date.now()
+  await t.mutation(api.items.update, { id: item._id, change: { field: 'rating', value: 8 } })
+  expect(await t.mutation(internal.importOld.dropEventsSince, { since })).toBe(1)
+  expect(await t.mutation(internal.importOld.dropEventsSince, { since })).toBe(0)
+  const events = await t.run((ctx) => ctx.db.query('events').collect())
+  expect(events.map((event) => event.change.type)).toEqual(['added'])
+  expect((await t.run((ctx) => ctx.db.get(item._id)))?.rating).toBe(8)
 })
