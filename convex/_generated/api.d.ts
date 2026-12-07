@@ -10,7 +10,6 @@
 
 import type * as activity from "../activity.js";
 import type * as genreBackfill from "../genreBackfill.js";
-import type * as importOld from "../importOld.js";
 import type * as items from "../items.js";
 import type * as library from "../library.js";
 import type * as model_activity from "../model/activity.js";
@@ -47,7 +46,6 @@ import type {
 declare const fullApi: ApiFromModules<{
   activity: typeof activity;
   genreBackfill: typeof genreBackfill;
-  importOld: typeof importOld;
   items: typeof items;
   library: typeof library;
   "model/activity": typeof model_activity;
