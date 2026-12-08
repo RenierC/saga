@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react'
 import { cn } from '@/lib/utils'
-import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
+import { XIcon } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Dialog, DialogClose, DialogContent, DialogTitle } from '@/components/ui/dialog'
 
 /** A side drawer on desktop and a bottom sheet on phones: a title, a scrolling body and a footer of actions.
  * While `busy`, Escape and outside clicks don't close it. */
@@ -30,10 +32,23 @@ export function Drawer({
         if (!open && !busy) onClose()
       }}
     >
-      <DialogContent variant="drawer" aria-describedby={undefined} onEscapeKeyDown={onEscapeKeyDown}>
-        <header className="border-b border-border px-5 py-4">
+      <DialogContent
+        variant="drawer"
+        showCloseButton={false}
+        aria-describedby={undefined}
+        onEscapeKeyDown={onEscapeKeyDown}
+      >
+        <header className="border-b border-border px-5 py-3">
           <span aria-hidden="true" className="mx-auto mb-3 block h-1 w-10 rounded-full bg-border md:hidden" />
-          <DialogTitle className="t-section">{title}</DialogTitle>
+          <div className="flex items-center justify-between gap-3">
+            <DialogTitle className="t-section">{title}</DialogTitle>
+            <DialogClose asChild>
+              <Button variant="quiet" size="icon-sm" className="shrink-0 bg-secondary">
+                <XIcon />
+                <span className="sr-only">Close</span>
+              </Button>
+            </DialogClose>
+          </div>
         </header>
         <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 py-4">{children}</div>
         {footer && (
