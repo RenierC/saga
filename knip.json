@@ -3,5 +3,6 @@
   "entry": ["scripts/*.ts", "e2e/*.ts"],
   "project": ["src/**/*.{ts,tsx}", "convex/**/*.ts", "scripts/*.ts", "e2e/*.ts"],
   "ignore": ["src/components/ui/**"],
-  "ignoreDependencies": ["tw-animate-css", "shadcn", "@tailwindcss/typography", "tailwindcss"]
+  "ignoreDependencies": ["tw-animate-css", "shadcn", "@tailwindcss/typography", "tailwindcss"],
+  "ignoreBinaries": ["journalctl"]
 }

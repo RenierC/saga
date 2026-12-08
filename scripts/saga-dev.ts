@@ -1,4 +1,4 @@
-import { spawn, type ChildProcess } from 'node:child_process'
+import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
 import { mkdirSync, readFileSync, rmSync, symlinkSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { resolve } from 'node:path'
@@ -11,10 +11,14 @@ import { resolve } from 'node:path'
 // run, and `bun run library` (the owner's real library, in ~/.local/share/saga-convex/library). Their
 // .convex/ and .env.local then live under SAGA_DATA_ROOT, so they never touch the scratch library the
 // default `bun dev` is serving. Only the Convex CLI's download cache is shared.
+//
+// SAGA_WEB=preview builds the client and serves the bundle instead of the Vite dev server: that is how
+// the always-on library runs (`bun run library:serve`, the saga-library user service).
 const root = process.cwd()
 const cloudPort = Number(process.env.SAGA_CLOUD_PORT ?? 3220)
 const sitePort = Number(process.env.SAGA_SITE_PORT ?? 3221)
 const webPort = process.env.SAGA_WEB_PORT ?? '34391'
+const preview = process.env.SAGA_WEB === 'preview'
 const endpoint = `http://127.0.0.1:${cloudPort}`
 
 // Never point the app at a real deployment.
@@ -72,8 +76,28 @@ const free = (port: number) =>
     probe.listen({ host: '127.0.0.1', port, exclusive: true }, () => probe.close(() => done(true)))
   })
 for (const port of [cloudPort, sitePort, Number(webPort)]) {
-  if (!(await free(port))) throw new Error(`Port ${port} is already in use. Is another \`bun dev\` running?`)
+  if (!(await free(port)))
+    throw new Error(
+      `Port ${port} is already in use. Is another \`bun dev\` running, or the library service (\`systemctl --user status saga-library\`)?`,
+    )
 }
+
+// The client finds Convex through its own origin; vite.config.ts proxies /api to the backend port.
+const viteEnv = {
+  ...env,
+  SAGA_WEB_PORT: webPort,
+  SAGA_CLOUD_PORT: String(cloudPort),
+  // Only the default scratch library says so in the UI; `bun run library` and e2e never do.
+  VITE_SAGA_SCRATCH: process.env.SAGA_DATA_ROOT ? '' : '1',
+}
+const viteArgs = (args: string[]) => [
+  resolve(root, 'node_modules/vite/bin/vite.js'),
+  ...args,
+  '--config',
+  'vite.config.ts',
+]
+if (preview && spawnSync('bun', viteArgs(['build']), { cwd: root, env: viteEnv, stdio: 'inherit' }).status !== 0)
+  throw new Error('The client build failed.')
 
 const children: ChildProcess[] = []
 const start = (command: string, args: string[], options: { cwd: string; env: Record<string, string> }) => {
@@ -116,20 +140,10 @@ convex.once('exit', (code) => stop(code ?? 1))
 
 const web = start(
   'bun',
-  [
-    resolve(root, 'node_modules/vite/bin/vite.js'),
-    '--host',
-    '127.0.0.1',
-    '--port',
-    webPort,
-    '--strictPort',
-    '--config',
-    'vite.config.ts',
-  ],
+  viteArgs([preview ? 'preview' : 'serve', '--host', '127.0.0.1', '--port', webPort, '--strictPort']),
   {
     cwd: root,
-    // Only the default scratch library says so in the UI; `bun run library` and e2e never do.
-    env: { ...env, VITE_CONVEX_URL: endpoint, VITE_SAGA_SCRATCH: process.env.SAGA_DATA_ROOT ? '' : '1' },
+    env: viteEnv,
   },
 )
 web.once('exit', (code) => stop(code ?? 1))

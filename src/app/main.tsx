@@ -19,32 +19,22 @@ import { PaletteProvider } from '@/lib/palette'
 import { ThemeProvider } from '@/lib/theme'
 import { AppRoutes } from './routes'
 
-// The app only talks to a Convex backend on this machine's loopback (`bun dev` sets the port).
-const LOCAL_LIBRARY = import.meta.env.VITE_CONVEX_URL
-const root = createRoot(document.getElementById('root')!)
-
-if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(LOCAL_LIBRARY ?? '')) {
-  root.render(
-    <p role="alert" className="p-6 t-body">
-      Saga needs its local library. Start it with `bun dev`.
-    </p>,
-  )
-} else {
-  root.render(
-    <StrictMode>
-      <ThemeProvider>
-        <ConvexProvider client={new ConvexReactClient(LOCAL_LIBRARY)}>
-          <BrowserRouter>
-            <CategoryPreferencesProvider>
-              <PaletteProvider>
-                <ErrorBoundary message="Couldn’t load your library.">
-                  <AppRoutes />
-                </ErrorBoundary>
-              </PaletteProvider>
-            </CategoryPreferencesProvider>
-          </BrowserRouter>
-        </ConvexProvider>
-      </ThemeProvider>
-    </StrictMode>,
-  )
-}
+// Convex is reached through the page's own origin: the web server proxies /api to the local backend
+// on loopback (vite.config.ts), so the same client works on this machine and over `tailscale serve`.
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <ThemeProvider>
+      <ConvexProvider client={new ConvexReactClient(window.location.origin)}>
+        <BrowserRouter>
+          <CategoryPreferencesProvider>
+            <PaletteProvider>
+              <ErrorBoundary message="Couldn’t load your library.">
+                <AppRoutes />
+              </ErrorBoundary>
+            </PaletteProvider>
+          </CategoryPreferencesProvider>
+        </BrowserRouter>
+      </ConvexProvider>
+    </ThemeProvider>
+  </StrictMode>,
+)

@@ -1,0 +1,15 @@
+# The owner's library as a user service: `bun run library:serve` in its own worktree of `main`.
+# Install once: systemctl --user enable --now ~/.local/share/saga-convex/app/scripts/saga-library.service
+[Unit]
+Description=Saga library (http://127.0.0.1:34390)
+After=network.target
+
+[Service]
+WorkingDirectory=%h/.local/share/saga-convex/app
+ExecStart=/usr/bin/bun run library:serve
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=15
+
+[Install]
+WantedBy=default.target

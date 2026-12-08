@@ -119,7 +119,7 @@ export const relink = mutation({
 
 export const generateCoverUploadUrl = mutation({
   args: {},
-  handler: (ctx) => ctx.storage.generateUploadUrl(),
+  handler: async (ctx) => covers.sameOrigin(await ctx.storage.generateUploadUrl()),
 })
 
 export const remove = mutation({

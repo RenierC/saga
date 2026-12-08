@@ -13,7 +13,14 @@ const MAX_UPLOAD_BYTES = 2 * 1024 * 1024
 
 export async function coverUrl(ctx: QueryCtx, value: Cover) {
   if (!value) return null
-  return value.kind === 'url' ? value.url : await ctx.storage.getUrl(value.storageId)
+  return value.kind === 'url' ? value.url : sameOrigin(await ctx.storage.getUrl(value.storageId))
+}
+
+/** Storage URLs name the backend's loopback address; the client reaches it through its own origin's /api. */
+export function sameOrigin<T extends string | null>(url: T): T {
+  if (url === null) return url
+  const { pathname, search } = new URL(url)
+  return (pathname + search) as T
 }
 
 async function resolve(ctx: MutationCtx, item: Item, choice: CoverChoice): Promise<Cover> {
