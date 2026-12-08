@@ -60,7 +60,10 @@ export function periodSummary(title: Title, words: CategoryKey | 'all') {
   const progress = latest('progress')
   if (progress?.playtimeMinutes != null) parts.push(`${playtimeText(progress.playtimeMinutes)} played in all`)
   if (progress?.page != null) parts.push(`on p. ${progress.page}`)
-  if (has((change) => change.type === 'note')) parts.push('wrote in the note')
+  if (has((change) => change.type === 'note'))
+    parts.push(
+      has((change) => change.type === 'note' && change.action !== 'removed') ? 'wrote in the note' : 'removed the note',
+    )
   if (!parts.length && has((change) => change.type === 'added')) parts.push('added')
   const text = parts.join(', ') || describeEvent(changes[0]!, title.category)
   return text.charAt(0).toUpperCase() + text.slice(1)

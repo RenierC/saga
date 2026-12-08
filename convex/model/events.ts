@@ -25,6 +25,15 @@ export async function remove(ctx: MutationCtx, event: Doc<'events'>) {
   await days.refresh(ctx, { _id: event.itemId, category: event.category }, event.at)
 }
 
+/** The item's newest event, or null. */
+export async function latest(ctx: QueryCtx, itemId: Id<'items'>) {
+  return ctx.db
+    .query('events')
+    .withIndex('by_item_at', (q) => q.eq('itemId', itemId))
+    .order('desc')
+    .first()
+}
+
 export async function history(
   ctx: QueryCtx,
   { itemId, paginationOpts }: { itemId: Id<'items'>; paginationOpts: PaginationOptions },

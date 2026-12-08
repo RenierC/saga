@@ -120,7 +120,8 @@ export default defineSchema({
     marks: v.array(v.object({ season: v.number(), ranges: v.array(range) })),
   }).index('by_item_number', ['itemId', 'number']),
 
-  // The Activity log. Append-only, except "undo" removes the event it reverses.
+  // The Activity log. Append-only, except "undo" removes the event it reverses and a note's writing session
+  // keeps replacing its one event.
   events: defineTable({
     itemId: v.id('items'),
     category,

@@ -78,6 +78,20 @@ describe('titles', () => {
     expect(periodSummary(queued, 'books')).toBe('Reading list')
   })
 
+  it('says a note was removed when that is all that happened to it', () => {
+    const note = (...actions: string[]) =>
+      title(
+        'Heat',
+        actions.map((action, n) => ({
+          id: String(n),
+          at: at - n,
+          change: { type: 'note', action },
+        })) as Title['records'],
+      )
+    expect(periodSummary(note('removed'), 'all')).toBe('Removed the note')
+    expect(periodSummary(note('removed', 'added'), 'all')).toBe('Wrote in the note')
+  })
+
   it('shows 30 at a time', () => {
     const many = Array.from({ length: PAGE + 5 }, (_, i) =>
       title(`Title ${i}`, [{ id: String(i), at, change: { type: 'rating', to: 5 } }] as Title['records']),

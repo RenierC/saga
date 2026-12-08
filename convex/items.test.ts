@@ -87,18 +87,96 @@ test('each personal change is one event in the item history', async () => {
   await t.mutation(api.items.update, { id, change: { field: 'status', value: 'active' } })
   await t.mutation(api.items.update, { id, change: { field: 'rating', value: 8 } })
   await t.mutation(api.items.update, { id, change: { field: 'note', value: 'Great score' } })
-  await t.mutation(api.items.update, { id, change: { field: 'note', value: 'Great score, long' } })
-  await t.mutation(api.items.update, { id, change: { field: 'note', value: '' } })
   await t.mutation(api.items.update, { id, change: { field: 'revisit', value: true } })
   await t.mutation(api.items.update, { id, change: { field: 'rating', value: 8 } })
-  expect(await t.query(api.items.get, { id })).toMatchObject({ status: 'active', rating: 8, note: '', revisit: true })
+  expect(await t.query(api.items.get, { id })).toMatchObject({
+    status: 'active',
+    rating: 8,
+    note: 'Great score',
+    revisit: true,
+  })
   expect(await history(t, id)).toEqual([
     { type: 'added' },
     { type: 'status', from: 'queued', to: 'active' },
     { type: 'rating', to: 8 },
     { type: 'note', action: 'added' },
+  ])
+})
+
+const MINUTE = 60_000
+
+async function writer(startAt: string) {
+  vi.setSystemTime(new Date(startAt))
+  const t = backend()
+  const { id } = await t.mutation(api.items.create, { category: 'movies', title: 'Heat' })
+  const write = async (value: string, minutesLater = 0) => {
+    vi.advanceTimersByTime(minutesLater * MINUTE)
+    await t.mutation(api.items.update, { id, change: { field: 'note', value } })
+  }
+  const notes = async () => (await history(t, id)).slice(1)
+  /** Events counted per day in the rollup, for this one title. */
+  const counted = () =>
+    t.run(async (ctx) =>
+      (await ctx.db.query('days').collect()).map((row) => [row.day, row.entries.map((entry) => entry.events)]),
+    )
+  return { t, id, write, notes, counted }
+}
+
+test('one writing session is one note event, however long it runs', async () => {
+  const { write, notes, counted } = await writer('2026-12-10T12:00:00Z')
+  await write('Great')
+  await write('Great score', 9)
+  await write('Great score, long', 9)
+  expect(await notes()).toEqual([{ type: 'note', action: 'added' }])
+  expect(await counted()).toEqual([['2026-12-10', [2]]]) // added to the library, and the note
+})
+
+test('writing again after the window is a second event', async () => {
+  const { write, notes, counted } = await writer('2026-12-10T12:00:00Z')
+  await write('Great score')
+  await write('Great score, long', 10)
+  await write('Great score, too long', 1)
+  expect(await notes()).toEqual([
+    { type: 'note', action: 'added' },
+    { type: 'note', action: 'edited' },
+  ])
+  expect(await counted()).toEqual([['2026-12-10', [3]]])
+})
+
+test('clearing the note reads as removed, in the same session or a later one', async () => {
+  const { write, notes } = await writer('2026-12-10T12:00:00Z')
+  await write('Great score')
+  await write('', 1)
+  expect(await notes()).toEqual([{ type: 'note', action: 'removed' }])
+  await write('Loud', 1)
+  expect(await notes()).toEqual([{ type: 'note', action: 'edited' }])
+  await write('', 30)
+  expect(await notes()).toEqual([
     { type: 'note', action: 'edited' },
     { type: 'note', action: 'removed' },
+  ])
+})
+
+test('another change in between starts a new note event', async () => {
+  const { t, id, write, notes } = await writer('2026-12-10T12:00:00Z')
+  await write('Great score')
+  vi.advanceTimersByTime(MINUTE)
+  await t.mutation(api.items.update, { id, change: { field: 'rating', value: 8 } })
+  await write('Great score, long', 1)
+  expect(await notes()).toEqual([
+    { type: 'note', action: 'added' },
+    { type: 'rating', to: 8 },
+    { type: 'note', action: 'edited' },
+  ])
+})
+
+test('a session that crosses midnight moves its event to the new day', async () => {
+  const { write, counted } = await writer('2026-12-10T12:00:00Z')
+  await write('Great score', 11 * 60 + 58) // 23:58
+  await write('Great score, long', 4)
+  expect(await counted()).toEqual([
+    ['2026-12-10', [1]],
+    ['2026-12-11', [1]],
   ])
 })
 

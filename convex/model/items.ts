@@ -8,7 +8,7 @@ import { internal } from '../_generated/api'
 import type { Status } from '../shared/status'
 import { CATEGORIES } from '../shared/categories'
 import type { details as detailsValidator } from '../schema'
-import { record, remove as removeEvent } from './events'
+import { latest, record, remove as removeEvent } from './events'
 import { coverUrl, deleteUpload } from './covers'
 import { positionLabel } from './episodes'
 import * as valid from './validators'
@@ -112,6 +112,20 @@ export async function create(ctx: MutationCtx, input: NewItem): Promise<{ id: Id
 
 // ── personal fields ─────────────────────────────────────────────────────────
 
+/** Note saves this close together are one writing session. */
+const NOTE_SESSION_MS = 10 * 60_000
+
+/** The note autosaves as you type, so a session keeps one event: it replaces its own, which moves it to now (and to
+ * today's rollup). It stays "added" while a note started in this session has text. */
+async function recordNote(ctx: MutationCtx, item: Item, note: string, now: number) {
+  const last = await latest(ctx, item._id)
+  const session = last?.change.type === 'note' && now - last.at < NOTE_SESSION_MS ? last.change : null
+  const isNew = session ? session.action === 'added' : !item.note.trim()
+  if (last && session) await removeEvent(ctx, last)
+  const action = !note.trim() ? 'removed' : isNew ? 'added' : 'edited'
+  await record(ctx, item, { type: 'note', action }, now)
+}
+
 export type PersonalChange =
   | { field: 'status'; value: Status }
   | { field: 'rating'; value: number | null }
@@ -140,8 +154,7 @@ export async function update(ctx: MutationCtx, item: Item, change: PersonalChang
       const note = valid.note(change.value)
       if (item.note === note) return
       await ctx.db.patch('items', item._id, { note, updatedAt: now })
-      const action = !item.note.trim() ? 'added' : !note.trim() ? 'removed' : 'edited'
-      await record(ctx, item, { type: 'note', action }, now)
+      await recordNote(ctx, item, note, now)
       return
     }
     case 'revisit':
