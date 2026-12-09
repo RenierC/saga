@@ -9,13 +9,17 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { useIsPhone } from '@/lib/useMediaQuery'
 import { cn } from '@/lib/utils'
+import { controlSelected, outlinedControl } from './Chip'
 import { Drawer, sheetRow } from './Drawer'
 
 export type PickerOption<T extends string> = { value: T; label: string; count?: number }
 
-/** The outlined control that opens a picker; `active` marks a non-default choice. */
-export const pickerControl =
-  't-body flex h-8 items-center gap-1.5 rounded-md border border-border bg-surface px-2.5 text-foreground transition-colors duration-fast hover:border-selected-border hover:bg-hover max-md:h-touch'
+/** The outlined control that opens a picker or a sheet, in full foreground; add `controlSelected` for a non-default
+ * choice. */
+export const pickerControl = cn(
+  outlinedControl,
+  'flex border-border bg-surface text-foreground hover:border-selected-border hover:bg-hover',
+)
 
 /** One way to choose from a list: a Radix menu on desktop, the shared Drawer as a bottom sheet on phones. */
 export function Picker<T extends string>({
@@ -46,7 +50,7 @@ export function Picker<T extends string>({
     <button
       type="button"
       aria-label={typeof buttonLabel === 'string' ? `${label}: ${buttonLabel}` : label}
-      className={cn(pickerControl, active && 'border-selected-border bg-selected', className)}
+      className={cn(pickerControl, active && controlSelected, className)}
       onClick={phone ? () => setOpen(true) : undefined}
     >
       {icon}

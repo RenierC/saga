@@ -10,6 +10,7 @@ import { CATEGORIES, categoryOfPath, shelfOfPath, type CategoryKey } from '@/lib
 import { useCategoryPreferences } from '@/lib/categoryPreferences'
 import { isTyping, useCommandPalette } from '@/lib/palette'
 import { useMediaQuery } from '@/lib/useMediaQuery'
+import { cn } from '@/lib/utils'
 import { ScratchLabel } from './ScratchLabel'
 import { Sidebar } from './Sidebar'
 import { TopBar } from './TopBar'
@@ -113,7 +114,13 @@ export function Shell() {
               <ScratchLabel />
             </header>
           )}
-          <div id="content" tabIndex={-1} className="min-h-0 min-w-0 flex-1 overflow-y-auto outline-none max-md:pb-14">
+          <div
+            id="content"
+            tabIndex={-1}
+            // On phones a page ends 56 px early so its last line clears the bottom bar. The shelf scrolls in its own
+            // box and pads its own end, so this box keeps the full height when the bar hides.
+            className={cn('min-h-0 min-w-0 flex-1 overflow-y-auto outline-none', !isGalleryRoute && 'max-md:pb-14')}
+          >
             <Outlet />
           </div>
         </div>

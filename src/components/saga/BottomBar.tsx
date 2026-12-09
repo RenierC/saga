@@ -7,8 +7,23 @@ export type BottomBarPage = 'shelf' | 'activity' | 'settings'
 
 const item = 'flex flex-col items-center justify-center gap-0.5 t-micro transition-colors duration-fast'
 
+/** The icon's slot. On the current page it fills with `selected`, a pill that marks the place without the accent. */
+function Indicator({ on, Icon }: { on: boolean; Icon: LucideIcon }) {
+  return (
+    <span
+      className={cn(
+        'grid h-7 w-14 place-items-center rounded-full transition-colors duration-fast',
+        on && 'bg-selected',
+      )}
+    >
+      <Icon size={20} aria-hidden="true" />
+    </span>
+  )
+}
+
 /** Phones: Shelf, Search, Add (centred, the one accented item), Activity, Settings. Icons over short labels, 56 px
- * tall, hidden while you scroll down. It replaces the menu button and the floating button. */
+ * tall, hidden while you scroll down. The current page's icon sits in a pill and its label is in full foreground.
+ * It replaces the menu button and the floating button. */
 export function BottomBar({
   hidden,
   current,
@@ -28,7 +43,7 @@ export function BottomBar({
       aria-current={current === key ? 'page' : undefined}
       className={cn(item, current === key ? 'text-foreground' : 'text-foreground/70 hover:text-foreground')}
     >
-      <Icon size={20} aria-hidden="true" />
+      <Indicator on={current === key} Icon={Icon} />
       {label}
     </Link>
   )
@@ -47,7 +62,7 @@ export function BottomBar({
         className={cn(item, 'text-foreground/70 hover:text-foreground')}
         onClick={(e) => onSearch(e.currentTarget)}
       >
-        <Search size={20} aria-hidden="true" />
+        <Indicator on={false} Icon={Search} />
         Search
       </button>
       <button

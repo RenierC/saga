@@ -1,4 +1,5 @@
-import { Chip } from '@/components/saga/Chip'
+import { Chip, ChipRow } from '@/components/saga/Chip'
+import { LibraryBig } from 'lucide-react'
 import { CATEGORIES, type CategoryKey } from '@/lib/categories'
 
 interface CategoryChipsProps {
@@ -9,6 +10,8 @@ interface CategoryChipsProps {
   disabled?: boolean
   categories?: CategoryKey[]
   label?: string
+  /** Side padding matching the surface, so the row scrolls edge to edge. */
+  className?: string
 }
 
 export function CategoryChips({
@@ -18,6 +21,7 @@ export function CategoryChips({
   disabled = false,
   categories,
   label = 'Category',
+  className,
 }: CategoryChipsProps) {
   const single = mode === 'single'
   const available = (categories ?? CATEGORIES.map((item) => item.key))
@@ -56,14 +60,10 @@ export function CategoryChips({
   }
 
   return (
-    <div
-      className="flex flex-wrap items-center gap-1"
-      role={single ? 'radiogroup' : 'group'}
-      aria-label={label}
-      onKeyDown={handleKeyDown}
-    >
+    <ChipRow className={className} role={single ? 'radiogroup' : 'group'} aria-label={label} onKeyDown={handleKeyDown}>
       {mode === 'search' && (
-        <Chip selected={!selected.length} disabled={disabled} className="max-md:h-touch" onClick={() => onChange([])}>
+        <Chip selected={!selected.length} disabled={disabled} onClick={() => onChange([])}>
+          <LibraryBig size={14} aria-hidden="true" />
           All
         </Chip>
       )}
@@ -77,13 +77,13 @@ export function CategoryChips({
             selected={active}
             tabIndex={single ? (active || (!selected.length && available[0]?.key === category) ? 0 : -1) : undefined}
             disabled={disabled}
-            className="max-md:h-touch"
             onClick={() => select(category)}
           >
+            <item.icon size={14} aria-hidden="true" />
             {item.label}
           </Chip>
         )
       })}
-    </div>
+    </ChipRow>
   )
 }

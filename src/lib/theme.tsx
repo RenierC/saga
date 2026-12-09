@@ -15,12 +15,17 @@ function read(): ThemeId {
   }
 }
 
-/** Puts the chosen theme on <html> (`data-theme`, plus `.dark` for dark themes) and keeps tabs in sync. */
+/** Puts the chosen theme on <html> (`data-theme`, plus `.dark` for dark themes), points `theme-color` at its
+ * background, and keeps tabs in sync. */
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setThemeState] = useState<ThemeId>(read)
   useEffect(() => {
     document.documentElement.dataset.theme = theme
     document.documentElement.classList.toggle('dark', themeOf(theme).scheme === 'dark')
+    // The installed app's status bar follows the page: <body> paints `--background`, so its resolved colour is it.
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute('content', getComputedStyle(document.body).backgroundColor)
   }, [theme])
   useEffect(() => {
     const onStorage = (event: StorageEvent) => {

@@ -69,7 +69,7 @@ export function GalleryGrid({
   })
   return (
     <div
-      className="min-h-0 flex-1 overflow-y-auto px-3 py-4 [scrollbar-gutter:stable] md:px-5"
+      className="min-h-0 flex-1 overflow-y-auto px-3 py-4 [scrollbar-gutter:stable] max-md:pb-18 md:px-5"
       data-gallery-scrollport
       data-gallery-ready={!loading ? 'true' : 'false'}
       tabIndex={-1}

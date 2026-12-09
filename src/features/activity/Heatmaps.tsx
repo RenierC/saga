@@ -203,7 +203,7 @@ export function AllTimeHeatmap({
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <div className="flex flex-wrap rounded-md border border-border p-0.5" role="group" aria-label="Year">
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Year">
           {years.map((y) => (
             <Chip key={y} selected={y === year} onClick={() => setPicked(y)}>
               {y}

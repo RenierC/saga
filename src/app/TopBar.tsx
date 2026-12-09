@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ArrowUpDown, Check, ChevronDown, LibraryBig, Repeat2, SlidersHorizontal, Tag } from 'lucide-react'
 import { Drawer, sheetRow } from '@/components/saga/Drawer'
-import { Chip } from '@/components/saga/Chip'
+import { Chip, ChipRow, controlSelected } from '@/components/saga/Chip'
 import { Picker, pickerControl } from '@/components/saga/Picker'
 import { StatusTabs } from '@/components/saga/StatusTabs'
 import { Button } from '@/components/ui/button'
@@ -116,7 +116,7 @@ export function TopBar({ shelf, counts }: { shelf: Shelf; counts: Record<Categor
                 type="button"
                 aria-pressed={again}
                 onClick={() => update({ again: !again })}
-                className={cn(pickerControl, again && 'border-selected-border bg-selected')}
+                className={cn(pickerControl, again && controlSelected)}
               >
                 {again ? <Check size={14} aria-hidden="true" /> : <Repeat2 size={14} aria-hidden="true" />}
                 {againLabel(shelf)}
@@ -156,11 +156,7 @@ export function TopBar({ shelf, counts }: { shelf: Shelf; counts: Record<Categor
             type="button"
             aria-label="Sort and filter"
             onClick={() => setFiltersOpen(true)}
-            className={cn(
-              pickerControl,
-              'min-w-0 justify-center',
-              activeFilters > 0 && 'border-selected-border bg-selected',
-            )}
+            className={cn(pickerControl, 'min-w-0 justify-center', activeFilters > 0 && controlSelected)}
           >
             <SlidersHorizontal size={14} aria-hidden="true" className="shrink-0" />
             <span className="truncate">Sort &amp; filter</span>
@@ -199,25 +195,16 @@ export function TopBar({ shelf, counts }: { shelf: Shelf; counts: Record<Categor
         </section>
         <section className="flex flex-col gap-2">
           <h3 className="t-label px-3">Genre</h3>
-          <div className="flex flex-wrap gap-1.5 px-1">
-            <Chip
-              selected={genre === undefined}
-              className="max-md:h-touch"
-              onClick={() => update({ genre: undefined })}
-            >
+          <ChipRow role="group" aria-label="Genre" className="-mx-5 px-5">
+            <Chip selected={genre === undefined} onClick={() => update({ genre: undefined })}>
               Any
             </Chip>
             {genres.slice(0, GENRES_ON_PHONE).map(([name, n]) => (
-              <Chip
-                key={name}
-                selected={genre === name}
-                className="max-md:h-touch"
-                onClick={() => update({ genre: name })}
-              >
+              <Chip key={name} selected={genre === name} onClick={() => update({ genre: name })}>
                 {name} <span className="t-value text-muted-foreground">{n}</span>
               </Chip>
             ))}
-          </div>
+          </ChipRow>
           {genreNote && <div className="px-3">{genreNote}</div>}
         </section>
         {status === 'completed' && (

@@ -19,7 +19,6 @@ const MODES: [PeriodMode, string][] = [
   ['year', 'Year'],
   ['all', 'All time'],
 ]
-const segmented = 'flex flex-wrap rounded-md border border-border p-0.5'
 
 /** The counts in one line, non-zero only: "12 titles · 23 episodes · 11 finished · 14 added". */
 export function Counts({ counts }: { counts: ReturnType<typeof totals> }) {
@@ -83,7 +82,7 @@ export function ActivityPage() {
         <header className="space-y-4">
           <h1 className="t-display max-md:hidden">Activity</h1>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <div className={segmented} role="group" aria-label="Period">
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Period">
               {MODES.map(([key, text]) => (
                 <Chip key={key} selected={mode === key} onClick={() => change(() => setMode(key))}>
                   {text}
@@ -91,7 +90,7 @@ export function ActivityPage() {
               ))}
             </div>
             <PeriodPicker mode={mode} dateKey={dateKey} onChange={(key) => change(() => setDateKey(key))} />
-            <div className="flex flex-wrap gap-0.5" role="group" aria-label="Category">
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Category">
               <Chip selected={category === 'all'} onClick={() => change(() => setCategory('all'))}>
                 All
               </Chip>

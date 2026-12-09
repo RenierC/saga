@@ -298,11 +298,12 @@ export function PalettePanel({
               </Button>
             )}
           </div>
-          <div className="px-3 pt-2 pb-2">
+          <div className="py-1">
             {mode === 'add' ? (
               <CategoryChips
                 mode="single"
                 label="Category to add to"
+                className="px-3"
                 categories={visibleCategories}
                 value={[category]}
                 onChange={([next]) => next && chooseCategory(next)}
@@ -311,6 +312,7 @@ export function PalettePanel({
               <CategoryChips
                 mode="search"
                 label="Search in"
+                className="px-3"
                 categories={visibleCategories}
                 value={scoped}
                 onChange={setScope}

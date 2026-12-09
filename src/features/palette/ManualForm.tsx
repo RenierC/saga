@@ -130,6 +130,7 @@ export function ManualForm({
         </div>
         <CategoryChips
           mode="single"
+          className="-mx-3 px-3"
           categories={categories}
           value={[category]}
           disabled={busy}
