@@ -15,6 +15,10 @@ export function Palette() {
         if (!next) closeCmdK()
       }}
       onOpenAutoFocus={(event) => event.preventDefault()}
+      // A tap on a toast ("Added X · Open") isn't a tap outside: the toast handles it.
+      onPointerDownOutside={(event) => {
+        if ((event.target as Element | null)?.closest('[data-sonner-toaster]')) event.preventDefault()
+      }}
       onCloseAutoFocus={(event) => {
         event.preventDefault()
         restoreFocus()

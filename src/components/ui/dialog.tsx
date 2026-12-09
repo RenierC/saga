@@ -3,6 +3,7 @@ import * as DialogPrimitive from "@radix-ui/react-dialog"
 import { cva, type VariantProps } from "class-variance-authority"
 
 import { cn } from "@/lib/utils"
+import { useBackToClose } from "@/lib/useBackToClose"
 import { Button } from "@/components/ui/button"
 import { XIcon } from "lucide-react"
 
@@ -22,10 +23,14 @@ const dialogContentVariants = cva(
   },
 )
 
+/** Controlled dialogs close on Back (Android's gesture) before the page does. */
 function Dialog({
+  open,
+  onOpenChange,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Root>) {
-  return <DialogPrimitive.Root data-slot="dialog" {...props} />
+  useBackToClose(Boolean(open), () => onOpenChange?.(false))
+  return <DialogPrimitive.Root data-slot="dialog" open={open} onOpenChange={onOpenChange} {...props} />
 }
 
 function DialogTrigger({

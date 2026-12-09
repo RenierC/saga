@@ -10,6 +10,7 @@ import { CATEGORIES, categoryOfPath, shelfOfPath, type CategoryKey } from '@/lib
 import { useCategoryPreferences } from '@/lib/categoryPreferences'
 import { isTyping, useCommandPalette } from '@/lib/palette'
 import { useMediaQuery } from '@/lib/useMediaQuery'
+import { useTyping } from '@/lib/useTyping'
 import { cn } from '@/lib/utils'
 import { ScratchLabel } from './ScratchLabel'
 import { Sidebar } from './Sidebar'
@@ -54,6 +55,8 @@ export function Shell() {
   const { openCmdK, isOpen } = useCommandPalette()
   const { visibleCategories } = useCategoryPreferences()
   const bar = useHideOnScroll()
+  // The keyboard needs the room, and Save sits right above it.
+  const typing = useTyping()
   const { pathname } = useLocation()
   const category = categoryOfPath(pathname)
   const shelf = shelfOfPath(pathname)
@@ -126,7 +129,7 @@ export function Shell() {
         </div>
       </div>
       <BottomBar
-        hidden={bar.hidden}
+        hidden={bar.hidden || typing}
         current={current}
         shelfHref={`/${shelf ?? visibleCategories[0]}`}
         onSearch={openSearch}

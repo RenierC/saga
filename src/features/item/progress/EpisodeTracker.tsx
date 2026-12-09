@@ -2,11 +2,11 @@ import { useEffect, useState } from 'react'
 import { useAction, useMutation, useQuery } from 'convex/react'
 import type { FunctionArgs } from 'convex/server'
 import { Check, ChevronDown, RotateCcw, Undo2, X } from 'lucide-react'
-import { toast } from 'sonner'
 import { api } from '@convex/_generated/api'
 import type { ItemDoc } from '@/features/item/facts'
 import { Button } from '@/components/ui/button'
 import { shortDate } from '@/lib/format'
+import { saveFailed } from '@/lib/toasts'
 import { cn, errorText } from '@/lib/utils'
 
 type Command = FunctionArgs<typeof api.progress.episodeCommand>['command']
@@ -72,12 +72,12 @@ export function EpisodeTracker({ item }: { item: ItemDoc }) {
   const stored = item.details as Record<string, unknown>
   const number = (key: string) => (typeof stored[key] === 'number' ? (stored[key] as number) : null)
 
-  const run = async (command: Command) => {
+  const run = async (command: Command): Promise<void> => {
     setBusy(true)
     try {
       await send({ id: item._id, command })
     } catch (cause) {
-      toast.error(errorText(cause, 'Couldn’t save that.'))
+      saveFailed(errorText(cause, 'Couldn’t save that.'), () => void run(command))
     } finally {
       setBusy(false)
     }

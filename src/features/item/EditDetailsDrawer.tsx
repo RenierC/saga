@@ -9,6 +9,9 @@ import { Textarea } from '@/components/ui/textarea'
 import { categoryOf } from '@/lib/categories'
 import { errorText } from '@/lib/utils'
 
+/** On phones each field is a 44 px target. */
+const touchField = 'max-md:h-touch'
+
 type Item = NonNullable<FunctionReturnType<typeof api.items.get>>
 
 /** Metadata only: title, year, description, genres and the category's own fields. Tracking lives on the page. */
@@ -78,14 +81,26 @@ export function EditDetailsDrawer({ item, onClose }: { item: Item; onClose: () =
   return (
     <Drawer title="Edit details" onClose={onClose} busy={busy} footer={footer}>
       <DrawerField id="edit-title" label="Title">
-        <Input id="edit-title" value={title} onChange={(event) => setTitle(event.target.value)} />
+        <Input
+          className={touchField}
+          id="edit-title"
+          value={title}
+          onChange={(event) => setTitle(event.target.value)}
+        />
       </DrawerField>
       <DrawerField id="edit-year" label="Year">
-        <Input id="edit-year" inputMode="numeric" value={year} onChange={(event) => setYear(event.target.value)} />
+        <Input
+          className={touchField}
+          id="edit-year"
+          inputMode="numeric"
+          value={year}
+          onChange={(event) => setYear(event.target.value)}
+        />
       </DrawerField>
       {fields.map((field) => (
         <DrawerField key={field.key} id={`edit-${field.key}`} label={field.label}>
           <Input
+            className={touchField}
             id={`edit-${field.key}`}
             inputMode={field.number ? 'numeric' : undefined}
             value={values[field.key] ?? ''}
@@ -95,6 +110,7 @@ export function EditDetailsDrawer({ item, onClose }: { item: Item; onClose: () =
       ))}
       <DrawerField id="edit-genres" label="Genres">
         <Input
+          className={touchField}
           id="edit-genres"
           placeholder="Comma-separated, e.g. Drama, Sci-Fi"
           value={genres}

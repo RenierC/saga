@@ -1,12 +1,12 @@
 import { useRef, useState, type KeyboardEvent } from 'react'
 import { useMutation } from 'convex/react'
 import { Minus, Plus } from 'lucide-react'
-import { toast } from 'sonner'
 import type { FunctionArgs } from 'convex/server'
 import { api } from '@convex/_generated/api'
 import type { Id } from '@convex/_generated/dataModel'
 import { categoryOf, type CategoryKey } from '@/lib/categories'
 import { fieldWell } from '@/components/saga/field'
+import { saveFailed } from '@/lib/toasts'
 import { cn } from '@/lib/utils'
 import type { ItemDoc } from './facts'
 
@@ -19,10 +19,12 @@ type PersonalChange = FunctionArgs<typeof api.items.update>['change']
 /** Your changes to an item (status, rating, rewatch, note), with one failure message. */
 export function usePersonal(id: Id<'items'>) {
   const update = useMutation(api.items.update)
-  return (change: PersonalChange) =>
-    update({ id, change }).catch(() => {
-      toast.error('Couldn’t save that.')
-    })
+  const save = (change: PersonalChange): Promise<void> =>
+    update({ id, change }).then(
+      () => undefined,
+      () => saveFailed('Couldn’t save that.', () => void save(change)),
+    )
+  return save
 }
 
 /* ── State values that are also their controls ─────────────────────────── */
@@ -199,8 +201,8 @@ export function CountValue({ item, size = 'field' }: { item: ItemDoc; size?: Siz
   const copy = categoryOf(item.category).completion
   const count = item.completions
   const lg = size === 'lg'
-  const save = (count: number) =>
-    void setCompletions({ id: item._id, count }).catch(() => toast.error('Couldn’t save that.'))
+  const save = (count: number): void =>
+    void setCompletions({ id: item._id, count }).catch(() => saveFailed('Couldn’t save that.', () => save(count)))
   // Enter commits and unmounts the field; a blur fired by that unmount must not save a second time.
   const committed = useRef(false)
   const commit = () => {
@@ -264,7 +266,7 @@ export function CountValue({ item, size = 'field' }: { item: ItemDoc; size?: Siz
         className={step[size]}
         aria-label={copy.log}
         title={copy.log}
-        onClick={() => void logCompletion({ id: item._id }).catch(() => toast.error('Couldn’t log that.'))}
+        onClick={() => void logCompletion({ id: item._id }).catch(() => saveFailed('Couldn’t log that.'))}
       >
         <Plus size={lg ? 16 : 12} strokeWidth={lg ? 2.25 : 2.5} />
       </button>
@@ -358,15 +360,20 @@ export function PageValue({ item, size = 'field' }: { item: ItemDoc; size?: Size
   const stored = item.details as { totalPages?: number }
   const total = typeof stored.totalPages === 'number' ? stored.totalPages : null
   const [draft, setDraft] = useState<string | null>(null)
+  const [tooFar, setTooFar] = useState(false)
   const committed = useRef(false)
+  const save = (next: number): void =>
+    void setPage({ id: item._id, page: next }).catch(() => saveFailed('Couldn’t save the page.', () => save(next)))
   const commit = () => {
     if (committed.current) return
-    committed.current = true
     const next = Number(draft)
+    // Past the last page the field stays open with the reason under it.
+    if (draft !== null && total !== null && next > total) return setTooFar(true)
+    committed.current = true
+    setTooFar(false)
     setDraft(null)
     if (draft === null || draft.trim() === '' || !Number.isSafeInteger(next) || next === page) return
-    if (total !== null && next > total) return void toast.error(`The page is ${total} or less.`)
-    void setPage({ id: item._id, page: next }).catch(() => toast.error('Couldn’t save the page.'))
+    save(next)
   }
   const lg = size === 'lg'
   const field = cn(
@@ -376,7 +383,7 @@ export function PageValue({ item, size = 'field' }: { item: ItemDoc; size?: Size
       : 'h-6 min-w-12 rounded-sm border border-transparent bg-hover px-1.5',
   )
   return (
-    <span className={lg ? 'inline-flex items-center gap-1.5' : cn(fieldWell, 'justify-between px-1')}>
+    <span className={cn('relative', lg ? 'inline-flex items-center gap-1.5' : cn(fieldWell, 'justify-between px-1'))}>
       {draft === null ? (
         <button
           type="button"
@@ -397,19 +404,34 @@ export function PageValue({ item, size = 'field' }: { item: ItemDoc; size?: Size
           aria-label="Current page"
           value={draft}
           onFocus={(event) => event.currentTarget.select()}
-          onChange={(event) => setDraft(event.target.value.replace(/\D/g, '').slice(0, 6))}
+          aria-invalid={tooFar}
+          aria-describedby={tooFar ? `page-error-${item._id}` : undefined}
+          onChange={(event) => {
+            setDraft(event.target.value.replace(/\D/g, '').slice(0, 6))
+            setTooFar(false)
+          }}
           onBlur={commit}
           onKeyDown={(event) => {
             if (event.key === 'Enter') commit()
             if (event.key === 'Escape') {
               committed.current = true
+              setTooFar(false)
               setDraft(null)
             }
           }}
-          className={cn(field, 'w-16 border-ring outline-none')}
+          className={cn(field, 'w-16 border-ring outline-none aria-invalid:border-destructive')}
         />
       )}
       {total !== null && <span className={cn('t-value text-muted-foreground', !lg && 'pr-1.5')}>/ {total}</span>}
+      {tooFar && (
+        <span
+          id={`page-error-${item._id}`}
+          role="alert"
+          className="t-label absolute top-full right-0 z-10 mt-1 whitespace-nowrap text-destructive"
+        >
+          The page is {total} or less.
+        </span>
+      )}
     </span>
   )
 }

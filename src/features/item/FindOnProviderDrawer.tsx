@@ -1,7 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { useAction, useMutation, useQuery } from 'convex/react'
 import type { FunctionArgs, FunctionReturnType } from 'convex/server'
-import { toast } from 'sonner'
 import { api } from '@convex/_generated/api'
 import { normalizeGenres } from '@convex/shared/genres'
 import { CoverImage } from '@/components/saga/CoverImage'
@@ -56,6 +55,8 @@ export function FindOnProviderDrawer({
   const [text, setText] = useState(item.title)
   const [retry, setRetry] = useState(0)
   const [selected, setSelected] = useState(0)
+  // A result that is already another item: said on its row, where you tapped.
+  const [taken, setTaken] = useState<string | null>(null)
   const [preview, setPreview] = useState<Preview | null>(null)
   const [replace, setReplace] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
@@ -86,10 +87,7 @@ export function FindOnProviderDrawer({
   const source = SOURCE_NAMES[item.category]
 
   const open = (hit: ProviderHit) => {
-    if (ownerOf(hit)) {
-      toast(`${hit.title} is already another item in your library.`)
-      return
-    }
+    if (ownerOf(hit)) return setTaken(hitKey(hit))
     setPreview({ hit })
     setReplace([])
     setApplyError('')
@@ -127,7 +125,7 @@ export function FindOnProviderDrawer({
         found,
         replace,
       })
-      toast.success(`Linked to ${PROVIDER_LABELS[hit.provider] ?? hit.provider}`)
+      // The page's meta line shows the new source.
       onClose()
     } catch (cause) {
       setApplyError(errorText(cause, 'Couldn’t link it. Try again.'))
@@ -211,6 +209,7 @@ export function FindOnProviderDrawer({
               onInput={(value) => {
                 setText(value)
                 setSelected(0)
+                setTaken(null)
               }}
               label={`Search ${source}`}
               placeholder={`Search ${source}`}
@@ -238,14 +237,20 @@ export function FindOnProviderDrawer({
               </p>
             ) : (
               hits.map((hit, index) => (
-                <ResultRow
-                  key={hitKey(hit)}
-                  index={index}
-                  row={providerRow(hit, ownerOf(hit))}
-                  selected={index === selected}
-                  onClick={() => open(hit)}
-                  onMouseEnter={() => setSelected(index)}
-                />
+                <Fragment key={hitKey(hit)}>
+                  <ResultRow
+                    index={index}
+                    row={providerRow(hit, ownerOf(hit))}
+                    selected={index === selected}
+                    onClick={() => open(hit)}
+                    onMouseEnter={() => setSelected(index)}
+                  />
+                  {taken === hitKey(hit) && (
+                    <p role="status" className="t-label px-2 pb-2">
+                      Already another item in your library.
+                    </p>
+                  )}
+                </Fragment>
               ))
             )}
           </div>

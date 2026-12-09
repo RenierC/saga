@@ -128,7 +128,14 @@ export function PalettePanel({
   }
   const announce = (itemCategory: CategoryKey, itemId: string, title: string) =>
     toast.success(`Added ${title} to your ${queueName(itemCategory).toLowerCase()}`, {
-      action: { label: 'Open', onClick: () => void navigate(`/${itemCategory}/${itemId}`) },
+      // Open closes the palette first, so its Back entry comes off before the item page goes on.
+      action: {
+        label: 'Open',
+        onClick: () => {
+          onClose()
+          void navigate(`/${itemCategory}/${itemId}`)
+        },
+      },
     })
   const addHit = async (hit: ProviderHit, thenOpen: boolean) => {
     const key = hitKey(hit)

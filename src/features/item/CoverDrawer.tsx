@@ -63,7 +63,7 @@ export function CoverDrawer({
   })()
   return (
     <Drawer
-      title="Change artwork"
+      title="Change cover"
       onClose={onClose}
       busy={busy}
       footer={
@@ -72,7 +72,7 @@ export function CoverDrawer({
         </Button>
       }
     >
-      {coverUrl && <img src={coverUrl} alt="Current artwork" className="mx-auto max-h-48 max-w-full object-contain" />}
+      {coverUrl && <img src={coverUrl} alt="Current cover" className="mx-auto max-h-48 max-w-full object-contain" />}
       <div className="flex flex-col gap-1.5">
         <Button type="button" variant="secondary" disabled={busy} onClick={() => fileInput.current?.click()}>
           <ImageUp aria-hidden="true" /> {busy ? 'Saving' : 'Upload an image'}
@@ -122,13 +122,13 @@ export function CoverDrawer({
           disabled={busy}
           onClick={() => void save(async () => ({ kind: 'provider' }))}
         >
-          Use provider artwork
+          Use provider cover
         </Button>
       )}
       {coverUrl &&
         (confirmRemove ? (
           <p className="t-body flex flex-wrap items-center gap-2">
-            <span>Remove this artwork?</span>
+            <span>Remove this cover?</span>
             <Button type="button" variant="secondary" size="sm" disabled={busy} onClick={() => setConfirmRemove(false)}>
               Keep it
             </Button>
@@ -152,7 +152,7 @@ export function CoverDrawer({
             disabled={busy}
             onClick={() => setConfirmRemove(true)}
           >
-            Remove artwork
+            Remove cover
           </Button>
         ))}
       {error && (

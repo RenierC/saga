@@ -258,6 +258,11 @@
   background: color-mix(in oklab, var(--foreground) 48%, var(--background));
 }
 
+/* A modal dialog (the palette) turns pointer events off outside itself; a toast over it must still take taps. */
+[data-sonner-toast] {
+  pointer-events: auto;
+}
+
 /* Toasts follow the theme (sonner sets its own palette per light/dark). */
 html [data-sonner-toaster][data-sonner-theme] {
   --normal-bg: var(--surface);

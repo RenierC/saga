@@ -8,6 +8,7 @@ import { EmptyState } from '@/components/saga/EmptyState'
 import { buttonVariants } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { categoryOf, getShelfLabel, isShelf } from '@/lib/categories'
+import { saveFailed } from '@/lib/toasts'
 import { errorText } from '@/lib/utils'
 import { useIsPhone } from '@/lib/useMediaQuery'
 import { useDocumentTitle } from '@/lib/useDocumentTitle'
@@ -98,10 +99,13 @@ export function ItemDetail() {
           onConfirm={() => {
             setRemoving(true)
             remove({ id: item._id }).then(
-              () => void navigate(back),
+              () => {
+                void navigate(back)
+                toast(`Deleted ${item.title}`)
+              },
               () => {
                 setRemoving(false)
-                toast.error('Couldn’t delete this item.')
+                saveFailed('Couldn’t delete this item.')
               },
             )
           }}
@@ -129,6 +133,6 @@ async function refreshDetails(
             ?.label.toLowerCase() ?? key)
     toast(filled.length ? `Filled ${filled.map(label).join(', ')}` : 'Nothing missing')
   } catch (cause) {
-    toast.error(errorText(cause, 'Couldn’t refresh details. Try again.'))
+    saveFailed(errorText(cause, 'Couldn’t refresh details.'), () => void refreshDetails(item, refresh, find))
   }
 }

@@ -1,12 +1,12 @@
 import { useState, type ReactNode } from 'react'
 import { useMutation, useQuery } from 'convex/react'
 import { ChevronDown, Clock } from 'lucide-react'
-import { toast } from 'sonner'
 import { api } from '@convex/_generated/api'
 import { Drawer } from '@/components/saga/Drawer'
 import { fieldWell } from '@/components/saga/field'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { PLATFORMS } from '@/lib/categories'
+import { saveFailed } from '@/lib/toasts'
 import { cn } from '@/lib/utils'
 import type { ItemDoc } from './facts'
 import type { Size } from './values'
@@ -98,13 +98,13 @@ function usePlatformChoices(gamePlatforms: string | undefined) {
 function usePlay(item: ItemDoc) {
   const logPlay = useMutation(api.progress.logPlay)
   const play = item.progress.kind === 'play' ? item.progress : { playtimeMinutes: undefined, playedOn: undefined }
-  const save = (change: { playtimeMinutes?: number | null; playedOn?: string | null }) =>
+  const save = (change: { playtimeMinutes?: number | null; playedOn?: string | null }): void =>
     void logPlay({
       id: item._id,
       playtimeMinutes: play.playtimeMinutes ?? null,
       playedOn: play.playedOn ?? null,
       ...change,
-    }).catch(() => toast.error('Couldn’t save the play log.'))
+    }).catch(() => saveFailed('Couldn’t save the play log.', () => save(change)))
   return { ...play, save }
 }
 
