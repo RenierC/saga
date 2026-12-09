@@ -10,9 +10,10 @@ import { useTheme } from '@/lib/theme'
 import { THEMES } from '@/lib/themes'
 import { cn } from '@/lib/utils'
 import { useDocumentTitle } from '@/lib/useDocumentTitle'
+import { useIsTouch } from '@/lib/useMediaQuery'
 
-/** `/settings`: theme, which categories show and in what order, and the keyboard shortcuts. On phones the shell's top
- * bar carries the title. */
+/** `/settings`: theme, which categories show and in what order, and the keyboard shortcuts (not on touch). On phones
+ * the shell's top bar carries the title. */
 export function SettingsPage() {
   useDocumentTitle('Settings')
   const { theme, setTheme } = useTheme()
@@ -21,6 +22,8 @@ export function SettingsPage() {
   const location = useLocation()
   const rowRefs = useRef(new Map<CategoryKey, HTMLLIElement>())
   const [announcement, setAnnouncement] = useState('')
+  // Touch has no drag, no keyboard and a bottom bar: the grip, the shortcuts and the back link are desktop only.
+  const touch = useIsTouch()
   useEffect(() => {
     if (location.hash !== '#visible-categories') return
     requestAnimationFrame(() => {
@@ -122,13 +125,14 @@ export function SettingsPage() {
               <h2 id="visible-categories-title" className="t-section">
                 Visible categories
               </h2>
-              <span className="t-label max-md:hidden">Drag or use the arrows to reorder</span>
+              <span className="t-label max-md:hidden pointer-coarse:hidden">Drag or use the arrows to reorder</span>
             </div>
             <ul className="grid gap-2" aria-label="Category visibility and order">
               {categoryOrder.map((key, index) => {
                 const category = categoryOf(key)
                 const Icon = category.icon
                 const shown = isVisible(key)
+                const locked = shown && visibleCategories.length === 1
                 return (
                   <li
                     key={key}
@@ -136,8 +140,12 @@ export function SettingsPage() {
                       if (node) rowRefs.current.set(key, node)
                       else rowRefs.current.delete(key)
                     }}
-                    className="flex min-h-touch cursor-grab items-center gap-2 rounded-lg border border-border bg-surface px-3 py-1 active:cursor-grabbing"
-                    draggable
+                    className="flex min-h-touch items-center gap-2 rounded-lg border border-border bg-surface px-3 py-1 pointer-fine:cursor-grab pointer-fine:active:cursor-grabbing"
+                    draggable={!touch}
+                    // The whole row toggles the switch; the arrows keep their own taps.
+                    onClick={(event) => {
+                      if (!locked && !(event.target as HTMLElement).closest('button')) setVisible(key, !shown)
+                    }}
                     onDragStart={(event) => {
                       event.dataTransfer.setData('text/plain', key)
                       event.dataTransfer.effectAllowed = 'move'
@@ -156,7 +164,11 @@ export function SettingsPage() {
                       )
                     }}
                   >
-                    <GripVertical size={16} aria-hidden="true" className="shrink-0 text-muted-foreground" />
+                    <GripVertical
+                      size={16}
+                      aria-hidden="true"
+                      className="shrink-0 text-muted-foreground pointer-coarse:hidden"
+                    />
                     <Icon size={17} aria-hidden="true" className="shrink-0 text-primary" />
                     <span className="t-body min-w-0 flex-1 truncate" data-category-name>
                       {category.label}
@@ -184,7 +196,7 @@ export function SettingsPage() {
                     <Switch
                       checked={shown}
                       aria-label={`Show ${category.label}`}
-                      disabled={shown && visibleCategories.length === 1}
+                      disabled={locked}
                       onCheckedChange={(checked) => setVisible(key, checked)}
                     />
                   </li>
@@ -207,7 +219,7 @@ export function SettingsPage() {
               <RotateCcw size={15} /> Restore defaults
             </Button>
           </section>
-          <section aria-labelledby="shortcuts-title">
+          <section aria-labelledby="shortcuts-title" className="pointer-coarse:hidden">
             <div className={sectionHeading}>
               <h2 id="shortcuts-title" className="t-section">
                 Keyboard shortcuts
@@ -231,7 +243,7 @@ export function SettingsPage() {
               ))}
             </dl>
           </section>
-          <footer>
+          <footer className="pointer-coarse:hidden">
             <Link to="/" className="t-body text-muted-foreground underline underline-offset-4 hover:text-foreground">
               Back to your library
             </Link>

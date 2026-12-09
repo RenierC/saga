@@ -8,7 +8,7 @@ const step =
   'grid size-8 place-items-center rounded-md text-muted-foreground transition-colors duration-fast hover:bg-hover hover:text-foreground max-md:size-touch'
 const cell = (selected: boolean, dim = false) =>
   cn(
-    't-value rounded-md py-2 transition-colors duration-fast hover:bg-hover',
+    't-value rounded-md py-2 transition-colors duration-fast hover:bg-hover max-md:min-h-touch',
     dim && 'text-muted-foreground',
     selected && 'bg-selected text-foreground ring-1 ring-selected-border',
   )

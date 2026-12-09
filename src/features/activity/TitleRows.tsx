@@ -78,7 +78,8 @@ function dateRange(first: number, last: number) {
   return `${dayDate(first)} – ${from.getMonth() === to.getMonth() ? to.getDate() : dayDate(last)}`
 }
 
-/** One title: cover, title, what you did with it in the period, and the date range. A click opens it as a card
+/** One title: cover, title, what you did with it in the period, and the date range (under the summary when narrow,
+ * in its own column when there's room). A click opens it as a card
  * (row and events in one filled frame) with its events in the period, like the item page's History. */
 function TitleRow({ title, words }: { title: Title; words: CategoryKey | 'all' }) {
   const [open, setOpen] = useState(false)
@@ -94,11 +95,11 @@ function TitleRow({ title, words }: { title: Title; words: CategoryKey | 'all' }
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
         className={cn(
-          'grid w-full grid-cols-[2.75rem_minmax(0,1fr)_auto] items-center gap-3 rounded-md px-2 py-2 text-left transition-colors duration-fast ease-out @3xl:grid-cols-[3rem_minmax(0,1fr)_auto] @3xl:gap-4 max-md:min-h-touch',
+          'grid w-full grid-cols-[2.75rem_minmax(0,1fr)] items-center gap-x-3 rounded-md px-2 py-2 text-left transition-colors duration-fast ease-out @3xl:grid-cols-[3rem_minmax(0,1fr)_auto] @3xl:gap-x-4 max-md:min-h-touch',
           open ? 'hover:bg-hover/60' : 'hover:bg-hover',
         )}
       >
-        <span className="relative block aspect-[2/3] w-full overflow-hidden rounded-cover bg-surface">
+        <span className="relative row-span-2 block aspect-[2/3] w-full overflow-hidden rounded-cover bg-surface @3xl:row-span-1">
           <CoverImage
             src={title.coverUrl}
             alt=""
@@ -108,11 +109,11 @@ function TitleRow({ title, words }: { title: Title; words: CategoryKey | 'all' }
             className="absolute inset-0 size-full object-cover"
           />
         </span>
-        <span className="min-w-0">
+        <span className="min-w-0 self-end @3xl:self-center">
           <span className="t-caption line-clamp-2">{title.title}</span>
           <span className="t-body line-clamp-2 text-muted-foreground">{periodSummary(title, words)}</span>
         </span>
-        <span className="t-value text-right text-muted-foreground">
+        <span className="t-value self-start text-muted-foreground @3xl:self-center @3xl:text-right">
           {dateRange(title.records.at(-1)!.at, title.latestAt)}
         </span>
       </button>

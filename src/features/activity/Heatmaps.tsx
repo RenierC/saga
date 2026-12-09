@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { Chip } from '@/components/saga/Chip'
 import { dayDate, plural } from '@/lib/format'
 import { cn } from '@/lib/utils'
@@ -77,7 +77,7 @@ export function MonthGrid({
               aria-label={`${dayDate(date.getTime())}: ${plural(count, 'title')}`}
               onClick={() => onDay(day === key ? null : key)}
               className={cn(
-                't-value grid h-8 place-items-center',
+                't-value grid h-8 place-items-center max-md:h-touch',
                 cell,
                 SHADES[levelOf(count, max)],
                 day === key && 'ring-2 ring-foreground',
@@ -94,7 +94,7 @@ export function MonthGrid({
 }
 
 /** Year: a contribution-style heatmap, one column per week and one row per weekday. A day shows its titles; a month
- * name opens that month. Wider than a phone, so it scrolls sideways there, starting at the latest weeks. */
+ * name opens that month. Wider than a phone, so it scrolls sideways there, with the current month in view. */
 export function YearHeatmap({
   start,
   perDay,
@@ -121,15 +121,20 @@ export function YearHeatmap({
   const max = scale ?? Math.max(1, ...dates.map((date) => perDay.get(localKey(date)) ?? 0))
   const columns = { gridTemplateColumns: `1.25rem repeat(${weeks}, minmax(0, 1fr))` }
   const weekOf = (date: Date) => Math.floor((date.getTime() - first.getTime()) / (7 * 86_400_000))
+  const today = new Date()
+  const currentMonth = today.getFullYear() === year ? today.getMonth() : null
+  // On load the current month sits in the middle (another year: its end), so the scroll starts where you are.
+  const scroller = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const node = scroller.current
+    if (!node) return
+    const month = node.querySelector<HTMLElement>('[data-current-month]')
+    node.scrollLeft = month ? month.offsetLeft + month.offsetWidth / 2 - node.clientWidth / 2 : node.scrollWidth
+  }, [year])
   return (
     <section aria-label={`Days of ${year}`} className="space-y-2">
-      <div
-        className="overflow-x-auto pb-1"
-        ref={(node) => {
-          if (node) node.scrollLeft = node.scrollWidth
-        }}
-      >
-        <div className="min-w-[44rem] space-y-1">
+      <div ref={scroller} className="relative overflow-x-auto pb-1">
+        <div className="min-w-[44rem] space-y-1 max-md:min-w-[54rem]">
           <div className="grid gap-[3px]" style={columns}>
             {Array.from({ length: 12 }, (_, month) => {
               const date = new Date(year, month, 1)
@@ -137,6 +142,7 @@ export function YearHeatmap({
                 <button
                   key={month}
                   type="button"
+                  data-current-month={month === currentMonth || undefined}
                   onClick={() => go('month', date)}
                   className="t-label text-left whitespace-nowrap hover:text-foreground hover:underline"
                   style={{ gridColumn: `${weekOf(date) + 2} / span 4` }}

@@ -2,8 +2,10 @@ import { useState } from 'react'
 import { RowsSkeleton } from '@/components/saga/RowsSkeleton'
 import { useQuery } from 'convex/react'
 import { api } from '@convex/_generated/api'
-import { Chip } from '@/components/saga/Chip'
-import { CATEGORIES, getCategoryLabel, type CategoryKey } from '@/lib/categories'
+import { LibraryBig } from 'lucide-react'
+import { Chip, ChipRow } from '@/components/saga/Chip'
+import { categoryOf, getCategoryLabel, type CategoryKey } from '@/lib/categories'
+import { useCategoryPreferences } from '@/lib/categoryPreferences'
 import { dayDate } from '@/lib/format'
 import { useDocumentTitle } from '@/lib/useDocumentTitle'
 import { AllTimeHeatmap, MonthGrid, YearHeatmap, type Go } from './Heatmaps'
@@ -49,6 +51,7 @@ export function ActivityPage() {
   const [dateKey, setDateKey] = useState(() => localKey(new Date()))
   const [category, setCategory] = useState<CategoryKey | 'all'>('all')
   const [day, setDay] = useState<string | null>(null)
+  const { visibleCategories } = useCategoryPreferences()
   const bounds = periodBounds(mode, dateKey)
   const period = { ...bounds, ...(category === 'all' ? {} : { category }) }
   const days = useQuery(api.activity.days, period)
@@ -82,7 +85,7 @@ export function ActivityPage() {
         <header className="space-y-4">
           <h1 className="t-display max-md:hidden">Activity</h1>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Period">
+            <div className="flex gap-1.5 py-1.5" role="group" aria-label="Period">
               {MODES.map(([key, text]) => (
                 <Chip key={key} selected={mode === key} onClick={() => change(() => setMode(key))}>
                   {text}
@@ -90,17 +93,18 @@ export function ActivityPage() {
               ))}
             </div>
             <PeriodPicker mode={mode} dateKey={dateKey} onChange={(key) => change(() => setDateKey(key))} />
-            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Category">
-              <Chip selected={category === 'all'} onClick={() => change(() => setCategory('all'))}>
-                All
-              </Chip>
-              {CATEGORIES.map(({ key }) => (
-                <Chip key={key} selected={category === key} onClick={() => change(() => setCategory(key))}>
-                  {getCategoryLabel(key)}
-                </Chip>
-              ))}
-            </div>
           </div>
+          <ChipRow role="group" aria-label="Category" className="-mx-4 px-4 @3xl:-mx-8 @3xl:px-8">
+            {(['all', ...visibleCategories] as const).map((key) => {
+              const Icon = key === 'all' ? LibraryBig : categoryOf(key).icon
+              return (
+                <Chip key={key} selected={category === key} onClick={() => change(() => setCategory(key))}>
+                  <Icon size={14} aria-hidden="true" />
+                  {key === 'all' ? 'All' : getCategoryLabel(key)}
+                </Chip>
+              )
+            })}
+          </ChipRow>
           {days && <Counts counts={totals(days)} />}
           {wide && calendar}
         </header>

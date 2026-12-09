@@ -42,6 +42,11 @@ describe('Settings page', () => {
     expect(screen.getByRole('switch', { name: 'Show Anime' })).not.toBeChecked()
     fireEvent.click(screen.getByRole('switch', { name: 'Show Anime' }))
     expect(screen.getByRole('switch', { name: 'Show Anime' })).toBeChecked()
+    // A tap anywhere on the row toggles it, not only the switch.
+    fireEvent.click(screen.getByText('Anime', { selector: '[data-category-name]' }))
+    expect(screen.getByRole('switch', { name: 'Show Anime' })).not.toBeChecked()
+    fireEvent.click(screen.getByText('Anime', { selector: '[data-category-name]' }))
+    expect(screen.getByRole('switch', { name: 'Show Anime' })).toBeChecked()
     fireEvent.click(screen.getByRole('button', { name: 'Move Movies up' }))
     expect(screen.getByRole('list', { name: 'Category visibility and order' }).firstElementChild).toHaveTextContent(
       'Movies',

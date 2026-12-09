@@ -3,6 +3,7 @@ import { Outlet, useLocation } from 'react-router-dom'
 import { useMutation, usePaginatedQuery, useQuery } from 'convex/react'
 import { api } from '@convex/_generated/api'
 import { BottomBar, useHideOnScroll, type BottomBarPage } from '@/components/saga/BottomBar'
+import { OfflineLine } from '@/components/saga/OfflineLine'
 import { Toaster } from '@/components/ui/sonner'
 import { Palette } from '@/features/palette/Palette'
 import { GalleryContinuityProvider } from '@/features/library/galleryContinuity'
@@ -119,6 +120,7 @@ export function Shell() {
               <ScratchLabel />
             </header>
           )}
+          <OfflineLine />
           <div
             id="content"
             tabIndex={-1}
