@@ -6,6 +6,7 @@ import { getShelfLabel, type Shelf } from '@/lib/categories'
 import { useCommandPalette } from '@/lib/palette'
 import { useDocumentTitle } from '@/lib/useDocumentTitle'
 import { GalleryGrid } from './GalleryGrid'
+import { ShelfHeader, ShelfHeaderPhone } from './ShelfHeader'
 import { useFacets, useShelf } from './useShelf'
 
 const PAGE = 48
@@ -27,7 +28,9 @@ export function GalleryPage({ shelf }: { shelf: Shelf }) {
 
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col">
+      <ShelfHeader shelf={shelf} />
       <GalleryGrid
+        header={<ShelfHeaderPhone shelf={shelf} />}
         shelf={shelf}
         search={search}
         items={page.results.map((row) => ({

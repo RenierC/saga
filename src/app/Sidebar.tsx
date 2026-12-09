@@ -14,7 +14,7 @@ import { Kbd, ShortcutTooltip, platformModifier } from '@/components/saga/Shortc
 import { categoryOf } from '@/lib/categories'
 import { useCategoryPreferences } from '@/lib/categoryPreferences'
 import { cn } from '@/lib/utils'
-import { ScratchLabel } from './ScratchLabel'
+import { ScratchLabel } from '@/components/saga/ScratchLabel'
 
 interface SidebarProps {
   collapsed: boolean

@@ -12,9 +12,8 @@ import { isTyping, useCommandPalette } from '@/lib/palette'
 import { useMediaQuery } from '@/lib/useMediaQuery'
 import { useTyping } from '@/lib/useTyping'
 import { cn } from '@/lib/utils'
-import { ScratchLabel } from './ScratchLabel'
+import { ScratchLabel } from '@/components/saga/ScratchLabel'
 import { Sidebar } from './Sidebar'
-import { TopBar } from './TopBar'
 
 const NARROW_DESKTOP = '(min-width: 768px) and (max-width: 1100px)'
 
@@ -38,7 +37,7 @@ function useCaptureTimeZone() {
   }, [missing, capture])
 }
 
-/** The desktop sidebar or the phone bottom bar, the shelf's header, the routed page, the palette and toasts. */
+/** The desktop sidebar or the phone bottom bar, the routed page, the palette and toasts. */
 export function Shell() {
   useCaptureTimeZone()
   // One count query per category: a fixed list, so the hook order never changes.
@@ -110,7 +109,6 @@ export function Shell() {
           onToggle={toggleSidebar}
         />
         <div className="grain flex min-w-0 flex-1 flex-col overflow-hidden" onScrollCapture={bar.onScrollCapture}>
-          {isGalleryRoute && <TopBar shelf={shelf} counts={counts} />}
           {pageTitle && (
             <header className="flex items-center justify-between gap-2 border-b border-border px-4 pt-4 pb-3 md:hidden">
               <h1 className="t-title">{pageTitle}</h1>

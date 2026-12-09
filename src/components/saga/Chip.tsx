@@ -10,6 +10,16 @@ export const outlinedControl =
 /** The look of a chosen control: the selected fill and the strong border. */
 export const controlSelected = 'border-selected-border bg-selected text-foreground'
 
+/** The chip's look, for a chip that is a link rather than a toggle (the shelf's categories). */
+export const chipClass = (selected: boolean) =>
+  cn(
+    outlinedControl,
+    'inline-flex shrink-0 whitespace-nowrap',
+    selected
+      ? controlSelected
+      : 'border-border bg-surface text-foreground/80 hover:border-selected-border hover:bg-hover hover:text-foreground',
+  )
+
 /** A toggle choice in the outlined style. Selected is filled with the strong border; the rest sit on the surface.
  * Put an icon first when there is one. Pass `role="radio"` for a one-of-many group. */
 export function Chip({ selected, className, ...props }: { selected: boolean } & ComponentProps<'button'>) {
@@ -19,14 +29,7 @@ export function Chip({ selected, className, ...props }: { selected: boolean } & 
       type="button"
       aria-pressed={radio ? undefined : selected}
       aria-checked={radio ? selected : undefined}
-      className={cn(
-        outlinedControl,
-        'inline-flex shrink-0 whitespace-nowrap',
-        selected
-          ? controlSelected
-          : 'border-border bg-surface text-foreground/80 hover:border-selected-border hover:bg-hover hover:text-foreground',
-        className,
-      )}
+      className={cn(chipClass(selected), className)}
       {...props}
     />
   )
