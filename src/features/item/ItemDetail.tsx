@@ -1,11 +1,9 @@
 import { useState } from 'react'
-import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
-import { ChevronLeft } from 'lucide-react'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useAction, useMutation, useQuery } from 'convex/react'
 import { toast } from 'sonner'
 import { api } from '@convex/_generated/api'
 import { EmptyState } from '@/components/saga/EmptyState'
-import { buttonVariants } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { categoryOf, getShelfLabel, isShelf } from '@/lib/categories'
 import { saveFailed } from '@/lib/toasts'
@@ -20,8 +18,8 @@ import { ItemPageDesktop } from './ItemPageDesktop'
 import { ItemPagePhone } from './ItemPagePhone'
 import type { ItemDoc } from './facts'
 
-/** The page for any item (`/:shelf/:id`, the shelf being its category or All): a Back link to that shelf with the
- * filters it had, then the desktop reading column with its rail or the phone's layered rows. The ⋯ menu's actions
+/** The page for any item (`/:shelf/:id`, the shelf being its category or All): the desktop reading column with its
+ * rail or the phone's layered rows, each with a Back to that shelf with the filters it had. The ⋯ menu's actions
  * open their overlays here. */
 export function ItemDetail() {
   const { category: shelf, id = '' } = useParams()
@@ -70,15 +68,7 @@ export function ItemDetail() {
   const back = `/${shelf}${search}`
   return (
     <>
-      <div className="@container px-4 pt-4 @3xl:px-8 @3xl:pt-6">
-        <div className="mx-auto max-w-[60rem]">
-          <Link to={back} className={buttonVariants({ variant: 'secondary', size: 'sm' })}>
-            <ChevronLeft aria-hidden="true" />
-            {getShelfLabel(shelf)}
-          </Link>
-        </div>
-      </div>
-      <Page item={item} actions={actions} saveNote={saveNote} />
+      <Page item={item} back={{ to: back, label: getShelfLabel(shelf) }} actions={actions} saveNote={saveNote} />
       {overlay === 'cover' && (
         <CoverDrawer
           id={item._id}

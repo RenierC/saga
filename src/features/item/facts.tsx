@@ -20,11 +20,19 @@ const AIRING: Record<string, string> = {
   'in development': 'In development',
 }
 
+/** Provider values in lower case ("special", "windows, mac") get a capital at the display edge; anything already
+ * cased ("iOS", "Denis Villeneuve") is left as it came. */
+const capitalised = (text: string) =>
+  text
+    .split(', ')
+    .map((part) => (part === part.toLowerCase() ? part.charAt(0).toUpperCase() + part.slice(1) : part))
+    .join(', ')
+
 function formatFact(key: string, value: unknown) {
   if (key === 'airingStatus' && typeof value === 'string')
-    return AIRING[value.trim().toLowerCase()] ?? value.charAt(0).toUpperCase() + value.slice(1)
+    return AIRING[value.trim().toLowerCase()] ?? capitalised(value)
   if (key === 'runtime' && typeof value === 'number') return `${Math.floor(value / 60)}h ${value % 60}m`
-  return String(value)
+  return typeof value === 'string' ? capitalised(value) : String(value)
 }
 
 /** The media facts an item shows: its category's stored fields, genres and the provider's rating. */
@@ -37,7 +45,7 @@ export function itemFacts(item: ItemDoc): Fact[] {
         label: field.label.replace(/ \(.*\)$/, ''),
         value: formatFact(field.key, stored[field.key]),
       })),
-    ...(item.genres.length ? [{ label: 'Genres', value: item.genres.join(', ') }] : []),
+    ...(item.genres.length ? [{ label: 'Genres', value: capitalised(item.genres.join(', ')) }] : []),
     ...(item.providerRating
       ? [
           {

@@ -1,5 +1,6 @@
 import type { ItemDoc } from '@/features/item/facts'
 import { ItemPageDesktop as RealItemPage } from '@/features/item/ItemPageDesktop'
+import { getShelfLabel } from '@/lib/categories'
 import { SAMPLE_PLATFORMS } from './parts'
 
 export type ItemOptions = {
@@ -27,7 +28,11 @@ export const noActions = {
   remove: () => undefined,
 }
 export const noSave = () => Promise.resolve()
+/** Back on a sample item stays on the styleguide. */
+export const sampleBack = (item: ItemDoc) => ({ to: '/styleguide', label: getShelfLabel(item.category) })
 
 export function ItemPageDesktop({ item, options }: { item: ItemDoc; options: ItemOptions }) {
-  return <RealItemPage item={withOptions(item, options)} actions={noActions} saveNote={noSave} />
+  return (
+    <RealItemPage item={withOptions(item, options)} back={sampleBack(item)} actions={noActions} saveNote={noSave} />
+  )
 }

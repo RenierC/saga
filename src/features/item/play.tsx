@@ -4,6 +4,7 @@ import { ChevronDown, Clock } from 'lucide-react'
 import { api } from '@convex/_generated/api'
 import { Drawer } from '@/components/saga/Drawer'
 import { fieldWell } from '@/components/saga/field'
+import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { PLATFORMS } from '@/lib/categories'
 import { saveFailed } from '@/lib/toasts'
@@ -237,27 +238,113 @@ function Segment({
   )
 }
 
-/** Playtime (decided: the field alone) as hours and minutes, each its own segment with its unit beside it
+/** Playtime: the field on desktop, a sheet on phones. */
+export function PlaytimeValue({ item, size = 'field' }: { item: ItemDoc; size?: Size }) {
+  if (size === 'lg') return <PlaytimeSheet item={item} />
+  return <PlaytimeField item={item} />
+}
+
+const split = (total: number | null) =>
+  total === null ? { h: '', m: '' } : { h: String(Math.floor(total / 60)), m: String(total % 60).padStart(2, '0') }
+const totalOf = (parts: { h: string; m: string }) =>
+  parts.h === '' && parts.m === '' ? null : Number(parts.h || 0) * 60 + Number(parts.m || 0)
+
+/** Playtime on phones: the value as a 44 px control that opens a sheet with an hours and a minutes field. Saved with
+ * Save (or Enter); 75 m is kept as 1 h 15 m. */
+function PlaytimeSheet({ item }: { item: ItemDoc }) {
+  const { playtimeMinutes, save } = usePlay(item)
+  const stored = playtimeMinutes ?? null
+  const [draft, setDraft] = useState(() => split(stored))
+  const field =
+    't-value h-touch w-full rounded-md border border-input bg-background px-3 text-right tabular-nums outline-none focus:border-ring'
+  return (
+    <ChipMenu
+      label="Playtime, change"
+      size="lg"
+      onOpenChange={(open) => open && setDraft(split(stored))}
+      menu={(close) => (
+        <form
+          className="flex flex-col gap-4"
+          onSubmit={(event) => {
+            event.preventDefault()
+            const minutes = totalOf(draft)
+            if (minutes !== stored) save({ playtimeMinutes: minutes })
+            close()
+          }}
+        >
+          <div className="grid grid-cols-2 gap-3">
+            {(
+              [
+                ['h', 'Hours', 5],
+                ['m', 'Minutes', 3],
+              ] as const
+            ).map(([key, label, digits]) => (
+              <label key={key} className="flex flex-col gap-1.5">
+                <span className="t-label">{label}</span>
+                <input
+                  aria-label={label}
+                  inputMode="numeric"
+                  enterKeyHint="done"
+                  placeholder="0"
+                  value={draft[key]}
+                  onFocus={(event) => event.currentTarget.select()}
+                  onChange={(event) =>
+                    setDraft({ ...draft, [key]: event.target.value.replace(/\D/g, '').slice(0, digits) })
+                  }
+                  className={field}
+                />
+              </label>
+            ))}
+          </div>
+          <div className="flex items-center justify-between gap-2">
+            {stored !== null ? (
+              <Button
+                type="button"
+                variant="quiet"
+                onClick={() => {
+                  save({ playtimeMinutes: null })
+                  close()
+                }}
+              >
+                Clear
+              </Button>
+            ) : (
+              <span />
+            )}
+            <Button type="submit">Save</Button>
+          </div>
+        </form>
+      )}
+    >
+      <span className="t-value">
+        {stored === null ? (
+          <span className="text-muted-foreground">Add</span>
+        ) : (
+          `${split(stored).h} h ${split(stored).m} m`
+        )}
+      </span>
+    </ChipMenu>
+  )
+}
+
+/** Playtime on desktop (decided: the field alone) as hours and minutes, each its own segment with its unit beside it
  * (`8 h 34 m`), so minutes are visibly a thing you can set. ↑ / ↓ step the focused segment (minutes carry into
  * hours); typed 75 m becomes 1 h 15 m. Saved once, when focus leaves the field, so stepping doesn't fill History.
  * No divider between the two (decided): the units already separate them.
  * Not a time picker: those are clock times (23:59 at most), and playtime runs past a day. */
-export function PlaytimeValue({ item, size = 'field' }: { item: ItemDoc; size?: Size }) {
+function PlaytimeField({ item }: { item: ItemDoc }) {
   const { playtimeMinutes, save } = usePlay(item)
   const stored = playtimeMinutes ?? null
-  const split = (total: number | null) =>
-    total === null ? { h: '', m: '' } : { h: String(Math.floor(total / 60)), m: String(total % 60).padStart(2, '0') }
   const [draft, setDraft] = useState(() => split(stored))
   const [editing, setEditing] = useState(false)
   const shown = editing ? draft : split(stored)
-  const total = (parts: { h: string; m: string }) =>
-    parts.h === '' && parts.m === '' ? null : Number(parts.h || 0) * 60 + Number(parts.m || 0)
-  const stepBy = (by: number) => setDraft(split(Math.max(0, (total(shown) ?? 0) + by)))
+  const stepBy = (by: number) => setDraft(split(Math.max(0, (totalOf(shown) ?? 0) + by)))
   return (
     <span
       className={cn(
         'inline-flex items-center gap-0.5 rounded-md border border-border bg-background px-1.5 transition-colors duration-fast ease-out focus-within:border-selected-border',
-        size === 'lg' ? 'h-touch px-3' : cn(fieldWell, 'px-2.5'),
+        fieldWell,
+        'px-2.5',
       )}
       role="group"
       aria-label="Playtime"
@@ -268,7 +355,7 @@ export function PlaytimeValue({ item, size = 'field' }: { item: ItemDoc; size?: 
       onBlur={(event) => {
         if (event.currentTarget.contains(event.relatedTarget)) return
         setEditing(false)
-        const minutes = total(draft)
+        const minutes = totalOf(draft)
         if (minutes !== stored) save({ playtimeMinutes: minutes })
       }}
     >
@@ -289,7 +376,7 @@ export function PlaytimeValue({ item, size = 'field' }: { item: ItemDoc; size?: 
       />
       <span className="t-value text-muted-foreground">m</span>
       {/* In a field the right edge carries a glyph, like the chevron on the pickers beside it. */}
-      {size === 'field' && <Clock size={12} aria-hidden="true" className="ml-auto text-muted-foreground" />}
+      <Clock size={12} aria-hidden="true" className="ml-auto text-muted-foreground" />
     </span>
   )
 }

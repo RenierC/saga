@@ -1,12 +1,15 @@
 import { useId, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
+import { ChevronLeft } from 'lucide-react'
 import { StatusPicker } from '@/components/saga/StatusPicker'
 import { categoryOf } from '@/lib/categories'
 import { DATES_UNKNOWN, shortDate } from '@/lib/format'
 import { itemFacts, type ItemDoc } from './facts'
 import { History, useItemHistory } from './History'
-import { Cover, Facts, ItemMenu, MetaLine, Synopsis, type ItemActions } from './ItemParts'
+import { Cover, Facts, ItemMenu, MetaLine, Synopsis, type BackLink, type ItemActions } from './ItemParts'
 import { Notes } from './Notes'
 import { PlatformValue, PlaytimeValue } from './play'
+import { isEpisodic, useEpisodes } from './progress/episodes'
 import { EpisodeTracker } from './progress/EpisodeTracker'
 import { CountValue, PageValue, RatingValue, RevisitValue, revisitLabel, showsPage, usePersonal } from './values'
 
@@ -87,24 +90,33 @@ function StateList({
   )
 }
 
-/** The item page on desktop (decided 2026-12-05): a media header (cover, title, year line, facts, synopsis), then
+/** The item page on desktop (decided 2026-12-05): a quiet "‹ Series" back link, a media header (cover, title, year line, facts, synopsis), then
  * yours below a hairline: tracker, notes and History in a column, your state beside them, pinned while long notes
  * scroll. When the container is narrow your state moves above the column. */
 export function ItemPageDesktop({
   item,
+  back,
   actions,
   saveNote,
 }: {
   item: ItemDoc
+  back: BackLink
   actions: ItemActions
   saveNote: (text: string) => Promise<void>
 }) {
   const { started, finished, settled, rows } = useItemHistory(item._id)
-  const episodic = item.category === 'series' || item.category === 'anime'
+  const episodes = useEpisodes(item)
   const notesId = useId()
   return (
-    <div className="@container px-4 py-6 @3xl:px-8 @3xl:py-8">
+    <div className="@container px-4 py-4 @3xl:px-8 @3xl:py-6">
       <div className="mx-auto max-w-[60rem] space-y-8">
+        <Link
+          to={back.to}
+          className="t-body -mb-4 inline-flex items-center gap-0.5 rounded-sm text-muted-foreground transition-colors duration-fast hover:text-foreground"
+        >
+          <ChevronLeft size={16} aria-hidden="true" />
+          {back.label}
+        </Link>
         <header className="flex items-start gap-4 border-b border-border pb-8 @4xl:gap-8">
           <Cover item={item} className="w-20 shrink-0 @4xl:w-40" />
           <div className="min-w-0 flex-1 space-y-5">
@@ -127,7 +139,12 @@ export function ItemPageDesktop({
             <StateList item={item} started={started} finished={finished} settled={settled} />
           </aside>
           <main className="min-w-0 space-y-8 @4xl:col-start-1 @4xl:row-start-1">
-            {episodic && <EpisodeTracker key={`tracker-${item._id}`} item={item} />}
+            {isEpisodic(item) &&
+              (episodes ? (
+                <EpisodeTracker key={`tracker-${item._id}`} episodes={episodes} />
+              ) : (
+                <div className="h-24 rounded-md bg-surface" />
+              ))}
             <section aria-labelledby={notesId} className="space-y-3">
               <h2 id={notesId} className="t-section">
                 Notes

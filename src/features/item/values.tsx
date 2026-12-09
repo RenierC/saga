@@ -6,6 +6,8 @@ import { api } from '@convex/_generated/api'
 import type { Id } from '@convex/_generated/dataModel'
 import { categoryOf, type CategoryKey } from '@/lib/categories'
 import { fieldWell } from '@/components/saga/field'
+import { plural } from '@/lib/format'
+import { tick } from '@/lib/haptics'
 import { saveFailed } from '@/lib/toasts'
 import { cn } from '@/lib/utils'
 import type { ItemDoc } from './facts'
@@ -16,14 +18,17 @@ export type Size = 'field' | 'lg'
 
 type PersonalChange = FunctionArgs<typeof api.items.update>['change']
 
-/** Your changes to an item (status, rating, rewatch, note), with one failure message. */
+/** Your changes to an item (status, rating, rewatch, note), with one failure message. A status or a rating set gives
+ * a haptic tick on phones that have one. */
 export function usePersonal(id: Id<'items'>) {
   const update = useMutation(api.items.update)
-  const save = (change: PersonalChange): Promise<void> =>
-    update({ id, change }).then(
+  const save = (change: PersonalChange): Promise<void> => {
+    if (change.field === 'status' || change.field === 'rating') tick()
+    return update({ id, change }).then(
       () => undefined,
       () => saveFailed('Couldn’t save that.', () => void save(change)),
     )
+  }
   return save
 }
 
@@ -117,7 +122,7 @@ export function RatingValue({ item }: { item: ItemDoc }) {
 /** Would watch again (decided): Yes | Not sure | No, and an unset answer *is* "Not sure", so it never reads as
  * Yes or No. In a well like the palette's segment: the chosen option is filled and outlined in its color (Yes the
  * completed color, No the dropped color, Not sure neutral) and the fill slides to a new choice (200 ms, off under
- * reduced motion); the others stay readable. `lg` is the phone size: 44 px tall, full width. */
+ * reduced motion); the others stay readable. `lg` is the phone size: full width, each option 44 px tall. */
 export function RevisitValue({ item, size = 'field' }: { item: ItemDoc; size?: Size }) {
   const personal = usePersonal(item._id)
   const set = (value: boolean | null) => void personal({ field: 'revisit', value })
@@ -151,7 +156,7 @@ export function RevisitValue({ item, size = 'field' }: { item: ItemDoc; size?: S
     <span
       className={cn(
         'relative grid grid-cols-3 gap-1 rounded-[calc(var(--radius-sm)+4px)] border border-input bg-background p-1',
-        size === 'lg' ? 'h-touch w-full' : 'h-8 w-full',
+        size === 'lg' ? 'w-full' : 'h-8 w-full',
       )}
       role="group"
       aria-label={revisitLabel(item.category)}
@@ -173,7 +178,7 @@ export function RevisitValue({ item, size = 'field' }: { item: ItemDoc; size?: S
           onClick={() => set(option.value)}
           className={cn(
             'relative rounded-sm whitespace-nowrap transition-colors duration-base',
-            size === 'lg' ? 't-body' : 't-label',
+            size === 'lg' ? 't-body h-touch' : 't-label',
             option === chosen ? option.ink : 'text-foreground/70 hover:bg-hover hover:text-foreground',
           )}
         >
@@ -232,7 +237,7 @@ export function CountValue({ item, size = 'field' }: { item: ItemDoc; size?: Siz
       {draft === null ? (
         <button
           type="button"
-          aria-label={`${copy.done} ${count} times. Type a number`}
+          aria-label={`${copy.done} ${plural(count, 'time')}. Type a number`}
           title="Type a number"
           onClick={() => {
             committed.current = false
@@ -287,8 +292,11 @@ export function RatingScale({ item }: { item: ItemDoc }) {
   const shown = preview ?? item.rating ?? 0
   return (
     <div className="flex flex-col gap-2">
-      <span className="flex items-baseline justify-between">
-        <span className="t-label">Rating</span>
+      <span className="flex items-baseline justify-between gap-3">
+        <span className="t-label">
+          Rating
+          {!shown && <span className="font-normal"> · tap or slide</span>}
+        </span>
         <span className="t-value">
           {shown ? (
             <>
@@ -296,7 +304,7 @@ export function RatingScale({ item }: { item: ItemDoc }) {
               <span className="text-muted-foreground">/10</span>
             </>
           ) : (
-            <span className="text-muted-foreground">Tap or slide</span>
+            <span className="text-foreground/80">Not rated</span>
           )}
         </span>
       </span>

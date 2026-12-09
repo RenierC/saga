@@ -1,0 +1,140 @@
+import { useEffect, useState } from 'react'
+import { useAction, useMutation, useQuery } from 'convex/react'
+import type { FunctionArgs } from 'convex/server'
+import { api } from '@convex/_generated/api'
+import type { ItemDoc } from '@/features/item/facts'
+import { tick } from '@/lib/haptics'
+import { saveFailed } from '@/lib/toasts'
+import { errorText } from '@/lib/utils'
+
+export type Command = FunctionArgs<typeof api.progress.episodeCommand>['command']
+type Guide = {
+  seasons: { season: number; episodeOrder: number | null }[]
+  episodes: { season: number; number: number; name: string }[]
+}
+type Range = { from: number; to: number }
+
+export const isMarked = (ranges: Range[], episode: number) => ranges.some((r) => r.from <= episode && episode <= r.to)
+export const countOf = (ranges: Range[]) => ranges.reduce((sum, r) => sum + r.to - r.from + 1, 0)
+export const nextUnmarked = (ranges: Range[]) => {
+  let episode = 1
+  while (isMarked(ranges, episode)) episode++
+  return episode
+}
+
+export const isEpisodic = (item: ItemDoc) => item.category === 'series' || item.category === 'anime'
+
+/** Series from TVmaze get season and episode names; everything else counts plain numbers. */
+function useGuide(item: ItemDoc) {
+  const loadGuide = useAction(api.providers.index.guide)
+  const [guide, setGuide] = useState<Guide | null>(null)
+  const hasGuide = item.category === 'series' && item.source?.provider === 'tvmaze'
+  useEffect(() => {
+    if (!hasGuide) return
+    let current = true
+    void loadGuide({ itemId: item._id })
+      .then((value) => current && setGuide(value))
+      .catch(() => {
+        /* names are optional */
+      })
+    return () => {
+      current = false
+    }
+  }, [hasGuide, item._id, loadGuide])
+  return guide
+}
+
+/** Where you are in a series or anime, and the commands that move it: one per item page, shared by the tracker and
+ * the phone's +1 so both mark the same episode. `null` while loading and for other categories.
+ * Next episode: the first unmarked episode of this season, else the next aired season's (no prompt: Undo covers a
+ * slip), else nothing (all caught up). Stand-in for air dates (backlog): a season whose episodes are all
+ * placeholders ("Episode 1", "TBA") is only announced. */
+export function useEpisodes(item: ItemDoc) {
+  const episodic = isEpisodic(item)
+  const viewing = useQuery(api.progress.viewing, episodic ? { id: item._id } : 'skip')
+  const send = useMutation(api.progress.episodeCommand)
+  const guide = useGuide(item)
+  // A season picked in the tracker's tabs; it lapses as soon as Next episode moves (new season, new viewing), so the
+  // pips and the list always follow what you're watching.
+  const [browse, setBrowse] = useState<{ anchor: string; season: number } | null>(null)
+  const [busy, setBusy] = useState(false)
+  if (!episodic || viewing === undefined) return null
+
+  const anime = item.category === 'anime'
+  const stored = item.details as Record<string, unknown>
+  const number = (key: string) => (typeof stored[key] === 'number' ? (stored[key] as number) : null)
+  const run = async (command: Command): Promise<void> => {
+    setBusy(true)
+    try {
+      await send({ id: item._id, command })
+    } catch (cause) {
+      saveFailed(errorText(cause, 'Couldn’t save that.'), () => void run(command))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const season = anime ? 1 : (viewing?.season ?? 1)
+  const marks = (s: number) => viewing?.marks.find((entry) => entry.season === s)?.ranges ?? []
+  const totalOf = (s: number) =>
+    anime
+      ? number('totalEpisodes')
+      : (guide?.seasons.find((row) => row.season === s)?.episodeOrder ??
+        (guide?.episodes.filter((row) => row.season === s).length || null))
+  const seasons = anime
+    ? [1]
+    : [
+        ...new Set([
+          season,
+          ...(guide?.seasons.map((row) => row.season) ?? []),
+          ...Array.from({ length: Math.min(number('totalSeasons') ?? 0, 100) }, (_, i) => i + 1),
+        ]),
+      ].sort((a, b) => a - b)
+  const nameOf = (s: number, episode: number) =>
+    guide?.episodes.find((row) => row.season === s && row.number === episode)?.name ?? null
+
+  const placeholder = (name: string) => /^(episode \d+|tba)$/i.test(name.trim())
+  const aired = (s: number) => !guide || guide.episodes.some((row) => row.season === s && !placeholder(row.name))
+  const done = (s: number) => totalOf(s) !== null && nextUnmarked(marks(s)) > totalOf(s)!
+  const seasonDone = done(season)
+  const following = seasons.find((s) => s > season && aired(s) && !done(s))
+  const announced = seasons.find((s) => s > season && !aired(s))
+  const upNext = !seasonDone
+    ? { season, episode: nextUnmarked(marks(season)) }
+    : following !== undefined
+      ? { season: following, episode: nextUnmarked(marks(following)) }
+      : null
+  const where = (s: number) => (anime ? {} : { season: s })
+  const label = (s: number, episode: number) => (anime ? `E${episode}` : `S${s} E${episode}`)
+  const markNext = () => {
+    if (!upNext) return
+    tick()
+    setBrowse(null) // +1 is about what you're watching: show that season again
+    void run(
+      upNext.season === season ? { type: 'next' } : { type: 'only', episode: upNext.episode, ...where(upNext.season) },
+    )
+  }
+
+  return {
+    item,
+    viewing,
+    anime,
+    busy,
+    run,
+    season,
+    seasons,
+    seasonDone,
+    announced,
+    upNext,
+    marks,
+    totalOf,
+    nameOf,
+    where,
+    label,
+    markNext,
+    browse,
+    setBrowse,
+  }
+}
+
+export type Episodes = NonNullable<ReturnType<typeof useEpisodes>>

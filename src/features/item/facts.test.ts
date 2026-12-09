@@ -14,3 +14,15 @@ it('shows provider status words as plain copy', () => {
   expect(itemFacts(anime('current'))[0].value).toBe('Airing')
   expect(itemFacts(anime('something new'))[0].value).toBe('Something new')
 })
+
+it('capitalises lower-case provider values and leaves cased ones alone', () => {
+  const game = {
+    category: 'games',
+    details: { category: 'games', platform: 'windows, mac, iOS' },
+    genres: ['action', 'Visual Novel'],
+    providerRating: null,
+  } as unknown as ItemDoc
+  const facts = itemFacts(game)
+  expect(facts.find((fact) => fact.label === 'Genres')?.value).toBe('Action, Visual Novel')
+  expect(facts.find((fact) => fact.value === 'Windows, Mac, iOS')).toBeDefined()
+})

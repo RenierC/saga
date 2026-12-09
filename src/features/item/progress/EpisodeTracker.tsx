@@ -1,132 +1,52 @@
-import { useEffect, useState } from 'react'
-import { useAction, useMutation, useQuery } from 'convex/react'
-import type { FunctionArgs } from 'convex/server'
-import { Check, ChevronDown, RotateCcw, Undo2, X } from 'lucide-react'
-import { api } from '@convex/_generated/api'
-import type { ItemDoc } from '@/features/item/facts'
-import { Button } from '@/components/ui/button'
-import { shortDate } from '@/lib/format'
-import { saveFailed } from '@/lib/toasts'
-import { cn, errorText } from '@/lib/utils'
+import { useState } from 'react'
+import { Check, ChevronDown, Plus, RotateCcw, Undo2, X } from 'lucide-react'
+import { Button, buttonVariants } from '@/components/ui/button'
+import { plural, shortDate } from '@/lib/format'
+import { cn } from '@/lib/utils'
+import { countOf, isMarked, nextUnmarked, type Episodes } from './episodes'
 
-type Command = FunctionArgs<typeof api.progress.episodeCommand>['command']
-type Guide = {
-  seasons: { season: number; episodeOrder: number | null }[]
-  episodes: { season: number; number: number; name: string }[]
-}
-type Range = { from: number; to: number }
+/** Pips past this many episodes are too narrow to tap on a phone, so they only show progress there. */
+const TAPPABLE_PIPS = 24
 
-const isMarked = (ranges: Range[], episode: number) => ranges.some((r) => r.from <= episode && episode <= r.to)
-const countOf = (ranges: Range[]) => ranges.reduce((sum, r) => sum + r.to - r.from + 1, 0)
-const nextUnmarked = (ranges: Range[]) => {
-  let episode = 1
-  while (isMarked(ranges, episode)) episode++
-  return episode
-}
-
-/** Series from TVmaze get season and episode names; everything else counts plain numbers. */
-function useGuide(item: ItemDoc) {
-  const loadGuide = useAction(api.providers.index.guide)
-  const [guide, setGuide] = useState<Guide | null>(null)
-  const hasGuide = item.category === 'series' && item.source?.provider === 'tvmaze'
-  useEffect(() => {
-    if (!hasGuide) return
-    let current = true
-    void loadGuide({ itemId: item._id })
-      .then((value) => current && setGuide(value))
-      .catch(() => {
-        /* names are optional */
-      })
-    return () => {
-      current = false
-    }
-  }, [hasGuide, item._id, loadGuide])
-  return guide
+/** +1 on the phone's strip beside Status: the same next episode the tracker names. Gone when all caught up. */
+export function NextEpisodeButton({ episodes }: { episodes: Episodes }) {
+  const { upNext, busy, markNext, label } = episodes
+  if (!upNext) return null
+  return (
+    <button
+      type="button"
+      disabled={busy}
+      onClick={markNext}
+      aria-label={`Mark ${label(upNext.season, upNext.episode)} watched`}
+      className={cn(buttonVariants({ variant: 'primary' }), 'h-touch shrink-0 gap-1.5 px-4')}
+    >
+      <Plus aria-hidden="true" />
+      <span className="t-value">{label(upNext.season, upNext.episode)}</span>
+    </button>
+  )
 }
 
 /** The episode tracker (decided: compact, pips, list folded):
- * - "Next episode" leads: its name, then "S2 E2" quieter, and +1 marks it. At the end of a season +1 moves on to the next
- *   aired season (no prompt: Undo covers a slip); when everything is watched it says so and +1 goes away. Undo shows only when there's something to undo.
+ * - "Next episode" leads: its name, then "S2 E2" quieter, and +1 marks it (see `useEpisodes`). When everything is
+ *   watched it says so and +1 goes away. Undo shows only when there's something to undo. On phones +1 lives in the
+ *   strip beside Status instead (`phone`).
  * - Pips: one segment per episode; hovering fills up to that one and names it, a click marks through it. More than 60
- *   episodes: a bar instead. After a season's last episode they stay on that season, full with a ✓, until you watch the
- *   next one, so finishing a season gets its moment.
+ *   episodes: a bar instead. On phones, more than 24 only show progress (too narrow to tap): mark with +1 or the list.
+ *   After a season's last episode they stay on that season, full with a ✓, until you watch the next one, so finishing
+ *   a season gets its moment.
  * - The episode list is a checklist: a checked row unchecks on click; an unchecked row that is next checks; an
  *   unchecked row with gaps before it asks "Through here" or "Just this one". Same on desktop and phone (no hover).
  * - Without an episode list (manual series, no provider data) it's a counter: +1 counts up the current season and
  *   "Next season" starts the following one, since there are no bounds to move on by itself.
  * - Compact: one header line (it names the hovered pip instead), thin pips, one footer line. */
-/** On phones (`max-md`) +1, Undo and the episode pips get 44 px to hit. */
-export function EpisodeTracker({ item }: { item: ItemDoc }) {
-  const viewing = useQuery(api.progress.viewing, { id: item._id })
-  const send = useMutation(api.progress.episodeCommand)
-  const guide = useGuide(item)
-  // A season picked in the tabs; it lapses as soon as Next episode moves (new season, new viewing), so the pips and the
-  // list always follow what you're watching.
-  const [browse, setBrowse] = useState<{ anchor: string; season: number } | null>(null)
+export function EpisodeTracker({ episodes, phone = false }: { episodes: Episodes; phone?: boolean }) {
+  const { item, viewing, anime, busy, run, season, seasons, seasonDone, announced, upNext, browse, setBrowse } =
+    episodes
+  const { marks, totalOf, nameOf, where, label, markNext } = episodes
   const [open, setOpen] = useState(false)
   const [hover, setHover] = useState<number | null>(null)
   const [asking, setAsking] = useState<number | null>(null)
   const [confirmNew, setConfirmNew] = useState(false)
-  const [busy, setBusy] = useState(false)
-  const anime = item.category === 'anime'
-  const stored = item.details as Record<string, unknown>
-  const number = (key: string) => (typeof stored[key] === 'number' ? (stored[key] as number) : null)
-
-  const run = async (command: Command): Promise<void> => {
-    setBusy(true)
-    try {
-      await send({ id: item._id, command })
-    } catch (cause) {
-      saveFailed(errorText(cause, 'Couldn’t save that.'), () => void run(command))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  if (viewing === undefined) return <div className="h-24 rounded-md bg-surface" />
-  const season = anime ? 1 : (viewing?.season ?? 1)
-  const marks = (s: number) => viewing?.marks.find((entry) => entry.season === s)?.ranges ?? []
-  const totalOf = (s: number) =>
-    anime
-      ? number('totalEpisodes')
-      : (guide?.seasons.find((row) => row.season === s)?.episodeOrder ??
-        (guide?.episodes.filter((row) => row.season === s).length || null))
-  const seasons = anime
-    ? [1]
-    : [
-        ...new Set([
-          season,
-          ...(guide?.seasons.map((row) => row.season) ?? []),
-          ...Array.from({ length: Math.min(number('totalSeasons') ?? 0, 100) }, (_, i) => i + 1),
-        ]),
-      ].sort((a, b) => a - b)
-  const nameOf = (s: number, episode: number) =>
-    guide?.episodes.find((row) => row.season === s && row.number === episode)?.name ?? null
-
-  // Next episode: the first unmarked episode of this season, else the next aired season's, else nothing (caught up).
-  // Stand-in for air dates (backlog): a season whose episodes are all placeholders ("Episode 1", "TBA") is only
-  // announced.
-  const placeholder = (name: string) => /^(episode \d+|tba)$/i.test(name.trim())
-  const aired = (s: number) => !guide || guide.episodes.some((row) => row.season === s && !placeholder(row.name))
-  const done = (s: number) => totalOf(s) !== null && nextUnmarked(marks(s)) > totalOf(s)!
-  const firstGap = nextUnmarked(marks(season))
-  const seasonDone = done(season)
-  const following = seasons.find((s) => s > season && aired(s) && !done(s))
-  const announced = seasons.find((s) => s > season && !aired(s))
-  const upNext = !seasonDone
-    ? { season, episode: firstGap }
-    : following !== undefined
-      ? { season: following, episode: nextUnmarked(marks(following)) }
-      : null
-  const where = (s: number) => (anime ? {} : { season: s })
-  const markNext = () => {
-    if (!upNext) return
-    setBrowse(null) // +1 is about what you're watching: show that season again
-    void run(
-      upNext.season === season ? { type: 'next' } : { type: 'only', episode: upNext.episode, ...where(upNext.season) },
-    )
-  }
-  const label = (s: number, episode: number) => (anime ? `E${episode}` : `S${s} E${episode}`)
 
   // Just finished a season, with the next one aired: hold shows the finished season until you start the next.
   const finished = seasonDone && upNext !== null ? season : null
@@ -135,7 +55,7 @@ export function EpisodeTracker({ item }: { item: ItemDoc }) {
   const shownTotal = totalOf(shown)
   const shownMarks = marks(shown)
   const watched = Math.min(countOf(shownMarks), shownTotal ?? Infinity)
-  const episodes = Array.from({ length: Math.min(shownTotal ?? 0, 500) }, (_, i) => i + 1)
+  const numbers = Array.from({ length: Math.min(shownTotal ?? 0, 500) }, (_, i) => i + 1)
   const isNext = (episode: number) => upNext?.season === shown && upNext.episode === episode
 
   const actions = (
@@ -152,7 +72,7 @@ export function EpisodeTracker({ item }: { item: ItemDoc }) {
           <Undo2 size={13} aria-hidden="true" />
         </button>
       )}
-      {upNext && (
+      {upNext && !phone && (
         <Button
           disabled={busy}
           onClick={markNext}
@@ -188,7 +108,7 @@ export function EpisodeTracker({ item }: { item: ItemDoc }) {
         <span className="t-value text-muted-foreground">
           {announced !== undefined
             ? `Season ${announced} is announced`
-            : `${countOf(viewing?.marks.flatMap((m) => m.ranges) ?? [])} episodes`}
+            : plural(countOf(viewing?.marks.flatMap((m) => m.ranges) ?? []), 'episode')}
         </span>
       </>
     )
@@ -243,9 +163,28 @@ export function EpisodeTracker({ item }: { item: ItemDoc }) {
       >
         <div className="h-full rounded-full bg-status-active" style={{ width: `${(watched / shownTotal) * 100}%` }} />
       </div>
+    ) : phone && shownTotal > TAPPABLE_PIPS ? (
+      <div
+        className="flex h-4 flex-1 gap-0.5"
+        role="progressbar"
+        aria-label="Episodes watched"
+        aria-valuemin={0}
+        aria-valuemax={shownTotal}
+        aria-valuenow={watched}
+      >
+        {numbers.map((episode) => (
+          <span
+            key={episode}
+            className={cn(
+              'h-full flex-1 rounded-[2px]',
+              isMarked(shownMarks, episode) ? 'bg-status-active' : 'bg-foreground/15',
+            )}
+          />
+        ))}
+      </div>
     ) : (
       <div className="flex flex-1 gap-1" role="group" aria-label="Episodes" onPointerLeave={() => setHover(null)}>
-        {episodes.map((episode) => {
+        {numbers.map((episode) => {
           const marked = isMarked(shownMarks, episode)
           return (
             <button
@@ -283,9 +222,9 @@ export function EpisodeTracker({ item }: { item: ItemDoc }) {
     if (nextUnmarked(shownMarks) === episode) return void run({ type: 'only', episode, ...where(shown) })
     setAsking(episode)
   }
-  const list = episodes.length > 0 && (
+  const list = numbers.length > 0 && (
     <ol className="divide-y divide-border" aria-label={anime ? 'Episodes' : `Episodes in season ${shown}`}>
-      {episodes.map((episode) => {
+      {numbers.map((episode) => {
         const marked = isMarked(shownMarks, episode)
         const ask = asking === episode
         return (
@@ -401,7 +340,7 @@ export function EpisodeTracker({ item }: { item: ItemDoc }) {
               since {shortDate(viewing.startedAt)}
             </span>
             {viewing.marks.length > 0 && (
-              <Button variant="secondary" size="sm" onClick={() => setConfirmNew(true)}>
+              <Button variant="quiet" size="sm" className="t-label" onClick={() => setConfirmNew(true)}>
                 <RotateCcw aria-hidden="true" /> New viewing
               </Button>
             )}

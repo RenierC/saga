@@ -2,7 +2,8 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Id } from '@convex/_generated/dataModel'
 import type { ItemDoc } from '../facts'
-import { EpisodeTracker } from './EpisodeTracker'
+import { useEpisodes } from './episodes'
+import { EpisodeTracker as Tracker, NextEpisodeButton } from './EpisodeTracker'
 
 type Viewing = {
   number: number
@@ -18,6 +19,18 @@ vi.mock('convex/react', () => ({
   useAction: () => state.guide,
 }))
 vi.mock('sonner', () => ({ toast: { error: vi.fn() } }))
+
+/** The tracker and, as on phones, the strip's +1, both on one `useEpisodes`. */
+function EpisodeTracker({ item, phone = false }: { item: ItemDoc; phone?: boolean }) {
+  const episodes = useEpisodes(item)
+  if (!episodes) return null
+  return (
+    <>
+      {phone && <NextEpisodeButton episodes={episodes} />}
+      <Tracker episodes={episodes} phone={phone} />
+    </>
+  )
+}
 
 const id = 'item-1' as Id<'items'>
 const item = (category: 'series' | 'anime', details: object = {}, tvmaze = false) =>
@@ -134,5 +147,48 @@ describe('EpisodeTracker', () => {
     expect(state.send).not.toHaveBeenCalled()
     await click(screen.getByRole('button', { name: 'Start' }))
     expect(state.send).toHaveBeenCalledWith({ id, command: { type: 'newViewing' } })
+  })
+
+  describe('on phones', () => {
+    it('has one +1, beside Status, and it marks the next season E1 after a finale', async () => {
+      watched({ 1: [[1, 3]] })
+      render(<EpisodeTracker item={item('series', {}, true)} phone />)
+      await act(async () => {})
+      const plusOne = screen.getAllByRole('button', { name: /^Mark .* watched$/ })
+      expect(plusOne).toHaveLength(1)
+      expect(plusOne[0]).toHaveTextContent('S2 E1')
+      await click(plusOne[0])
+      expect(state.send).toHaveBeenCalledWith({ id, command: { type: 'only', episode: 1, season: 2 } })
+    })
+
+    it('marks the next episode mid-season', async () => {
+      watched({ 1: [[1, 1]], 2: [] }, { season: 1 })
+      render(<EpisodeTracker item={item('series', {}, true)} phone />)
+      await act(async () => {})
+      await click(screen.getByRole('button', { name: 'Mark S1 E2 watched' }))
+      expect(state.send).toHaveBeenCalledWith({ id, command: { type: 'next' } })
+    })
+
+    it('has no +1 when all caught up, and counts in the right number', async () => {
+      watched({ 1: [[1, 3]], 2: [[1, 2]] }, { season: 2 })
+      render(<EpisodeTracker item={item('series', {}, true)} phone />)
+      await act(async () => {})
+      expect(screen.getByText('All caught up')).toBeInTheDocument()
+      expect(screen.getByText('5 episodes')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /watched$/ })).not.toBeInTheDocument()
+    })
+
+    it('says "1 episode"', () => {
+      watched({ 1: [[1, 1]] })
+      render(<EpisodeTracker item={item('anime', { totalEpisodes: 1 })} phone />)
+      expect(screen.getByText('1 episode')).toBeInTheDocument()
+    })
+
+    it('shows long seasons as view-only pips', () => {
+      watched({ 1: [[1, 3]] })
+      render(<EpisodeTracker item={item('anime', { totalEpisodes: 51 })} phone />)
+      expect(screen.queryByRole('button', { name: /^Mark through/ })).not.toBeInTheDocument()
+      expect(screen.getByRole('progressbar', { name: 'Episodes watched' })).toHaveAttribute('aria-valuenow', '3')
+    })
   })
 })
