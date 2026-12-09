@@ -14,6 +14,7 @@ import type * as items from "../items.js";
 import type * as library from "../library.js";
 import type * as model_activity from "../model/activity.js";
 import type * as model_covers from "../model/covers.js";
+import type * as model_dates from "../model/dates.js";
 import type * as model_days from "../model/days.js";
 import type * as model_episodes from "../model/episodes.js";
 import type * as model_events from "../model/events.js";
@@ -50,6 +51,7 @@ declare const fullApi: ApiFromModules<{
   library: typeof library;
   "model/activity": typeof model_activity;
   "model/covers": typeof model_covers;
+  "model/dates": typeof model_dates;
   "model/days": typeof model_days;
   "model/episodes": typeof model_episodes;
   "model/events": typeof model_events;

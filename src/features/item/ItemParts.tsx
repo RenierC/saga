@@ -106,6 +106,8 @@ export type BackLink = { to: string; label: string }
 
 /** `find` (relink to a provider result) is only for a linked item: an unlinked one finds through `refresh`. */
 export type ItemActions = {
+  /** Log a start or a finish on a past date (`PastDateDrawer`). */
+  logDate: () => void
   edit: () => void
   changeCover: () => void
   refresh: () => void

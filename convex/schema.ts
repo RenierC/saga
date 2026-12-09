@@ -70,6 +70,7 @@ export const change = v.union(
   }),
   v.object({ type: v.literal('viewing_started'), viewing: v.number() }),
   v.object({ type: v.literal('completed'), count: v.number() }), // count after; also written when status → completed
+  v.object({ type: v.literal('started') }), // a past start logged on an item already past Queued
 )
 
 export default defineSchema({
@@ -120,12 +121,16 @@ export default defineSchema({
     marks: v.array(v.object({ season: v.number(), ranges: v.array(range) })),
   }).index('by_item_number', ['itemId', 'number']),
 
-  // The Activity log. Append-only, except "undo" removes the event it reverses and a note's writing session
-  // keeps replacing its one event.
+  // The Activity log. Append-only, except "undo" removes the event it reverses, a note's writing session keeps
+  // replacing its one event. Only `at` is ever shown.
   events: defineTable({
     itemId: v.id('items'),
     category,
-    at: v.number(), // when it happened (backdatable)
+    at: v.number(), // when it happened: now, or a past date at local noon (model/dates.ts)
+    precision: v.optional(v.union(v.literal('month'), v.literal('year'))), // left out: known to the day
+    // When it was entered. Left out on events from before past dates, which were entered as they happened (`at`);
+    // `_creationTime` can't say it, since the library's older events came in by import.
+    enteredAt: v.optional(v.number()),
     change,
   })
     .index('by_item_at', ['itemId', 'at'])
@@ -139,7 +144,7 @@ export default defineSchema({
   // The Activity rollup: one row per local day, with what each title did that day. Written by `model/days.ts`
   // in the mutation that records or removes an event, so the heatmaps read at most 366 rows a year.
   days: defineTable({
-    day: v.string(), // 'YYYY-MM-DD' in the settings time zone
+    day: v.string(), // 'YYYY-MM-DD' in the settings time zone; 'YYYY-MM' or 'YYYY' for events known only that far
     entries: v.array(
       v.object({
         itemId: v.id('items'),

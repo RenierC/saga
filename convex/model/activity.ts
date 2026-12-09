@@ -9,6 +9,8 @@ import * as days from './days'
 import type { Change } from './events'
 
 export type Period = { from?: number; to?: number; category?: Category }
+/** `titles` of a year's events known only to the year (the "2019, month unknown" group). */
+type TitlesPeriod = Period & { yearOnly?: boolean }
 
 /** Most events one `titles` read takes; a month is far under it. */
 const EVENT_LIMIT = 3000
@@ -16,11 +18,21 @@ const RECORDS_PER_TITLE = 50
 
 type Row = Doc<'events'>
 
-async function load(ctx: QueryCtx, { from = 0, to = Number.MAX_SAFE_INTEGER, category }: Period) {
+/** The events of a period: those known to the day that fall in it, and those known to the month or year whose whole
+ * month or year is in it (a week holds none of them). */
+async function load(ctx: QueryCtx, period: TitlesPeriod) {
+  const { from = 0, to = Number.MAX_SAFE_INTEGER, category, yearOnly } = period
   const events = category
     ? ctx.db.query('events').withIndex('by_category_at', (q) => q.eq('category', category).gte('at', from).lt('at', to))
     : ctx.db.query('events').withIndex('by_at', (q) => q.gte('at', from).lt('at', to))
-  const rows = await events.order('desc').take(EVENT_LIMIT)
+  const zone = (await days.timeZone(ctx)) ?? 'UTC'
+  const fromDay = period.from === undefined ? '0000-01-01' : days.localDay(period.from, zone)
+  const toDay = period.to === undefined ? '9999-12-31' : days.localDay(period.to, zone)
+  const rows = (await events.order('desc').take(EVENT_LIMIT)).filter((event) =>
+    yearOnly
+      ? event.precision === 'year'
+      : !event.precision || days.within(days.periodKey(event, zone), fromDay, toDay),
+  )
   const byItem = new Map<Id<'items'>, Row[]>()
   for (const row of rows) byItem.set(row.itemId, [...(byItem.get(row.itemId) ?? []), row])
   const items = (await Promise.all([...byItem.keys()].map((id) => ctx.db.get('items', id)))).filter(
@@ -40,7 +52,7 @@ async function identity(ctx: QueryCtx, item: Doc<'items'>) {
 }
 
 /** One entry per title with its events newest first, for a week, a month or a day. */
-export async function titles(ctx: QueryCtx, period: Period) {
+export async function titles(ctx: QueryCtx, period: TitlesPeriod) {
   const { byItem, items } = await load(ctx, period)
   const result = await Promise.all(
     items.map(async (item) => {
@@ -48,15 +60,17 @@ export async function titles(ctx: QueryCtx, period: Period) {
       return {
         ...(await identity(ctx, item)),
         recordCount: events.length,
-        latestAt: events[0]!.at,
         onlyAdded: events.every((event) => event.change.type === 'added'),
-        records: events
-          .slice(0, RECORDS_PER_TITLE)
-          .map((event) => ({ id: event._id, at: event.at, change: event.change as Change })),
+        records: events.slice(0, RECORDS_PER_TITLE).map((event) => ({
+          id: event._id,
+          at: event.at,
+          precision: event.precision,
+          change: event.change as Change,
+        })),
       }
     }),
   )
-  result.sort((a, b) => b.latestAt - a.latestAt)
+  result.sort((a, b) => b.records[0]!.at - a.records[0]!.at)
   return {
     journal: result.filter((title) => !title.onlyAdded),
     additions: result.filter((title) => title.onlyAdded),
@@ -118,6 +132,6 @@ export async function backfill(ctx: MutationCtx, { cursor, numItems }: { cursor:
   if (cursor === null)
     for (const row of await ctx.db.query('days').take(CLEAR_LIMIT)) await ctx.db.delete('days', row._id)
   const page = await ctx.db.query('events').withIndex('by_at').paginate({ cursor, numItems })
-  for (const event of page.page) await days.refresh(ctx, { _id: event.itemId, category: event.category }, event.at)
+  for (const event of page.page) await days.refresh(ctx, event)
   return { cursor: page.continueCursor, done: page.isDone, events: page.page.length }
 }

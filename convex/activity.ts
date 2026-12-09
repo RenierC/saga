@@ -14,9 +14,10 @@ export const history = query({
 // A period is [from, to) in epoch milliseconds, chosen by the client; leave both out for all time.
 const period = { from: v.optional(v.number()), to: v.optional(v.number()) }
 
-/** Titles with their events, for one bounded period (a week, a month or a day), optionally for one category. */
+/** Titles with their events, for one bounded period (a week, a month or a day), optionally for one category.
+ * `yearOnly` keeps just the events known only to the year (a year's "month unknown" group). */
 export const titles = query({
-  args: { ...period, category: v.optional(category) },
+  args: { ...period, category: v.optional(category), yearOnly: v.optional(v.boolean()) },
   handler: (ctx, args) => activity.titles(ctx, args),
 })
 

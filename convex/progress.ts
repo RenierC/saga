@@ -3,11 +3,22 @@ import { mutation, query } from './_generated/server'
 import * as items from './model/items'
 import * as progress from './model/progress'
 import * as episodes from './model/episodes'
+import * as dates from './model/dates'
+
+// A past date: 'YYYY-MM-DD', 'YYYY-MM' or 'YYYY' (model/dates.ts checks it's real and not in the future).
+const on = v.string()
 
 /** One more time through the item ("Log watch", "Log read", "Log playthrough"); marks it completed. */
 export const logCompletion = mutation({
   args: { id: v.id('items') },
   handler: async (ctx, { id }) => items.finish(ctx, await items.requireItem(ctx, id)),
+})
+
+/** A start or a finish on a past date, known to the day, the month or the year (the agent CLI's `--on`). */
+export const logDate = mutation({
+  args: { id: v.id('items'), milestone: v.union(v.literal('started'), v.literal('finished')), on },
+  handler: async (ctx, { id, milestone, on }) =>
+    items.logDate(ctx, await items.requireItem(ctx, id), milestone, await dates.parse(ctx, on)),
 })
 
 /** Corrects how many times the item was finished. */

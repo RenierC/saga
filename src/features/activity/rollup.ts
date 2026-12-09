@@ -17,7 +17,8 @@ function distinctBy<K>(days: Day[], key: (row: Day) => K) {
   return sets
 }
 
-/** Titles touched per day, keyed 'YYYY-MM-DD': what the heatmaps shade. */
+/** Titles touched per day, keyed 'YYYY-MM-DD': what the heatmaps shade. Month and year rows ('2019-05', '2019')
+ * match no day, so they shade nothing. */
 export const perDay = (days: Day[]) => new Map(days.map((row) => [row.day, row.touched.length]))
 
 /** The period in one line: distinct titles touched, episodes watched, finishes, titles added. */
@@ -37,12 +38,23 @@ export function titlesPerYear(days: Day[]) {
   return new Map([...sets].map(([year, ids]) => [year, ids.size]))
 }
 
-/** The months that have titles touched, newest first, with each month's bounds for loading its titles. */
+/** The months that have titles touched, newest first, with each month's bounds for loading its titles. Titles
+ * known only to the year come after that year's months, in a group of their own. */
 export function monthGroups(days: Day[]): MonthGroup[] {
   const sets = distinctBy(days, (row) => row.day.slice(0, 7))
   return [...sets]
     .sort((a, b) => b[0].localeCompare(a[0]))
     .map(([key, ids]) => {
+      if (key.length === 4) {
+        const year = Number(key)
+        return {
+          key,
+          label: `${key}, month unknown`,
+          count: ids.size,
+          span: { from: new Date(year, 0, 1).getTime(), to: new Date(year + 1, 0, 1).getTime() },
+          yearOnly: true,
+        }
+      }
       const start = localDate(`${key}-01`)
       return {
         key,

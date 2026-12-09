@@ -11,8 +11,22 @@ export type Span = { from: number; to: number }
 
 /** The titles of one bounded span (a week, a month or a day), with the titles only added kept in a fold. Their
  * events are read only while this is on screen. */
-export function PeriodTitles({ span, category, empty }: { span: Span; category: CategoryKey | 'all'; empty: string }) {
-  const titles = useQuery(api.activity.titles, { ...span, ...(category === 'all' ? {} : { category }) })
+export function PeriodTitles({
+  span,
+  category,
+  empty,
+  yearOnly,
+}: {
+  span: Span
+  category: CategoryKey | 'all'
+  empty: string
+  yearOnly?: boolean
+}) {
+  const titles = useQuery(api.activity.titles, {
+    ...span,
+    ...(category === 'all' ? {} : { category }),
+    ...(yearOnly ? { yearOnly } : {}),
+  })
   const [addedOpen, setAddedOpen] = useState(false)
   if (!titles) return <RowsSkeleton />
   return (
@@ -44,7 +58,7 @@ export function PeriodTitles({ span, category, empty }: { span: Span; category: 
   )
 }
 
-export type MonthGroup = { key: string; label: string; count: number; span: Span }
+export type MonthGroup = { key: string; label: string; count: number; span: Span; yearOnly?: boolean }
 
 /** Year and all time: the months, newest first and the newest open; a month loads its titles only when open. */
 export function MonthGroups({ months, category }: { months: MonthGroup[]; category: CategoryKey | 'all' }) {
@@ -74,7 +88,12 @@ export function MonthGroups({ months, category }: { months: MonthGroup[]; catego
             <span className="t-value text-muted-foreground">{month.count}</span>
           </button>
           {open.has(month.key) && (
-            <PeriodTitles span={month.span} category={category} empty="Nothing but additions this month." />
+            <PeriodTitles
+              span={month.span}
+              yearOnly={month.yearOnly}
+              category={category}
+              empty="Nothing but additions this month."
+            />
           )}
         </section>
       ))}

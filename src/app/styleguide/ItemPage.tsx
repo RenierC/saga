@@ -21,6 +21,7 @@ export function withOptions(item: ItemDoc, options: ItemOptions): ItemDoc {
 /** The real item page on a sample item. Edits to the item go to the scratch library; the ⋯ actions and the note
  * save do nothing here. */
 export const noActions = {
+  logDate: () => undefined,
   edit: () => undefined,
   changeCover: () => undefined,
   refresh: () => undefined,

@@ -5,7 +5,7 @@ import { api } from '@convex/_generated/api'
 import { CoverImage } from '@/components/saga/CoverImage'
 import { HistoryRows } from '@/components/saga/HistoryRows'
 import type { CategoryKey } from '@/lib/categories'
-import { dayDate, describeEvent, playtimeText } from '@/lib/format'
+import { dayDate, describeEvent, eventDate, playtimeText } from '@/lib/format'
 import { statusWord } from '@/lib/status'
 import { cn } from '@/lib/utils'
 
@@ -45,7 +45,8 @@ export function periodSummary(title: Title, words: CategoryKey | 'all') {
   )
   const moved = latest('status')
   const parts: string[] = []
-  if (!finished && has((change) => change.type === 'status' && change.to === 'active')) parts.push('started')
+  if (!finished && has((change) => change.type === 'started' || (change.type === 'status' && change.to === 'active')))
+    parts.push('started')
   if (watched.size)
     parts.push(
       `watched ${[...watched]
@@ -71,8 +72,14 @@ export function periodSummary(title: Title, words: CategoryKey | 'all') {
 
 const sameDay = (a: number, b: number) => new Date(a).toDateString() === new Date(b).toDateString()
 
-/** "14 – 26 Nov", "14 Nov – 3 Dec", or one day. */
-function dateRange(first: number, last: number) {
+type Dated = Title['records'][number]
+
+/** "14 – 26 Nov", "14 Nov – 3 Dec", or one day; "May 2019" or "2019" when that is all that's known. */
+function dateRange({ at: first, precision: firstPrecision }: Dated, { at: last, precision }: Dated) {
+  if (firstPrecision || precision) {
+    const [from, to] = [eventDate(first, firstPrecision), eventDate(last, precision)]
+    return from === to ? to : `${from} – ${to}`
+  }
   if (sameDay(first, last)) return dayDate(last)
   const [from, to] = [new Date(first), new Date(last)]
   return `${dayDate(first)} – ${from.getMonth() === to.getMonth() ? to.getDate() : dayDate(last)}`
@@ -114,13 +121,13 @@ function TitleRow({ title, words }: { title: Title; words: CategoryKey | 'all' }
           <span className="t-body line-clamp-2 text-muted-foreground">{periodSummary(title, words)}</span>
         </span>
         <span className="t-value self-start text-muted-foreground @3xl:self-center @3xl:text-right">
-          {dateRange(title.records.at(-1)!.at, title.latestAt)}
+          {dateRange(title.records.at(-1)!, title.records[0]!)}
         </span>
       </button>
       {open && (
         <div className="mx-2 space-y-2 border-t border-border py-3 pl-[3.5rem] @3xl:pl-[4rem]">
           <HistoryRows
-            rows={title.records.map((record) => ({ _id: record.id, at: record.at, change: record.change }))}
+            rows={title.records.map((record) => ({ ...record, _id: record.id }))}
             category={title.category}
           />
           <Link to={`/${title.category}/${title.itemId}`} className="t-label inline-block hover:text-foreground">

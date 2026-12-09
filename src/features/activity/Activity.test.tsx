@@ -23,7 +23,6 @@ const title = (name: string, records: Title['records'], category: Title['categor
     coverUrl: null,
     rating: null,
     recordCount: records.length,
-    latestAt: records[0]!.at,
     onlyAdded: false,
     records,
   }) as unknown as Title
@@ -49,6 +48,15 @@ describe('the rollup', () => {
       ['2026-12', 2],
       ['2025-03', 1],
     ])
+  })
+  it('puts a title known only to the month in its month, and one known only to the year after that year’s months', () => {
+    const groups = monthGroups([...days, day('2025-03', ['d'], { finished: 1 }), day('2025', ['e'], { finished: 1 })])
+    expect(groups.map((group) => [group.label, group.count, group.yearOnly ?? false])).toEqual([
+      ['December 2026', 2, false],
+      ['March 2025', 2, false],
+      ['2025, month unknown', 1, true],
+    ])
+    expect(totals([day('2025', ['e'], { finished: 1 })]).finished).toBe(1)
   })
 })
 

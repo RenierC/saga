@@ -8,7 +8,8 @@ import { internal } from '../_generated/api'
 import type { Status } from '../shared/status'
 import { CATEGORIES } from '../shared/categories'
 import type { details as detailsValidator } from '../schema'
-import { latest, record, remove as removeEvent } from './events'
+import { all as allEvents, latest, recount, record, remove as removeEvent, type Change } from './events'
+import type { PastDate } from './dates'
 import { coverUrl, deleteUpload } from './covers'
 import { positionLabel } from './episodes'
 import * as valid from './validators'
@@ -175,6 +176,52 @@ export async function finish(ctx: MutationCtx, item: Item, now = Date.now()) {
 /** Corrects the completion count. A correction is not a finish, so it records no event. */
 export async function setCompletions(ctx: MutationCtx, item: Item, count: number) {
   await ctx.db.patch('items', item._id, { completions: valid.count(count), updatedAt: Date.now() })
+}
+
+// ── past dates ──────────────────────────────────────────────────────────────
+
+export type Milestone = 'started' | 'finished'
+
+const isFinish = (change: Change) =>
+  change.type === 'completed' || (change.type === 'status' && change.to === 'completed')
+
+/** Logs a start or a finish on a past date. A finish is one more time through (a replay is another finished date),
+ * unless the item has finishes without a date (imported counts, "dates unknown"): then it dates one of those. A
+ * Queued item moves on as of that date, to Active for a start or Completed for a finish. A finish also completes an
+ * item whose status was last set before that date (a start logged first), but a status set later stays: you're
+ * replaying it, paused it or dropped it since. */
+export async function logDate(ctx: MutationCtx, item: Item, milestone: Milestone, date: PastDate) {
+  const queued = item.status === 'queued'
+  if (milestone === 'started') {
+    if (queued) {
+      await ctx.db.patch('items', item._id, { status: 'active', updatedAt: Date.now() })
+      await record(ctx, item, { type: 'status', from: 'queued', to: 'active' }, date)
+    } else await record(ctx, item, { type: 'started' }, date)
+    return
+  }
+  const events = await allEvents(ctx, item._id)
+  const finishes = new Set(events.filter((event) => isFinish(event.change)).map((event) => event.at))
+  const count = Math.max(item.completions, finishes.size + 1)
+  // When the status was last set: its latest change, or (with none) the item being added with it.
+  const changes = events.filter((event) => event.change.type === 'status')
+  const statusSet = changes[changes.length - 1] ?? events.find((event) => event.change.type === 'added')
+  const completes = item.status !== 'completed' && (queued || !statusSet || statusSet.at <= date.at)
+  await ctx.db.patch('items', item._id, {
+    completions: count,
+    ...(completes ? { status: 'completed' as const } : {}),
+    updatedAt: Date.now(),
+  })
+  if (completes) await record(ctx, item, { type: 'status', from: item.status, to: 'completed' }, date)
+  await record(ctx, item, { type: 'completed', count }, date)
+  await numberFinishes(ctx, item._id, count)
+}
+
+/** Numbers the finishes in date order, the latest being the item's count ("1st time" in 2019, "2nd" in 2024).
+ * Finishes without a date (imported counts) come before the first one with a date. */
+async function numberFinishes(ctx: MutationCtx, itemId: Id<'items'>, completions: number) {
+  const finishes = (await allEvents(ctx, itemId)).filter((event) => event.change.type === 'completed')
+  const undated = Math.max(completions, finishes.length) - finishes.length
+  for (const [index, event] of finishes.entries()) await recount(ctx, event, undated + index + 1)
 }
 
 // ── details ─────────────────────────────────────────────────────────────────

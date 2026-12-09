@@ -16,6 +16,7 @@ import { FindOnProviderDrawer } from './FindOnProviderDrawer'
 import { ConfirmRemove } from './ItemParts'
 import { ItemPageDesktop } from './ItemPageDesktop'
 import { ItemPagePhone } from './ItemPagePhone'
+import { PastDateDrawer } from './PastDateDrawer'
 import type { ItemDoc } from './facts'
 
 /** The page for any item (`/:shelf/:id`, the shelf being its category or All): the desktop reading column with its
@@ -30,7 +31,7 @@ export function ItemDetail() {
   const navigate = useNavigate()
   const phone = useIsPhone()
   const refresh = useAction(api.providers.index.refresh)
-  const [overlay, setOverlay] = useState<'cover' | 'details' | 'find' | 'match' | 'remove' | null>(null)
+  const [overlay, setOverlay] = useState<'date' | 'cover' | 'details' | 'find' | 'match' | 'remove' | null>(null)
   const [removing, setRemoving] = useState(false)
   useDocumentTitle(item?.title ?? null)
 
@@ -54,6 +55,7 @@ export function ItemDetail() {
     return <EmptyState title="This item isn’t in your library." />
 
   const actions = {
+    logDate: () => setOverlay('date'),
     edit: () => setOverlay('details'),
     changeCover: () => setOverlay('cover'),
     // A linked item refills its blanks from its source at once; one nothing can refresh looks for its source.
@@ -77,6 +79,7 @@ export function ItemDetail() {
           onClose={() => setOverlay(null)}
         />
       )}
+      {overlay === 'date' && <PastDateDrawer item={item} onClose={() => setOverlay(null)} />}
       {overlay === 'details' && <EditDetailsDrawer item={item} onClose={() => setOverlay(null)} />}
       {(overlay === 'find' || overlay === 'match') && (
         <FindOnProviderDrawer item={item} autoPick={overlay === 'match'} onClose={() => setOverlay(null)} />

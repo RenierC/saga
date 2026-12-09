@@ -44,6 +44,17 @@ export const shortDate = (at: number) =>
 /** "4 Dec". */
 export const dayDate = (at: number) => new Date(at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
 
+/** How far a date is known: to the day (the default), or only to the month or the year. */
+export type Precision = 'month' | 'year' | undefined
+
+/** A date as far as it is known: "4 Dec 2026" (or "4 Dec" with `short` and this year), "May 2019", "2019". */
+export function eventDate(at: number, precision: Precision, { short = false } = {}) {
+  const date = new Date(at)
+  if (precision === 'year') return String(date.getFullYear())
+  if (precision === 'month') return date.toLocaleDateString(undefined, { month: 'short', year: 'numeric' })
+  return short && date.getFullYear() === new Date().getFullYear() ? dayDate(at) : shortDate(at)
+}
+
 export function plural(count: number, one: string, many = `${one}s`) {
   return `${count} ${count === 1 ? one : many}`
 }
@@ -115,6 +126,8 @@ export function eventParts(change: Event, category: string): { kind: string; ton
       return { kind: 'Viewing', tone: 'active', detail: [{ text: `${ordinal(change.viewing ?? 1)} started` }] }
     case 'completed':
       return { kind: 'Finished', tone: 'completed', detail: [{ text: `${ordinal(change.count ?? 1)} time` }] }
+    case 'started':
+      return { kind: 'Started', tone: 'active', detail: [] }
     default:
       return { kind: change.type, tone: 'muted', detail: [] }
   }
@@ -157,6 +170,8 @@ export function describeEvent(change: Event, category: string) {
       return `Started viewing ${change.viewing}`
     case 'completed':
       return `Completion logged (${change.count} in total)`
+    case 'started':
+      return 'Started'
     default:
       return change.type
   }

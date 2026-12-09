@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom'
 import { ChevronLeft } from 'lucide-react'
 import { StatusPicker } from '@/components/saga/StatusPicker'
 import { categoryOf } from '@/lib/categories'
-import { DATES_UNKNOWN, shortDate } from '@/lib/format'
+import { DATES_UNKNOWN, eventDate } from '@/lib/format'
+import type { HistoryRow } from '@/components/saga/HistoryRows'
 import { itemFacts, type ItemDoc } from './facts'
 import { History, useItemHistory } from './History'
 import { Cover, Facts, ItemMenu, MetaLine, Synopsis, type BackLink, type ItemActions } from './ItemParts'
@@ -34,13 +35,15 @@ function StateList({
   settled,
 }: {
   item: ItemDoc
-  started: number | null
-  finished: number | null
+  started: HistoryRow | null
+  finished: HistoryRow | null
   settled: boolean
 }) {
   const personal = usePersonal(item._id)
   const copy = categoryOf(item.category).completion
-  const date = (value: number) => <span className="t-value text-muted-foreground">{shortDate(value)}</span>
+  const date = (row: HistoryRow) => (
+    <span className="t-value text-muted-foreground">{eventDate(row.at, row.precision)}</span>
+  )
   return (
     <div className="space-y-4">
       <dl className={`${labels} gap-y-2`}>
@@ -151,7 +154,7 @@ export function ItemPageDesktop({
               </h2>
               <Notes key={`note-${item._id}`} value={item.note} save={saveNote} />
             </section>
-            {rows.length > 0 && <History rows={rows} category={item.category} />}
+            {rows.length > 0 && <History rows={rows} category={item.category} onLogDate={actions.logDate} />}
           </main>
         </div>
       </div>

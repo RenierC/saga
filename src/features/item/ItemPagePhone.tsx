@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { Check, ChevronDown, ChevronLeft } from 'lucide-react'
 import { Drawer, sheetRow } from '@/components/saga/Drawer'
 import { categoryOf } from '@/lib/categories'
-import { DATES_UNKNOWN, shortDate } from '@/lib/format'
+import { DATES_UNKNOWN, eventDate } from '@/lib/format'
 import { STATUS_UI, STATUSES, statusWord } from '@/lib/status'
 import { cn } from '@/lib/utils'
 import { itemFacts, type ItemDoc } from './facts'
@@ -200,9 +200,9 @@ export function ItemPagePhone({
             <Row label="Dates">
               <span className="t-value text-muted-foreground">
                 {[
-                  started && `started ${shortDate(started)}`,
+                  started && `started ${eventDate(started.at, started.precision)}`,
                   finished
-                    ? `last ${doneVerb(item.category)} ${shortDate(finished)}`
+                    ? `last ${doneVerb(item.category)} ${eventDate(finished.at, finished.precision)}`
                     : settled && item.completions > 0 && DATES_UNKNOWN,
                 ]
                   .filter(Boolean)
@@ -218,7 +218,7 @@ export function ItemPagePhone({
             <div className="h-24 rounded-md bg-surface" />
           ))}
         <About item={item} />
-        {rows.length > 0 && <History rows={rows} category={item.category} />}
+        {rows.length > 0 && <History rows={rows} category={item.category} onLogDate={actions.logDate} />}
       </div>
     </>
   )
