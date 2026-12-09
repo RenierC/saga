@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Search, X } from 'lucide-react'
+import { Plus, Search, X } from 'lucide-react'
 import { CoverImage } from '@/components/saga/CoverImage'
 import { getCategoryLabel } from '@/lib/categories'
 import { STATUS_UI, statusWord } from '@/lib/status'
@@ -20,13 +20,14 @@ export type ResultItem = {
   itemId?: string
 }
 
-/** The query field: inside the well (the same one the segment sits in), with a clear button once there is text. */
+/** The query field: a search field (the phone keyboard shows `enterKeyHint`), with a clear button once there is text. */
 export function SearchInput({
   value,
   onInput,
   inputRef,
   placeholder,
   label,
+  enterKeyHint = 'search',
   onKeyDown,
 }: {
   value: string
@@ -34,14 +35,17 @@ export function SearchInput({
   inputRef: React.RefObject<HTMLInputElement | null>
   placeholder: string
   label: string
+  enterKeyHint?: 'search' | 'done'
   onKeyDown: (event: React.KeyboardEvent<HTMLInputElement>) => void
 }) {
   return (
-    <div className="flex h-10 min-w-[12rem] flex-1 items-center gap-2 rounded-[calc(var(--radius-sm)+4px)] border border-input bg-background px-3 focus-within:border-ring max-md:h-touch max-md:basis-full">
+    <div className="flex h-10 min-w-[12rem] flex-1 items-center gap-2 rounded-[calc(var(--radius-sm)+4px)] border border-input bg-background px-3 focus-within:border-ring max-md:h-touch">
       <Search size={16} className="shrink-0 text-muted-foreground" aria-hidden="true" />
       <input
         ref={inputRef}
-        className="t-body min-w-0 flex-1 bg-transparent text-foreground outline-none placeholder:text-muted-foreground"
+        type="search"
+        enterKeyHint={enterKeyHint}
+        className="t-body min-w-0 flex-1 bg-transparent text-foreground outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:appearance-none"
         aria-label={label}
         placeholder={placeholder}
         value={value}
@@ -72,7 +76,8 @@ export function SearchInput({
 }
 
 /** One result: cover, title, then category · year · source, and the item's status and rating when it's in the library.
- * In Add, an added result drops the status (its own menu, passed as `trailing`, says it) and reads "Added". */
+ * In Add, an added result drops the status (its own menu, passed as `trailing`, says it) and reads "Added"; on phones
+ * one that would be added shows a + at the end. */
 export function ResultRow({
   index,
   row,
@@ -93,6 +98,7 @@ export function ResultRow({
   const subtitle = row.subtitle?.trim() && row.subtitle.trim() !== String(row.year ?? '') ? row.subtitle.trim() : null
   const meta = [getCategoryLabel(row.category), row.year, subtitle].filter((value) => value != null)
   const added = inAdd && row.itemId
+  const adds = inAdd && !row.itemId
   return (
     <div className="relative">
       <button
@@ -129,6 +135,14 @@ export function ResultRow({
             {added && <span className="sr-only"> · Added</span>}
           </span>
         </span>
+        {adds && (
+          <span
+            aria-hidden="true"
+            className="grid size-9 shrink-0 place-items-center rounded-md border border-border bg-surface text-foreground md:hidden"
+          >
+            <Plus size={18} />
+          </span>
+        )}
       </button>
       {trailing && <div className="absolute top-1/2 right-3 -translate-y-1/2">{trailing}</div>}
     </div>

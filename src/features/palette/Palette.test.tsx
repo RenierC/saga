@@ -74,7 +74,7 @@ function renderPalette(mode: 'default' | 'add') {
   fireEvent.click(screen.getByRole('button', { name: `open ${mode}` }))
 }
 const typeQuery = (text: string) =>
-  fireEvent.change(screen.getByRole('textbox', { name: /Search/ }), { target: { value: text } })
+  fireEvent.change(screen.getByRole('searchbox', { name: /Search/ }), { target: { value: text } })
 
 beforeEach(() => {
   vi.useRealTimers()
@@ -101,7 +101,7 @@ describe('palette Search', () => {
     expect(state.library).toHaveBeenLastCalledWith('', ['books', 'movies'])
     typeQuery('stored')
     expect(state.library).toHaveBeenLastCalledWith('stored', ['books', 'movies'])
-    fireEvent.keyDown(screen.getByRole('textbox', { name: /Search/ }), { key: 'Enter' })
+    fireEvent.keyDown(screen.getByRole('searchbox', { name: /Search/ }), { key: 'Enter' })
     expect(state.navigate).toHaveBeenCalledWith('/books/saved-id')
   })
 })
@@ -111,7 +111,7 @@ describe('palette Search keys', () => {
     const second: ResultItem = { ...book, key: 'second-id', itemId: 'second-id', title: 'Another book' }
     state.library.mockReset().mockReturnValue([book, second])
     renderPalette('default')
-    const field = screen.getByRole('textbox', { name: /Search/ })
+    const field = screen.getByRole('searchbox', { name: /Search/ })
     field.focus()
     const group = screen.getByRole('group', { name: 'Search in' })
     expect(screen.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true')
@@ -128,6 +128,48 @@ describe('palette Search keys', () => {
   })
 })
 
+describe('palette on a phone', () => {
+  it('switches mode while open (the bottom bar) and keeps what was typed', () => {
+    render(
+      <MemoryRouter>
+        <CategoryPreferencesProvider>
+          <PaletteProvider>
+            <Open mode="default" />
+            <Open mode="add" />
+            <Palette />
+          </PaletteProvider>
+        </CategoryPreferencesProvider>
+      </MemoryRouter>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'open default' }))
+    typeQuery('stored')
+    fireEvent.click(screen.getByRole('button', { name: 'open add' }))
+    expect(screen.getByRole('searchbox', { name: 'Search to add' })).toHaveValue('')
+    fireEvent.click(screen.getByRole('button', { name: 'open default' }))
+    expect(screen.getByRole('searchbox', { name: 'Search your library' })).toHaveValue('stored')
+  })
+
+  it('on touch, highlights nothing and Enter only closes the keyboard: it never adds the first hit', async () => {
+    const matchMedia = window.matchMedia
+    window.matchMedia = (query: string) =>
+      ({ ...matchMedia(query), matches: query === '(pointer: coarse)' }) as MediaQueryList
+    try {
+      renderPalette('add')
+      typeQuery('dune')
+      const row = await screen.findByRole('button', { name: /Dune/ })
+      expect(row).not.toHaveAttribute('data-selected')
+      const field = screen.getByRole('searchbox', { name: /Search/ })
+      expect(field).toHaveAttribute('enterkeyhint', 'done')
+      field.focus()
+      fireEvent.keyDown(field, { key: 'Enter' })
+      expect(document.activeElement).not.toBe(field)
+      expect(state.fromProvider).not.toHaveBeenCalled()
+    } finally {
+      window.matchMedia = matchMedia
+    }
+  })
+})
+
 describe('palette Add', () => {
   it('adds the picked result and stays; Shift+Enter adds and opens it', async () => {
     renderPalette('add')
@@ -137,13 +179,13 @@ describe('palette Add', () => {
     fireEvent.click(screen.getByRole('button', { name: /Dune/ }))
     await waitFor(() => expect(state.fromProvider).toHaveBeenCalledExactlyOnceWith(dune))
     expect(state.navigate).not.toHaveBeenCalled()
-    fireEvent.keyDown(screen.getByRole('textbox', { name: /Search/ }), { key: 'Enter', shiftKey: true })
+    fireEvent.keyDown(screen.getByRole('searchbox', { name: /Search/ }), { key: 'Enter', shiftKey: true })
     await waitFor(() => expect(state.navigate).toHaveBeenCalledWith('/movies/new-id'))
   })
 
   it('Tab and Shift+Tab cycle the category and focus stays in the field', () => {
     renderPalette('add')
-    const field = screen.getByRole('textbox', { name: /Search/ })
+    const field = screen.getByRole('searchbox', { name: /Search/ })
     field.focus()
     const picked = () => screen.getByRole('radio', { checked: true }).textContent?.trim()
     const first = picked()
@@ -157,7 +199,7 @@ describe('palette Add', () => {
 
   it('switches mode when / or + is typed into an empty field', () => {
     renderPalette('default')
-    fireEvent.keyDown(screen.getByRole('textbox', { name: /Search/ }), { key: '+' })
+    fireEvent.keyDown(screen.getByRole('searchbox', { name: /Search/ }), { key: '+' })
     expect(screen.getByRole('button', { name: /^Add$/ })).toHaveAttribute('aria-pressed', 'true')
   })
 

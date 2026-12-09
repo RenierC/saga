@@ -3,7 +3,8 @@ import { Link, useLocation } from 'react-router-dom'
 import { BarChart2, LibraryBig, Plus, Search, Settings, type LucideIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
-export type BottomBarPage = 'shelf' | 'activity' | 'settings'
+/** Where you are: a page, or the palette's mode while it's open. */
+export type BottomBarPage = 'shelf' | 'activity' | 'settings' | 'search' | 'add'
 
 const item = 'flex flex-col items-center justify-center gap-0.5 t-micro transition-colors duration-fast'
 
@@ -23,15 +24,18 @@ function Indicator({ on, Icon }: { on: boolean; Icon: LucideIcon }) {
 
 /** Phones: Shelf, Search, Add (centred, the one accented item), Activity, Settings. Icons over short labels, 56 px
  * tall, hidden while you scroll down. The current page's icon sits in a pill and its label is in full foreground.
- * It replaces the menu button and the floating button. */
+ * It replaces the menu button and the floating button. While the palette is open (`overPalette`) the bar sits above
+ * its backdrop, Search or Add is the current one, and tapping the other switches the palette's mode. */
 export function BottomBar({
   hidden,
+  overPalette = false,
   current,
   shelfHref,
   onSearch,
   onAdd,
 }: {
   hidden: boolean
+  overPalette?: boolean
   current: BottomBarPage | null
   shelfHref: string
   onSearch: (element: HTMLButtonElement) => void
@@ -53,26 +57,35 @@ export function BottomBar({
       className={cn(
         'fixed inset-x-0 bottom-0 z-30 grid h-14 grid-cols-5 border-t border-border bg-sidebar pb-[env(safe-area-inset-bottom)] transition-[translate] duration-fast ease-out motion-reduce:transition-none md:hidden',
         hidden && 'translate-y-full',
+        // The open palette's modal turns off pointer events outside it; the bar takes them back.
+        overPalette && 'pointer-events-auto z-[60]',
       )}
     >
       {page('shelf', 'Shelf', shelfHref, LibraryBig)}
       <button
         type="button"
         data-palette-trigger
-        className={cn(item, 'text-foreground/70 hover:text-foreground')}
+        aria-current={current === 'search' ? 'page' : undefined}
+        className={cn(item, current === 'search' ? 'text-foreground' : 'text-foreground/70 hover:text-foreground')}
         onClick={(e) => onSearch(e.currentTarget)}
       >
-        <Indicator on={false} Icon={Search} />
+        <Indicator on={current === 'search'} Icon={Search} />
         Search
       </button>
       <button
         type="button"
         data-palette-trigger
         aria-label="Add"
+        aria-current={current === 'add' ? 'page' : undefined}
         className="grid place-items-center"
         onClick={(e) => onAdd(e.currentTarget)}
       >
-        <span className="grid size-10 place-items-center rounded-full bg-primary text-primary-foreground transition-colors duration-fast hover:bg-primary/85">
+        <span
+          className={cn(
+            'grid size-10 place-items-center rounded-full bg-primary text-primary-foreground transition-colors duration-fast hover:bg-primary/85',
+            current === 'add' && 'outline-2 outline-offset-2 outline-primary',
+          )}
+        >
           <Plus size={20} aria-hidden="true" />
         </span>
       </button>

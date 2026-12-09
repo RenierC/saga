@@ -51,7 +51,7 @@ export function Shell() {
   const narrowDesktop = useMediaQuery(NARROW_DESKTOP)
   const [narrowOverride, setNarrowOverride] = useState<boolean | null>(null)
   useEffect(() => setNarrowOverride(null), [narrowDesktop])
-  const { openCmdK, isOpen } = useCommandPalette()
+  const { openCmdK, closeCmdK, isOpen, mode } = useCommandPalette()
   const { visibleCategories } = useCategoryPreferences()
   const bar = useHideOnScroll()
   // The keyboard needs the room, and Save sits right above it.
@@ -90,6 +90,10 @@ export function Shell() {
   const openSearch = (element?: HTMLElement, query?: string) =>
     openCmdK({ mode: 'default', returnFocusTo: element, query })
   const openAdd = (element?: HTMLElement) => openCmdK({ mode: 'add', addCategory: category, returnFocusTo: element })
+  // The bar's Search and Add open the palette, switch it while it's open, and close it from its current mode.
+  const paletteMode = isOpen ? (mode === 'add' ? 'add' : 'search') : null
+  const barSearch = (element: HTMLElement) => (paletteMode === 'search' ? closeCmdK() : openSearch(element))
+  const barAdd = (element: HTMLElement) => (paletteMode === 'add' ? closeCmdK() : openAdd(element))
 
   return (
     <GalleryContinuityProvider>
@@ -126,15 +130,17 @@ export function Shell() {
           </div>
         </div>
       </div>
+      {/* The open palette keeps the bar, above the keyboard too: it's how you switch Search and Add. */}
       <BottomBar
-        hidden={bar.hidden || typing}
-        current={current}
+        hidden={!isOpen && (bar.hidden || typing)}
+        overPalette={isOpen}
+        current={paletteMode ?? current}
         shelfHref={`/${shelf ?? visibleCategories[0]}`}
-        onSearch={openSearch}
-        onAdd={openAdd}
+        onSearch={barSearch}
+        onAdd={barAdd}
       />
       <Palette />
-      <Toaster />
+      <Toaster aboveBar={isOpen} />
     </GalleryContinuityProvider>
   )
 }

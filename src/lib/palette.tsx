@@ -6,10 +6,12 @@ type PaletteOpenOptions = { mode?: PaletteMode; query?: string; returnFocusTo?: 
 
 type PaletteContextValue = {
   isOpen: boolean
-  initialMode: PaletteMode
+  /** The open mode. The phone's bottom bar switches it while the palette stays open. */
+  mode: PaletteMode
   initialQuery: string
   initialRevision: number
   initialAddCategory?: CategoryKey
+  /** Opens the palette; when it's already open, only switches it to `options.mode`. */
   openCmdK: (options?: PaletteOpenOptions) => void
   closeCmdK: () => void
   restoreFocus: () => void
@@ -20,16 +22,24 @@ const PaletteContext = createContext<PaletteContextValue | null>(null)
 /** Opens and closes the one command palette (Search / Add) from anywhere: shell buttons, empty states, shortcuts. */
 export function PaletteProvider({ children }: { children: ReactNode }) {
   const [isOpen, setIsOpen] = useState(false)
-  const [initialMode, setInitialMode] = useState<PaletteMode>('default')
+  const [mode, setMode] = useState<PaletteMode>('default')
   const [initialQuery, setInitialQuery] = useState('')
   const [initialRevision, setInitialRevision] = useState(0)
   const [initialAddCategory, setInitialAddCategory] = useState<CategoryKey>()
   const restoreFocusRef = useRef<HTMLElement | null>(null)
+  const openRef = useRef(false)
+  useEffect(() => {
+    openRef.current = isOpen
+  }, [isOpen])
 
   const openCmdK = useCallback((options?: PaletteOpenOptions) => {
+    if (openRef.current) {
+      setMode(options?.mode ?? 'default')
+      return
+    }
     const active = options?.returnFocusTo ?? document.activeElement
     restoreFocusRef.current = active instanceof HTMLElement && active !== document.body ? active : null
-    setInitialMode(options?.mode ?? 'default')
+    setMode(options?.mode ?? 'default')
     // Add opens on the category page you're on; elsewhere it falls back to the last pick.
     setInitialAddCategory(
       options?.addCategory ?? (options?.mode === 'add' ? categoryOfPath(window.location.pathname) : undefined),
@@ -51,7 +61,7 @@ export function PaletteProvider({ children }: { children: ReactNode }) {
   const value = useMemo(
     () => ({
       isOpen,
-      initialMode,
+      mode,
       initialQuery,
       initialRevision,
       initialAddCategory,
@@ -59,7 +69,7 @@ export function PaletteProvider({ children }: { children: ReactNode }) {
       closeCmdK,
       restoreFocus,
     }),
-    [isOpen, initialMode, initialQuery, initialRevision, initialAddCategory, openCmdK, closeCmdK, restoreFocus],
+    [isOpen, mode, initialQuery, initialRevision, initialAddCategory, openCmdK, closeCmdK, restoreFocus],
   )
   return <PaletteContext.Provider value={value}>{children}</PaletteContext.Provider>
 }

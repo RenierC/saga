@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Plus, X } from 'lucide-react'
+import { PenLine } from 'lucide-react'
 import { toast } from 'sonner'
 import { ResultRow, SearchInput, type ResultItem } from '@/components/saga/ResultRow'
 import { RowsSkeleton } from '@/components/saga/RowsSkeleton'
@@ -8,6 +8,7 @@ import { Kbd } from '@/components/saga/ShortcutTooltip'
 import { Button } from '@/components/ui/button'
 import { getCategoryLabel, isCategory, type CategoryKey } from '@/lib/categories'
 import { useCategoryPreferences } from '@/lib/categoryPreferences'
+import { useIsTouch } from '@/lib/useMediaQuery'
 import type { PaletteMode } from '@/lib/palette'
 import {
   hitKey,
@@ -39,15 +40,19 @@ const retryButton = 'ml-2 align-middle'
 
 /** The palette's contents. Search finds items in the library; Add searches one category's provider or enters an item
  * by hand. Enter adds and stays (the row turns "Added", with a status menu); Shift+Enter adds and opens the item.
+ * On desktop the segment switches modes; on phones the bottom bar does. On touch no row is highlighted until you
+ * pick one, rows that add show a +, and Enter only closes the keyboard.
  * Mounted fresh each time the palette opens; the styleguide embeds it inline. */
 export function PalettePanel({
-  initialMode,
+  mode,
+  onMode,
   initialQuery,
   initialCategory,
   onClose,
   active = true,
 }: {
-  initialMode: PaletteMode
+  mode: PaletteMode
+  onMode: (mode: PaletteMode) => void
   initialQuery: string
   initialCategory?: CategoryKey
   onClose: () => void
@@ -58,10 +63,10 @@ export function PalettePanel({
   const navigate = useNavigate()
   const add = useAddItem()
   const searchProvider = useProviderSearch()
+  const touch = useIsTouch()
 
-  const [mode, setMode] = useState<PaletteMode>(initialMode)
-  const [searchQuery, setSearchQuery] = useState(initialMode === 'default' ? initialQuery : '')
-  const [addQuery, setAddQuery] = useState(initialMode === 'add' ? initialQuery : '')
+  const [searchQuery, setSearchQuery] = useState(mode === 'default' ? initialQuery : '')
+  const [addQuery, setAddQuery] = useState(mode === 'add' ? initialQuery : '')
   const [scope, setScope] = useState<CategoryKey[]>([])
   const [addPick, setAddPick] = useState<CategoryKey>(() => {
     const remembered = rememberedAddCategory()
@@ -103,14 +108,11 @@ export function PalettePanel({
   useEffect(() => setAddError(null), [mode, addText, category])
 
   const focusInput = () => requestAnimationFrame(() => inputRef.current?.focus())
+  // On open, and whenever the mode changes (the segment, `/` and `+` in the field, or the phone's bottom bar).
   useEffect(() => {
-    focusInput()
-  }, [])
-  const switchMode = (next: PaletteMode) => {
-    setMode(next)
     setManual(false)
     focusInput()
-  }
+  }, [mode])
   const chooseCategory = (next: CategoryKey) => {
     setAddPick(next)
     try {
@@ -187,7 +189,7 @@ export function PalettePanel({
       cycleCategory(event.shiftKey ? -1 : 1)
     } else if ((event.key === '/' || event.key === '+') && event.currentTarget.value === '') {
       event.preventDefault()
-      switchMode(event.key === '/' ? 'default' : 'add')
+      onMode(event.key === '/' ? 'default' : 'add')
     } else if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && rows.length) {
       event.preventDefault()
       keyboardNavigation.current = true
@@ -196,6 +198,10 @@ export function PalettePanel({
       requestAnimationFrame(() =>
         bodyRef.current?.querySelector(`[data-ri="${next}"]`)?.scrollIntoView({ block: 'nearest' }),
       )
+    } else if (event.key === 'Enter' && touch) {
+      // No row is highlighted on touch, so Enter (the keyboard's Search or Done) just closes the keyboard.
+      event.preventDefault()
+      event.currentTarget.blur()
     } else if (event.key === 'Enter' && rows[selectedIndex]) {
       event.preventDefault()
       activate(selectedIndex, event.shiftKey)
@@ -271,18 +277,8 @@ export function PalettePanel({
         />
       ) : (
         <>
-          <div className="flex flex-wrap items-center gap-2 px-3 pt-3">
-            <ModeSwitch mode={mode} onMode={switchMode} />
-            <Button
-              type="button"
-              variant="quiet"
-              size="icon"
-              aria-label="Close"
-              className="ml-auto md:hidden"
-              onClick={onClose}
-            >
-              <X aria-hidden="true" />
-            </Button>
+          <div className="flex items-center gap-2 px-3 pt-3">
+            <ModeSwitch mode={mode} onMode={onMode} />
             <SearchInput
               inputRef={inputRef}
               value={mode === 'add' ? addQuery : searchQuery}
@@ -291,17 +287,20 @@ export function PalettePanel({
               placeholder={
                 mode === 'add' ? `Add to ${getCategoryLabel(category).toLowerCase()}` : 'Search your library'
               }
+              enterKeyHint={mode === 'add' ? 'done' : 'search'}
               onKeyDown={onFieldKeyDown}
             />
             {mode === 'add' && (
               <Button
                 type="button"
                 variant="secondary"
-                className="h-10 rounded-[calc(var(--radius-sm)+4px)] px-2.5 max-md:h-touch"
+                className="h-10 shrink-0 rounded-[calc(var(--radius-sm)+4px)] px-2.5 max-md:h-touch"
+                aria-label="Add manually"
                 onClick={() => setManual(true)}
               >
-                <Plus aria-hidden="true" />
-                Add manually
+                <PenLine aria-hidden="true" />
+                <span className="md:hidden">Manual</span>
+                <span className="max-md:hidden">Add manually</span>
               </Button>
             )}
           </div>
@@ -356,7 +355,7 @@ export function PalettePanel({
                   key={row.key}
                   index={index}
                   row={row}
-                  selected={index === selectedIndex}
+                  selected={!touch && index === selectedIndex}
                   inAdd={mode === 'add'}
                   trailing={
                     mode === 'add' && row.itemId && row.status ? (

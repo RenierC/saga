@@ -14,3 +14,6 @@ export function useMediaQuery(query: string) {
 
 /** Below Tailwind's `md`: the phone layout. */
 export const useIsPhone = () => useMediaQuery('(max-width: 767px)')
+
+/** A touch screen is the main pointer: no hover, so nothing is highlighted until it's tapped. */
+export const useIsTouch = () => useMediaQuery('(pointer: coarse)')
