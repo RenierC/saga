@@ -1,5 +1,6 @@
-// The item lifecycle: create, personal changes, details, completions, removal,
-// and the shapes the UI reads. The only code that writes `items`.
+// The item lifecycle: create, personal changes, details, linking, removal, and the shapes the UI reads. Most writes
+// to `items` happen here; a status move on a start or a finish and the count are `model/finishes.ts`'s, progress is
+// `model/progress.ts`'s and the cover is `model/covers.ts`'s.
 import { v, type Infer } from 'convex/values'
 import type { PaginationOptions } from 'convex/server'
 import type { MutationCtx, QueryCtx } from '../_generated/server'
@@ -8,8 +9,10 @@ import { internal } from '../_generated/api'
 import type { Status } from '../shared/status'
 import { CATEGORIES } from '../shared/categories'
 import type { details as detailsValidator } from '../schema'
-import { all as allEvents, latest, recount, record, remove as removeEvent, type Change } from './events'
-import type { PastDate } from './dates'
+import { latest, record, remove as removeEvent } from './events'
+import * as finishes from './finishes'
+import { added } from '../shared/finishes'
+import { sourceKey } from '../shared/sources'
 import { coverUrl, deleteUpload } from './covers'
 import { positionLabel } from './episodes'
 import * as valid from './validators'
@@ -37,10 +40,6 @@ export function titleSort(title: string) {
 /** What the library search matches: the title, plus the author for books. */
 export function searchText(title: string, details: Details) {
   return details.category === 'books' && details.author ? `${title} ${details.author}` : title
-}
-
-function sourceKey(category: Item['category'], source: { provider: string; id: string }) {
-  return `${category}:${source.provider}:${source.id}`
 }
 
 // ── create ──────────────────────────────────────────────────────────────────
@@ -75,6 +74,7 @@ export async function create(ctx: MutationCtx, input: NewItem): Promise<{ id: Id
   const status = input.status ?? 'queued'
   const cover = input.coverUrl ? valid.httpsUrl(input.coverUrl) : null
   const now = Date.now()
+  const start = added(status, now)
   const id = await ctx.db.insert('items', {
     category: input.category,
     title,
@@ -95,7 +95,7 @@ export async function create(ctx: MutationCtx, input: NewItem): Promise<{ id: Id
     rating: null,
     revisit: null,
     note: valid.note(input.note ?? ''),
-    completions: status === 'completed' ? 1 : 0,
+    completions: start.count,
     source,
     sourceKey: key,
     cover: cover ? { kind: 'url', url: cover } : null,
@@ -105,8 +105,7 @@ export async function create(ctx: MutationCtx, input: NewItem): Promise<{ id: Id
     updatedAt: now,
   })
   const item = { _id: id, category: input.category }
-  await record(ctx, item, { type: 'added' }, now)
-  if (status === 'completed') await record(ctx, item, { type: 'completed', count: 1 }, now)
+  for (const { change } of start.events) await record(ctx, item, change, now)
   if (source) await ctx.scheduler.runAfter(0, internal.providers.index.enrich, { itemId: id })
   return { id, created: true }
 }
@@ -133,15 +132,12 @@ export type PersonalChange =
   | { field: 'note'; value: string }
   | { field: 'revisit'; value: boolean | null }
 
-/** One personal change. Moving into `completed` counts as one more completion. */
+/** One personal change. A status goes through `model/finishes.ts`: moving into Completed is a finish. */
 export async function update(ctx: MutationCtx, item: Item, change: PersonalChange) {
   const now = Date.now()
   switch (change.field) {
     case 'status': {
-      if (item.status === change.value) return
-      if (change.value === 'completed') return finish(ctx, item, now)
-      await ctx.db.patch('items', item._id, { status: change.value, updatedAt: now })
-      await record(ctx, item, { type: 'status', from: item.status, to: change.value }, now)
+      await finishes.move(ctx, item, { kind: 'status', to: change.value }, now)
       return
     }
     case 'rating': {
@@ -163,102 +159,6 @@ export async function update(ctx: MutationCtx, item: Item, change: PersonalChang
         await ctx.db.patch('items', item._id, { revisit: change.value, updatedAt: now })
       return
   }
-}
-
-/** Logs one more time through the item and marks it completed. */
-export async function finish(ctx: MutationCtx, item: Item, now = Date.now()) {
-  const count = item.completions + 1
-  await ctx.db.patch('items', item._id, { status: 'completed', completions: count, updatedAt: now })
-  if (item.status !== 'completed') await record(ctx, item, { type: 'status', from: item.status, to: 'completed' }, now)
-  await record(ctx, item, { type: 'completed', count }, now)
-}
-
-/** Corrects the completion count. A correction is not a finish, so it records no event. */
-export async function setCompletions(ctx: MutationCtx, item: Item, count: number) {
-  await ctx.db.patch('items', item._id, { completions: valid.count(count), updatedAt: Date.now() })
-}
-
-// ── past dates ──────────────────────────────────────────────────────────────
-
-export type Milestone = 'started' | 'finished'
-
-const isFinish = (change: Change) =>
-  change.type === 'completed' || (change.type === 'status' && change.to === 'completed')
-
-/** Logs a start or a finish on a past date. A finish is one more time through (a replay is another finished date),
- * unless the item has finishes without a date (imported counts, "dates unknown"): then it dates one of those. A
- * Queued item moves on as of that date, to Active for a start or Completed for a finish. A finish also completes an
- * item whose status was last set before that date (a start logged first), but a status set later stays: you're
- * replaying it, paused it or dropped it since. */
-export async function logDate(ctx: MutationCtx, item: Item, milestone: Milestone, date: PastDate) {
-  const queued = item.status === 'queued'
-  if (milestone === 'started') {
-    if (queued) {
-      await ctx.db.patch('items', item._id, { status: 'active', updatedAt: Date.now() })
-      await record(ctx, item, { type: 'status', from: 'queued', to: 'active' }, date)
-    } else await record(ctx, item, { type: 'started' }, date)
-    return
-  }
-  const events = await allEvents(ctx, item._id)
-  const finishes = new Set(events.filter((event) => isFinish(event.change)).map((event) => event.at))
-  const count = Math.max(item.completions, finishes.size + 1)
-  // When the status was last set: its latest change, or (with none) the item being added with it.
-  const changes = events.filter((event) => event.change.type === 'status')
-  const statusSet = changes[changes.length - 1] ?? events.find((event) => event.change.type === 'added')
-  const completes = item.status !== 'completed' && (queued || !statusSet || statusSet.at <= date.at)
-  await ctx.db.patch('items', item._id, {
-    completions: count,
-    ...(completes ? { status: 'completed' as const } : {}),
-    updatedAt: Date.now(),
-  })
-  if (completes) await record(ctx, item, { type: 'status', from: item.status, to: 'completed' }, date)
-  await record(ctx, item, { type: 'completed', count }, date)
-  await numberFinishes(ctx, item._id, count)
-}
-
-/** Which date an event is: a start (Started, or a move to Active) or a finish (Finished, or a move to Completed). */
-function milestoneOf(change: Change): Milestone | null {
-  if (change.type === 'started' || (change.type === 'status' && change.to === 'active')) return 'started'
-  return isFinish(change) ? 'finished' : null
-}
-
-/** Removes a start or a finish from History (a date logged by mistake). A finish goes with the move to Completed it
- * made at the same moment, and counts one time fewer. When the removed date made the item's current status (its
- * latest status change) and no other start or finish of its kind is left, the item goes back to the status before it. Activity follows, as for any removed event. */
-export async function removeDate(ctx: MutationCtx, item: Item, eventId: Id<'events'>) {
-  const target = await ctx.db.get('events', eventId)
-  const milestone = target && target.itemId === item._id ? milestoneOf(target.change) : null
-  if (!target || !milestone) throw new Error('Only a start or a finish in this item’s History can be removed')
-  const events = await allEvents(ctx, item._id)
-  const gone = events.filter((event) => event.at === target.at && milestoneOf(event.change) === milestone)
-  const statuses = events.filter((event) => event.change.type === 'status')
-  const current = statuses[statuses.length - 1]
-  const others = events.some((event) => !gone.includes(event) && milestoneOf(event.change) === milestone)
-  const revert =
-    current &&
-    gone.includes(current) &&
-    !others &&
-    current.change.type === 'status' &&
-    current.change.to === item.status
-      ? current.change.from
-      : null
-  const finishes = gone.filter((event) => event.change.type === 'completed').length
-  const completions = Math.max(0, item.completions - finishes)
-  for (const event of gone) await removeEvent(ctx, event)
-  await ctx.db.patch('items', item._id, {
-    completions,
-    ...(revert ? { status: revert } : {}),
-    updatedAt: Date.now(),
-  })
-  if (finishes) await numberFinishes(ctx, item._id, completions)
-}
-
-/** Numbers the finishes in date order, the latest being the item's count ("1st time" in 2019, "2nd" in 2024).
- * Finishes without a date (imported counts) come before the first one with a date. */
-async function numberFinishes(ctx: MutationCtx, itemId: Id<'items'>, completions: number) {
-  const finishes = (await allEvents(ctx, itemId)).filter((event) => event.change.type === 'completed')
-  const undated = Math.max(completions, finishes.length) - finishes.length
-  for (const [index, event] of finishes.entries()) await recount(ctx, event, undated + index + 1)
 }
 
 // ── details ─────────────────────────────────────────────────────────────────

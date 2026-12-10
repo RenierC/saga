@@ -18,6 +18,7 @@ import type * as model_dates from "../model/dates.js";
 import type * as model_days from "../model/days.js";
 import type * as model_episodes from "../model/episodes.js";
 import type * as model_events from "../model/events.js";
+import type * as model_finishes from "../model/finishes.js";
 import type * as model_items from "../model/items.js";
 import type * as model_progress from "../model/progress.js";
 import type * as model_validators from "../model/validators.js";
@@ -35,7 +36,9 @@ import type * as providers_util from "../providers/util.js";
 import type * as providers_wikidata from "../providers/wikidata.js";
 import type * as settings from "../settings.js";
 import type * as shared_categories from "../shared/categories.js";
+import type * as shared_finishes from "../shared/finishes.js";
 import type * as shared_genres from "../shared/genres.js";
+import type * as shared_sources from "../shared/sources.js";
 import type * as shared_status from "../shared/status.js";
 import type * as shared_year from "../shared/year.js";
 
@@ -56,6 +59,7 @@ declare const fullApi: ApiFromModules<{
   "model/days": typeof model_days;
   "model/episodes": typeof model_episodes;
   "model/events": typeof model_events;
+  "model/finishes": typeof model_finishes;
   "model/items": typeof model_items;
   "model/progress": typeof model_progress;
   "model/validators": typeof model_validators;
@@ -73,7 +77,9 @@ declare const fullApi: ApiFromModules<{
   "providers/wikidata": typeof providers_wikidata;
   settings: typeof settings;
   "shared/categories": typeof shared_categories;
+  "shared/finishes": typeof shared_finishes;
   "shared/genres": typeof shared_genres;
+  "shared/sources": typeof shared_sources;
   "shared/status": typeof shared_status;
   "shared/year": typeof shared_year;
 }>;

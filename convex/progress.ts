@@ -2,6 +2,7 @@ import { v } from 'convex/values'
 import { mutation, query } from './_generated/server'
 import * as items from './model/items'
 import * as progress from './model/progress'
+import * as finishes from './model/finishes'
 import * as episodes from './model/episodes'
 import * as dates from './model/dates'
 
@@ -11,26 +12,26 @@ const on = v.string()
 /** One more time through the item ("Log watch", "Log read", "Log finish"); marks it completed. */
 export const logCompletion = mutation({
   args: { id: v.id('items') },
-  handler: async (ctx, { id }) => items.finish(ctx, await items.requireItem(ctx, id)),
+  handler: async (ctx, { id }) => finishes.move(ctx, await items.requireItem(ctx, id), { kind: 'finish' }),
 })
 
 /** A start or a finish on a past date, known to the day, the month or the year (the agent CLI's `--on`). */
 export const logDate = mutation({
   args: { id: v.id('items'), milestone: v.union(v.literal('started'), v.literal('finished')), on },
   handler: async (ctx, { id, milestone, on }) =>
-    items.logDate(ctx, await items.requireItem(ctx, id), milestone, await dates.parse(ctx, on)),
+    finishes.move(ctx, await items.requireItem(ctx, id), { kind: 'date', milestone, when: await dates.parse(ctx, on) }),
 })
 
 /** Takes a start or a finish out of History ("Remove this date"), with the status and count it set. */
 export const removeDate = mutation({
   args: { id: v.id('items'), eventId: v.id('events') },
-  handler: async (ctx, { id, eventId }) => items.removeDate(ctx, await items.requireItem(ctx, id), eventId),
+  handler: async (ctx, { id, eventId }) => finishes.removeDate(ctx, await items.requireItem(ctx, id), eventId),
 })
 
 /** Corrects how many times the item was finished. */
 export const setCompletions = mutation({
   args: { id: v.id('items'), count: v.number() },
-  handler: async (ctx, { id, count }) => items.setCompletions(ctx, await items.requireItem(ctx, id), count),
+  handler: async (ctx, { id, count }) => finishes.setCount(ctx, await items.requireItem(ctx, id), count),
 })
 
 /** Books: the page the reader is on. */

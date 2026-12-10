@@ -3,6 +3,7 @@ import { useMutation, usePaginatedQuery } from 'convex/react'
 import { X } from 'lucide-react'
 import { api } from '@convex/_generated/api'
 import type { Id } from '@convex/_generated/dataModel'
+import { milestoneOf } from '@convex/shared/finishes'
 import type { CategoryKey } from '@/lib/categories'
 import { HistoryRows, type HistoryRow } from '@/components/saga/HistoryRows'
 import { Button } from '@/components/ui/button'
@@ -10,13 +11,7 @@ import { eventDate } from '@/lib/format'
 import { saveFailed } from '@/lib/toasts'
 import { cn } from '@/lib/utils'
 
-/** Which date an event is: a start (Started, or a move to Active) or a finish (Finished, or a move to Completed). */
-function dateOf(row: HistoryRow): 'started' | 'finished' | null {
-  const change = row.change as { type: string; to?: unknown }
-  if (change.type === 'started' || (change.type === 'status' && change.to === 'active')) return 'started'
-  if (change.type === 'completed' || (change.type === 'status' && change.to === 'completed')) return 'finished'
-  return null
-}
+const dateOf = (row: HistoryRow) => milestoneOf(row.change as { type: string; to?: unknown })
 
 /** The item's events, newest first, and the dates derived from them: when you first started and last finished.
  * `settled` is true once every event has loaded, so a missing date can be told from one still on its way. */

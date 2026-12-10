@@ -4,6 +4,7 @@ import { useAction } from 'convex/react'
 import { ConvexError } from 'convex/values'
 import { api } from '@convex/_generated/api'
 import type { Id } from '@convex/_generated/dataModel'
+import { sourceKey } from '@convex/shared/sources'
 import type { ResultItem } from '@/components/saga/ResultRow'
 import { PROVIDER_LABELS, type Category } from './categories'
 import type { Status } from './status'
@@ -22,8 +23,7 @@ export type ProviderHit = {
   totalPages?: number
 }
 
-export const hitKey = (hit: Pick<ProviderHit, 'category' | 'provider' | 'id'>) =>
-  `${hit.category}:${hit.provider}:${hit.id}`
+export const hitKey = (hit: Pick<ProviderHit, 'category' | 'provider' | 'id'>) => sourceKey(hit.category, hit)
 
 /** Where each category's provider search looks, as the UI says it. */
 export const SOURCE_NAMES: Record<Category, string> = {

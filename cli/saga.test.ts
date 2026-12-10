@@ -1,12 +1,25 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { api } from '../convex/_generated/api'
+import type { Id } from '../convex/_generated/dataModel'
+import type { Status } from '../convex/shared/status'
 import { backend } from '../convex/test.setup'
+import { fakeFetch, fixture } from '../convex/providers/fixtures'
 import { parseArgs, UsageError } from './args'
 import { parseBatch, type Client } from './batch'
 import { resolveTarget, run, type World } from './saga'
 
 const URLS = { scratch: 'http://127.0.0.1:3220', library: 'http://127.0.0.1:3240' }
 const TODAY = '2026-12-10'
+
+/** Steam as recorded: Hades (1145360), Stray (1332010, Hades' record renamed) and an app id it doesn't know. */
+const hades = (fixture('steam-details.json') as Record<string, { data: Record<string, unknown> }>)['1145360']!
+const steam = fakeFetch({
+  'appids=1145360': { 1145360: hades },
+  'appids=1332010': { 1332010: { ...hades, data: { ...hades.data, steam_appid: 1332010, name: 'Stray' } } },
+  'appids=404': { 404: { success: false } },
+})
+// Before any Convex module loads, so the providers are built on it: no network in tests.
+vi.stubGlobal('fetch', steam.fetcher)
 
 beforeEach(() => {
   vi.useFakeTimers()
@@ -19,15 +32,18 @@ async function world(files: Record<string, string> = {}) {
   const t = backend()
   await t.mutation(api.settings.captureTimeZone, { timeZone: 'Europe/Amsterdam' })
   const printed: string[] = []
+  const stdout: string[] = []
   const connected: string[] = []
   const backups = { count: 0 }
   const w: World = {
-    out: (text) => printed.push(text),
+    out: (text) => {
+      printed.push(text)
+      stdout.push(text)
+    },
     note: (text) => printed.push(text),
-    // Providers answer every lookup with an empty result: no network in tests.
     connect: async (target) => {
       connected.push(target.name)
-      return { query: t.query, mutation: t.mutation, action: async () => ({}) } as unknown as Client
+      return { query: t.query, mutation: t.mutation, action: t.action } as unknown as Client
     },
     backup: () => {
       backups.count += 1
@@ -39,9 +55,9 @@ async function world(files: Record<string, string> = {}) {
     urls: URLS,
   }
   const saga = async (...argv: string[]) => {
-    printed.length = 0
+    printed.length = stdout.length = 0
     const code = await run(argv, w)
-    return { code, output: printed.join('\n') }
+    return { code, output: printed.join('\n'), stdout: stdout.join('\n') }
   }
   const games = async () =>
     (await t.query(api.library.search, { text: '', categories: ['games'] })).map((item) => item.title).sort()
@@ -199,6 +215,13 @@ describe('batches', () => {
     expect(await t.query(api.items.get, { id: hades.itemId })).toMatchObject({ completions: 1 })
   })
 
+  test('a provider id the provider doesn’t have is a problem before anything is added', async () => {
+    const { saga, games } = await world()
+    const result = await saga('add', 'games', 'steam:404', '--title', 'Ghost', '--apply')
+    expect(result.output).toContain('steam has no 404')
+    expect(await games()).toEqual([])
+  })
+
   test('an item already there by title without the batch’s id is a problem, not a duplicate', async () => {
     const { t, saga, games } = await world({
       'one.jsonl': '{"category":"games","title":"Hades","source":"steam:1145360","status":"completed"}',
@@ -222,5 +245,82 @@ describe('batches', () => {
     await saga('apply', 'one.jsonl', '--apply')
     expect(await t.query(api.items.get, { id })).toMatchObject({ status: 'active', rating: 7, completions: 1 })
     expect((await saga('apply', 'one.jsonl')).output).toContain('1 already there.')
+  })
+})
+
+/** Epoch ms of a wall-clock time in Amsterdam ('2019-05-04T18:00'), whatever the season. */
+const amsterdam = (wall: string) => {
+  const guess = Date.parse(`${wall}:00Z`)
+  const shown = new Date(guess).toLocaleString('sv-SE', { timeZone: 'Europe/Amsterdam' }).replace(' ', 'T')
+  return guess - (Date.parse(`${shown}Z`) - guess)
+}
+
+describe('a dry run predicts exactly what --apply does', () => {
+  type Setup = (t: Awaited<ReturnType<typeof world>>['t'], id: Id<'items'>) => Promise<void>
+  /** The item's status, picked in the app at a wall-clock moment in the library's time zone. */
+  const statusAt = (wall: string, value: Status) => ({
+    wall,
+    setup: (async (t, id) => {
+      await t.mutation(api.items.update, { id, change: { field: 'status', value } })
+    }) as Setup,
+  })
+  const queued = { wall: '2026-12-10T13:00', setup: (async () => {}) as Setup }
+  /** A completed item whose finishes were imported as a count, with no dates. */
+  const undated = {
+    wall: '2026-12-10T13:00',
+    setup: (async (t, id) => {
+      await t.mutation(api.items.update, { id, change: { field: 'status', value: 'completed' } })
+      await t.mutation(api.progress.setCompletions, { id, count: 3 })
+      await t.run(async (ctx) => {
+        for (const event of await ctx.db.query('events').collect())
+          if (event.change.type === 'completed') await ctx.db.delete('events', event._id)
+      })
+    }) as Setup,
+  }
+
+  type Fields = { started?: string; finished?: string; status?: Status }
+  test.each<[string, { wall: string; setup: Setup }, Fields]>([
+    ['queued, then a start', queued, { started: '2019-05-04', status: 'active' }],
+    ['queued, then a finish', queued, { finished: '2019-05-04' }],
+    ['queued, then a start and a finish', queued, { started: '2019-04', finished: '2019-05-04' }],
+    ['status set the morning of the finish', statusAt('2019-05-04T08:00', 'active'), { finished: '2019-05-04' }],
+    ['status set the evening of the finish', statusAt('2019-05-04T18:00', 'active'), { finished: '2019-05-04' }],
+    ['status set after the finish', statusAt('2019-06-01T09:00', 'paused'), { finished: '2019-05-04' }],
+    ['month finish, status set mid-month', statusAt('2019-05-10T09:00', 'active'), { finished: '2019-05' }],
+    ['month finish, status set its first evening', statusAt('2019-05-01T18:00', 'active'), { finished: '2019-05' }],
+    ['year finish, status set the year before', statusAt('2018-12-31T20:00', 'active'), { finished: '2019' }],
+    ['year finish, status set its first evening', statusAt('2019-01-01T18:00', 'dropped'), { finished: '2019' }],
+    ['a later start on a finished item', statusAt('2019-05-04T09:00', 'completed'), { started: '2020-02' }],
+    ['undated finishes, then a dated one', undated, { finished: '2011' }],
+  ])('%s', async (_name, { wall, setup }, fields) => {
+    // The library's clock only moves forward, so its history is written before today's dry run.
+    vi.setSystemTime(amsterdam(wall))
+    // As an agent writes it: a finish says the item is completed.
+    const line = { category: 'games', title: 'Hades', manual: true, status: 'completed', ...fields }
+    const { t, saga } = await world({ 'one.jsonl': JSON.stringify(line) })
+    const { id } = await t.mutation(api.items.create, { category: 'games', title: 'Hades' })
+    await setup(t, id)
+    vi.setSystemTime(new Date('2026-12-10T12:00:00Z'))
+    const [row] = JSON.parse((await saga('apply', 'one.jsonl', '--json')).stdout).rows
+    await saga('apply', 'one.jsonl', '--apply')
+    const item = await t.query(api.items.get, { id })
+    expect(row.after).toEqual({ status: item?.status, count: item?.completions })
+  })
+
+  test('a new item with dates', async () => {
+    const line = {
+      category: 'games',
+      title: 'Celeste',
+      manual: true,
+      status: 'dropped',
+      started: '2018',
+      finished: '2018-02-14',
+    }
+    const { t, saga } = await world({ 'one.jsonl': JSON.stringify(line) })
+    const [row] = JSON.parse((await saga('apply', 'one.jsonl', '--json')).stdout).rows
+    await saga('apply', 'one.jsonl', '--apply')
+    const [found] = await t.query(api.library.search, { text: 'Celeste', categories: ['games'] })
+    const item = await t.query(api.items.get, { id: found.id })
+    expect(row.after).toEqual({ status: item?.status, count: item?.completions })
   })
 })

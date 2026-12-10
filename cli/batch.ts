@@ -5,8 +5,10 @@ import { api } from '../convex/_generated/api'
 import type { Id } from '../convex/_generated/dataModel'
 import { CATEGORIES, type Category } from '../convex/shared/categories'
 import { STATUSES, type Status } from '../convex/shared/status'
-import { check } from '../convex/model/dates'
-import { localDay, periodKey } from '../convex/model/days'
+import { added, milestoneOf, planMove, type Standing, type Milestone } from '../convex/shared/finishes'
+import { sourceKey } from '../convex/shared/sources'
+import { check, localToday, pastDate } from '../convex/model/dates'
+import { periodKey } from '../convex/model/days'
 
 /** What the CLI needs of a Convex client: `ConvexHttpClient` against a running library, or `convex-test` in tests. */
 export type Client = {
@@ -24,7 +26,6 @@ const PROVIDERS: Record<Category, string[]> = {
 }
 
 export type Source = { provider: string; id: string }
-type Milestone = 'started' | 'finished'
 
 /** One item to add or bring up to date. `itemId` names an item directly (`saga set`); otherwise it is matched by
  * provider id, or for a manual entry by exact title. */
@@ -60,6 +61,8 @@ export type Row = {
   /** What a person should know: the item's own title when it differs, a note left alone, a finish counted today. */
   notes: string[]
   problem?: string
+  /** The item's status and count once the steps are applied. */
+  after?: { status: Status; count: number }
 }
 
 const KEYS = new Set(['category', 'title', 'source', 'manual', 'status', 'rating', 'started', 'finished', 'note'])
@@ -145,7 +148,7 @@ export function parseBatch(text: string, today: string): { entries: Entry[]; pro
       continue
     }
     const key = entry.source
-      ? `${entry.category}:${entry.source.provider}:${entry.source.id}`
+      ? sourceKey(entry.category, entry.source)
       : `${entry.category}:${entry.title.toLowerCase()}`
     const earlier = seen.get(key)
     if (earlier !== undefined) {
@@ -211,29 +214,19 @@ async function historyOf(client: Client, itemId: Id<'items'>) {
   }
 }
 
-function milestoneOf(change: Event['change']): Milestone | null {
-  if (change.type === 'started' || (change.type === 'status' && change.to === 'active')) return 'started'
-  if (change.type === 'completed' || (change.type === 'status' && change.to === 'completed')) return 'finished'
-  return null
-}
-
-/** The first day a date key covers ('2021' → '2021-01-01'). */
-const firstDay = (key: string) => (key.length === 4 ? `${key}-01-01` : key.length === 7 ? `${key}-01` : key)
-
-/** What the status will be after logging the dates (`model/items.ts` → logDate): a queued item moves on (a start makes
- * it Active, a finish Completed). Any other item is completed by a finish only when its status was set on or before
- * that date; a status set later stays (the app reads it as playing it again). `events` are newest first. */
-function afterDates(status: Status, steps: Step[], events: Event[], timeZone: string): Status {
-  const dates = steps.flatMap((step) => (step.kind === 'date' ? [step] : []))
-  const finish = dates.find((step) => step.milestone === 'finished')
-  if (status === 'queued') return finish ? 'completed' : dates.length ? 'active' : status
-  if (!finish || status === 'completed') return status
-  const set = events.find((event) => event.change.type === 'status') ?? events.find((e) => e.change.type === 'added')
-  return !set || localDay(set.at, timeZone) <= firstDay(finish.on) ? 'completed' : status
+/** Where the dates leave the item (`shared/finishes.ts`, the rules `progress.logDate` applies), date by date. */
+function afterDates(item: Standing, steps: Step[], timeZone: string, now: number) {
+  return steps.reduce(
+    (state, step) =>
+      step.kind === 'date'
+        ? planMove(state, { kind: 'date', milestone: step.milestone, when: pastDate(step.on, timeZone, now) }, now)
+        : state,
+    item,
+  )
 }
 
 /** The dry run of one entry: whether its item is there, and the steps that would bring it to what the entry says. */
-async function planEntry(client: Client, entry: Entry, timeZone: string): Promise<Row> {
+async function planEntry(client: Client, entry: Entry, timeZone: string, now: number): Promise<Row> {
   const row: Row = {
     line: entry.line,
     category: entry.category,
@@ -275,11 +268,14 @@ async function planEntry(client: Client, entry: Entry, timeZone: string): Promis
     // Without dates the item is added in its status; with dates the dates move it on, as they would in the app.
     const created: Status = dates.length ? 'queued' : (entry.status ?? 'queued')
     const steps: Step[] = [{ kind: 'create', status: created }, ...dates]
-    const reached = afterDates(created, dates, [], timeZone)
-    if (entry.status && entry.status !== reached) steps.push({ kind: 'status', value: entry.status })
-    if ((entry.status ?? reached) === 'completed' && !entry.finished) row.notes.push('counts a finish today')
+    let after = afterDates(added(created, now), dates, timeZone, now)
+    if (entry.status && entry.status !== after.status) {
+      steps.push({ kind: 'status', value: entry.status })
+      after = planMove(after, { kind: 'status', to: entry.status }, now)
+    }
+    if (after.status === 'completed' && !entry.finished) row.notes.push('counts a finish today')
     if (entry.rating !== undefined) steps.push({ kind: 'rating', value: entry.rating })
-    return { ...row, steps }
+    return { ...row, steps, after: { status: after.status, count: after.count } }
   }
 
   const item = await client.query(api.items.get, { id: itemId })
@@ -300,15 +296,17 @@ async function planEntry(client: Client, entry: Entry, timeZone: string): Promis
     if (milestone === 'finished' && logged.length)
       row.notes.push(`another finish (already finished ${[...new Set(logged)].join(', ')})`)
   }
-  const reached = afterDates(item.status, steps, events, timeZone)
-  if (entry.status && entry.status !== reached) {
+  const history = { status: item.status, count: item.completions, events: [...events].reverse() }
+  let after = afterDates(history, steps, timeZone, now)
+  if (entry.status && entry.status !== after.status) {
     if (entry.status === 'completed' && entry.finished)
       row.notes.push(
-        `stays ${reached}: its status was set after ${entry.finished}; to complete it anyway, ` +
+        `stays ${after.status}: its status was set after ${entry.finished}; to complete it anyway, ` +
           `saga set ${item._id} --status completed (counts a finish today)`,
       )
     else {
       steps.push({ kind: 'status', value: entry.status })
+      after = planMove(after, { kind: 'status', to: entry.status }, now)
       if (entry.status === 'completed') row.notes.push('counts a finish today')
     }
   }
@@ -317,7 +315,13 @@ async function planEntry(client: Client, entry: Entry, timeZone: string): Promis
     if (!item.note.trim()) steps.push({ kind: 'note', value: entry.note })
     else if (item.note.trim() !== entry.note.trim()) row.notes.push('has its own note, left as it is')
   }
-  return { ...row, itemId: item._id, outcome: steps.length ? 'change' : 'there', steps }
+  return {
+    ...row,
+    itemId: item._id,
+    outcome: steps.length ? 'change' : 'there',
+    steps,
+    after: { status: after.status, count: after.count },
+  }
 }
 
 /** The dry run of a batch: one row per entry, in line order, with the problems from reading it. Each new provider id
@@ -327,7 +331,7 @@ export async function plan(client: Client, entries: Entry[], problems: Row[] = [
   const rows: Row[] = [...problems]
   for (const entry of entries) {
     try {
-      rows.push(await planEntry(client, entry, timeZone))
+      rows.push(await planEntry(client, entry, timeZone, Date.now()))
     } catch (error) {
       rows.push(problem(entry.line, entry, reason(error)))
     }
@@ -337,8 +341,7 @@ export async function plan(client: Client, entries: Entry[], problems: Row[] = [
 
 /** Today's date ('YYYY-MM-DD') in the library's time zone, for checking dates before anything is sent. */
 export async function today(client: Client) {
-  const timeZone = (await client.query(api.settings.get, {})).timeZone ?? 'UTC'
-  return localDay(Date.now(), timeZone)
+  return localToday((await client.query(api.settings.get, {})).timeZone ?? 'UTC')
 }
 
 export type Done = Row & { error?: string }

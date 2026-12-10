@@ -1,17 +1,12 @@
 // Personal progress: book pages, game plays and episode marks. Starting any of them
-// moves a queued item to active. The only code that writes `viewings`.
+// moves a queued item to active. The only module that writes `viewings`.
 import type { MutationCtx } from '../_generated/server'
 import type { Doc } from '../_generated/dataModel'
 import type { Item } from './items'
 import { record, remove } from './events'
+import { move, undoStart } from './finishes'
 import * as ranges from './episodes'
 import * as valid from './validators'
-
-async function activateIfQueued(ctx: MutationCtx, item: Item, now: number) {
-  if (item.status !== 'queued') return
-  await ctx.db.patch('items', item._id, { status: 'active' })
-  await record(ctx, item, { type: 'status', from: 'queued', to: 'active' }, now)
-}
 
 /** Where the reader is in a book. */
 export async function setPage(ctx: MutationCtx, item: Item, pageNumber: number) {
@@ -19,7 +14,7 @@ export async function setPage(ctx: MutationCtx, item: Item, pageNumber: number) 
   const page = valid.page(pageNumber)
   if (item.progress.page === page) return
   const now = Date.now()
-  await activateIfQueued(ctx, item, now)
+  await move(ctx, item, { kind: 'start' }, now)
   await ctx.db.patch('items', item._id, { progress: { kind: 'page', page }, updatedAt: now })
   await record(ctx, item, { type: 'progress', page }, now)
 }
@@ -36,7 +31,7 @@ export async function logPlay(
   if ((item.progress.playtimeMinutes ?? null) === playtimeMinutes && (item.progress.playedOn ?? null) === playedOn)
     return
   const now = Date.now()
-  await activateIfQueued(ctx, item, now)
+  await move(ctx, item, { kind: 'start' }, now)
   await ctx.db.patch('items', item._id, {
     progress: {
       kind: 'play',
@@ -77,7 +72,7 @@ export async function episodes(ctx: MutationCtx, item: Item, command: EpisodeCom
         : ranges.mark(before, number, number)
   const { added, removed } = ranges.diff(before, after)
   if (!added.length && !removed.length) return
-  if (added.length) await activateIfQueued(ctx, item, now)
+  if (added.length) await move(ctx, item, { kind: 'start' }, now)
   await ctx.db.patch('viewings', viewing._id, { marks: ranges.withRanges(viewing.marks, season, after), season })
   await ctx.db.patch('items', item._id, { updatedAt: now })
   await record(ctx, item, { type: 'episodes', viewing: viewing.number, season, added, removed }, now)
@@ -134,17 +129,7 @@ async function undo(ctx: MutationCtx, item: Item) {
       )
       await ctx.db.patch('viewings', viewing._id, { marks: ranges.withRanges(viewing.marks, season, restored) })
     }
-    const start = recent.find(
-      (event) =>
-        event.at === target.at &&
-        event.change.type === 'status' &&
-        event.change.from === 'queued' &&
-        event.change.to === 'active',
-    )
-    if (start) {
-      await remove(ctx, start)
-      if (item.status === 'active') await ctx.db.patch('items', item._id, { status: 'queued' })
-    }
+    await undoStart(ctx, item, target.at)
   }
   await remove(ctx, target)
 }

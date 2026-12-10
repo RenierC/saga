@@ -212,3 +212,40 @@ test('only a start or a finish of this item can be removed', async () => {
   const finish = (await historyOf(t, other.id)).find((event) => event.change.type === 'completed')!
   await expect(t.mutation(api.progress.removeDate, { id, eventId: finish._id })).rejects.toThrow('Only a start or')
 })
+
+test('a finish completes an item whose status was set before its local noon, and not one set after', async () => {
+  for (const [hour, status] of [
+    ['08:00', 'completed'],
+    ['18:00', 'active'],
+  ] as const) {
+    vi.setSystemTime(Date.parse(`2019-05-04T${hour}:00+02:00`))
+    const { t, id } = await library()
+    await t.mutation(api.items.update, { id, change: { field: 'status', value: 'active' } })
+    vi.setSystemTime(new Date('2026-12-10T12:00:00Z'))
+    await t.mutation(api.progress.logDate, { id, milestone: 'finished', on: '2019-05-04' })
+    expect(await t.query(api.items.get, { id })).toMatchObject({ status, completions: 1 })
+  }
+})
+
+test.each([
+  ['2019-05', MAY_2019],
+  ['2019', YEAR_2019],
+])('removing a finish known to %s takes its row out of Activity', async (on, period) => {
+  const { t, id } = await library()
+  await t.mutation(api.progress.logDate, { id, milestone: 'finished', on })
+  expect(finishedOn(await t.query(api.activity.days, period))).toEqual([on])
+  const finish = (await historyOf(t, id)).find((event) => event.change.type === 'completed')!
+  await t.mutation(api.progress.removeDate, { id, eventId: finish._id })
+  expect(await t.query(api.activity.days, period)).toEqual([])
+  expect(await t.query(api.items.get, { id })).toMatchObject({ status: 'queued', completions: 0 })
+})
+
+test('removing the only start of a queued item puts it back in the queue', async () => {
+  const { t, id } = await library()
+  await t.mutation(api.progress.logDate, { id, milestone: 'started', on: '2019-04' })
+  const start = (await historyOf(t, id)).find((event) => event.change.type === 'status')!
+  await t.mutation(api.progress.removeDate, { id, eventId: start._id })
+  expect(await t.query(api.items.get, { id })).toMatchObject({ status: 'queued' })
+  expect((await historyOf(t, id)).map((event) => event.change.type)).toEqual(['added'])
+  expect(await t.query(api.activity.days, { from: local('2019-04-01'), to: local('2019-05-01') })).toEqual([])
+})

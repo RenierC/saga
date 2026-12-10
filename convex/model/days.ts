@@ -4,6 +4,7 @@
 // that period's totals but lands on no day.
 import type { Doc } from '../_generated/dataModel'
 import type { MutationCtx, QueryCtx } from '../_generated/server'
+import { milestoneOf } from '../shared/finishes'
 
 const DAY_MS = 86_400_000
 const formats = new Map<string, Intl.DateTimeFormat>()
@@ -59,8 +60,7 @@ function tally(item: Pick<Entry, 'itemId' | 'category'>, events: Doc<'events'>[]
       entry.episodes += watched
       if (watched) entry.progress = true
     } else if (change.type === 'progress') entry.progress = true
-    else if (change.type === 'completed' || (change.type === 'status' && change.to === 'completed'))
-      entry.finished = entry.progress = true
+    else if (milestoneOf(change) === 'finished') entry.finished = entry.progress = true
   }
   return entry
 }

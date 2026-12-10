@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import type { FunctionReturnType } from 'convex/server'
 import { api } from '@convex/_generated/api'
+import { milestoneOf } from '@convex/shared/finishes'
 import { CoverImage } from '@/components/saga/CoverImage'
 import { HistoryRows } from '@/components/saga/HistoryRows'
 import type { Category } from '@/lib/categories'
@@ -40,13 +41,10 @@ export function periodSummary(title: Title, words: Category | 'all') {
       for (const range of change.added)
         for (let n = range.from; n <= range.to; n++)
           watched.set(change.season, [...(watched.get(change.season) ?? []), n])
-  const finished = has(
-    (change) => change.type === 'completed' || (change.type === 'status' && change.to === 'completed'),
-  )
+  const finished = has((change) => milestoneOf(change) === 'finished')
   const moved = latest('status')
   const parts: string[] = []
-  if (!finished && has((change) => change.type === 'started' || (change.type === 'status' && change.to === 'active')))
-    parts.push('started')
+  if (!finished && has((change) => milestoneOf(change) === 'started')) parts.push('started')
   if (watched.size)
     parts.push(
       `watched ${[...watched]

@@ -1,9 +1,10 @@
 // Past dates: "I played this on 2019-05-04", "in May 2019", "in 2019". The one parser for the date a person (or
 // the agent CLI's `--on`) gives, and where on the timeline such a date sits.
 import type { QueryCtx } from '../_generated/server'
+import type { When } from '../shared/finishes'
 import { localDay, timeZone, type Precision } from './days'
 
-export type PastDate = { at: number; precision?: 'month' | 'year' }
+export type PastDate = When
 
 const PATTERN = /^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?$/
 const EARLIEST_YEAR = 1900
@@ -51,12 +52,22 @@ export function check(on: string, today: string) {
   return { key, year, month, day, precision }
 }
 
-/** Reads 'YYYY-MM-DD', 'YYYY-MM' or 'YYYY' as a date in the library's time zone (`check` says what is accepted). A
- * day sits at local noon (today's at `now`), a month or a year at noon on its first day. */
-export async function parse(ctx: QueryCtx, on: string, now = Date.now()): Promise<PastDate> {
-  const zone = (await timeZone(ctx)) ?? 'UTC'
-  const today = localDay(now, zone)
+/** Today's local date ('YYYY-MM-DD') in a time zone: the latest a past date may be. */
+export function localToday(zone: string, now = Date.now()) {
+  return localDay(now, zone)
+}
+
+/** Reads 'YYYY-MM-DD', 'YYYY-MM' or 'YYYY' as a date in a time zone (`check` says what is accepted). A day sits at
+ * local noon (today's at `now`), a month or a year at noon on its first day. Pure, so the agent CLI's dry run places
+ * a date exactly where `parse` does. */
+export function pastDate(on: string, zone: string, now = Date.now()): PastDate {
+  const today = localToday(zone, now)
   const { key, year, month, day, precision } = check(on, today)
   const at = key === today ? now : noon(year, month, day, zone)
   return precision === 'day' ? { at } : { at: Math.min(at, now), precision }
+}
+
+/** `pastDate` in the library's time zone. */
+export async function parse(ctx: QueryCtx, on: string, now = Date.now()): Promise<PastDate> {
+  return pastDate(on, (await timeZone(ctx)) ?? 'UTC', now)
 }
