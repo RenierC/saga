@@ -3,7 +3,8 @@ dist/
 test-results/
 /logs/
 /coverage/
-/docs/
+/docs/*
+!/docs/adr/
 AGENTS.md
 CLAUDE.md
 /.claude/
