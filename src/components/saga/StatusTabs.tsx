@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { CategoryKey } from '@/lib/categories'
+import type { Category } from '@/lib/categories'
 import { STATUSES, statusWord, type Status } from '@/lib/status'
 import { cn } from '@/lib/utils'
 
@@ -10,7 +10,7 @@ export function StatusTabs({
   count,
   onChange,
 }: {
-  category: CategoryKey | 'all'
+  category: Category | 'all'
   value: Status | 'all'
   count: number | undefined
   onChange: (value: Status | 'all') => void

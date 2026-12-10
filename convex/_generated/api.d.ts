@@ -37,6 +37,7 @@ import type * as settings from "../settings.js";
 import type * as shared_categories from "../shared/categories.js";
 import type * as shared_genres from "../shared/genres.js";
 import type * as shared_status from "../shared/status.js";
+import type * as shared_year from "../shared/year.js";
 
 import type {
   ApiFromModules,
@@ -74,6 +75,7 @@ declare const fullApi: ApiFromModules<{
   "shared/categories": typeof shared_categories;
   "shared/genres": typeof shared_genres;
   "shared/status": typeof shared_status;
+  "shared/year": typeof shared_year;
 }>;
 
 /**

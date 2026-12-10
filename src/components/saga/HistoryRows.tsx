@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import type { CategoryKey } from '@/lib/categories'
+import type { Category } from '@/lib/categories'
 import { eventDate, eventParts, type EventTone, type Precision } from '@/lib/format'
 import { STATUS_UI, isStatus } from '@/lib/status'
 import { cn } from '@/lib/utils'
@@ -23,7 +23,7 @@ export function HistoryRows({
   end,
 }: {
   rows: HistoryRow[]
-  category: CategoryKey
+  category: Category
   end?: (row: HistoryRow) => ReactNode
 }) {
   return (

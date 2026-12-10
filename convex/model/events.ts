@@ -9,7 +9,7 @@ import * as valid from './validators'
 
 export type Change = Infer<typeof change>
 
-/** The only writer of `events`: the Activity log behind history and the overview. An event happens now, or on a
+/** The only writer of `events`: the Activity log behind History and Activity. An event happens now, or on a
  * past date (`model/dates.ts`) known to the day, the month or the year. */
 export async function record(
   ctx: MutationCtx,

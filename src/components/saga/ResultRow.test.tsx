@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { ResultRow } from './ResultRow'
 import type { ResultItem } from './ResultRow'
+import type { Id } from '@convex/_generated/dataModel'
 
 const row: ResultItem = {
   key: 'series-1',
@@ -17,7 +18,7 @@ describe('palette result row', () => {
   it('shows category, year, source, then the library status and rating', () => {
     render(
       <ResultRow
-        row={{ ...row, itemId: 'item-1', status: 'queued', rating: 8 }}
+        row={{ ...row, itemId: 'item-1' as Id<'items'>, status: 'queued', rating: 8 }}
         selected={false}
         onClick={() => {}}
         onMouseEnter={() => {}}
@@ -31,7 +32,7 @@ describe('palette result row', () => {
   it('marks a provider result that is already in the library', () => {
     render(
       <ResultRow
-        row={{ ...row, itemId: 'item-1', status: 'active', rating: null }}
+        row={{ ...row, itemId: 'item-1' as Id<'items'>, status: 'active', rating: null }}
         selected={false}
         inAdd
         onClick={() => {}}

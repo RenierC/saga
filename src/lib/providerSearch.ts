@@ -3,13 +3,14 @@ import { useEffect, useState } from 'react'
 import { useAction } from 'convex/react'
 import { ConvexError } from 'convex/values'
 import { api } from '@convex/_generated/api'
+import type { Id } from '@convex/_generated/dataModel'
 import type { ResultItem } from '@/components/saga/ResultRow'
-import { PROVIDER_LABELS, type CategoryKey } from './categories'
+import { PROVIDER_LABELS, type Category } from './categories'
 import type { Status } from './status'
 
 /** A provider search result, kept whole so adding or linking sends exactly what was picked. */
 export type ProviderHit = {
-  category: CategoryKey
+  category: Category
   provider: string
   id: string
   title: string
@@ -25,7 +26,7 @@ export const hitKey = (hit: Pick<ProviderHit, 'category' | 'provider' | 'id'>) =
   `${hit.category}:${hit.provider}:${hit.id}`
 
 /** Where each category's provider search looks, as the UI says it. */
-export const SOURCE_NAMES: Record<CategoryKey, string> = {
+export const SOURCE_NAMES: Record<Category, string> = {
   movies: 'IMDb',
   series: 'TVmaze',
   anime: 'Kitsu',
@@ -34,7 +35,7 @@ export const SOURCE_NAMES: Record<CategoryKey, string> = {
 }
 
 /** What a failed provider call says: rate limits read as busy, anything else as plain "couldn't search". */
-export function searchFailure(category: CategoryKey, error: string | undefined) {
+export function searchFailure(category: Category, error: string | undefined) {
   const source = SOURCE_NAMES[category]
   return /429|rate.?limit|busy|too many/i.test(error ?? '')
     ? `${source} is busy. Try again in a few seconds.`
@@ -48,7 +49,7 @@ export function providerError(cause: unknown) {
 
 export function useProviderSearch() {
   const search = useAction(api.providers.index.search)
-  return async (category: CategoryKey, text: string): Promise<ProviderHit[]> => {
+  return async (category: Category, text: string): Promise<ProviderHit[]> => {
     try {
       return (await search({ category, text })).map((hit) => ({ ...hit, category }))
     } catch (cause) {
@@ -67,7 +68,7 @@ export type ProviderResults = {
  * `search` comes from `useProviderSearch` (passed in so tests can replace it). Bump `retry` to search again. */
 export function useProviderResults(
   search: ReturnType<typeof useProviderSearch>,
-  category: CategoryKey,
+  category: Category,
   text: string,
   { enabled = true, retry = 0 }: { enabled?: boolean; retry?: number } = {},
 ): ProviderResults {
@@ -100,7 +101,7 @@ export function useProviderResults(
 /** A provider hit as a result row; `match` is the library item it already is. */
 export function providerRow(
   hit: ProviderHit,
-  match?: { itemId: string; status: Status; rating: number | null },
+  match?: { itemId: Id<'items'>; status: Status; rating: number | null },
 ): ResultItem {
   return {
     key: hitKey(hit),

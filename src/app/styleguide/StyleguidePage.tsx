@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { CATEGORIES, type CategoryKey } from '@/lib/categories'
+import { CATEGORIES, type Category } from '@/lib/categories'
 import { THEMES, type ThemeId } from '@/lib/themes'
 import { useTheme } from '@/lib/theme'
 import { cn } from '@/lib/utils'
@@ -179,7 +179,7 @@ function ShellSectionPage() {
 }
 
 function BrowseSectionPage() {
-  const [category] = useParam<CategoryKey>('shelf', 'movies')
+  const [category] = useParam<Category>('shelf', 'movies')
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap gap-x-6 gap-y-2">
@@ -221,7 +221,7 @@ export function StyleguidePage() {
   const [section, setSection] = useParam<(typeof SECTIONS)[number][0]>('section', 'item')
   const { theme, setTheme } = useTheme()
   const frame = useFrame()
-  const [category] = useParam<CategoryKey>('category', 'movies')
+  const [category] = useParam<Category>('category', 'movies')
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
       <div className="mx-auto max-w-[96rem] space-y-6 px-4 py-6 @container md:px-6">

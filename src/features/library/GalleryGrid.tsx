@@ -77,7 +77,7 @@ export function GalleryGrid({
       data-gallery-ready={!loading ? 'true' : 'false'}
       tabIndex={-1}
       role="region"
-      aria-label="Gallery results"
+      aria-label="Shelf results"
     >
       {header}
       <div className="px-3 py-3 max-md:pb-18 md:px-5 md:py-4">

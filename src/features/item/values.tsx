@@ -4,7 +4,7 @@ import { Minus, Plus } from 'lucide-react'
 import type { FunctionArgs } from 'convex/server'
 import { api } from '@convex/_generated/api'
 import type { Id } from '@convex/_generated/dataModel'
-import { categoryOf, type CategoryKey } from '@/lib/categories'
+import { categoryOf, type Category } from '@/lib/categories'
 import { fieldWell } from '@/components/saga/field'
 import { plural } from '@/lib/format'
 import { tick } from '@/lib/haptics'
@@ -34,10 +34,10 @@ export function usePersonal(id: Id<'items'>) {
 
 /* ── State values that are also their controls ─────────────────────────── */
 
-const verb = (category: CategoryKey) => (category === 'games' ? 'play' : category === 'books' ? 'read' : 'watch')
+const verb = (category: Category) => (category === 'games' ? 'play' : category === 'books' ? 'read' : 'watch')
 
 /** The label for "would watch again", in the word you'd say for the category. */
-export const revisitLabel = (category: CategoryKey) =>
+export const revisitLabel = (category: Category) =>
   category === 'games' ? 'Replay' : category === 'books' ? 'Reread' : 'Rewatch'
 
 /** The rating as a radio group (decided): one tab stop, ←/→ (or ↑/↓) step the value and it applies at once, 1–9 and 0

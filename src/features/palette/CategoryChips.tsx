@@ -1,14 +1,14 @@
 import { Chip, ChipRow } from '@/components/saga/Chip'
 import { LibraryBig } from 'lucide-react'
-import { CATEGORIES, type CategoryKey } from '@/lib/categories'
+import { CATEGORIES, type Category } from '@/lib/categories'
 
 interface CategoryChipsProps {
   /** `search` toggles any number of categories (none is All); `single` picks exactly one. */
   mode: 'search' | 'single'
-  value: CategoryKey[]
-  onChange: (categories: CategoryKey[]) => void
+  value: Category[]
+  onChange: (categories: Category[]) => void
   disabled?: boolean
-  categories?: CategoryKey[]
+  categories?: Category[]
   label?: string
   /** Side padding matching the surface, so the row scrolls edge to edge. */
   className?: string
@@ -29,7 +29,7 @@ export function CategoryChips({
     .filter((item): item is (typeof CATEGORIES)[number] => Boolean(item))
   const selected = value.filter((category) => available.some((item) => item.key === category))
 
-  function select(category: CategoryKey) {
+  function select(category: Category) {
     if (disabled || !available.some((item) => item.key === category)) return
     if (single) onChange([category])
     else onChange(selected.includes(category) ? selected.filter((item) => item !== category) : [...selected, category])
@@ -54,7 +54,7 @@ export function CategoryChips({
             available.length
     event.preventDefault()
     event.stopPropagation()
-    const category = available[next].key as CategoryKey
+    const category = available[next].key
     onChange([category])
     event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]')[next]?.focus()
   }
@@ -68,7 +68,7 @@ export function CategoryChips({
         </Chip>
       )}
       {available.map((item) => {
-        const category = item.key as CategoryKey
+        const category = item.key
         const active = selected.includes(category)
         return (
           <Chip

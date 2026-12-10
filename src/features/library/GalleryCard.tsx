@@ -2,14 +2,14 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Star } from 'lucide-react'
 import { CoverImage } from '@/components/saga/CoverImage'
-import { categoryOf, type CategoryKey } from '@/lib/categories'
+import { categoryOf, type Category } from '@/lib/categories'
 import { STATUS_UI, statusWord, type Status } from '@/lib/status'
 import { cn } from '@/lib/utils'
 import './gallery.css'
 
 export type GalleryCardData = {
   id: string
-  category: CategoryKey
+  category: Category
   title: string
   year: number | null
   status: Status
@@ -29,7 +29,7 @@ function RatingChip({ rating }: { rating: number }) {
 }
 
 /** Status on the cover: a chip on the canvas color with a colored dot and the word, for every status. */
-function StatusTag({ status, category }: { status: Status; category: CategoryKey }) {
+function StatusTag({ status, category }: { status: Status; category: Category }) {
   return (
     <span className="t-micro absolute top-1 left-1 inline-flex max-w-[calc(100%-0.5rem)] items-center gap-1 rounded-sm border border-border bg-background/90 px-1 py-px text-foreground shadow-sm md:top-1.5 md:left-1.5 md:gap-1.5 md:rounded-md md:px-1.5 md:py-0.5">
       <span

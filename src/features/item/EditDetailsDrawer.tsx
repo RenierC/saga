@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { useMutation } from 'convex/react'
-import type { FunctionReturnType } from 'convex/server'
+import type { FunctionArgs, FunctionReturnType } from 'convex/server'
 import { api } from '@convex/_generated/api'
+import { isYear, YEAR_PROBLEM } from '@convex/shared/year'
 import { Drawer, DrawerField } from '@/components/saga/Drawer'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -13,8 +14,9 @@ import { errorText } from '@/lib/utils'
 const touchField = 'max-md:h-touch'
 
 type Item = NonNullable<FunctionReturnType<typeof api.items.get>>
+type Details = FunctionArgs<typeof api.items.editDetails>['details']
 
-/** Metadata only: title, year, description, genres and the category's own fields. Tracking lives on the page. */
+/** Details only: title, year, description, genres and the category's own fields. Tracking lives on the page. */
 export function EditDetailsDrawer({ item, onClose }: { item: Item; onClose: () => void }) {
   const editDetails = useMutation(api.items.editDetails)
   const fields = categoryOf(item.category).fields
@@ -46,8 +48,8 @@ export function EditDetailsDrawer({ item, onClose }: { item: Item; onClose: () =
       } else details[field.key] = raw
     }
     const parsedYear = year.trim() ? Number(year) : null
-    if (parsedYear !== null && !Number.isInteger(parsedYear)) {
-      setError('Year must be a whole number.')
+    if (parsedYear !== null && !isYear(parsedYear)) {
+      setError(`${YEAR_PROBLEM}.`)
       return
     }
     setBusy(true)
@@ -59,7 +61,8 @@ export function EditDetailsDrawer({ item, onClose }: { item: Item; onClose: () =
         year: parsedYear,
         description: description.trim() || null,
         genres: genres.split(','),
-        details: details as never,
+        // Keyed by the category's own field list; the mutation's validator checks the shape.
+        details: details as Details,
       })
       onClose()
     } catch (cause) {

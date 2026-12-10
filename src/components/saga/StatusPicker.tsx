@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Check, ChevronDown, Circle, CircleSlash, Pause } from 'lucide-react'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import type { CategoryKey } from '@/lib/categories'
+import type { Category } from '@/lib/categories'
 import { STATUSES, STATUS_UI, statusWord, type Status } from '@/lib/status'
 import { cn } from '@/lib/utils'
 import { isTyping } from '@/lib/palette'
@@ -29,7 +29,7 @@ export function StatusPicker({
   onSelect,
 }: {
   value: Status
-  category: CategoryKey
+  category: Category
   onSelect: (status: Status) => void
 }) {
   const [open, setOpen] = useState(false)

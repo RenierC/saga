@@ -6,7 +6,6 @@ import type { MutationCtx, QueryCtx } from '../_generated/server'
 import type { Category } from '../shared/categories'
 import { coverUrl } from './covers'
 import * as days from './days'
-import type { Change } from './events'
 
 export type Period = { from?: number; to?: number; category?: Category }
 /** `titles` of a year's events known only to the year (the "2019, month unknown" group). */
@@ -65,7 +64,7 @@ export async function titles(ctx: QueryCtx, period: TitlesPeriod) {
           id: event._id,
           at: event.at,
           precision: event.precision,
-          change: event.change as Change,
+          change: event.change,
         })),
       }
     }),

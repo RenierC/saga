@@ -1,6 +1,6 @@
 import { useQuery } from 'convex/react'
 import { api } from '@convex/_generated/api'
-import type { CategoryKey } from '@/lib/categories'
+import type { Category } from '@/lib/categories'
 
 /** Stand-in for a provider's platform list: the scratch games were imported without one. */
 export const SAMPLE_PLATFORMS = 'PlayStation 4, PlayStation 5, Xbox One, Xbox Series X/S, Microsoft Windows'
@@ -12,7 +12,7 @@ export const SAMPLES = [
   { key: 'matrix', title: 'The Matrix', category: 'movies', why: 'no note, short history' },
   { key: 'frieren', title: 'Frieren', category: 'anime', why: 'no note' },
   { key: 'breaking', title: 'Breaking Bad', category: 'series', why: 'not started' },
-] as const satisfies { key: string; title: string; category: CategoryKey; why: string }[]
+] as const satisfies { key: string; title: string; category: Category; why: string }[]
 
 export type SampleKey = (typeof SAMPLES)[number]['key']
 

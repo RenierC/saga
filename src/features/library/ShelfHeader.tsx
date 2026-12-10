@@ -170,7 +170,7 @@ export function ShelfHeaderPhone({ shelf }: { shelf: Shelf }) {
       </div>
       <nav aria-label="Categories" className="sticky top-0 z-10 border-b border-border bg-background">
         <ChipRow ref={chips} className="px-4 pt-3 pb-3">
-          {(['all', ...visibleCategories] as Shelf[]).map((key) => {
+          {(['all', ...visibleCategories] satisfies Shelf[]).map((key) => {
             const Icon = key === 'all' ? LibraryBig : categoryOf(key).icon
             return (
               <Link

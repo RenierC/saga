@@ -169,7 +169,7 @@ export function describeEvent(change: Event, category: string) {
     case 'viewing_started':
       return `Started viewing ${change.viewing}`
     case 'completed':
-      return `Completion logged (${change.count} in total)`
+      return `Finished (${change.count} in total)`
     case 'started':
       return 'Started'
     default:

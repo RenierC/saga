@@ -4,7 +4,7 @@ import { useQuery } from 'convex/react'
 import { api } from '@convex/_generated/api'
 import { LibraryBig } from 'lucide-react'
 import { Chip, ChipRow } from '@/components/saga/Chip'
-import { categoryOf, getCategoryLabel, type CategoryKey } from '@/lib/categories'
+import { categoryOf, getCategoryLabel, type Category } from '@/lib/categories'
 import { useCategoryPreferences } from '@/lib/categoryPreferences'
 import { dayDate } from '@/lib/format'
 import { useDocumentTitle } from '@/lib/useDocumentTitle'
@@ -49,7 +49,7 @@ export function ActivityPage() {
   useDocumentTitle('Activity')
   const [mode, setMode] = useState<PeriodMode>('month')
   const [dateKey, setDateKey] = useState(() => localKey(new Date()))
-  const [category, setCategory] = useState<CategoryKey | 'all'>('all')
+  const [category, setCategory] = useState<Category | 'all'>('all')
   const [day, setDay] = useState<string | null>(null)
   const { visibleCategories } = useCategoryPreferences()
   const bounds = periodBounds(mode, dateKey)

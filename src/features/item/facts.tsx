@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import type { FunctionReturnType } from 'convex/server'
 import type { api } from '@convex/_generated/api'
 import { categoryOf } from '@/lib/categories'
+import { playtimeText } from '@/lib/format'
 
 export type Fact = { label: string; value: ReactNode }
 
@@ -31,7 +32,7 @@ const capitalised = (text: string) =>
 function formatFact(key: string, value: unknown) {
   if (key === 'airingStatus' && typeof value === 'string')
     return AIRING[value.trim().toLowerCase()] ?? capitalised(value)
-  if (key === 'runtime' && typeof value === 'number') return `${Math.floor(value / 60)}h ${value % 60}m`
+  if (key === 'runtime' && typeof value === 'number') return playtimeText(value)
   return typeof value === 'string' ? capitalised(value) : String(value)
 }
 

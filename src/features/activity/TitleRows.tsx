@@ -4,7 +4,7 @@ import type { FunctionReturnType } from 'convex/server'
 import { api } from '@convex/_generated/api'
 import { CoverImage } from '@/components/saga/CoverImage'
 import { HistoryRows } from '@/components/saga/HistoryRows'
-import type { CategoryKey } from '@/lib/categories'
+import type { Category } from '@/lib/categories'
 import { dayDate, describeEvent, eventDate, playtimeText } from '@/lib/format'
 import { statusWord } from '@/lib/status'
 import { cn } from '@/lib/utils'
@@ -29,11 +29,11 @@ function episodeRanges(numbers: number[]) {
 
 /** What one title saw in the period, as one phrase: "Watched S4 E1–8, finished, rated 8". `words` is the category
  * filter: status words are the category's own ("Watchlist") on one shelf and the plain ones ("Queued") in a mix. */
-export function periodSummary(title: Title, words: CategoryKey | 'all') {
+export function periodSummary(title: Title, words: Category | 'all') {
   const changes = title.records.map((record) => record.change)
   const has = (test: (change: Change) => boolean) => changes.some(test)
   const latest = <T extends Change['type']>(type: T) =>
-    changes.find((change) => change.type === type) as Extract<Change, { type: T }> | undefined
+    changes.find((change): change is Extract<Change, { type: T }> => change.type === type)
   const watched = new Map<number, number[]>()
   for (const change of changes)
     if (change.type === 'episodes')
@@ -88,7 +88,7 @@ function dateRange({ at: first, precision: firstPrecision }: Dated, { at: last, 
 /** One title: cover, title, what you did with it in the period, and the date range (under the summary when narrow,
  * in its own column when there's room). A click opens it as a card
  * (row and events in one filled frame) with its events in the period, like the item page's History. */
-function TitleRow({ title, words }: { title: Title; words: CategoryKey | 'all' }) {
+function TitleRow({ title, words }: { title: Title; words: Category | 'all' }) {
   const [open, setOpen] = useState(false)
   return (
     <li
@@ -143,7 +143,7 @@ export const quietButton =
   't-body inline-flex h-7 items-center gap-1.5 rounded-md border border-border px-2.5 text-muted-foreground transition-colors duration-fast ease-out hover:border-selected-border hover:bg-hover hover:text-foreground max-md:h-touch'
 
 /** Titles, 30 at a time with "Show more", so a busy month stays light. */
-export function TitleList({ titles, words }: { titles: Title[]; words: CategoryKey | 'all' }) {
+export function TitleList({ titles, words }: { titles: Title[]; words: Category | 'all' }) {
   const [shown, setShown] = useState(PAGE)
   return (
     <>

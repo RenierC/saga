@@ -6,7 +6,7 @@ import { ResultRow, SearchInput, type ResultItem } from '@/components/saga/Resul
 import { RowsSkeleton } from '@/components/saga/RowsSkeleton'
 import { Kbd } from '@/components/saga/ShortcutTooltip'
 import { Button } from '@/components/ui/button'
-import { getCategoryLabel, isCategory, type CategoryKey } from '@/lib/categories'
+import { getCategoryLabel, isCategory, type Category } from '@/lib/categories'
 import { useCategoryPreferences } from '@/lib/categoryPreferences'
 import { useIsTouch } from '@/lib/useMediaQuery'
 import type { PaletteMode } from '@/lib/palette'
@@ -54,7 +54,7 @@ export function PalettePanel({
   mode: PaletteMode
   onMode: (mode: PaletteMode) => void
   initialQuery: string
-  initialCategory?: CategoryKey
+  initialCategory?: Category
   onClose: () => void
   /** False once the palette is dismissed (it stays mounted through its exit animation). */
   active?: boolean
@@ -67,8 +67,8 @@ export function PalettePanel({
 
   const [searchQuery, setSearchQuery] = useState(mode === 'default' ? initialQuery : '')
   const [addQuery, setAddQuery] = useState(mode === 'add' ? initialQuery : '')
-  const [scope, setScope] = useState<CategoryKey[]>([])
-  const [addPick, setAddPick] = useState<CategoryKey>(() => {
+  const [scope, setScope] = useState<Category[]>([])
+  const [addPick, setAddPick] = useState<Category>(() => {
     const remembered = rememberedAddCategory()
     return initialCategory ?? (isCategory(remembered) ? remembered : 'movies')
   })
@@ -113,7 +113,7 @@ export function PalettePanel({
     setManual(false)
     focusInput()
   }, [mode])
-  const chooseCategory = (next: CategoryKey) => {
+  const chooseCategory = (next: Category) => {
     setAddPick(next)
     try {
       localStorage.setItem(ADD_CATEGORY_KEY, next)
@@ -123,12 +123,12 @@ export function PalettePanel({
   }
 
   // An add that finishes after the palette was dismissed doesn't pull the user to the new item.
-  const open = (itemCategory: CategoryKey, itemId: string) => {
+  const open = (itemCategory: Category, itemId: string) => {
     if (!mounted.current || !stillActive.current) return
     onClose()
     void navigate(`/${itemCategory}/${itemId}`)
   }
-  const announce = (itemCategory: CategoryKey, itemId: string, title: string) =>
+  const announce = (itemCategory: Category, itemId: string, title: string) =>
     toast.success(`Added ${title} to your ${queueName(itemCategory).toLowerCase()}`, {
       // Open closes the palette first, so its Back entry comes off before the item page goes on.
       action: {
@@ -174,7 +174,7 @@ export function PalettePanel({
       const at = visibleCategories.indexOf(category)
       chooseCategory(visibleCategories[(at + step + visibleCategories.length) % visibleCategories.length])
     } else {
-      const ring: (CategoryKey | null)[] = [null, ...visibleCategories]
+      const ring: (Category | null)[] = [null, ...visibleCategories]
       const at = scoped.length === 1 ? ring.indexOf(scoped[0]) : 0
       const next = ring[(at + step + ring.length) % ring.length]
       setScope(next ? [next] : [])

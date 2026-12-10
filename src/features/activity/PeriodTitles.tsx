@@ -3,7 +3,7 @@ import { RowsSkeleton } from '@/components/saga/RowsSkeleton'
 import { ChevronDown } from 'lucide-react'
 import { useQuery } from 'convex/react'
 import { api } from '@convex/_generated/api'
-import type { CategoryKey } from '@/lib/categories'
+import type { Category } from '@/lib/categories'
 import { cn } from '@/lib/utils'
 import { quietButton, TitleList } from './TitleRows'
 
@@ -18,7 +18,7 @@ export function PeriodTitles({
   yearOnly,
 }: {
   span: Span
-  category: CategoryKey | 'all'
+  category: Category | 'all'
   empty: string
   yearOnly?: boolean
 }) {
@@ -61,7 +61,7 @@ export function PeriodTitles({
 export type MonthGroup = { key: string; label: string; count: number; span: Span; yearOnly?: boolean }
 
 /** Year and all time: the months, newest first and the newest open; a month loads its titles only when open. */
-export function MonthGroups({ months, category }: { months: MonthGroup[]; category: CategoryKey | 'all' }) {
+export function MonthGroups({ months, category }: { months: MonthGroup[]; category: Category | 'all' }) {
   const [open, setOpen] = useState<Set<string>>(() => new Set(months.slice(0, 1).map((month) => month.key)))
   return (
     <div className="space-y-1">

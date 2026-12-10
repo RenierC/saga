@@ -4,7 +4,7 @@ import { usePaginatedQuery } from 'convex/react'
 import { api } from '@convex/_generated/api'
 import { CoverImage } from '@/components/saga/CoverImage'
 import { GalleryCard } from '@/features/library/GalleryCard'
-import type { CategoryKey } from '@/lib/categories'
+import type { Category } from '@/lib/categories'
 import type { Status } from '@/lib/status'
 import { cn } from '@/lib/utils'
 import { Notes } from '@/features/item/Notes'
@@ -15,7 +15,7 @@ import { noSave } from './ItemPage'
 
 export type Card = {
   id: string
-  category: CategoryKey
+  category: Category
   title: string
   year: number | null
   status: Status
@@ -24,7 +24,7 @@ export type Card = {
   position: string | null
 }
 
-function useCards(category: CategoryKey, status?: Status) {
+function useCards(category: Category, status?: Status) {
   const page = usePaginatedQuery(api.items.browse, { category, status }, { initialNumItems: 28 })
   return page.results.map((row): Card => ({
     id: row._id,
@@ -39,7 +39,7 @@ function useCards(category: CategoryKey, status?: Status) {
 }
 
 /** The real gallery card on a few of the category's items, in the states a shelf shows. */
-export function CardSpecimen({ category }: { category: CategoryKey }) {
+export function CardSpecimen({ category }: { category: Category }) {
   const cards = useCards(category).slice(0, 12)
   return (
     <div className="grid grid-cols-[repeat(auto-fill,minmax(8.75rem,1fr))] gap-x-3.5 gap-y-5">
@@ -52,7 +52,7 @@ export function CardSpecimen({ category }: { category: CategoryKey }) {
 
 /* ── Cover-to-detail motion ──────────────────────────────────────────── */
 
-export function MotionSection({ category }: { category: CategoryKey }) {
+export function MotionSection({ category }: { category: Category }) {
   const cards = useCards(category).slice(0, 8)
   const [open, setOpen] = useState<Card | null>(null)
   const swap = (next: Card | null) => {

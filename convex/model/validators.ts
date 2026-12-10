@@ -2,6 +2,7 @@
 // without the UI, so every user-supplied value goes through one of these.
 
 import { normalizeGenres } from '../shared/genres'
+import { isYear, YEAR_PROBLEM } from '../shared/year'
 
 function fail(message: string): never {
   throw new Error(message)
@@ -14,8 +15,7 @@ export function title(value: string) {
 }
 
 export function year(value: number | null) {
-  if (value !== null && (!Number.isSafeInteger(value) || value < -3000 || value > 2100))
-    fail('Year must be a whole number up to 2100')
+  if (value !== null && !isYear(value)) fail(YEAR_PROBLEM)
   return value
 }
 

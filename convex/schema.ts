@@ -5,7 +5,7 @@ import { category } from './shared/categories'
 
 const range = v.object({ from: v.number(), to: v.number() })
 
-// Metadata the user edits in "Edit details". The provider fills it; user edits win.
+// Details the user edits in "Edit details". The provider fills it; user edits win.
 export const details = v.union(
   v.object({ category: v.literal('movies'), runtime: v.optional(v.number()), director: v.optional(v.string()) }),
   v.object({

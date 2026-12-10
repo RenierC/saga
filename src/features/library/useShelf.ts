@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useQuery } from 'convex/react'
 import { api } from '@convex/_generated/api'
-import { CATEGORIES, type CategoryKey, type Shelf } from '@/lib/categories'
+import { CATEGORIES, isCategory, type Shelf } from '@/lib/categories'
 import { useCategoryPreferences } from '@/lib/categoryPreferences'
 import { parseGalleryParams } from '@/lib/galleryParams'
 
@@ -19,7 +19,7 @@ export function useShelf(shelf: Shelf) {
   const args = useMemo(
     () => ({
       category: shelf === 'all' ? undefined : shelf,
-      exclude: shelf === 'all' && hidden ? (hidden.split(',') as CategoryKey[]) : undefined,
+      exclude: shelf === 'all' && hidden ? hidden.split(',').filter(isCategory) : undefined,
       status,
       genre,
       again: again || undefined,

@@ -6,7 +6,7 @@ import { Chip } from '@/components/saga/Chip'
 import { Drawer, DrawerField } from '@/components/saga/Drawer'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { categoryOf, type CategoryKey } from '@/lib/categories'
+import { categoryOf, type Category } from '@/lib/categories'
 import { errorText } from '@/lib/utils'
 
 type Milestone = 'started' | 'finished'
@@ -21,10 +21,10 @@ const localKey = (date: Date) =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 
 /** The drawer starts on today, known to the day. */
-function initial() {
+function initial(): { known: Known; day: string; month: number; year: string } {
   const date = new Date()
   return {
-    known: 'day' as Known,
+    known: 'day',
     day: localKey(date),
     month: date.getMonth() + 1,
     year: String(date.getFullYear()),
@@ -36,7 +36,7 @@ export function PastDateDrawer({
   item,
   onClose,
 }: {
-  item: { _id: Id<'items'>; category: CategoryKey }
+  item: { _id: Id<'items'>; category: Category }
   onClose: () => void
 }) {
   const logDate = useMutation(api.progress.logDate)

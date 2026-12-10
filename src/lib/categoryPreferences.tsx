@@ -1,35 +1,34 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { CATEGORIES, type CategoryKey } from './categories'
+import { CATEGORIES, isCategory, type Category } from './categories'
 
 const STORAGE_KEY = 'saga-category-preferences'
 const DEFAULT_ORDER = CATEGORIES.map((category) => category.key)
-type Snapshot = { categoryOrder: CategoryKey[]; visibleCategories: CategoryKey[] }
+type Snapshot = { categoryOrder: Category[]; visibleCategories: Category[] }
 type CategoryPreferencesValue = Snapshot & {
   isVisible: (category: string) => boolean
-  setVisible: (category: CategoryKey, visible: boolean) => void
-  moveCategory: (category: CategoryKey, targetIndex: number) => void
+  setVisible: (category: Category, visible: boolean) => void
+  moveCategory: (category: Category, targetIndex: number) => void
   restoreDefaults: () => void
 }
 const defaultSnapshot: Snapshot = { categoryOrder: DEFAULT_ORDER, visibleCategories: DEFAULT_ORDER }
 const noop = () => {}
 const defaultValue: CategoryPreferencesValue = {
   ...defaultSnapshot,
-  isVisible: (category) => DEFAULT_ORDER.includes(category as CategoryKey),
+  isVisible: isCategory,
   setVisible: noop,
   moveCategory: noop,
   restoreDefaults: noop,
 }
 const CategoryPreferencesContext = createContext<CategoryPreferencesValue>(defaultValue)
-const valid = (value: unknown): value is CategoryKey => DEFAULT_ORDER.includes(value as CategoryKey)
 
 function normalize(value: unknown): Snapshot {
   if (!value || typeof value !== 'object') return defaultSnapshot
   const record = value as Record<string, unknown>
   const rawOrder = Array.isArray(record.categoryOrder) ? record.categoryOrder : []
-  const order = [...new Set(rawOrder.filter(valid))]
+  const order = [...new Set(rawOrder.filter(isCategory))]
   for (const category of DEFAULT_ORDER) if (!order.includes(category)) order.push(category)
   const rawVisible = Array.isArray(record.visibleCategories) ? record.visibleCategories : DEFAULT_ORDER
-  const visibleSet = new Set(rawVisible.filter(valid))
+  const visibleSet = new Set(rawVisible.filter(isCategory))
   const visibleCategories = order.filter((category) => visibleSet.has(category))
   if (visibleCategories.length === 0) visibleCategories.push(order[0] ?? DEFAULT_ORDER[0])
   return { categoryOrder: order, visibleCategories }
@@ -72,7 +71,7 @@ export function CategoryPreferencesProvider({ children }: { children: ReactNode 
     window.addEventListener('storage', onStorage)
     return () => window.removeEventListener('storage', onStorage)
   }, [])
-  const setVisible = useCallback((category: CategoryKey, visible: boolean) => {
+  const setVisible = useCallback((category: Category, visible: boolean) => {
     setSnapshot((current) => {
       if (!current.categoryOrder.includes(category)) return current
       const selected = current.visibleCategories.includes(category)
@@ -85,7 +84,7 @@ export function CategoryPreferencesProvider({ children }: { children: ReactNode 
       return next
     })
   }, [])
-  const moveCategory = useCallback((category: CategoryKey, targetIndex: number) => {
+  const moveCategory = useCallback((category: Category, targetIndex: number) => {
     setSnapshot((current) => {
       const sourceIndex = current.categoryOrder.indexOf(category)
       if (sourceIndex < 0) return current
@@ -104,7 +103,7 @@ export function CategoryPreferencesProvider({ children }: { children: ReactNode 
     persist(defaultSnapshot)
   }, [])
   const isVisible = useCallback(
-    (category: string) => snapshot.visibleCategories.includes(category as CategoryKey),
+    (category: string) => isCategory(category) && snapshot.visibleCategories.includes(category),
     [snapshot.visibleCategories],
   )
   const value = useMemo(

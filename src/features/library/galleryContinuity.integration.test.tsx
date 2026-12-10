@@ -52,11 +52,11 @@ describe('fixed category gallery continuity', () => {
         </Routes>
       </MemoryRouter>,
     )
-    const region = screen.getByRole('region', { name: 'Gallery results' })
+    const region = screen.getByRole('region', { name: 'Shelf results' })
     region.scrollTop = 120
     fireEvent.click(screen.getByRole('link', { name: /One/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Back' }))
     await waitFor(() => expect(screen.getByRole('link', { name: /One/ })).toHaveFocus())
-    expect(screen.getByRole('region', { name: 'Gallery results' }).scrollTop).toBe(120)
+    expect(screen.getByRole('region', { name: 'Shelf results' }).scrollTop).toBe(120)
   })
 })

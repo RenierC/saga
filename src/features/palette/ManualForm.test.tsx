@@ -62,13 +62,13 @@ describe('ManualForm', () => {
     expect(state.manual).not.toHaveBeenCalled()
   })
 
-  it('asks for a title, and refuses a year outside 1800–2100', async () => {
+  it('asks for a title, and refuses a year past 2100', async () => {
     renderForm()
-    fill(/Year/, '1500')
+    fill(/Year/, '2101')
     await add()
     expect(screen.getAllByRole('alert').map((alert) => alert.textContent)).toEqual([
       'Add a title.',
-      'Year is between 1800 and 2100.',
+      'Year must be a whole number from -3000 to 2100.',
     ])
     expect(state.manual).not.toHaveBeenCalled()
   })

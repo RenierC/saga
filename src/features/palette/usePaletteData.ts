@@ -1,12 +1,13 @@
 import { useMutation, useQuery } from 'convex/react'
 import { api } from '@convex/_generated/api'
+import type { Id } from '@convex/_generated/dataModel'
 import type { ResultItem } from '@/components/saga/ResultRow'
-import { CATEGORIES, type CategoryKey } from '@/lib/categories'
+import { CATEGORIES, type Category } from '@/lib/categories'
 import { hitKey, type ProviderHit } from '@/lib/providerSearch'
 import type { Status } from '@/lib/status'
 
 export type ManualDraft = {
-  category: CategoryKey
+  category: Category
   title: string
   year: number | null
   status: Status
@@ -15,7 +16,7 @@ export type ManualDraft = {
 }
 
 /** Library items matching `text` in `categories`; a blank search gives the ten most recently added. */
-export function useLibrarySearch(text: string, categories: CategoryKey[], enabled = true): ResultItem[] | undefined {
+export function useLibrarySearch(text: string, categories: Category[], enabled = true): ResultItem[] | undefined {
   const rows = useQuery(api.library.search, enabled ? { text, categories } : 'skip')
   return rows?.map((row) => ({
     key: row.id,
@@ -32,7 +33,7 @@ export function useLibrarySearch(text: string, categories: CategoryKey[], enable
 /** The library item each provider hit was already added as, keyed by `hitKey`. */
 export function useLibraryMatches(
   hits: ProviderHit[],
-): Map<string, { itemId: string; status: Status; rating: number | null }> {
+): Map<string, { itemId: Id<'items'>; status: Status; rating: number | null }> {
   // One lookup per category: a fixed list, so the hook order never changes.
   const perCategory = CATEGORIES.map(
     ({ key }) =>
@@ -45,7 +46,7 @@ export function useLibraryMatches(
         }),
       ] as const,
   )
-  const matches = new Map<string, { itemId: string; status: Status; rating: number | null }>()
+  const matches = new Map<string, { itemId: Id<'items'>; status: Status; rating: number | null }>()
   for (const [category, rows] of perCategory)
     for (const row of rows ?? [])
       matches.set(hitKey({ category, provider: row.provider, id: row.id }), {

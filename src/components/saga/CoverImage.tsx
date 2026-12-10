@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { ImageIcon } from 'lucide-react'
-import type { CategoryKey } from '@/lib/categories'
+import type { Category } from '@/lib/categories'
 import { cn } from '@/lib/utils'
 
 /** A cover from a URL. With none, or when it fails to load, the one placeholder: the title in the serif on a raised
@@ -16,7 +16,7 @@ export function CoverImage({
   src: string | null
   alt: string
   title?: string
-  category: CategoryKey
+  category: Category
   className?: string
   compact?: boolean
 }) {

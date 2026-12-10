@@ -4,7 +4,7 @@ import { Link, useLocation } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { Kbd, platformModifier } from '@/components/saga/ShortcutTooltip'
-import { categoryOf, isCategory, type CategoryKey } from '@/lib/categories'
+import { categoryOf, isCategory, type Category } from '@/lib/categories'
 import { useCategoryPreferences } from '@/lib/categoryPreferences'
 import { useTheme } from '@/lib/theme'
 import { THEMES } from '@/lib/themes'
@@ -20,7 +20,7 @@ export function SettingsPage() {
   const { categoryOrder, visibleCategories, isVisible, setVisible, moveCategory, restoreDefaults } =
     useCategoryPreferences()
   const location = useLocation()
-  const rowRefs = useRef(new Map<CategoryKey, HTMLLIElement>())
+  const rowRefs = useRef(new Map<Category, HTMLLIElement>())
   const [announcement, setAnnouncement] = useState('')
   // Touch has no drag, no keyboard and a bottom bar: the grip, the shortcuts and the back link are desktop only.
   const touch = useIsTouch()
@@ -32,7 +32,7 @@ export function SettingsPage() {
       target?.focus({ preventScroll: true })
     })
   }, [location.hash])
-  const move = (category: CategoryKey, index: number, direction: 'up' | 'down') => {
+  const move = (category: Category, index: number, direction: 'up' | 'down') => {
     const nextIndex = Math.max(0, Math.min(categoryOrder.length - 1, index))
     if (nextIndex === categoryOrder.indexOf(category)) return
     moveCategory(category, nextIndex)

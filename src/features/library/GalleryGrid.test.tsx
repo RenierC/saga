@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import type { CategoryKey } from '@/lib/categories'
+import type { Category } from '@/lib/categories'
 import type { GalleryCardData as GalleryCard } from './GalleryCard'
 import { GalleryGrid } from './GalleryGrid'
 
-const card = (category: CategoryKey, extra: Partial<GalleryCard> = {}): GalleryCard => ({
+const card = (category: Category, extra: Partial<GalleryCard> = {}): GalleryCard => ({
   id: 'item',
   category,
   title: 'A title',

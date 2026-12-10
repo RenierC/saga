@@ -1,14 +1,16 @@
 import { BookOpen, Clapperboard, Film, Gamepad2, Sparkles, type LucideIcon } from 'lucide-react'
-import type { Category } from '@convex/shared/categories'
+import { isCategory, type Category } from '@convex/shared/categories'
 
+export { isCategory, type Category }
+/** Only for `features/item/History.tsx`; delete once it says `Category`. */
 export type CategoryKey = Category
 type DetailField = { key: string; label: string; number?: boolean }
 
 type CategoryUI = {
-  key: CategoryKey
+  key: Category
   label: string
   icon: LucideIcon
-  /** The metadata the category keeps, in the order "Edit details" and the About facts show it. */
+  /** The details the category keeps, in the order "Edit details" and the About facts show it. */
   fields: DetailField[]
   /** How "finishing" reads: the label for the count ("Watched") and its log button. */
   completion: { done: string; log: string }
@@ -85,11 +87,7 @@ export const PLATFORMS = [
   'Steam Deck',
 ]
 
-export function isCategory(key: unknown): key is CategoryKey {
-  return CATEGORIES.some((category) => category.key === key)
-}
-
-export function categoryOf(key: CategoryKey): CategoryUI {
+export function categoryOf(key: Category): CategoryUI {
   return CATEGORIES.find((category) => category.key === key)!
 }
 
@@ -98,7 +96,7 @@ export function getCategoryLabel(key?: string | null) {
 }
 
 /** A shelf is one category or `all`, the cross-category view. */
-export type Shelf = CategoryKey | 'all'
+export type Shelf = Category | 'all'
 
 export function isShelf(key: unknown): key is Shelf {
   return key === 'all' || isCategory(key)
@@ -109,7 +107,7 @@ export function getShelfLabel(shelf: Shelf) {
 }
 
 /** The category a path starts with, if any (`/movies/abc` → movies). */
-export function categoryOfPath(pathname: string): CategoryKey | undefined {
+export function categoryOfPath(pathname: string): Category | undefined {
   const segment = pathname.split('/')[1]
   return isCategory(segment) ? segment : undefined
 }

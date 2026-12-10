@@ -7,7 +7,7 @@ import { OfflineLine } from '@/components/saga/OfflineLine'
 import { Toaster } from '@/components/ui/sonner'
 import { Palette } from '@/features/palette/Palette'
 import { GalleryContinuityProvider } from '@/features/library/galleryContinuity'
-import { CATEGORIES, categoryOfPath, shelfOfPath, type CategoryKey } from '@/lib/categories'
+import { CATEGORIES, categoryOfPath, shelfOfPath, type Category } from '@/lib/categories'
 import { useCategoryPreferences } from '@/lib/categoryPreferences'
 import { isTyping, useCommandPalette } from '@/lib/palette'
 import { useMediaQuery } from '@/lib/useMediaQuery'
@@ -18,7 +18,7 @@ import { Sidebar } from './Sidebar'
 
 const NARROW_DESKTOP = '(min-width: 768px) and (max-width: 1100px)'
 
-function useCategoryCount(category: CategoryKey) {
+function useCategoryCount(category: Category) {
   const page = usePaginatedQuery(api.library.categoryCountPage, { category }, { initialNumItems: 200 })
   const { status, loadMore } = page
   useEffect(() => {
@@ -44,7 +44,7 @@ export function Shell() {
   // One count query per category: a fixed list, so the hook order never changes.
   // eslint-disable-next-line react-hooks/rules-of-hooks
   const counts = Object.fromEntries(CATEGORIES.map(({ key }) => [key, useCategoryCount(key)])) as Record<
-    CategoryKey,
+    Category,
     number | undefined
   >
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)

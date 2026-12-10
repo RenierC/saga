@@ -1,23 +1,24 @@
 import type { ReactNode } from 'react'
 import { Plus, Search, X } from 'lucide-react'
+import type { Id } from '@convex/_generated/dataModel'
 import { CoverImage } from '@/components/saga/CoverImage'
 import { getCategoryLabel } from '@/lib/categories'
 import { STATUS_UI, statusWord } from '@/lib/status'
 import { cn } from '@/lib/utils'
-import type { CategoryKey } from '@/lib/categories'
+import type { Category } from '@/lib/categories'
 import type { Status } from '@/lib/status'
 
 /** One result line: a library item, or a provider result (with `itemId` once it is in the library). */
 export type ResultItem = {
   key: string
-  category: CategoryKey
+  category: Category
   title: string
   year: number | null
   coverUrl: string | null
   subtitle?: string
   status?: Status
   rating?: number | null
-  itemId?: string
+  itemId?: Id<'items'>
 }
 
 /** The query field: a search field (the phone keyboard shows `enterKeyHint`), with a clear button once there is text. */

@@ -5,6 +5,7 @@ import { CategoryPreferencesProvider } from '@/lib/categoryPreferences'
 import { PaletteProvider, useCommandPalette } from '@/lib/palette'
 import { Palette } from './Palette'
 import type { ResultItem } from '@/components/saga/ResultRow'
+import type { Id } from '@convex/_generated/dataModel'
 import type { ProviderHit } from '@/lib/providerSearch'
 
 const state = vi.hoisted(() => ({
@@ -13,7 +14,7 @@ const state = vi.hoisted(() => ({
   providerSearch: vi.fn(),
   fromProvider: vi.fn(),
   manual: vi.fn(),
-  matches: new Map<string, { itemId: string; status: 'queued'; rating: null }>(),
+  matches: new Map<string, { itemId: Id<'items'>; status: 'queued'; rating: null }>(),
 }))
 vi.mock('./usePaletteData', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./usePaletteData')>()),
@@ -38,7 +39,7 @@ vi.mock('./RowStatus', () => ({ RowStatus: () => <button>Status</button> }))
 
 const book: ResultItem = {
   key: 'saved-id',
-  itemId: 'saved-id',
+  itemId: 'saved-id' as Id<'items'>,
   category: 'books',
   title: 'Stored book',
   year: null,
@@ -108,7 +109,7 @@ describe('palette Search', () => {
 
 describe('palette Search keys', () => {
   it('Tab steps the scope (All, then each category) and ArrowDown still moves the selection', () => {
-    const second: ResultItem = { ...book, key: 'second-id', itemId: 'second-id', title: 'Another book' }
+    const second: ResultItem = { ...book, key: 'second-id', itemId: 'second-id' as Id<'items'>, title: 'Another book' }
     state.library.mockReset().mockReturnValue([book, second])
     renderPalette('default')
     const field = screen.getByRole('searchbox', { name: /Search/ })
@@ -204,7 +205,9 @@ describe('palette Add', () => {
   })
 
   it('opens a result that is already in the library instead of adding it again', async () => {
-    state.matches = new Map([['movies:cinemeta:tt1160419', { itemId: 'existing-id', status: 'queued', rating: null }]])
+    state.matches = new Map([
+      ['movies:cinemeta:tt1160419', { itemId: 'existing-id' as Id<'items'>, status: 'queued', rating: null }],
+    ])
     renderPalette('add')
     typeQuery('dune')
     fireEvent.click(await screen.findByRole('button', { name: /Dune.*Added/ }))

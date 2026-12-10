@@ -26,3 +26,17 @@ it('capitalises lower-case provider values and leaves cased ones alone', () => {
   expect(facts.find((fact) => fact.label === 'Genres')?.value).toBe('Action, Visual Novel')
   expect(facts.find((fact) => fact.value === 'Windows, Mac, iOS')).toBeDefined()
 })
+
+it.each([
+  [45, '45m'],
+  [120, '2h'],
+  [136, '2h 16m'],
+])('reads a runtime of %i minutes as %s', (runtime, text) => {
+  const movie = {
+    category: 'movies',
+    details: { category: 'movies', runtime },
+    genres: [],
+    providerRating: null,
+  } as unknown as ItemDoc
+  expect(itemFacts(movie)).toEqual([{ label: 'Runtime', value: text }])
+})

@@ -1,10 +1,11 @@
 import { useState, type ReactNode } from 'react'
 import { ArrowLeft } from 'lucide-react'
+import { isYear, YEAR_PROBLEM } from '@convex/shared/year'
 import { Kbd, platformModifier } from '@/components/saga/ShortcutTooltip'
 import { CoverImage } from '@/components/saga/CoverImage'
 import { Picker } from '@/components/saga/Picker'
 import { Button } from '@/components/ui/button'
-import type { CategoryKey } from '@/lib/categories'
+import type { Category } from '@/lib/categories'
 import { STATUSES, statusWord, type Status } from '@/lib/status'
 import { cn } from '@/lib/utils'
 import { CategoryChips } from './CategoryChips'
@@ -16,8 +17,7 @@ type Problems = { title?: string; year?: string; cover?: string; save?: string }
 function draftProblems(draft: ManualDraft): Problems {
   const problems: Problems = {}
   if (!draft.title) problems.title = 'Add a title.'
-  if (draft.year !== null && (!Number.isInteger(draft.year) || draft.year < 1800 || draft.year > 2100))
-    problems.year = 'Year is between 1800 and 2100.'
+  if (draft.year !== null && !isYear(draft.year)) problems.year = `${YEAR_PROBLEM}.`
   if (draft.coverUrl) {
     try {
       const url = new URL(draft.coverUrl)
@@ -48,7 +48,7 @@ function Field({ label, error, children }: { label: string; error?: string; chil
 }
 
 /** The cover tile: the typed cover once it loads, else the one placeholder with the title. */
-function CoverTile({ url, title, category }: { url: string; title: string; category: CategoryKey }) {
+function CoverTile({ url, title, category }: { url: string; title: string; category: Category }) {
   return (
     <div className="relative aspect-[2/3] w-full overflow-hidden rounded-cover bg-surface-raised">
       <CoverImage src={url.startsWith('https://') ? url : null} alt="Cover preview" title={title} category={category} />
@@ -66,12 +66,12 @@ export function ManualForm({
   onBack,
   onAdded,
 }: {
-  categories: CategoryKey[]
-  category: CategoryKey
-  onCategory: (category: CategoryKey) => void
+  categories: Category[]
+  category: Category
+  onCategory: (category: Category) => void
   initialTitle: string
   onBack: () => void
-  onAdded: (category: CategoryKey, itemId: string, title: string) => void
+  onAdded: (category: Category, itemId: string, title: string) => void
 }) {
   const add = useAddItem()
   const [title, setTitle] = useState(initialTitle)

@@ -1,8 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { categoryOfPath, type CategoryKey } from './categories'
+import { categoryOfPath, type Category } from './categories'
 
 export type PaletteMode = 'default' | 'add'
-type PaletteOpenOptions = { mode?: PaletteMode; query?: string; returnFocusTo?: HTMLElement; addCategory?: CategoryKey }
+type PaletteOpenOptions = { mode?: PaletteMode; query?: string; returnFocusTo?: HTMLElement; addCategory?: Category }
 
 type PaletteContextValue = {
   isOpen: boolean
@@ -10,7 +10,7 @@ type PaletteContextValue = {
   mode: PaletteMode
   initialQuery: string
   initialRevision: number
-  initialAddCategory?: CategoryKey
+  initialAddCategory?: Category
   /** Opens the palette; when it's already open, only switches it to `options.mode`. */
   openCmdK: (options?: PaletteOpenOptions) => void
   closeCmdK: () => void
@@ -25,7 +25,7 @@ export function PaletteProvider({ children }: { children: ReactNode }) {
   const [mode, setMode] = useState<PaletteMode>('default')
   const [initialQuery, setInitialQuery] = useState('')
   const [initialRevision, setInitialRevision] = useState(0)
-  const [initialAddCategory, setInitialAddCategory] = useState<CategoryKey>()
+  const [initialAddCategory, setInitialAddCategory] = useState<Category>()
   const restoreFocusRef = useRef<HTMLElement | null>(null)
   const openRef = useRef(false)
   useEffect(() => {

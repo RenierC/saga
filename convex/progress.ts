@@ -8,7 +8,7 @@ import * as dates from './model/dates'
 // A past date: 'YYYY-MM-DD', 'YYYY-MM' or 'YYYY' (model/dates.ts checks it's real and not in the future).
 const on = v.string()
 
-/** One more time through the item ("Log watch", "Log read", "Log playthrough"); marks it completed. */
+/** One more time through the item ("Log watch", "Log read", "Log finish"); marks it completed. */
 export const logCompletion = mutation({
   args: { id: v.id('items') },
   handler: async (ctx, { id }) => items.finish(ctx, await items.requireItem(ctx, id)),
