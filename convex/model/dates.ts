@@ -33,9 +33,9 @@ function noon(year: number, month: number, day: number, zone: string) {
   return guess - offset
 }
 
-/** Reads 'YYYY-MM-DD', 'YYYY-MM' or 'YYYY' as a date in the library's time zone. It must be a real date, from 1900
- * up to today. A day sits at local noon (today's at `now`), a month or a year at noon on its first day. */
-export async function parse(ctx: QueryCtx, on: string, now = Date.now()): Promise<PastDate> {
+/** Checks a past date given as 'YYYY-MM-DD', 'YYYY-MM' or 'YYYY': a real date, from 1900 up to `today` (a local
+ * 'YYYY-MM-DD'). Throws a message a person can act on. Pure, so the agent CLI's dry run checks dates the same way. */
+export function check(on: string, today: string) {
   const key = on.trim()
   const match = PATTERN.exec(key)
   if (!match) fail('A date is YYYY-MM-DD, YYYY-MM or YYYY, like 2019-05-04, 2019-05 or 2019')
@@ -45,11 +45,18 @@ export async function parse(ctx: QueryCtx, on: string, now = Date.now()): Promis
   const day = d === undefined ? 1 : Number(d)
   if (month < 1 || month > 12) fail('Month must be 01–12')
   if (day < 1 || day > new Date(Date.UTC(year, month, 0)).getUTCDate()) fail(`${key} is not a real date`)
-  const zone = (await timeZone(ctx)) ?? 'UTC'
-  const today = localDay(now, zone)
   if (year < EARLIEST_YEAR) fail(`Dates start in ${EARLIEST_YEAR}`)
   if (key > today.slice(0, key.length)) fail('That date is in the future')
   const precision: Precision = d !== undefined ? 'day' : m !== undefined ? 'month' : 'year'
+  return { key, year, month, day, precision }
+}
+
+/** Reads 'YYYY-MM-DD', 'YYYY-MM' or 'YYYY' as a date in the library's time zone (`check` says what is accepted). A
+ * day sits at local noon (today's at `now`), a month or a year at noon on its first day. */
+export async function parse(ctx: QueryCtx, on: string, now = Date.now()): Promise<PastDate> {
+  const zone = (await timeZone(ctx)) ?? 'UTC'
+  const today = localDay(now, zone)
+  const { key, year, month, day, precision } = check(on, today)
   const at = key === today ? now : noon(year, month, day, zone)
   return precision === 'day' ? { at } : { at: Math.min(at, now), precision }
 }

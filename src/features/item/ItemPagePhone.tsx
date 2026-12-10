@@ -218,7 +218,9 @@ export function ItemPagePhone({
             <div className="h-24 rounded-md bg-surface" />
           ))}
         <About item={item} />
-        {rows.length > 0 && <History rows={rows} category={item.category} onLogDate={actions.logDate} />}
+        {rows.length > 0 && (
+          <History itemId={item._id} rows={rows} category={item.category} onLogDate={actions.logDate} />
+        )}
       </div>
     </>
   )

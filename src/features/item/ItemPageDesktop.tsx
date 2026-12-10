@@ -154,7 +154,9 @@ export function ItemPageDesktop({
               </h2>
               <Notes key={`note-${item._id}`} value={item.note} save={saveNote} />
             </section>
-            {rows.length > 0 && <History rows={rows} category={item.category} onLogDate={actions.logDate} />}
+            {rows.length > 0 && (
+              <History itemId={item._id} rows={rows} category={item.category} onLogDate={actions.logDate} />
+            )}
           </main>
         </div>
       </div>

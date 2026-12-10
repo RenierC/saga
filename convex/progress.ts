@@ -21,6 +21,12 @@ export const logDate = mutation({
     items.logDate(ctx, await items.requireItem(ctx, id), milestone, await dates.parse(ctx, on)),
 })
 
+/** Takes a start or a finish out of History ("Remove this date"), with the status and count it set. */
+export const removeDate = mutation({
+  args: { id: v.id('items'), eventId: v.id('events') },
+  handler: async (ctx, { id, eventId }) => items.removeDate(ctx, await items.requireItem(ctx, id), eventId),
+})
+
 /** Corrects how many times the item was finished. */
 export const setCompletions = mutation({
   args: { id: v.id('items'), count: v.number() },

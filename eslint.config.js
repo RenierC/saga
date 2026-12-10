@@ -43,7 +43,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ['e2e/**/*.ts', 'scripts/**/*.ts'],
+    files: ['e2e/**/*.ts', 'scripts/**/*.ts', 'cli/**/*.ts'],
     languageOptions: { parserOptions: { project: ['tsconfig.node.json'] } },
     rules: { '@typescript-eslint/no-floating-promises': 'error' },
   },

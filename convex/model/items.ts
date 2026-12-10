@@ -216,6 +216,43 @@ export async function logDate(ctx: MutationCtx, item: Item, milestone: Milestone
   await numberFinishes(ctx, item._id, count)
 }
 
+/** Which date an event is: a start (Started, or a move to Active) or a finish (Finished, or a move to Completed). */
+function milestoneOf(change: Change): Milestone | null {
+  if (change.type === 'started' || (change.type === 'status' && change.to === 'active')) return 'started'
+  return isFinish(change) ? 'finished' : null
+}
+
+/** Removes a start or a finish from History (a date logged by mistake). A finish goes with the move to Completed it
+ * made at the same moment, and counts one time fewer. When the removed date made the item's current status (its
+ * latest status change) and no other start or finish of its kind is left, the item goes back to the status before it. Activity follows, as for any removed event. */
+export async function removeDate(ctx: MutationCtx, item: Item, eventId: Id<'events'>) {
+  const target = await ctx.db.get('events', eventId)
+  const milestone = target && target.itemId === item._id ? milestoneOf(target.change) : null
+  if (!target || !milestone) throw new Error('Only a start or a finish in this item’s History can be removed')
+  const events = await allEvents(ctx, item._id)
+  const gone = events.filter((event) => event.at === target.at && milestoneOf(event.change) === milestone)
+  const statuses = events.filter((event) => event.change.type === 'status')
+  const current = statuses[statuses.length - 1]
+  const others = events.some((event) => !gone.includes(event) && milestoneOf(event.change) === milestone)
+  const revert =
+    current &&
+    gone.includes(current) &&
+    !others &&
+    current.change.type === 'status' &&
+    current.change.to === item.status
+      ? current.change.from
+      : null
+  const finishes = gone.filter((event) => event.change.type === 'completed').length
+  const completions = Math.max(0, item.completions - finishes)
+  for (const event of gone) await removeEvent(ctx, event)
+  await ctx.db.patch('items', item._id, {
+    completions,
+    ...(revert ? { status: revert } : {}),
+    updatedAt: Date.now(),
+  })
+  if (finishes) await numberFinishes(ctx, item._id, completions)
+}
+
 /** Numbers the finishes in date order, the latest being the item's count ("1st time" in 2019, "2nd" in 2024).
  * Finishes without a date (imported counts) come before the first one with a date. */
 async function numberFinishes(ctx: MutationCtx, itemId: Id<'items'>, completions: number) {

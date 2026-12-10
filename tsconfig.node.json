@@ -12,5 +12,5 @@
     "allowImportingTsExtensions": true,
     "noEmit": true
   },
-  "include": ["scripts/**/*.ts", "*.config.ts", "e2e/**/*.ts"]
+  "include": ["scripts/**/*.ts", "cli/**/*.ts", "*.config.ts", "e2e/**/*.ts"]
 }

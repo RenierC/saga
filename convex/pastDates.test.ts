@@ -167,3 +167,48 @@ test('on an item finished on unknown dates, a finished date dates one of those i
   await t.mutation(api.progress.logDate, { id: imported.id, milestone: 'finished', on: '2012' })
   expect(await t.query(api.items.get, { id: imported.id })).toMatchObject({ completions: 2 })
 })
+
+const historyOf = async (t: Awaited<ReturnType<typeof library>>['t'], id: string) =>
+  (await t.query(api.activity.history, { itemId: id as Id<'items'>, paginationOpts: page })).page
+
+test('removing a logged finish takes it out of History and Activity and puts the status back', async () => {
+  const { t, id } = await library()
+  await t.mutation(api.progress.logDate, { id, milestone: 'finished', on: '2019-05-04' })
+  const finish = (await historyOf(t, id)).find((event) => event.change.type === 'completed')!
+  await t.mutation(api.progress.removeDate, { id, eventId: finish._id })
+  expect(await t.query(api.items.get, { id })).toMatchObject({ status: 'queued', completions: 0 })
+  expect((await historyOf(t, id)).map((event) => event.change.type)).toEqual(['added'])
+  expect(await t.query(api.activity.days, MAY_2019)).toEqual([])
+})
+
+test('removing one of two finishes renumbers the other and keeps the item completed', async () => {
+  const { t, id } = await library()
+  await t.mutation(api.progress.logDate, { id, milestone: 'finished', on: '2019' })
+  await t.mutation(api.progress.logDate, { id, milestone: 'finished', on: '2021-03' })
+  const first = (await historyOf(t, id)).find(
+    (event) => event.precision === 'year' && event.change.type === 'completed',
+  )!
+  await t.mutation(api.progress.removeDate, { id, eventId: first._id })
+  expect(await t.query(api.items.get, { id })).toMatchObject({ status: 'completed', completions: 1 })
+  const finishes = (await historyOf(t, id)).filter((event) => event.change.type === 'completed')
+  expect(finishes.map((event) => event.change)).toEqual([{ type: 'completed', count: 1 }])
+})
+
+test('removing a logged start sends a queued item back to the queue; a later status stays', async () => {
+  const { t, id } = await library()
+  await t.mutation(api.progress.logDate, { id, milestone: 'started', on: '2019-04-20' })
+  const start = (await historyOf(t, id)).find((event) => event.change.type === 'status')!
+  await t.mutation(api.progress.logDate, { id, milestone: 'finished', on: '2019-05-04' })
+  await t.mutation(api.progress.removeDate, { id, eventId: start._id })
+  expect(await t.query(api.items.get, { id })).toMatchObject({ status: 'completed', completions: 1 })
+  expect((await historyOf(t, id)).some((event) => event._id === start._id)).toBe(false)
+})
+
+test('only a start or a finish of this item can be removed', async () => {
+  const { t, id } = await library()
+  const added = (await historyOf(t, id))[0]
+  await expect(t.mutation(api.progress.removeDate, { id, eventId: added._id })).rejects.toThrow('Only a start or')
+  const other = await t.mutation(api.items.create, { category: 'games', title: 'Celeste', status: 'completed' })
+  const finish = (await historyOf(t, other.id)).find((event) => event.change.type === 'completed')!
+  await expect(t.mutation(api.progress.removeDate, { id, eventId: finish._id })).rejects.toThrow('Only a start or')
+})

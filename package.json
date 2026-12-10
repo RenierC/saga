@@ -1,6 +1,9 @@
 {
   "name": "saga-public",
   "version": "0.1.0",
+  "bin": {
+    "saga": "cli/saga.ts"
+  },
   "devDependencies": {
     "@convex-dev/eslint-plugin": "^6.0.0",
     "@eslint/js": "^10.0.1",
@@ -40,6 +43,7 @@
   "private": true,
   "scripts": {
     "dev": "bun --no-env-file scripts/saga-dev.ts",
+    "saga": "bun --no-env-file cli/saga.ts",
     "library": "cd $HOME/.local/share/saga-convex/app && bun run library:serve",
     "library:serve": "SAGA_DATA_ROOT=$HOME/.local/share/saga-convex/library SAGA_WEB=preview SAGA_WEB_PORT=34390 SAGA_CLOUD_PORT=3240 SAGA_SITE_PORT=3241 bun run dev",
     "library:update": "bash scripts/library-update.sh",

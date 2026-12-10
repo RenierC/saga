@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { CategoryKey } from '@/lib/categories'
 import { eventDate, eventParts, type EventTone, type Precision } from '@/lib/format'
 import { STATUS_UI, isStatus } from '@/lib/status'
@@ -14,11 +15,26 @@ const toneClass = (tone: EventTone | undefined) =>
 
 export type HistoryRow = { _id: string; at: number; precision?: Precision; change: unknown }
 
-/** The compact event rows: date (as far as it's known), kind in its color, what changed. Columns size to their
- * widest entry. */
-export function HistoryRows({ rows, category }: { rows: HistoryRow[]; category: CategoryKey }) {
+/** The compact event rows: date (as far as it's known), kind in its color, what changed, and optionally a control at
+ * the end of a row (`end`). Columns size to their widest entry. */
+export function HistoryRows({
+  rows,
+  category,
+  end,
+}: {
+  rows: HistoryRow[]
+  category: CategoryKey
+  end?: (row: HistoryRow) => ReactNode
+}) {
   return (
-    <ol className="grid grid-cols-[max-content_max-content_minmax(0,1fr)] items-baseline gap-x-4 gap-y-1.5">
+    <ol
+      className={cn(
+        'grid items-baseline gap-x-4 gap-y-1.5',
+        end
+          ? 'grid-cols-[max-content_max-content_minmax(0,1fr)_max-content]'
+          : 'grid-cols-[max-content_max-content_minmax(0,1fr)]',
+      )}
+    >
       {rows.map((row) => {
         const event = eventParts(row.change as Parameters<typeof eventParts>[0], category)
         return (
@@ -34,6 +50,7 @@ export function HistoryRows({ rows, category }: { rows: HistoryRow[]; category: 
                 </span>
               ))}
             </span>
+            {end && <span className="flex justify-end self-center">{end(row)}</span>}
           </li>
         )
       })}
