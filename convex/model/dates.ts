@@ -5,8 +5,6 @@ import type { QueryCtx } from '../_generated/server'
 import type { When } from '../shared/finishes'
 import { libraryZone, localDay, type Precision } from './days'
 
-export type PastDate = When
-
 const PATTERN = /^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?$/
 const EARLIEST_YEAR = 1900
 
@@ -62,7 +60,7 @@ export function localToday(zone: string, now = Date.now()) {
 /** Reads 'YYYY-MM-DD', 'YYYY-MM' or 'YYYY' as a date in a time zone (`check` says what is accepted). A day sits at
  * local noon (today's at `now`), a month or a year at noon on its first day. Pure, so the agent CLI's dry run places
  * a date exactly where `parse` does. */
-export function pastDate(on: string, zone: string, now = Date.now()): PastDate {
+export function pastDate(on: string, zone: string, now = Date.now()): When {
   const today = localToday(zone, now)
   const { key, year, month, day, precision } = check(on, today)
   const at = key === today ? now : noon(year, month, day, zone)
@@ -70,6 +68,6 @@ export function pastDate(on: string, zone: string, now = Date.now()): PastDate {
 }
 
 /** `pastDate` in the library's time zone. */
-export async function parse(ctx: QueryCtx, on: string, now = Date.now()): Promise<PastDate> {
+export async function parse(ctx: QueryCtx, on: string, now = Date.now()): Promise<When> {
   return pastDate(on, await libraryZone(ctx), now)
 }

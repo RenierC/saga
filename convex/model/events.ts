@@ -3,7 +3,7 @@ import type { PaginationOptions } from 'convex/server'
 import type { MutationCtx, QueryCtx } from '../_generated/server'
 import type { Doc, Id } from '../_generated/dataModel'
 import type { change } from '../schema'
-import type { PastDate } from './dates'
+import type { When } from '../shared/finishes'
 import * as days from './days'
 import * as valid from '../shared/validators'
 
@@ -15,7 +15,7 @@ export async function record(
   ctx: MutationCtx,
   item: Pick<Doc<'items'>, '_id' | 'category'>,
   change: Change,
-  when: number | PastDate = Date.now(),
+  when: number | When = Date.now(),
 ) {
   const { at, precision } = typeof when === 'number' ? { at: when, precision: undefined } : when
   const event = {

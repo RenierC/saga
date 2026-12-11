@@ -40,7 +40,7 @@ export const get = query({
   args: { id: v.string() },
   handler: async (ctx, { id }) => {
     const itemId = ctx.db.normalizeId('items', id)
-    const item = itemId ? await items.getItem(ctx, itemId) : null
+    const item = itemId ? await ctx.db.get('items', itemId) : null
     return item ? await items.toDetail(ctx, item) : null
   },
 })
@@ -123,7 +123,7 @@ export const generateCoverUploadUrl = mutation({
 export const remove = mutation({
   args: { id: v.id('items') },
   handler: async (ctx, { id }) => {
-    const item = await items.getItem(ctx, id)
+    const item = await ctx.db.get('items', id)
     if (item) await items.remove(ctx, item)
   },
 })
@@ -137,7 +137,7 @@ export const removeHistory = internalMutation({
 
 export const sourceOf = internalQuery({
   args: { id: v.id('items') },
-  handler: async (ctx, { id }) => (await items.getItem(ctx, id))?.source ?? null,
+  handler: async (ctx, { id }) => (await ctx.db.get('items', id))?.source ?? null,
 })
 
 // The genre backfill (genreBackfill.ts): a bounded page of items, and the write for one.
@@ -150,7 +150,7 @@ export const genreBatch = internalQuery({
 export const fillGenres = internalMutation({
   args: { id: v.id('items'), genres: v.array(v.string()) },
   handler: async (ctx, { id, genres }) => {
-    const item = await items.getItem(ctx, id)
+    const item = await ctx.db.get('items', id)
     return item ? items.fillGenres(ctx, item, genres) : false
   },
 })
@@ -161,7 +161,7 @@ export const fillDetails = internalMutation({
     found: v.object(providerDetails),
   },
   handler: async (ctx, { id, found }) => {
-    const item = await items.getItem(ctx, id)
+    const item = await ctx.db.get('items', id)
     if (item) await itemDetails.fillDetails(ctx, item, found)
   },
 })
@@ -170,7 +170,7 @@ export const fillDetails = internalMutation({
 export const refreshDetails = internalMutation({
   args: { id: v.id('items'), found: v.object(providerDetails) },
   handler: async (ctx, { id, found }) => {
-    const item = await items.getItem(ctx, id)
+    const item = await ctx.db.get('items', id)
     return item ? itemDetails.fillDetails(ctx, item, found, { log: true }) : []
   },
 })

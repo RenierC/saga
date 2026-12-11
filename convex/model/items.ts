@@ -19,12 +19,8 @@ import { coverUrl, deleteUpload } from './covers'
 
 export type Item = Doc<'items'>
 
-export async function getItem(ctx: QueryCtx, id: Id<'items'>) {
-  return ctx.db.get('items', id)
-}
-
 export async function requireItem(ctx: QueryCtx, id: Id<'items'>) {
-  const item = await getItem(ctx, id)
+  const item = await ctx.db.get('items', id)
   if (!item) throw new Error('This item no longer exists')
   return item
 }
