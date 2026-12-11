@@ -1,25 +1,28 @@
 // The shelf: one category's items, or all of them, filtered by status, genre and revisit and read in index order,
 // with the counts its controls show, the cards it renders, the sidebar's per-category count and the platforms
 // played on. Reads only.
-import { v, type Infer } from 'convex/values'
+import { v, type Infer, type ObjectType } from 'convex/values'
 import type { PaginationOptions } from 'convex/server'
 import type { QueryCtx } from '../_generated/server'
-import type { Status } from '../shared/status'
+import { category } from '../shared/categories'
+import { status, type Status } from '../shared/status'
 import * as valid from '../shared/validators'
 import { coverUrl } from './covers'
 import { positionLabel } from './episodes'
 import type { Item } from './items'
 
 export const browseSort = v.union(v.literal('added'), v.literal('title'), v.literal('rating'), v.literal('year'))
-type Shelf = {
-  /** Absent = the All shelf. */
-  category?: Item['category']
+/** Which shelf: one category (absent = the All shelf) in one status, read by an index. */
+export const shelfArgs = {
+  category: v.optional(category),
   /** Categories left out of All (the ones hidden in Settings). */
-  exclude?: Item['category'][]
-  status?: Status
+  exclude: v.optional(v.array(category)),
+  status: v.optional(status),
 }
 /** The filters read after the index: one genre, and only items marked as ones to revisit. */
-type Filters = { genre?: string; revisit?: boolean }
+export const filterArgs = { genre: v.optional(v.string()), revisit: v.optional(v.boolean()) }
+type Shelf = ObjectType<typeof shelfArgs>
+type Filters = ObjectType<typeof filterArgs>
 type BrowseArgs = Shelf & Filters & { sort?: Infer<typeof browseSort>; paginationOpts: PaginationOptions }
 
 /** What stays on the shelf once it is read: not in a hidden category, and matching the genre and revisit filters. */

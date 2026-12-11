@@ -22,13 +22,7 @@ const providerDetails = {
   providerRating: v.optional(v.object({ label: v.string(), value: v.number() })),
 }
 
-const shelfArgs = {
-  category: v.optional(category), // absent = the All shelf
-  exclude: v.optional(v.array(category)),
-  status: v.optional(status),
-  genre: v.optional(v.string()),
-  revisit: v.optional(v.boolean()),
-}
+const shelfArgs = { ...shelf.shelfArgs, ...shelf.filterArgs }
 
 /** A shelf (one category, or All) filtered by status, genre and revisit, ordered by an index. */
 export const browse = query({
