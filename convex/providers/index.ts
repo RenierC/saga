@@ -1,6 +1,6 @@
 // The providers seam: one search action for the palette, one details fill from the source after an item is added,
 // and the TVmaze episode guide. Everything provider-specific lives in the sibling files.
-import { ConvexError, v } from 'convex/values'
+import { v } from 'convex/values'
 import { internal } from '../_generated/api'
 import { action, internalAction } from '../_generated/server'
 import { category, type Category } from '../shared/categories'
@@ -12,6 +12,7 @@ import { createOpenLibrary } from './openLibrary'
 import { createSteam } from './steam'
 import { createTvmaze } from './tvmaze'
 import type { Source } from '../shared/sources'
+import * as valid from '../shared/validators'
 import type { Hit, Provider } from './types'
 import { createWikidata } from './wikidata'
 import type { Guide } from './tvmaze'
@@ -34,8 +35,9 @@ const SEARCH: Record<Category, (text: string) => Promise<Hit[]>> = {
 /** Providers by the name stored in `items.source.provider`. */
 const BY_NAME: Record<string, Provider> = { cinemeta, tvmaze, kitsu, steam, wikidata, openlibrary: openLibrary }
 
-function failure(error: unknown, fallback: string) {
-  return new ConvexError(error instanceof Error ? error.message : fallback)
+/** A provider's failure, as a sentence for the person (`valid.fail`). */
+function failure(error: unknown, fallback: string): never {
+  valid.fail(error instanceof Error ? error.message : fallback)
 }
 
 /** Search the category's provider. Failures reach the UI as a readable message. */
@@ -45,7 +47,7 @@ export const search = action({
     try {
       return await SEARCH[category](text)
     } catch (error) {
-      throw failure(error, 'Search could not complete')
+      failure(error, 'Search could not complete')
     }
   },
 })
@@ -56,11 +58,11 @@ export const lookup = action({
   args: { provider: v.string(), id: v.string() },
   handler: async (_ctx, { provider, id }) => {
     const source = BY_NAME[provider]
-    if (!source || !id || id.length > 200) throw new ConvexError('Unknown provider result')
+    if (!source || !id || id.length > 200) valid.fail('Unknown provider result')
     try {
       return await source.lookup(id)
     } catch (error) {
-      throw failure(error, 'Lookup could not complete')
+      failure(error, 'Lookup could not complete')
     }
   },
 })
@@ -90,9 +92,9 @@ export const refresh = action({
     try {
       found = await provider.lookup(source.id)
     } catch (error) {
-      throw failure(error, 'Refresh could not complete')
+      failure(error, 'Refresh could not complete')
     }
-    if (!found) throw new ConvexError('The provider no longer lists this')
+    if (!found) valid.fail('The provider no longer lists this')
     return ctx.runMutation(internal.items.refreshDetails, { id: itemId, found })
   },
 })
@@ -108,11 +110,11 @@ export const guide = action({
   args: { itemId: v.id('items') },
   handler: async (ctx, { itemId }): Promise<Guide> => {
     const source: Source | null = await ctx.runQuery(internal.items.sourceOf, { id: itemId })
-    if (source?.provider !== 'tvmaze') throw new ConvexError('This series has no TVmaze guide')
+    if (source?.provider !== 'tvmaze') valid.fail('This series has no TVmaze guide')
     try {
       return await tvmaze.guide(source.id)
     } catch (error) {
-      throw failure(error, 'TVmaze guide failed')
+      failure(error, 'TVmaze guide failed')
     }
   },
 })

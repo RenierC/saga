@@ -94,7 +94,7 @@ async function startViewing(ctx: MutationCtx, item: Item, number: number, now: n
 /** Ends the current viewing and starts a fresh one. */
 async function newViewing(ctx: MutationCtx, item: Item, current: Doc<'viewings'> | null, now: number) {
   if (!current) return
-  if (!current.marks.length) throw new Error('Nothing is marked in this viewing yet')
+  if (!current.marks.length) valid.fail('Nothing is marked in this viewing yet')
   await ctx.db.patch('viewings', current._id, { endedAt: now })
   const next = await startViewing(ctx, item, current.number + 1, now)
   await record(ctx, item, { type: 'viewing_started', viewing: next.number }, now)
@@ -111,7 +111,7 @@ async function undo(ctx: MutationCtx, item: Item) {
     .withIndex('by_item_number', (q) => q.eq('itemId', item._id).eq('number', number))
     .unique()
   if (target.change.type === 'viewing_started') {
-    if (!viewing || viewing.marks.length) throw new Error('This viewing has progress, so it cannot be undone')
+    if (!viewing || viewing.marks.length) valid.fail('This viewing has progress, so it cannot be undone')
     const previous = await ctx.db
       .query('viewings')
       .withIndex('by_item_number', (q) => q.eq('itemId', item._id).eq('number', viewing.number - 1))

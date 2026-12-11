@@ -2,7 +2,7 @@
 // the agent CLI's `--on`) gives, and where on the timeline such a date sits.
 import type { QueryCtx } from '../_generated/server'
 import type { When } from '../shared/finishes'
-import { fail } from '../shared/validators'
+import * as valid from '../shared/validators'
 import { libraryZone, localDay, type Precision } from './days'
 
 const PATTERN = /^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?$/
@@ -34,15 +34,15 @@ function noon(year: number, month: number, day: number, zone: string) {
 export function check(on: string, today: string) {
   const key = on.trim()
   const match = PATTERN.exec(key)
-  if (!match) fail('A date is YYYY-MM-DD, YYYY-MM or YYYY, like 2019-05-04, 2019-05 or 2019')
+  if (!match) valid.fail('A date is YYYY-MM-DD, YYYY-MM or YYYY, like 2019-05-04, 2019-05 or 2019')
   const [, y, m, d] = match
   const year = Number(y)
   const month = m === undefined ? 1 : Number(m)
   const day = d === undefined ? 1 : Number(d)
-  if (month < 1 || month > 12) fail('Month must be 01–12')
-  if (day < 1 || day > new Date(Date.UTC(year, month, 0)).getUTCDate()) fail(`${key} is not a real date`)
-  if (year < EARLIEST_YEAR) fail(`Dates start in ${EARLIEST_YEAR}`)
-  if (key > today.slice(0, key.length)) fail('That date is in the future')
+  if (month < 1 || month > 12) valid.fail('Month must be 01–12')
+  if (day < 1 || day > new Date(Date.UTC(year, month, 0)).getUTCDate()) valid.fail(`${key} is not a real date`)
+  if (year < EARLIEST_YEAR) valid.fail(`Dates start in ${EARLIEST_YEAR}`)
+  if (key > today.slice(0, key.length)) valid.fail('That date is in the future')
   const precision: Precision = d !== undefined ? 'day' : m !== undefined ? 'month' : 'year'
   return { key, year, month, day, precision }
 }
