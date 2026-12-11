@@ -2,19 +2,19 @@
 // acts as the user, and reads what ended up stored through the app's own queries. Only provider actions are faked:
 // they are the network. Use it with
 //   vi.mock('convex/react', async () => (await import('@/test/backend')).convexReact)
-// and `const t = startBackend({ [getFunctionName(api.providers.index.search)]: … })` in each test.
+// and `const t = startBackend(fakeAction(api.providers.index.search, async () => hits))` in each test.
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
-import { getFunctionName, type FunctionReference } from 'convex/server'
+import { getFunctionName, type FunctionArgs, type FunctionReference, type FunctionReturnType } from 'convex/server'
 import { ConvexError } from 'convex/values'
+import { vi } from 'vitest'
 import { backend } from '@convex/test.setup'
 
 type Backend = ReturnType<typeof backend>
 type Ref = FunctionReference<'query' | 'mutation' | 'action'>
 type Args = Record<string, unknown>
-/** Fakes for actions, by function name ("providers/index:search"): the provider calls that would hit the network. */
-export type FakeActions = Record<string, (args: Args) => unknown>
+type FakeAction = readonly [name: string, run: (args: Args) => unknown]
 
-let current: { t: Backend; actions: FakeActions } | null = null
+let current: { t: Backend; actions: Map<string, FakeAction[1]> } | null = null
 let version = 0
 const listeners = new Set<() => void>()
 /** Every write re-runs the mounted queries, as Convex's subscriptions would. */
@@ -31,10 +31,28 @@ function live() {
   return current
 }
 
-/** A fresh backend for one test. Returns the convex-test handle, to seed data and to read it back. */
-export function startBackend(actions: FakeActions = {}) {
-  current = { t: backend(), actions }
-  return current.t
+/** Stands in for an action: the provider calls, which would reach the network. */
+export function fakeAction<Action extends FunctionReference<'action'>>(
+  ref: Action,
+  run: (args: FunctionArgs<Action>) => Promise<FunctionReturnType<Action>>,
+): FakeAction {
+  return [getFunctionName(ref), run as FakeAction[1]]
+}
+
+/** A fresh backend for one test, with its fake actions. Returns the convex-test handle, to seed data and to read it
+ * back through the app's queries. */
+export function startBackend(...actions: FakeAction[]) {
+  // Scheduled work (the details fill after adding a linked item) runs too; it finds no network.
+  vi.stubGlobal('fetch', () => Promise.reject(new Error('No network in tests')))
+  const t = backend()
+  // Writes the test makes itself reach the mounted queries too, as any write would.
+  const notifying = <Write,>(write: Write) => {
+    const run = write as (...args: unknown[]) => Promise<unknown>
+    return ((...args: unknown[]) => run(...args).finally(changed)) as Write
+  }
+  const handle: Backend = { ...t, mutation: notifying(t.mutation), run: notifying(t.run) }
+  current = { t: handle, actions: new Map(actions) }
+  return handle
 }
 
 /** What the Convex client throws: the function's name in front of the message, and a ConvexError's data kept. */
@@ -98,7 +116,7 @@ export const convexReact = {
     return useCallback(
       async (args: Args = {}) => {
         const name = getFunctionName(ref)
-        const fake = live().actions[name]
+        const fake = live().actions.get(name)
         if (!fake) throw new Error(`No fake for the action ${name}: actions reach providers, so a test supplies them`)
         return call('A', ref, async () => fake(args))
       },
