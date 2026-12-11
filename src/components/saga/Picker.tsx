@@ -13,8 +13,8 @@ import {
 import { useShortcut } from '@/lib/shortcuts'
 import { useIsPhone } from '@/lib/useMediaQuery'
 import { cn } from '@/lib/utils'
-import { controlSelected, outlinedControl } from './Chip'
-import { Drawer, sheetRow } from './Drawer'
+import { controlHover, controlSelected, outlinedControl } from './Chip'
+import { Drawer } from './Drawer'
 import { Kbd, ShortcutTooltip } from './ShortcutTooltip'
 
 export type PickerOption<T extends string> = {
@@ -27,6 +27,8 @@ export type PickerOption<T extends string> = {
   tone?: string
   /** Set apart at the end, below a rule: Delete, Clear. */
   apart?: boolean
+  /** In the desktop menu, the hover and the current row fill with the tone's own colour instead of the neutral fill. */
+  tinted?: boolean
 }
 
 /** Searching past the short list: a last row opens a field over `options`; Enter takes the top match, or with `free`
@@ -42,10 +44,23 @@ export type PickerSearch<T extends string> = {
 
 /** The outlined control that opens a picker or a sheet, in full foreground; add `controlSelected` for a non-default
  * choice. */
-export const pickerControl = cn(
-  outlinedControl,
-  'flex border-border bg-surface text-foreground hover:border-selected-border hover:bg-hover',
-)
+export const pickerControl = cn(outlinedControl, 'flex border-border bg-surface text-foreground', controlHover)
+
+/** How a choice row fills under the pointer: in a sheet on hover; in a menu also under the keyboard's highlight
+ * (`focus:`, which overrides the menu item's own accent); `tinted`, the row's own colour (its tone) at 12 %, the
+ * current row kept filled. */
+const ROW_FILL = {
+  sheet: 'hover:bg-hover',
+  menu: 'hover:bg-hover focus:bg-hover',
+  tinted: 'hover:bg-current/12 focus:bg-current/12 data-[state=checked]:bg-current/12',
+} as const
+
+/** A choice in a sheet: a 44 px row on phones, the chosen one filled. */
+export const sheetRow = (selected: boolean) =>
+  cn(
+    't-body flex h-touch w-full items-center justify-between rounded-md px-3 text-left transition-colors duration-fast',
+    selected ? 'bg-selected text-foreground' : cn('text-foreground/70 hover:text-foreground', ROW_FILL.sheet),
+  )
 
 /** One way to choose from a list: a Radix menu by the control on desktop, the shared Drawer as a bottom sheet titled
  * `label` on phones. It owns opening, the keyboard (arrows and type-ahead in the menu, Tab in the sheet), dismissal
@@ -168,7 +183,8 @@ export function Picker<T extends string>({
       </>
     )
 
-  const row = 't-body cursor-pointer gap-2 rounded-md px-2.5 py-1.5 hover:bg-hover focus:bg-hover'
+  const row = ({ tinted, tone }: Pick<PickerOption<T>, 'tinted' | 'tone'> = {}) =>
+    cn('t-body cursor-pointer gap-2 rounded-md px-2.5 py-1.5', ROW_FILL[tinted ? 'tinted' : 'menu'], tone)
   const rowContent = (option: PickerOption<T>) => (
     <>
       {option.icon}
@@ -181,7 +197,7 @@ export function Picker<T extends string>({
   const item = (option: PickerOption<T>) => (
     <DropdownMenuItem
       key={option.value}
-      className={cn(row, option.tone)}
+      className={row(option)}
       onSelect={() => choose(option.value)}
       onPointerMove={keepSearchFocus}
     >
@@ -205,7 +221,7 @@ export function Picker<T extends string>({
               <DropdownMenuRadioItem
                 key={option.value}
                 value={option.value}
-                className={cn(row, 'pl-8', option.tone)}
+                className={cn(row(option), 'pl-8')}
                 onPointerMove={keepSearchFocus}
               >
                 {rowContent(option)}
@@ -215,7 +231,7 @@ export function Picker<T extends string>({
         )}
         {search && query === null && (
           <DropdownMenuItem
-            className={cn(row, 'text-muted-foreground')}
+            className={row({ tone: 'text-muted-foreground' })}
             onSelect={(event) => {
               event.preventDefault()
               setQuery('')

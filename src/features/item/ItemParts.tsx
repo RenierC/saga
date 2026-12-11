@@ -1,6 +1,7 @@
 import './item.css'
 import { useRef, useState } from 'react'
 import { ArrowUpRight, Ellipsis } from 'lucide-react'
+import { controlHover, controlOpen } from '@/components/saga/Chip'
 import { CoverImage } from '@/components/saga/CoverImage'
 import { Lightbox } from '@/components/saga/Lightbox'
 import { Picker } from '@/components/saga/Picker'
@@ -132,7 +133,11 @@ export function ItemMenu({ actions }: { actions: ItemActions }) {
         <button
           type="button"
           aria-label="More actions"
-          className="grid size-8 shrink-0 place-items-center rounded-md border border-border bg-surface text-foreground transition-colors duration-fast ease-out hover:border-selected-border hover:bg-hover data-[state=open]:border-selected-border data-[state=open]:bg-selected max-md:size-touch"
+          className={cn(
+            'grid size-8 shrink-0 place-items-center rounded-md border border-border bg-surface text-foreground transition-colors duration-fast ease-out max-md:size-touch',
+            controlHover,
+            controlOpen,
+          )}
         >
           <Ellipsis size={16} aria-hidden="true" />
         </button>

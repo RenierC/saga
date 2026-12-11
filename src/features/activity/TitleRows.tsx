@@ -4,6 +4,7 @@ import type { FunctionReturnType } from 'convex/server'
 import { api } from '@convex/_generated/api'
 import { categoryFacts } from '@convex/shared/categories'
 import { milestoneOf } from '@convex/shared/finishes'
+import { controlHover } from '@/components/saga/Chip'
 import { CoverImage } from '@/components/saga/CoverImage'
 import { HistoryRows } from '@/components/saga/HistoryRows'
 import type { Category } from '@/lib/categories'
@@ -142,8 +143,10 @@ function TitleRow({ title, words }: { title: Title; words: Category | 'all' }) {
   )
 }
 
-export const quietButton =
-  't-body inline-flex h-7 items-center gap-1.5 rounded-md border border-border px-2.5 text-muted-foreground transition-colors duration-fast ease-out hover:border-selected-border hover:bg-hover hover:text-foreground max-md:h-touch'
+export const quietButton = cn(
+  't-body inline-flex h-7 items-center gap-1.5 rounded-md border border-border px-2.5 text-muted-foreground transition-colors duration-fast ease-out hover:text-foreground max-md:h-touch',
+  controlHover,
+)
 
 /** Titles, 30 at a time with "Show more", so a busy month stays light. */
 export function TitleList({ titles, words }: { titles: Title[]; words: Category | 'all' }) {

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useMutation, useQuery } from 'convex/react'
 import { ChevronDown, Clock } from 'lucide-react'
 import { api } from '@convex/_generated/api'
+import { controlHover, openChevron } from '@/components/saga/Chip'
 import { Drawer } from '@/components/saga/Drawer'
 import { Picker } from '@/components/saga/Picker'
 import { fieldWell } from '@/components/saga/field'
@@ -13,15 +14,11 @@ import type { ItemDoc } from './facts'
 import type { Size } from './values'
 
 /** A value in a quiet chip that opens its picker or sheet. */
-const chip =
-  'group inline-flex cursor-pointer items-center gap-1 rounded-md border border-border text-left transition-colors duration-fast ease-out hover:border-selected-border hover:bg-hover'
-const chevron = (
-  <ChevronDown
-    size={12}
-    aria-hidden="true"
-    className="text-muted-foreground transition-transform group-data-[state=open]:rotate-180"
-  />
+const chip = cn(
+  'group inline-flex cursor-pointer items-center gap-1 rounded-md border border-border text-left transition-colors duration-fast ease-out',
+  controlHover,
 )
+const chevron = <ChevronDown size={12} aria-hidden="true" className={openChevron} />
 
 /** Provider names in the words you'd use: Steam says "windows", Wikidata "Microsoft Windows". */
 const PLATFORM_NAMES: Record<string, string> = {

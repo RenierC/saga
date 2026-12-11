@@ -3,6 +3,7 @@ import { ArrowDown, ArrowUp, GripVertical, RotateCcw } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
+import { controlHover } from '@/components/saga/Chip'
 import { Kbd, platformModifier } from '@/components/saga/ShortcutTooltip'
 import { categoryOf, isCategory, type Category } from '@/lib/categories'
 import { useCategoryPreferences } from '@/lib/categoryPreferences'
@@ -71,7 +72,7 @@ export function SettingsPage() {
                     'flex min-w-0 flex-col gap-2 rounded-lg border p-2 text-left transition-colors duration-fast max-md:min-h-touch',
                     theme === option.id
                       ? 'border-selected-border bg-selected'
-                      : 'border-border bg-surface hover:border-selected-border hover:bg-hover',
+                      : cn('border-border bg-surface', controlHover),
                   )}
                   onClick={() => setTheme(option.id)}
                   onKeyDown={(event) => {

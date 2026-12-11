@@ -1,5 +1,4 @@
 import { useRef, type ReactNode } from 'react'
-import { cn } from '@/lib/utils'
 import { XIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogTitle } from '@/components/ui/dialog'
@@ -94,10 +93,3 @@ export function DrawerField({
     </div>
   )
 }
-
-/** A choice in a sheet: a 44 px row on phones, the chosen one filled. */
-export const sheetRow = (selected: boolean) =>
-  cn(
-    't-body flex h-touch w-full items-center justify-between rounded-md px-3 text-left transition-colors duration-fast',
-    selected ? 'bg-selected text-foreground' : 'text-foreground/70 hover:bg-hover hover:text-foreground',
-  )

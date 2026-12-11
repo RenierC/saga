@@ -1,4 +1,5 @@
 import { Check, ChevronDown, Circle, CircleSlash, Pause } from 'lucide-react'
+import { controlHover, openChevron } from '@/components/saga/Chip'
 import { fieldWell } from '@/components/saga/field'
 import { Picker } from '@/components/saga/Picker'
 import { STATUSES, STATUS_UI, statusWord, type Status } from '@/lib/status'
@@ -34,7 +35,10 @@ export function StatusValue({ item, size = 'field' }: { item: ItemDoc; size?: Si
       <button
         type="button"
         aria-label={`Status: ${word(current)}. Change`}
-        className="t-body flex h-touch min-w-0 flex-1 items-center justify-between gap-2 rounded-md border border-border bg-surface px-3 text-foreground transition-colors duration-fast hover:border-selected-border hover:bg-hover"
+        className={cn(
+          't-body flex h-touch min-w-0 flex-1 items-center justify-between gap-2 rounded-md border border-border bg-surface px-3 text-foreground transition-colors duration-fast',
+          controlHover,
+        )}
       >
         <span className={cn('flex min-w-0 items-center gap-1.5', STATUS_UI[current].text)}>
           {dot(current)}
@@ -49,17 +53,14 @@ export function StatusValue({ item, size = 'field' }: { item: ItemDoc; size?: Si
         aria-label={`Status: ${word(current)}`}
         className={cn(
           fieldWell,
-          'group gap-1.5 px-2.5 t-label transition-colors hover:border-selected-border hover:bg-hover',
+          'group gap-1.5 px-2.5 t-label transition-colors',
+          controlHover,
           STATUS_UI[current].text,
         )}
       >
         <StatusIcon status={current} />
         <span className="flex-1 text-left">{word(current)}</span>
-        <ChevronDown
-          size={12}
-          strokeWidth={3}
-          className="text-muted-foreground transition-transform group-data-[state=open]:rotate-180"
-        />
+        <ChevronDown size={12} strokeWidth={3} className={openChevron} />
       </button>
     )
   return (
