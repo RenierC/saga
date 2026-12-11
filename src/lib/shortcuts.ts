@@ -18,22 +18,21 @@ export type Shortcut = { key: string; mod?: boolean }
 /** The one rule for when a shortcut fires: only when nothing else should get the key. Not while typing
  * (`isTextEntry`), not while a dialog, drawer, popover or the palette is open, not when another handler took the
  * key, and never over browser or OS shortcuts (⌘/Ctrl only when `mod` asks for it; never Alt). */
-function fires(event: KeyboardEvent, { key, mod = false }: Shortcut) {
+function fires(event: KeyboardEvent, key: string, mod: boolean) {
   if (event.defaultPrevented || event.altKey || (event.metaKey || event.ctrlKey) !== mod) return false
   if ((mod ? event.key.toLowerCase() : event.key) !== key) return false
   return !isTextEntry(event.target) && !document.querySelector('[role="dialog"]')
 }
 
 /** Runs `run` when the shortcut is pressed anywhere on the page, under the rule above. */
-export function useShortcut(shortcut: Shortcut, run: () => void) {
+export function useShortcut({ key, mod = false }: Shortcut, run: () => void) {
   const latest = useRef(run)
   useEffect(() => {
     latest.current = run
   })
-  const { key, mod = false } = shortcut
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
-      if (!fires(event, { key, mod })) return
+      if (!fires(event, key, mod)) return
       event.preventDefault()
       latest.current()
     }

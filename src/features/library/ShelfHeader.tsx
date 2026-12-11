@@ -30,8 +30,9 @@ function useShelfView(shelf: Shelf) {
     revisit?: boolean
   }) => {
     const next = new URLSearchParams(searchParams)
+    next.delete('again') // the revisit filter's old name, read by `parseShelfParams`; any change writes `revisit`
     if ('status' in change) {
-      for (const key of ['sort', 'genre', 'revisit', 'again']) next.delete(key)
+      for (const key of ['sort', 'genre', 'revisit']) next.delete(key)
       if (change.status) next.set('status', change.status)
       else next.delete('status')
     }
@@ -44,7 +45,6 @@ function useShelfView(shelf: Shelf) {
       else next.delete('genre')
     }
     if ('revisit' in change) {
-      next.delete('again') // the old name, still read (`parseShelfParams`)
       if (change.revisit) next.set('revisit', '1')
       else next.delete('revisit')
     }

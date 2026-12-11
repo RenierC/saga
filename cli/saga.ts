@@ -248,12 +248,12 @@ const COMMANDS: Record<
       world.out(`${label}: problem: another item (${owner.itemId}) already has this source.`)
       return 1
     }
-    const lookup = await client.action(api.providers.index.lookup, source)
-    if (!lookup) {
+    const result = await client.action(api.providers.index.lookup, source)
+    if (!result) {
       world.out(`${label}: problem: ${source.provider} has no ${source.id}.`)
       return 1
     }
-    const found = { title: item.title, ...lookup }
+    const found = { title: item.title, ...result }
     const changes = detailChanges(item, found)
     const fills = changes.filter((change) => change.mine === null).map((change) => change.field)
     const edited = changes.filter((change) => change.mine !== null).map((change) => change.field)

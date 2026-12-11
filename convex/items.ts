@@ -139,7 +139,7 @@ export const removeHistory = internalMutation({
   handler: (ctx, { itemId }) => items.removeHistory(ctx, itemId),
 })
 
-// The provider source of an item, read by the provider actions (fillDetails, refresh, guide).
+// The provider source of an item, read by the provider actions (fillFromSource, refresh, guide).
 
 export const sourceOf = internalQuery({
   args: { id: v.id('items') },

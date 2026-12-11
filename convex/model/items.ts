@@ -99,7 +99,7 @@ export async function create(ctx: MutationCtx, input: NewItem): Promise<{ id: Id
   })
   const item = { _id: id, category: input.category }
   for (const { change } of start.events) await record(ctx, item, change, now)
-  if (source) await ctx.scheduler.runAfter(0, internal.providers.index.fillDetails, { itemId: id })
+  if (source) await ctx.scheduler.runAfter(0, internal.providers.index.fillFromSource, { itemId: id })
   return { id, created: true }
 }
 

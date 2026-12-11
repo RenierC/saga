@@ -12,7 +12,7 @@ type Show = {
   year: number | null
   url: string
   coverUrl: string | null
-  lookup: ProviderDetails
+  found: ProviderDetails
 }
 
 function canonicalUrl(value: unknown, id: string): string | null {
@@ -66,7 +66,7 @@ function parseShow(value: unknown): Show {
     year,
     url,
     coverUrl,
-    lookup: {
+    found: {
       url,
       ...present({ year, description: htmlText(value.summary), coverUrl }),
       ...(genres.length ? { genres } : {}),
@@ -149,7 +149,7 @@ export function createTvmaze(fetcher: Fetcher = fetch): Provider & { guide(id: s
       const payload = await get(`/shows/${id}`)
       if (payload === null) return null
       if (!record(payload) || String(payload.id) !== id) throw new Error('TVmaze show identity mismatch')
-      return parseShow(payload).lookup
+      return parseShow(payload).found
     },
     /** Seasons and episode names. Either half may be missing; both failing is an error. */
     async guide(id) {

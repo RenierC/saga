@@ -18,7 +18,7 @@ type Game = {
   year: number | null
   url: string
   headerImage: string | null
-  lookup: ProviderDetails
+  found: ProviderDetails
 }
 
 function yearOf(value: unknown): number | null {
@@ -76,7 +76,7 @@ function parseGame(id: string, value: unknown): Game | null {
     year,
     url,
     headerImage: httpsUrl(value.header_image) ?? null,
-    lookup: {
+    found: {
       url,
       ...present({ year, description }),
       ...(genres.length ? { genres } : {}),
@@ -197,10 +197,10 @@ export function createSteam(fetcher: Fetcher = fetch): Provider {
     },
     async lookup(id) {
       if (!APP_ID.test(id)) throw new Error('Invalid Steam app ID')
-      const found = await game(id)
-      if (!found) return null
+      const app = await game(id)
+      if (!app) return null
       const art = await portrait(id).catch(() => null)
-      return { ...found.lookup, ...present({ coverUrl: art ?? found.headerImage }) }
+      return { ...app.found, ...present({ coverUrl: art ?? app.headerImage }) }
     },
   }
 }

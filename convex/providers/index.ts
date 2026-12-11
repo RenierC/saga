@@ -1,4 +1,4 @@
-// The providers seam: one search action for the palette, one details fill after an item is added,
+// The providers seam: one search action for the palette, one details fill from the source after an item is added,
 // and the TVmaze episode guide. Everything provider-specific lives in the sibling files.
 import { ConvexError, v } from 'convex/values'
 import { internal } from '../_generated/api'
@@ -67,7 +67,7 @@ export const lookup = action({
 })
 
 /** Runs once after an item with a provider source is added. Fills only what is still empty. */
-export const fillDetails = internalAction({
+export const fillFromSource = internalAction({
   args: { itemId: v.id('items') },
   handler: async (ctx, { itemId }): Promise<void> => {
     const source: Source = await ctx.runQuery(internal.items.sourceOf, { id: itemId })
