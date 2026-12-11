@@ -62,7 +62,13 @@ async function world(files: Record<string, string> = {}) {
   }
   const games = async () =>
     (await t.query(api.library.search, { text: '', categories: ['games'] })).map((item) => item.title).sort()
-  return { t, saga, connected, backups, games }
+  /** The one game with this title, in full: there must be exactly one. */
+  const game = async (title: string) => {
+    const found = await t.query(api.library.search, { text: title, categories: ['games'] })
+    expect(found.map((item) => item.title)).toEqual([title])
+    return (await t.query(api.items.get, { id: found[0]!.id }))!
+  }
+  return { t, saga, connected, backups, games, game }
 }
 
 describe('arguments', () => {
@@ -199,7 +205,7 @@ describe('batches', () => {
   })
 
   test('a dry run, then apply, then the same batch again adds nothing twice', async () => {
-    const { t, saga, games } = await world({ 'games.jsonl': BATCH })
+    const { saga, games, game } = await world({ 'games.jsonl': BATCH })
     const dry = await saga('apply', 'games.jsonl')
     expect(dry.code).toBe(1) // two problem lines
     expect(dry.output).toMatch(/2 +new +games +Hades .*log finished 2020-10-04; rating → 9/)
@@ -209,11 +215,8 @@ describe('batches', () => {
 
     await saga('apply', 'games.jsonl', '--apply')
     expect(await games()).toEqual(['Hades', 'Jam Game', 'Stray'])
-    const [hades] = await t.query(api.items.bySource, {
-      category: 'games',
-      sources: [{ provider: 'steam', id: '1145360' }],
-    })
-    expect(await t.query(api.items.get, { id: hades!.itemId })).toMatchObject({
+    expect(await game('Hades')).toMatchObject({
+      source: { provider: 'steam', id: '1145360' },
       status: 'completed',
       completions: 1,
       rating: 9,
@@ -222,7 +225,7 @@ describe('batches', () => {
     const again = await saga('apply', 'games.jsonl', '--apply')
     expect(again.output).toContain('3 already there, 2 problem.')
     expect(await games()).toEqual(['Hades', 'Jam Game', 'Stray'])
-    expect(await t.query(api.items.get, { id: hades!.itemId })).toMatchObject({ completions: 1 })
+    expect(await game('Hades')).toMatchObject({ completions: 1 })
   })
 
   test('a provider id the provider doesn’t have is a problem before anything is added', async () => {
@@ -326,12 +329,11 @@ describe('a dry run predicts exactly what --apply does', () => {
       started: '2018',
       finished: '2018-02-14',
     }
-    const { t, saga } = await world({ 'one.jsonl': JSON.stringify(line) })
+    const { saga, game } = await world({ 'one.jsonl': JSON.stringify(line) })
     const [row] = JSON.parse((await saga('apply', 'one.jsonl', '--json')).stdout).rows
     await saga('apply', 'one.jsonl', '--apply')
-    const [found] = await t.query(api.library.search, { text: 'Celeste', categories: ['games'] })
-    const item = await t.query(api.items.get, { id: found!.id })
-    expect(row.after).toEqual({ status: item?.status, count: item?.completions })
+    const item = await game('Celeste')
+    expect(row.after).toEqual({ status: item.status, count: item.completions })
   })
 })
 
@@ -383,11 +385,10 @@ describe('a provider:id keeps the source page', () => {
   })
 
   test('add stores it once the details are filled', async () => {
-    const { t, saga } = await world()
+    const { t, saga, game } = await world()
     const added = await saga('add', 'games', 'steam:1145360', '--title', 'Hades', '--apply')
     expect(added.code, added.output).toBe(0)
     await t.finishAllScheduledFunctions(vi.runAllTimers)
-    const [found] = await t.query(api.library.search, { text: 'Hades', categories: ['games'] })
-    expect((await t.query(api.items.get, { id: found!.id }))?.source).toEqual(page)
+    expect((await game('Hades')).source).toEqual(page)
   })
 })

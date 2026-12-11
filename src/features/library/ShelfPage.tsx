@@ -3,7 +3,7 @@ import { usePaginatedQuery } from 'convex/react'
 import { api } from '@convex/_generated/api'
 import { useCategoryPreferences } from '@/lib/categoryPreferences'
 import { getShelfLabel, type Shelf } from '@/lib/categories'
-import { useCommandPalette } from '@/lib/palette'
+import { usePalette } from '@/lib/palette'
 import { useDocumentTitle } from '@/lib/useDocumentTitle'
 import { ShelfGrid } from './ShelfGrid'
 import { ShelfHeader, ShelfHeaderPhone } from './ShelfHeader'
@@ -20,7 +20,7 @@ export function ShelfPage({ shelf }: { shelf: Shelf }) {
   const { params, args } = useShelf(shelf)
   const page = usePaginatedQuery(api.items.browse, { ...args, sort: params.sort }, { initialNumItems: PAGE })
   const facets = useFacets(shelf)
-  const { openCmdK } = useCommandPalette()
+  const { openPalette } = usePalette()
   const { visibleCategories } = useCategoryPreferences()
   const { status, genre, revisit } = params
   useDocumentTitle(id ? null : getShelfLabel(shelf))
@@ -50,7 +50,7 @@ export function ShelfPage({ shelf }: { shelf: Shelf }) {
         status={status}
         refined={genre !== undefined || revisit}
         count={facets?.count}
-        onAdd={() => openCmdK({ mode: 'add', addCategory: shelf === 'all' ? visibleCategories[0] : shelf })}
+        onAdd={() => openPalette({ mode: 'add', addCategory: shelf === 'all' ? visibleCategories[0] : shelf })}
         onClearFilter={() => void navigate({ pathname: `/${shelf}` }, { replace: true })}
       />
     </div>

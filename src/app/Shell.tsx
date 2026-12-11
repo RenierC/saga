@@ -9,7 +9,7 @@ import { Palette } from '@/features/palette/Palette'
 import { ShelfContinuityProvider } from '@/features/library/shelfContinuity'
 import { CATEGORIES, categoryOfPath, shelfOfPath, type Category } from '@/lib/categories'
 import { useCategoryPreferences } from '@/lib/categoryPreferences'
-import { useCommandPalette } from '@/lib/palette'
+import { usePalette } from '@/lib/palette'
 import { useShortcut } from '@/lib/shortcuts'
 import { useMediaQuery } from '@/lib/useMediaQuery'
 import { useTyping } from '@/lib/useTyping'
@@ -53,7 +53,7 @@ export function Shell() {
   const narrowDesktop = useMediaQuery(NARROW_DESKTOP)
   const [narrowOverride, setNarrowOverride] = useState<boolean | null>(null)
   useEffect(() => setNarrowOverride(null), [narrowDesktop])
-  const { openCmdK, closeCmdK, isOpen, mode } = useCommandPalette()
+  const { openPalette, closePalette, isOpen, mode } = usePalette()
   const { visibleCategories } = useCategoryPreferences()
   const bar = useHideOnScroll()
   // The keyboard needs the room, and Save sits right above it.
@@ -75,12 +75,12 @@ export function Shell() {
   useShortcut({ key: '[' }, toggleSidebar)
 
   const openSearch = (element?: HTMLElement, query?: string) =>
-    openCmdK({ mode: 'default', returnFocusTo: element, query })
-  const openAdd = (element?: HTMLElement) => openCmdK({ mode: 'add', addCategory: category, returnFocusTo: element })
+    openPalette({ mode: 'default', returnFocusTo: element, query })
+  const openAdd = (element?: HTMLElement) => openPalette({ mode: 'add', addCategory: category, returnFocusTo: element })
   // The bar's Search and Add open the palette, switch it while it's open, and close it from its current mode.
   const paletteMode = isOpen ? (mode === 'add' ? 'add' : 'search') : null
-  const barSearch = (element: HTMLElement) => (paletteMode === 'search' ? closeCmdK() : openSearch(element))
-  const barAdd = (element: HTMLElement) => (paletteMode === 'add' ? closeCmdK() : openAdd(element))
+  const barSearch = (element: HTMLElement) => (paletteMode === 'search' ? closePalette() : openSearch(element))
+  const barAdd = (element: HTMLElement) => (paletteMode === 'add' ? closePalette() : openAdd(element))
 
   return (
     <ShelfContinuityProvider>

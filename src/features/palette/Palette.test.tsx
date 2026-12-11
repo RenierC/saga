@@ -4,7 +4,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { ConvexError } from 'convex/values'
 import { api } from '@convex/_generated/api'
 import { CategoryPreferencesProvider } from '@/lib/categoryPreferences'
-import { PaletteProvider, useCommandPalette } from '@/lib/palette'
+import { PaletteProvider, usePalette } from '@/lib/palette'
 import { failNextCall, fakeAction, startBackend } from '@/test/backend'
 import { Palette } from './Palette'
 
@@ -54,8 +54,8 @@ function library({ search = imdb }: { search?: (args: Search) => Promise<(typeof
   return { t, show, open, movies: () => stored('movies'), games: () => stored('games') }
 }
 function Open({ mode }: { mode: 'default' | 'add' }) {
-  const { openCmdK } = useCommandPalette()
-  return <button onClick={() => openCmdK({ mode })}>open {mode}</button>
+  const { openPalette } = usePalette()
+  return <button onClick={() => openPalette({ mode })}>open {mode}</button>
 }
 function Page() {
   return <output aria-label="Page">{useLocation().pathname}</output>

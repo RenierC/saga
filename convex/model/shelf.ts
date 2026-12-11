@@ -18,19 +18,12 @@ type Shelf = {
   exclude?: Item['category'][]
   status?: Status
 }
-type BrowseArgs = Shelf & {
-  sort?: Infer<typeof browseSort>
-  genre?: string
-  /** Only items marked as ones to revisit. */
-  revisit?: boolean
-  paginationOpts: PaginationOptions
-}
+/** The filters read after the index: one genre, and only items marked as ones to revisit. */
+type Filters = { genre?: string; revisit?: boolean }
+type BrowseArgs = Shelf & Filters & { sort?: Infer<typeof browseSort>; paginationOpts: PaginationOptions }
 
 /** What stays on the shelf once it is read: not in a hidden category, and matching the genre and revisit filters. */
-function onShelf(
-  item: Item,
-  { exclude = [], genre, revisit }: Pick<Shelf, 'exclude'> & { genre?: string; revisit?: boolean },
-) {
+function onShelf(item: Item, { exclude = [], genre, revisit }: Pick<Shelf, 'exclude'> & Filters) {
   return (
     !exclude.includes(item.category) && (!genre || item.genres.includes(genre)) && (!revisit || item.revisit === true)
   )
@@ -90,10 +83,7 @@ const FACET_ROWS = 1000
 
 /** What the browse controls need to know about a shelf: item counts per status, and for the chosen status the
  * genres with their counts and how many items have a genre at all. Reads at most FACET_ROWS items. */
-export async function browseFacets(
-  ctx: QueryCtx,
-  { genre, revisit, ...shelf }: Shelf & { genre?: string; revisit?: boolean },
-) {
+export async function browseFacets(ctx: QueryCtx, { genre, revisit, ...shelf }: Shelf & Filters) {
   const everything = (await shelfRows(ctx, { ...shelf, status: undefined }).take(FACET_ROWS)).filter((item) =>
     onShelf(item, { exclude: shelf.exclude }),
   )
@@ -102,9 +92,7 @@ export async function browseFacets(
   const inStatus = shelf.status ? everything.filter((item) => item.status === shelf.status) : everything
   const genres = new Map<string, number>()
   for (const item of inStatus) for (const name of item.genres) genres.set(name, (genres.get(name) ?? 0) + 1)
-  const matching = inStatus.filter(
-    (item) => (!genre || item.genres.includes(genre)) && (!revisit || item.revisit === true),
-  )
+  const matching = inStatus.filter((item) => onShelf(item, { genre, revisit }))
   return {
     total: everything.length,
     byStatus,

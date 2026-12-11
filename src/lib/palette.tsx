@@ -13,14 +13,14 @@ type PaletteContextValue = {
   initialRevision: number
   initialAddCategory?: Category
   /** Opens the palette; when it's already open, only switches it to `options.mode`. */
-  openCmdK: (options?: PaletteOpenOptions) => void
-  closeCmdK: () => void
+  openPalette: (options?: PaletteOpenOptions) => void
+  closePalette: () => void
   restoreFocus: () => void
 }
 
 const PaletteContext = createContext<PaletteContextValue | null>(null)
 
-/** Opens and closes the one command palette (Search / Add) from anywhere: shell buttons, empty states, shortcuts. */
+/** Opens and closes the one palette (Search / Add) from anywhere: shell buttons, empty states, shortcuts. */
 export function PaletteProvider({ children }: { children: ReactNode }) {
   const [isOpen, setIsOpen] = useState(false)
   const [mode, setMode] = useState<PaletteMode>('default')
@@ -33,7 +33,7 @@ export function PaletteProvider({ children }: { children: ReactNode }) {
     openRef.current = isOpen
   }, [isOpen])
 
-  const openCmdK = useCallback((options?: PaletteOpenOptions) => {
+  const openPalette = useCallback((options?: PaletteOpenOptions) => {
     if (openRef.current) {
       setMode(options?.mode ?? 'default')
       return
@@ -49,7 +49,7 @@ export function PaletteProvider({ children }: { children: ReactNode }) {
     setInitialRevision((revision) => revision + 1)
     setIsOpen(true)
   }, [])
-  const closeCmdK = useCallback(() => setIsOpen(false), [])
+  const closePalette = useCallback(() => setIsOpen(false), [])
   const restoreFocus = useCallback(() => {
     const visible = (element: HTMLElement | null | undefined) =>
       element?.isConnected && element.getClientRects().length > 0
@@ -66,26 +66,26 @@ export function PaletteProvider({ children }: { children: ReactNode }) {
       initialQuery,
       initialRevision,
       initialAddCategory,
-      openCmdK,
-      closeCmdK,
+      openPalette,
+      closePalette,
       restoreFocus,
     }),
-    [isOpen, mode, initialQuery, initialRevision, initialAddCategory, openCmdK, closeCmdK, restoreFocus],
+    [isOpen, mode, initialQuery, initialRevision, initialAddCategory, openPalette, closePalette, restoreFocus],
   )
   return <PaletteContext.Provider value={value}>{children}</PaletteContext.Provider>
 }
 
-export function useCommandPalette(): PaletteContextValue {
+export function usePalette(): PaletteContextValue {
   const value = useContext(PaletteContext)
-  if (!value) throw new Error('useCommandPalette must be used inside <PaletteProvider>')
+  if (!value) throw new Error('usePalette must be used inside <PaletteProvider>')
   return value
 }
 
 /** ⌘K or `/` opens Search; `+` opens Add (under the shortcut rule in `shortcuts.ts`). */
 export function usePaletteShortcuts() {
-  const { openCmdK } = useCommandPalette()
-  const search = () => openCmdK({ mode: 'default' })
+  const { openPalette } = usePalette()
+  const search = () => openPalette({ mode: 'default' })
   useShortcut({ key: 'k', mod: true }, search)
   useShortcut({ key: '/' }, search)
-  useShortcut({ key: '+' }, () => openCmdK({ mode: 'add' }))
+  useShortcut({ key: '+' }, () => openPalette({ mode: 'add' }))
 }
