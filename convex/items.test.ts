@@ -653,7 +653,8 @@ const kenLiu = {
   details: { category: 'books' as const, author: 'Ken Liu', publisher: 'Saga Press', totalPages: 450 },
 }
 
-test.each<[string, (t: ReturnType<typeof backend>) => Promise<Id<'items'>>, Found, string[]]>([
+/** Items, what a provider found for them, and the fields a link replaces: shared by link and Refresh. */
+const MERGES: [string, (t: ReturnType<typeof backend>) => Promise<Id<'items'>>, Found, string[]][] = [
   ['an imported game, taking only blanks', importedGame, eldenRing, []],
   ['an imported game, replacing its cover and title', importedGame, eldenRing, ['cover', 'title']],
   [
@@ -696,7 +697,9 @@ test.each<[string, (t: ReturnType<typeof backend>) => Promise<Id<'items'>>, Foun
     eldenRing,
     ['cover', 'year', 'platform'],
   ],
-])('link preview = applied: %s', async (_name, setup, found, replace) => {
+]
+
+test.each(MERGES)('link preview = applied: %s', async (_name, setup, found, replace) => {
   const t = backend()
   const id = await setup(t)
   const before = (await getItem(t, id))!
@@ -708,6 +711,24 @@ test.each<[string, (t: ReturnType<typeof backend>) => Promise<Id<'items'>>, Foun
     const change = preview.find((row) => row.field === field)
     const taken = change && (change.mine === null || replace.includes(field))
     expect([field, shown(after, field)]).toEqual([field, taken ? change.theirs : shown(before, field)])
+  }
+})
+
+// Refresh has no preview step: it fills only blanks and says which. What it says is the link preview's "Adds"
+// rows, and those are exactly the fields that change.
+test.each(MERGES)('refresh preview = applied: %s', async (_name, setup, { title: _title, ...found }) => {
+  // A refresh keeps the title: only a link takes the provider's.
+  const t = backend()
+  const id = await setup(t)
+  const before = (await getItem(t, id))!
+  const adds = detailChanges(before, found).filter((change) => change.mine === null)
+  const filled = await t.mutation(internal.items.refreshDetails, { id, found })
+  expect(filled.filter((field) => field !== 'rating').sort()).toEqual(adds.map((change) => change.field).sort())
+  const after = (await getItem(t, id))!
+  const fields = [...BASICS, ...Object.keys(found.details ?? {}).filter((key) => key !== 'category')]
+  for (const field of fields) {
+    const add = adds.find((change) => change.field === field)
+    expect([field, shown(after, field)]).toEqual([field, add ? add.theirs : shown(before, field)])
   }
 })
 
