@@ -9,26 +9,27 @@ import { ConvexError } from 'convex/values'
 import { vi } from 'vitest'
 import { backend } from '@convex/test.setup'
 
-type Backend = ReturnType<typeof backend>
+export type Backend = ReturnType<typeof backend>
 type Ref = FunctionReference<'query' | 'mutation' | 'action'>
 type Args = Record<string, unknown>
 type FakeAction = readonly [name: string, run: (args: Args) => unknown]
 
-let current: { t: Backend; actions: Map<string, FakeAction[1]>; failing: Set<string> } | null = null
-let version = 0
+let active: { t: Backend; actions: Map<string, FakeAction[1]>; failing: Set<string> } | null = null
+/** How many writes so far: the mounted queries re-run when it moves. */
+let writes = 0
 const listeners = new Set<() => void>()
 /** Every write re-runs the mounted queries, as Convex's subscriptions would. */
 function changed() {
-  version++
+  writes++
   for (const listener of listeners) listener()
 }
 function subscribe(listener: () => void) {
   listeners.add(listener)
   return () => listeners.delete(listener)
 }
-function live() {
-  if (!current) throw new Error('Call startBackend() before rendering')
-  return current
+function activeBackend() {
+  if (!active) throw new Error('Call startBackend() before rendering')
+  return active
 }
 
 /** Stands in for an action: the provider calls, which would reach the network. */
@@ -51,7 +52,7 @@ export function startBackend(...actions: FakeAction[]) {
     return ((...args: unknown[]) => run(...args).finally(changed)) as Write
   }
   const handle: Backend = { ...t, mutation: notifying(t.mutation), run: notifying(t.run) }
-  current = { t: handle, actions: new Map(actions), failing: new Set() }
+  active = { t: handle, actions: new Map(actions), failing: new Set() }
   return handle
 }
 
@@ -73,18 +74,19 @@ async function call(kind: 'Q' | 'M' | 'A', ref: Ref, run: () => Promise<unknown>
 
 /** The UI's next call of this mutation fails before reaching the backend, as when the connection drops. */
 export function failNextCall(ref: FunctionReference<'mutation'>) {
-  live().failing.add(getFunctionName(ref))
+  activeBackend().failing.add(getFunctionName(ref))
 }
 
-type Answer = { key: string; value?: unknown; error?: unknown }
-function useAnswer(ref: Ref, args: Args | 'skip', run: (t: Backend, args: Args) => Promise<unknown>) {
-  const seen = useSyncExternalStore(subscribe, () => version)
+type LiveResult = { key: string; value?: unknown; error?: unknown }
+/** Runs a query on the backend, and again after every write, as a Convex subscription would. */
+function useLiveResult(ref: Ref, args: Args | 'skip', run: (t: Backend, args: Args) => Promise<unknown>) {
+  const seen = useSyncExternalStore(subscribe, () => writes)
   const key = args === 'skip' ? null : `${getFunctionName(ref)}:${JSON.stringify(args)}`
-  const [answer, setAnswer] = useState<Answer>()
+  const [answer, setAnswer] = useState<LiveResult>()
   useEffect(() => {
     if (key === null || args === 'skip') return
     let mounted = true
-    run(live().t, args).then(
+    run(activeBackend().t, args).then(
       (value) => mounted && setAnswer({ key, value }),
       (error: unknown) => mounted && setAnswer({ key, error }),
     )
@@ -99,11 +101,11 @@ function useAnswer(ref: Ref, args: Args | 'skip', run: (t: Backend, args: Args) 
 
 export const convexReact = {
   useQuery(ref: FunctionReference<'query'>, args: Args | 'skip' = {}) {
-    return useAnswer(ref, args, (t, args) => call('Q', ref, () => t.query(ref, args)))
+    return useLiveResult(ref, args, (t, args) => call('Q', ref, () => t.query(ref, args)))
   },
   usePaginatedQuery(ref: FunctionReference<'query'>, args: Args | 'skip', options: { initialNumItems: number }) {
     const [numItems, setNumItems] = useState(options.initialNumItems)
-    const page = useAnswer(ref, args === 'skip' ? args : { ...args, numItems }, (t, { numItems, ...args }) =>
+    const page = useLiveResult(ref, args === 'skip' ? args : { ...args, numItems }, (t, { numItems, ...args }) =>
       call('Q', ref, () => t.query(ref, { ...args, paginationOpts: { numItems, cursor: null } })),
     ) as { page: unknown[]; isDone: boolean } | undefined
     const loadMore = useCallback((more: number) => setNumItems((n) => n + more), [])
@@ -120,8 +122,8 @@ export const convexReact = {
     return useCallback(
       (args: Args = {}) =>
         call('M', ref, async () => {
-          if (live().failing.delete(name)) throw new Error('Connection lost')
-          return live().t.mutation(ref, args)
+          if (activeBackend().failing.delete(name)) throw new Error('Connection lost')
+          return activeBackend().t.mutation(ref, args)
         }),
       [name], // eslint-disable-line react-hooks/exhaustive-deps
     )
@@ -130,7 +132,7 @@ export const convexReact = {
     const name = getFunctionName(ref)
     return useCallback(
       async (args: Args = {}) => {
-        const fake = live().actions.get(name)
+        const fake = activeBackend().actions.get(name)
         if (!fake) throw new Error(`No fake for the action ${name}: actions reach providers, so a test supplies them`)
         return call('A', ref, async () => fake(args))
       },

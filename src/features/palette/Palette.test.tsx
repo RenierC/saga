@@ -19,8 +19,10 @@ const dune = {
   url: 'https://www.imdb.com/title/tt1160419/',
 }
 type Search = { category: string; text: string }
-/** IMDb knows Dune (and only for a movies search for "dune"). */
-const imdb = async ({ category, text }: Search) => (category === 'movies' && text === 'dune' ? [dune] : [])
+const arrival = { ...dune, id: 'tt2543164', title: 'Arrival', year: 2016, url: 'https://www.imdb.com/title/tt2543164/' }
+/** IMDb knows Dune and Arrival (and only for a movies search for that title). */
+const imdb = async ({ category, text }: Search) =>
+  category !== 'movies' ? [] : text === 'dune' ? [dune] : text === 'arrival' ? [arrival] : []
 
 /** The palette over a library; the page you're on is shown, so opening an item is something you can see. */
 function library({ search = imdb }: { search?: (args: Search) => Promise<(typeof dune)[]> } = {}) {
@@ -84,6 +86,9 @@ describe('palette Search', () => {
     const book = await t.mutation(api.items.create, { category: 'books', title: 'Stored book' })
     await t.mutation(api.items.create, { category: 'series', title: 'Stored series' })
     open('default')
+    // Before typing: the most recently added, in visible categories only.
+    expect(await screen.findByRole('button', { name: /Stored book/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Stored series/ })).not.toBeInTheDocument()
     typeQuery('stored')
     expect(await screen.findByRole('button', { name: /Stored book/ })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Stored series/ })).not.toBeInTheDocument()
@@ -171,10 +176,12 @@ describe('palette Add', () => {
       expect(await movies()).toMatchObject([{ title: 'Dune', year: 2021, source: { id: 'tt1160419' } }]),
     )
     expect(page()).toHaveTextContent(/^\/$/)
+    typeQuery('arrival')
+    await screen.findByRole('button', { name: /Arrival/ })
     fireEvent.keyDown(field(), { key: 'Enter', shiftKey: true })
-    const [added] = await movies()
+    await waitFor(async () => expect((await movies()).map((movie) => movie?.title).sort()).toEqual(['Arrival', 'Dune']))
+    const added = (await movies()).find((movie) => movie?.title === 'Arrival')
     await waitFor(() => expect(page()).toHaveTextContent(`/movies/${added?._id}`))
-    expect(await movies()).toHaveLength(1)
   })
 
   it('Tab and Shift+Tab cycle the category and focus stays in the field', () => {

@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api } from '@convex/_generated/api'
 import type { Id } from '@convex/_generated/dataModel'
-import { startBackend } from '@/test/backend'
+import { startBackend, type Backend } from '@/test/backend'
 import { PastDateDrawer } from './PastDateDrawer'
 
 vi.mock('convex/react', async () => (await import('@/test/backend')).convexReact)
@@ -25,7 +25,7 @@ async function drawerFor(category: 'games' | 'movies') {
   return { t, id, onClose }
 }
 /** The starts and finishes in the item's History: which, how precisely known, and the day they sit on. */
-async function loggedDates(t: ReturnType<typeof startBackend>, itemId: Id<'items'>) {
+async function loggedDates(t: Backend, itemId: Id<'items'>) {
   const { page } = await t.query(api.activity.history, { itemId, paginationOpts: { numItems: 20, cursor: null } })
   return page.flatMap(({ change, precision = 'day', at }) => {
     const day = new Date(at).toISOString().slice(0, 10)

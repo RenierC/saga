@@ -723,6 +723,7 @@ test.each(MERGES)('refresh preview = applied: %s', async (_name, setup, { title:
   const before = (await getItem(t, id))!
   const adds = detailChanges(before, found).filter((change) => change.mine === null)
   const filled = await t.mutation(internal.items.refreshDetails, { id, found })
+  // 'rating' is the provider's score, which a refresh also reports; the preview's rows are details only.
   expect(filled.filter((field) => field !== 'rating').sort()).toEqual(adds.map((change) => change.field).sort())
   const after = (await getItem(t, id))!
   const fields = [...BASICS, ...Object.keys(found.details ?? {}).filter((key) => key !== 'category')]

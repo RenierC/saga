@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { FunctionReturnType } from 'convex/server'
 import { api } from '@convex/_generated/api'
 import type { Id } from '@convex/_generated/dataModel'
-import { fakeAction, startBackend } from '@/test/backend'
+import { fakeAction, startBackend, type Backend } from '@/test/backend'
 import { FindOnProviderDrawer } from './FindOnProviderDrawer'
 
 vi.mock('convex/react', async () => (await import('@/test/backend')).convexReact)
@@ -46,7 +46,7 @@ async function findFor({
   render(<FindOnProviderDrawer item={item!} onClose={onClose} />)
   return { t, id, onClose }
 }
-const stored = (t: ReturnType<typeof startBackend>, id: Id<'items'>) => t.query(api.items.get, { id })
+const stored = (t: Backend, id: Id<'items'>) => t.query(api.items.get, { id })
 
 describe('Find on a provider', () => {
   it('searches the title, previews the pick and links it: empty fields fill, yours stay, personal is untouched', async () => {

@@ -205,5 +205,6 @@ test('removing a series removes its viewings', async () => {
   const { id } = await t.mutation(api.items.create, { category: 'series', title: 'Severance' })
   await send(t, id, { type: 'next' })
   await t.mutation(api.items.remove, { id })
+  // The query reads viewings by item id alone, so one left behind would still show here.
   expect(await t.query(api.progress.viewing, { id })).toBeNull()
 })
