@@ -5,9 +5,9 @@ import { CoverImage } from '@/components/saga/CoverImage'
 import { categoryOf, type Category } from '@/lib/categories'
 import { STATUS_UI, statusWord, type Status } from '@/lib/status'
 import { cn } from '@/lib/utils'
-import './gallery.css'
+import './shelf.css'
 
-export type GalleryCardData = {
+export type ShelfCardData = {
   id: string
   category: Category
   title: string
@@ -41,19 +41,19 @@ function StatusTag({ status, category }: { status: Status; category: Category })
   )
 }
 
-/** The gallery card, a real link. Desktop: cover and caption in one bordered box; lift and zoom on hover; a sans title
+/** The shelf card, a real link. Desktop: cover and caption in one bordered box; lift and zoom on hover; a sans title
  * with two lines always reserved, so the year / position row lines up across a row. Phones (three across): the cover
  * in its own frame and one title line under it, no year row. Games use the same portrait card,
  * their art shown whole. `filtered` hides the status tag (the tab already says it); `showCategory` (the All shelf)
  * puts the category's icon before the year. `to` is the item under the shelf you are on. */
-export function GalleryCard({
+export function ShelfCard({
   item,
   filtered,
   showCategory = false,
   to,
   onOpen,
 }: {
-  item: GalleryCardData
+  item: ShelfCardData
   filtered: boolean
   showCategory?: boolean
   to: string
@@ -74,14 +74,14 @@ export function GalleryCard({
       aria-label={[item.title, statusWord(item.status, item.category), item.year, item.position]
         .filter(Boolean)
         .join(', ')}
-      className="gallery-card group block min-w-0 text-inherit no-underline md:overflow-hidden md:rounded-md md:border md:border-border md:bg-background"
+      className="shelf-card group block min-w-0 text-inherit no-underline md:overflow-hidden md:rounded-md md:border md:border-border md:bg-background"
     >
-      <div className="gallery-card-cover relative aspect-[2/3] overflow-hidden bg-surface max-md:rounded-md max-md:border max-md:border-border">
+      <div className="shelf-card-cover relative aspect-[2/3] overflow-hidden bg-surface max-md:rounded-md max-md:border max-md:border-border">
         <CoverImage
           src={item.coverUrl}
           alt={item.title}
           category={item.category}
-          className="gallery-card-zoom transition-[transform,filter] duration-slow ease-out group-hover:brightness-110"
+          className="shelf-card-zoom transition-[transform,filter] duration-slow ease-out group-hover:brightness-110"
         />
         {!filtered && <StatusTag status={item.status} category={item.category} />}
         {item.rating !== null && item.rating > 0 && <RatingChip rating={item.rating} />}

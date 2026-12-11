@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import type { Category } from '@/lib/categories'
-import type { GalleryCardData as GalleryCard } from './GalleryCard'
-import { GalleryGrid } from './GalleryGrid'
+import type { ShelfCardData as ShelfCard } from './ShelfCard'
+import { ShelfGrid } from './ShelfGrid'
 
-const card = (category: Category, extra: Partial<GalleryCard> = {}): GalleryCard => ({
+const card = (category: Category, extra: Partial<ShelfCard> = {}): ShelfCard => ({
   id: 'item',
   category,
   title: 'A title',
@@ -17,13 +17,13 @@ const card = (category: Category, extra: Partial<GalleryCard> = {}): GalleryCard
   ...extra,
 })
 const renderGrid = (
-  items: GalleryCard[],
+  items: ShelfCard[],
   filter: { status?: 'queued'; refined?: boolean } = {},
   shelf: 'all' | 'movies' | 'books' = 'movies',
 ) =>
   render(
     <MemoryRouter>
-      <GalleryGrid
+      <ShelfGrid
         items={items}
         shelf={shelf}
         search="?status=completed"
@@ -40,7 +40,7 @@ const renderGrid = (
     </MemoryRouter>,
   )
 
-describe('GalleryGrid', () => {
+describe('ShelfGrid', () => {
   it('contains game artwork and covers the rest', () => {
     renderGrid([card('games')])
     expect(screen.getByRole('img', { name: 'A title' })).toHaveClass('object-contain')

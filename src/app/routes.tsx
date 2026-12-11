@@ -1,14 +1,14 @@
 import { Link, Navigate, Route, Routes, useParams } from 'react-router-dom'
 import { ActivityPage } from '@/features/activity/ActivityPage'
 import { ItemDetail } from '@/features/item/ItemDetail'
-import { GalleryPage } from '@/features/library/GalleryPage'
+import { ShelfPage } from '@/features/library/ShelfPage'
 import { SettingsPage } from '@/features/settings/SettingsPage'
 import { getCategoryLabel, isShelf } from '@/lib/categories'
 import { useCategoryPreferences } from '@/lib/categoryPreferences'
 import { Shell } from './Shell'
 import { StyleguidePage } from './styleguide/StyleguidePage'
 
-/** The URL is the state: `/:shelf` (a category or `/all`) is a gallery, `/:shelf/:id` its item, filters live in the
+/** The URL is the state: `/:shelf` (a category or `/all`) is a shelf, `/:shelf/:id` its item, filters live in the
  * query string. */
 export function AppRoutes() {
   return (
@@ -31,7 +31,7 @@ export function FirstVisibleCategory() {
   return <Navigate to={`/${visibleCategories[0]}`} replace />
 }
 
-/** A known, visible category shows its gallery (and item); a hidden one explains itself before any item content mounts. */
+/** A known, visible category shows its shelf (and item); a hidden one explains itself before any item content mounts. */
 export function CategoryRoute() {
   const { category } = useParams()
   const { isVisible } = useCategoryPreferences()
@@ -48,5 +48,5 @@ export function CategoryRoute() {
         </section>
       </div>
     )
-  return <GalleryPage key={category} shelf={category} />
+  return <ShelfPage key={category} shelf={category} />
 }

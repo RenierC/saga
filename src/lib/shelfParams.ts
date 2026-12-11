@@ -18,7 +18,7 @@ export function sortsFor(shelf: Shelf, status: Status | undefined): Sort[] {
   return ['added', 'rating', 'title', 'year']
 }
 
-export type GalleryParams = {
+export type ShelfParams = {
   status: Status | undefined
   sort: Sort
   genre: string | undefined
@@ -28,7 +28,7 @@ export type GalleryParams = {
 
 /** The shelf's view lives in the URL: `?status=`, `?sort=`, `?genre=`, `?again=1`. Anything absent or not offered
  * on this shelf and status falls back to its default. */
-export function parseGalleryParams(search: string | URLSearchParams, shelf: Shelf): GalleryParams {
+export function parseShelfParams(search: string | URLSearchParams, shelf: Shelf): ShelfParams {
   const params = typeof search === 'string' ? new URLSearchParams(search) : search
   const rawStatus = params.get('status')
   const status = isStatus(rawStatus) ? rawStatus : undefined

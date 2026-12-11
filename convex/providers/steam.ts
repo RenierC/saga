@@ -120,7 +120,7 @@ export function createSteam(fetcher: Fetcher = fetch): Provider {
   const get = (path: string) => fetchJson(fetcher, 'Steam', `${STORE}${path}`, {}, TIMEOUT_MS)
   const details = (id: string) => get(`/api/appdetails?${new URLSearchParams({ appids: id, cc: 'US', l: 'en' })}`)
 
-  /** Steam's vertical art, which fits a gallery card better than the wide header. Null when there is none. */
+  /** Steam's vertical art, which fits a shelf card better than the wide header. Null when there is none. */
   async function portrait(id: string): Promise<string | null> {
     const url = `https://${PORTRAIT_HOST}/store_item_assets/steam/apps/${id}/library_600x900.jpg`
     const response = await fetcher(url, {

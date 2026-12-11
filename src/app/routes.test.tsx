@@ -5,7 +5,7 @@ import { MemoryRouter, Outlet, Route, Routes } from 'react-router-dom'
 import { CategoryPreferencesProvider } from '@/lib/categoryPreferences'
 import { CategoryRoute, FirstVisibleCategory } from './routes'
 
-vi.mock('@/features/library/GalleryPage', () => ({ GalleryPage: () => <Outlet /> }))
+vi.mock('@/features/library/ShelfPage', () => ({ ShelfPage: () => <Outlet /> }))
 vi.mock('@/features/item/ItemDetail', () => ({ ItemDetail: () => null }))
 vi.mock('@/features/activity/ActivityPage', () => ({ ActivityPage: () => null }))
 vi.mock('@/features/settings/SettingsPage', () => ({ SettingsPage: () => null }))

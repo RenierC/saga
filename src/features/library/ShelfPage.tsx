@@ -5,15 +5,15 @@ import { useCategoryPreferences } from '@/lib/categoryPreferences'
 import { getShelfLabel, type Shelf } from '@/lib/categories'
 import { useCommandPalette } from '@/lib/palette'
 import { useDocumentTitle } from '@/lib/useDocumentTitle'
-import { GalleryGrid } from './GalleryGrid'
+import { ShelfGrid } from './ShelfGrid'
 import { ShelfHeader, ShelfHeaderPhone } from './ShelfHeader'
 import { useFacets, useShelf } from './useShelf'
 
 const PAGE = 48
 
-/** `/:shelf`: one category's gallery, or `/all`. With an item open (`/:shelf/:id`) it renders the item instead,
+/** `/:shelf`: one category's shelf, or `/all`. With an item open (`/:shelf/:id`) it renders the item instead,
  * keeping the shelf's subscription warm so Back is instant and lands where you were. */
-export function GalleryPage({ shelf }: { shelf: Shelf }) {
+export function ShelfPage({ shelf }: { shelf: Shelf }) {
   const { id } = useParams()
   const { search } = useLocation()
   const navigate = useNavigate()
@@ -29,7 +29,7 @@ export function GalleryPage({ shelf }: { shelf: Shelf }) {
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col">
       <ShelfHeader shelf={shelf} />
-      <GalleryGrid
+      <ShelfGrid
         header={<ShelfHeaderPhone shelf={shelf} />}
         shelf={shelf}
         search={search}

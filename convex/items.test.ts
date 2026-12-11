@@ -62,7 +62,7 @@ test('a new provider movie keeps the picked cover and is queued with an added ev
   expect(await history(t, id)).toEqual([{ type: 'added' }])
 })
 
-test('the gallery filters by status and sorts by title, rating and year', async () => {
+test('the shelf filters by status and sorts by title, rating and year', async () => {
   const t = backend()
   const make = async (title: string, year: number, rating: number | null, status: 'queued' | 'completed') => {
     const { id } = await t.mutation(api.items.create, { category: 'movies', title, year, status })

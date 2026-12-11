@@ -1,25 +1,25 @@
-/* Gallery card hover (decided): the card rises with a soft shadow and the art scales inside its frame.
+/* Shelf card hover (decided): the card rises with a soft shadow and the art scales inside its frame.
    Focus shows the same as hover. Off under reduced motion. */
-.gallery-card {
+.shelf-card {
   outline: none;
   transition:
     transform var(--transition-duration-base) var(--ease-out),
     box-shadow var(--transition-duration-base) var(--ease-out);
 }
-.gallery-card:is(:hover, :focus-visible) {
+.shelf-card:is(:hover, :focus-visible) {
   transform: translateY(-3px);
   box-shadow: 0 8px 24px color-mix(in oklab, var(--foreground) 14%, transparent);
 }
-.gallery-card:focus-visible .gallery-card-cover {
+.shelf-card:focus-visible .shelf-card-cover {
   outline: 2px solid var(--selected-border);
   outline-offset: 2px;
 }
-.gallery-card:is(:hover, :focus-visible) .gallery-card-zoom {
+.shelf-card:is(:hover, :focus-visible) .shelf-card-zoom {
   transform: scale(1.05);
 }
 @media (prefers-reduced-motion: reduce) {
-  .gallery-card,
-  .gallery-card-zoom {
+  .shelf-card,
+  .shelf-card-zoom {
     transform: none !important;
     transition: none;
   }

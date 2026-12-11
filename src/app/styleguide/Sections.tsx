@@ -3,7 +3,7 @@ import { flushSync } from 'react-dom'
 import { usePaginatedQuery } from 'convex/react'
 import { api } from '@convex/_generated/api'
 import { CoverImage } from '@/components/saga/CoverImage'
-import { GalleryCard } from '@/features/library/GalleryCard'
+import { ShelfCard } from '@/features/library/ShelfCard'
 import type { Category } from '@/lib/categories'
 import type { Status } from '@/lib/status'
 import { cn } from '@/lib/utils'
@@ -11,7 +11,7 @@ import { Notes } from '@/features/item/Notes'
 import { useSampleItem } from './parts'
 import { noSave } from './ItemPage'
 
-/* ── Gallery card ────────────────────────────────────────────────────── */
+/* ── Shelf card ────────────────────────────────────────────────────── */
 
 export type Card = {
   id: string
@@ -38,13 +38,13 @@ function useCards(category: Category, status?: Status) {
   }))
 }
 
-/** The real gallery card on a few of the category's items, in the states a shelf shows. */
+/** The real shelf card on a few of the category's items, in the states a shelf shows. */
 export function CardSpecimen({ category }: { category: Category }) {
   const cards = useCards(category).slice(0, 12)
   return (
     <div className="grid grid-cols-[repeat(auto-fill,minmax(8.75rem,1fr))] gap-x-3.5 gap-y-5">
       {cards.map((card, i) => (
-        <GalleryCard key={card.id} item={card} filtered={i % 4 === 3} showCategory={i % 6 === 5} to="#" />
+        <ShelfCard key={card.id} item={card} filtered={i % 4 === 3} showCategory={i % 6 === 5} to="#" />
       ))}
     </div>
   )

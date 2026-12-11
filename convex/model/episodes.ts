@@ -93,7 +93,7 @@ export async function latest(ctx: QueryCtx, itemId: Id<'items'>) {
     .first()
 }
 
-/** The position shown on a gallery card, e.g. "S1 · E3", "Ep 3/12" or "p. 40/300". */
+/** The position shown on a shelf card, e.g. "S1 · E3", "Ep 3/12" or "p. 40/300". */
 export async function positionLabel(ctx: QueryCtx, item: Doc<'items'>) {
   if (item.progress.kind === 'page' && item.progress.page > 0) {
     const total = item.details.category === 'books' ? item.details.totalPages : undefined

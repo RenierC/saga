@@ -1,18 +1,18 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useNavigate, useParams } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
-import { GalleryGrid } from './GalleryGrid'
-import { GalleryContinuityProvider } from './galleryContinuity'
+import { ShelfGrid } from './ShelfGrid'
+import { ShelfContinuityProvider } from './shelfContinuity'
 
 function Page() {
   const { id } = useParams()
   const navigate = useNavigate()
   return (
-    <GalleryContinuityProvider>
+    <ShelfContinuityProvider>
       {id ? (
         <button onClick={() => navigate(-1)}>Back</button>
       ) : (
-        <GalleryGrid
+        <ShelfGrid
           items={[
             {
               id: 'one',
@@ -38,11 +38,11 @@ function Page() {
           onClearFilter={() => {}}
         />
       )}
-    </GalleryContinuityProvider>
+    </ShelfContinuityProvider>
   )
 }
 
-describe('fixed category gallery continuity', () => {
+describe('fixed category shelf continuity', () => {
   it('captures the card inside the provider and restores focus and scroll after back', async () => {
     render(
       <MemoryRouter initialEntries={['/anime?sort=title']}>

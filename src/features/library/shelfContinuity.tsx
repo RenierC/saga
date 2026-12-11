@@ -1,28 +1,28 @@
 import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
 import { isShelf } from '@/lib/categories'
-import { parseGalleryParams } from '@/lib/galleryParams'
+import { parseShelfParams } from '@/lib/shelfParams'
 
 type Snapshot = { key: string; itemId: string; index: number; scrollTop: number }
 type Continuity = { capture: (itemId: string) => void }
 const Context = createContext<Continuity>({ capture: () => {} })
 
-/** Match the effective gallery view, not query parameter ordering or irrelevant values. */
-export function getGalleryViewKey(shelf: string | undefined, search: string) {
-  const { status, sort, genre, again } = parseGalleryParams(search, isShelf(shelf) ? shelf : 'all')
+/** Match the effective shelf view, not query parameter ordering or irrelevant values. */
+export function getShelfViewKey(shelf: string | undefined, search: string) {
+  const { status, sort, genre, again } = parseShelfParams(search, isShelf(shelf) ? shelf : 'all')
   return JSON.stringify([shelf ?? '', status ?? '', sort, genre ?? '', again])
 }
 
-export function GalleryContinuityProvider({ children }: { children: ReactNode }) {
+export function ShelfContinuityProvider({ children }: { children: ReactNode }) {
   const snapshot = useRef<Snapshot | null>(null)
   const root = useRef<HTMLDivElement>(null)
   const location = useLocation()
   const [category, id] = location.pathname.split('/').filter(Boolean)
-  const key = useMemo(() => getGalleryViewKey(category, location.search), [category, location.search])
+  const key = useMemo(() => getShelfViewKey(category, location.search), [category, location.search])
   const wasDetail = useRef(Boolean(id))
   const capture = useCallback(
     (itemId: string) => {
-      const scrollport = root.current?.querySelector<HTMLElement>('[data-gallery-scrollport]')
+      const scrollport = root.current?.querySelector<HTMLElement>('[data-shelf-scrollport]')
       const cards = [...(scrollport?.querySelectorAll<HTMLElement>('[data-item-id]') ?? [])]
       snapshot.current = {
         key,
@@ -39,7 +39,7 @@ export function GalleryContinuityProvider({ children }: { children: ReactNode })
     const returnedFromDetail = wasDetail.current && !id
     wasDetail.current = Boolean(id)
     if (id || !returnedFromDetail || !saved) return
-    // Consume only an actual detail→gallery return; unrelated navigation/renders must not steal focus.
+    // Consume only an actual detail→shelf return; unrelated navigation/renders must not steal focus.
     if (saved.key !== key) {
       snapshot.current = null
       return
@@ -48,13 +48,13 @@ export function GalleryContinuityProvider({ children }: { children: ReactNode })
     if (!container) return
     let frame: number | undefined
     const restoreWhenReady = () => {
-      const scrollport = container.querySelector<HTMLElement>('[data-gallery-scrollport]')
-      if (!scrollport || scrollport.dataset.galleryReady !== 'true') return false
+      const scrollport = container.querySelector<HTMLElement>('[data-shelf-scrollport]')
+      if (!scrollport || scrollport.dataset.shelfReady !== 'true') return false
       frame = restoreSnapshot(saved, scrollport)
       snapshot.current = null
       return true
     }
-    // Suspense may not have mounted the gallery yet; an invalidated list may also
+    // Suspense may not have mounted the shelf yet; an invalidated list may also
     // still be refetching. Restore against the settled result, not stale cards.
     const observer = new MutationObserver(() => {
       if (restoreWhenReady()) observer.disconnect()
@@ -64,7 +64,7 @@ export function GalleryContinuityProvider({ children }: { children: ReactNode })
         childList: true,
         subtree: true,
         attributes: true,
-        attributeFilter: ['data-gallery-ready'],
+        attributeFilter: ['data-shelf-ready'],
       })
     }
     return () => {
@@ -95,6 +95,6 @@ function restoreSnapshot(saved: Snapshot, scrollport: HTMLElement) {
   })
 }
 
-export function useGalleryContinuity() {
+export function useShelfContinuity() {
   return useContext(Context)
 }

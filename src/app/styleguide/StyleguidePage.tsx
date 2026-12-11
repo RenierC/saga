@@ -16,7 +16,7 @@ import './styleguide.css'
 
 const SECTIONS = [
   ['item', 'Item page'],
-  ['browse', 'Gallery'],
+  ['browse', 'Shelf'],
   ['activity', 'Activity'],
   ['shell', 'Shell'],
   ['palette', 'Palette'],
@@ -192,7 +192,7 @@ function BrowseSectionPage() {
         />
       </div>
       <p className="t-body text-muted-foreground">
-        The gallery card as built, on live items (some without the status tag, one with the All shelf's category icon).
+        The shelf card as built, on live items (some without the status tag, one with the All shelf's category icon).
         The browse controls are the real ones at /all and /movies.
       </p>
       <CardSpecimen category={category} />

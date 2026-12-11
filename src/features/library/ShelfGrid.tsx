@@ -5,8 +5,8 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { getShelfLabel, type Shelf } from '@/lib/categories'
 import { queueName, type Status } from '@/lib/status'
-import { GalleryCard, type GalleryCardData } from './GalleryCard'
-import { useGalleryContinuity } from './galleryContinuity'
+import { ShelfCard, type ShelfCardData } from './ShelfCard'
+import { useShelfContinuity } from './shelfContinuity'
 
 /** The calm line for an empty status tab: the category's own word for the queue, plain words for the rest. */
 function emptyStatus(shelf: Shelf, status: Status) {
@@ -21,7 +21,7 @@ function emptyStatus(shelf: Shelf, status: Status) {
 }
 
 /** The shelf's cover grid with its loading and empty states. The next page loads as the end comes into view. */
-export function GalleryGrid({
+export function ShelfGrid({
   header,
   items,
   shelf,
@@ -38,7 +38,7 @@ export function GalleryGrid({
 }: {
   /** Scrolls with the grid (the phone header, whose chip row pins). */
   header?: ReactNode
-  items: GalleryCardData[]
+  items: ShelfCardData[]
   shelf: Shelf
   /** The shelf's query string, kept on item links so Back returns to the same view. */
   search: string
@@ -55,7 +55,7 @@ export function GalleryGrid({
   onAdd: () => void
   onClearFilter: () => void
 }) {
-  const { capture } = useGalleryContinuity()
+  const { capture } = useShelfContinuity()
   const end = useRef<HTMLDivElement>(null)
   const [atEnd, setAtEnd] = useState(false)
   const more = canLoadMore || loadingMore
@@ -73,8 +73,8 @@ export function GalleryGrid({
   return (
     <div
       className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]"
-      data-gallery-scrollport
-      data-gallery-ready={!loading ? 'true' : 'false'}
+      data-shelf-scrollport
+      data-shelf-ready={!loading ? 'true' : 'false'}
       tabIndex={-1}
       role="region"
       aria-label="Shelf results"
@@ -116,7 +116,7 @@ export function GalleryGrid({
         ) : (
           <Grid>
             {items.map((item) => (
-              <GalleryCard
+              <ShelfCard
                 key={item.id}
                 item={item}
                 filtered={status !== undefined}

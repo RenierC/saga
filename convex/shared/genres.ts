@@ -1,5 +1,5 @@
 // The one genre vocabulary. Every write (provider, user edit, import, backfill) goes through
-// `normalizeGenres`, so the gallery filter and Activity see one spelling per genre.
+// `normalizeGenres`, so the shelf filter and Activity see one spelling per genre.
 
 /** Lower-cased spelling → the name we keep. A name that is not listed is kept as typed. */
 const ALIASES = new Map<string, string>(

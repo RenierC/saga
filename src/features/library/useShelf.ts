@@ -4,14 +4,14 @@ import { useQuery } from 'convex/react'
 import { api } from '@convex/_generated/api'
 import { CATEGORIES, isCategory, type Shelf } from '@/lib/categories'
 import { useCategoryPreferences } from '@/lib/categoryPreferences'
-import { parseGalleryParams } from '@/lib/galleryParams'
+import { parseShelfParams } from '@/lib/shelfParams'
 
 /** What the shelf is showing, read from the URL, as the arguments the browse queries take. The header and the grid
  * both call it; Convex shares the identical subscriptions. */
 export function useShelf(shelf: Shelf) {
   const [search] = useSearchParams()
   const { isVisible } = useCategoryPreferences()
-  const params = parseGalleryParams(search, shelf)
+  const params = parseShelfParams(search, shelf)
   const hidden = CATEGORIES.map((c) => c.key)
     .filter((key) => !isVisible(key))
     .join()

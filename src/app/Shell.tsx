@@ -6,7 +6,7 @@ import { BottomBar, useHideOnScroll, type BottomBarPage } from '@/components/sag
 import { OfflineLine } from '@/components/saga/OfflineLine'
 import { Toaster } from '@/components/ui/sonner'
 import { Palette } from '@/features/palette/Palette'
-import { GalleryContinuityProvider } from '@/features/library/galleryContinuity'
+import { ShelfContinuityProvider } from '@/features/library/shelfContinuity'
 import { CATEGORIES, categoryOfPath, shelfOfPath, type Category } from '@/lib/categories'
 import { useCategoryPreferences } from '@/lib/categoryPreferences'
 import { isTyping, useCommandPalette } from '@/lib/palette'
@@ -60,7 +60,7 @@ export function Shell() {
   const { pathname } = useLocation()
   const category = categoryOfPath(pathname)
   const shelf = shelfOfPath(pathname)
-  const isGalleryRoute = shelf !== undefined && pathname.split('/').filter(Boolean).length === 1
+  const isShelfRoute = shelf !== undefined && pathname.split('/').filter(Boolean).length === 1
   // Phones show one top bar per screen; the shelf draws its own, and these pages take the shell's.
   const pageTitle = pathname === '/activity' ? 'Activity' : pathname.startsWith('/settings') ? 'Settings' : null
   const collapsed = narrowDesktop ? (narrowOverride ?? true) : sidebarCollapsed
@@ -97,7 +97,7 @@ export function Shell() {
   const barAdd = (element: HTMLElement) => (paletteMode === 'add' ? closeCmdK() : openAdd(element))
 
   return (
-    <GalleryContinuityProvider>
+    <ShelfContinuityProvider>
       <a
         href="#content"
         className="sr-only z-[2000] rounded-md border border-border bg-surface px-3 py-2 t-body text-foreground focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
@@ -126,7 +126,7 @@ export function Shell() {
             tabIndex={-1}
             // On phones a page ends 56 px early so its last line clears the bottom bar. The shelf scrolls in its own
             // box and pads its own end, so this box keeps the full height when the bar hides.
-            className={cn('min-h-0 min-w-0 flex-1 overflow-y-auto outline-none', !isGalleryRoute && 'max-md:pb-14')}
+            className={cn('min-h-0 min-w-0 flex-1 overflow-y-auto outline-none', !isShelfRoute && 'max-md:pb-14')}
           >
             <Outlet />
           </div>
@@ -143,6 +143,6 @@ export function Shell() {
       />
       <Palette />
       <Toaster aboveBar={isOpen} />
-    </GalleryContinuityProvider>
+    </ShelfContinuityProvider>
   )
 }
