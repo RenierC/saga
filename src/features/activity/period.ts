@@ -5,7 +5,8 @@ export function localKey(date: Date) {
 }
 
 export function localDate(key: string) {
-  const [year, month, day] = key.split('-').map(Number)
+  // A missing part is NaN, so a key that isn't YYYY-MM-DD makes an Invalid Date.
+  const [year = NaN, month = NaN, day = NaN] = key.split('-').map(Number)
   return new Date(year, month - 1, day)
 }
 

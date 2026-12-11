@@ -86,7 +86,9 @@ export function SettingsPage() {
                               (event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : -1) +
                               THEMES.length) %
                             THEMES.length
-                    setTheme(THEMES[next].id)
+                    const picked = THEMES[next]
+                    if (!picked) return
+                    setTheme(picked.id)
                     const radios =
                       event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="radio"]')
                     radios?.[next]?.focus()

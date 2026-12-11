@@ -11,7 +11,7 @@ export const revisitLabel = (shelf: Shelf) =>
 
 /** Only the sorts that mean something: nothing queued is rated, a finished shelf is browsed by rating, and the
  * All shelf has one index (when things were added). */
-export function sortsFor(shelf: Shelf, status: Status | undefined): Sort[] {
+export function sortsFor(shelf: Shelf, status: Status | undefined): [Sort, ...Sort[]] {
   if (shelf === 'all') return ['added']
   if (status === 'queued') return ['added', 'title', 'year']
   if (status === 'completed') return ['rating', 'added', 'title', 'year']

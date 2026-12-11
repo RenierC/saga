@@ -130,5 +130,6 @@ const plain = (title: string) =>
 export function exactMatch(hits: ProviderHit[], item: { title: string; year: number | null }): ProviderHit | null {
   const title = plain(item.title)
   const same = hits.filter((hit) => plain(hit.title) === title && (item.year === null || hit.year === item.year))
-  return same.length === 1 ? same[0] : null
+  const [only, ...others] = same
+  return only && !others.length ? only : null
 }
