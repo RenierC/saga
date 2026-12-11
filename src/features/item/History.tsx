@@ -13,22 +13,15 @@ import { cn } from '@/lib/utils'
 
 const dateOf = (row: HistoryRow) => milestoneOf(row.change)
 
-/** The item's events, newest first, and the dates derived from them: when you first started and last finished.
- * `settled` is true once every event has loaded, so a missing date can be told from one still on its way. */
+/** The item's events, newest first, loaded in full. `settled` is true once every event has loaded, so a missing
+ * date can be told from one still on its way. */
 export function useItemHistory(id: Id<'items'>) {
   const result = usePaginatedQuery(api.activity.history, { itemId: id }, { initialNumItems: 100 })
   const { status, loadMore } = result
   useEffect(() => {
     if (status === 'CanLoadMore') loadMore(100)
   }, [status, loadMore])
-  let started: HistoryRow | null = null
-  let finished: HistoryRow | null = null
-  for (const row of result.results) {
-    const date = dateOf(row)
-    if (date === 'started') started = row
-    if (date === 'finished') finished ??= row
-  }
-  return { started, finished, settled: status === 'Exhausted', rows: result.results }
+  return { settled: status === 'Exhausted', rows: result.results }
 }
 
 /** Removes a start or a finish in two taps: × turns into "Remove", which removes it. Leaving it puts × back. */

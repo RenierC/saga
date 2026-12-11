@@ -352,10 +352,6 @@ export function RatingScale({ item }: { item: ItemDoc }) {
   )
 }
 
-/** A queued book has no page yet, so its page control stays out of the way until one is set. */
-export const showsPage = (item: ItemDoc) =>
-  item.progress.kind === 'page' && (item.status !== 'queued' || item.progress.page > 0)
-
 /** Books: the current page and, when known, the total. Type a page; Enter or leaving the field saves, Esc cancels. */
 export function PageValue({ item, size = 'field' }: { item: ItemDoc; size?: Size }) {
   const setPage = useMutation(api.progress.setPage)

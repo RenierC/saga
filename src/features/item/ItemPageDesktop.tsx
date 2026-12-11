@@ -4,7 +4,7 @@ import { ChevronLeft } from 'lucide-react'
 import { StatusPicker } from '@/components/saga/StatusPicker'
 import { isEpisodic } from '@convex/shared/categories'
 import { categoryOf } from '@/lib/categories'
-import { DATES_UNKNOWN, eventDate } from '@/lib/format'
+import { DATES_UNKNOWN } from '@/lib/format'
 import type { HistoryRow } from '@/components/saga/HistoryRows'
 import { itemFacts, type ItemDoc } from './facts'
 import { History, useItemHistory } from './History'
@@ -13,7 +13,8 @@ import { Notes } from './Notes'
 import { PlatformValue, PlaytimeValue } from './play'
 import { useEpisodes } from './progress/episodes'
 import { EpisodeTracker } from './progress/EpisodeTracker'
-import { CountValue, PageValue, RatingValue, RevisitValue, showsPage, usePersonal } from './values'
+import { personalRows } from './personalRows'
+import { CountValue, PageValue, RatingValue, RevisitValue, usePersonal } from './values'
 
 const labels = 'grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-3'
 
@@ -29,22 +30,17 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 
 /** Your state as one family of controls, every value in the same field well; then the derived dates as plain text
  * under a hairline (they aren't controls). */
-function StateList({
-  item,
-  started,
-  finished,
-  settled,
-}: {
-  item: ItemDoc
-  started: HistoryRow | null
-  finished: HistoryRow | null
-  settled: boolean
-}) {
+function StateList({ item, history }: { item: ItemDoc; history: { rows: HistoryRow[]; settled: boolean } }) {
   const personal = usePersonal(item._id)
-  const copy = categoryOf(item.category).words
-  const date = (row: HistoryRow) => (
-    <span className="t-value text-muted-foreground">{eventDate(row.at, row.precision)}</span>
-  )
+  const { rows, dates } = personalRows(item, history)
+  const control = {
+    rating: <RatingValue item={item} />,
+    revisit: <RevisitValue item={item} />,
+    page: <PageValue item={item} />,
+    platform: <PlatformValue item={item} />,
+    playtime: <PlaytimeValue item={item} />,
+    count: <CountValue item={item} />,
+  }
   return (
     <div className="space-y-4">
       <dl className={`${labels} gap-y-2`}>
@@ -55,39 +51,19 @@ function StateList({
             onSelect={(value) => void personal({ field: 'status', value })}
           />
         </Row>
-        <Row label="Rating">
-          <RatingValue item={item} />
-        </Row>
-        <Row label={copy.revisit}>
-          <RevisitValue item={item} />
-        </Row>
-        {showsPage(item) && (
-          <Row label="Page">
-            <PageValue item={item} />
+        {rows.map((row) => (
+          <Row key={row.kind} label={row.label}>
+            {control[row.kind]}
           </Row>
-        )}
-        {item.progress.kind === 'play' && (
-          <>
-            <Row label="Platform">
-              <PlatformValue item={item} />
-            </Row>
-            <Row label="Playtime">
-              <PlaytimeValue item={item} />
-            </Row>
-          </>
-        )}
-        <Row label={copy.count}>
-          <CountValue item={item} />
-        </Row>
+        ))}
       </dl>
-      {(started || finished || (settled && item.completions > 0)) && (
+      {dates.length > 0 && (
         <dl className={`${labels} gap-y-1.5 border-t border-border pt-4`}>
-          {started && <Row label="Started">{date(started)}</Row>}
-          {(finished || (settled && item.completions > 0)) && (
-            <Row label={`Last ${copy.count.toLowerCase()}`}>
-              {finished ? date(finished) : <span className="t-value text-muted-foreground">{DATES_UNKNOWN}</span>}
+          {dates.map(({ label, date }) => (
+            <Row key={label} label={label}>
+              <span className="t-value text-muted-foreground">{date ?? DATES_UNKNOWN}</span>
             </Row>
-          )}
+          ))}
         </dl>
       )}
     </div>
@@ -108,7 +84,7 @@ export function ItemPageDesktop({
   actions: ItemActions
   saveNote: (text: string) => Promise<void>
 }) {
-  const { started, finished, settled, rows } = useItemHistory(item._id)
+  const history = useItemHistory(item._id)
   const episodes = useEpisodes(item)
   const notesId = useId()
   return (
@@ -140,7 +116,7 @@ export function ItemPageDesktop({
             className="min-w-0 @4xl:sticky @4xl:top-6 @4xl:col-start-2 @4xl:row-start-1 @4xl:max-h-[calc(100dvh-3rem)] @4xl:self-start @4xl:overflow-y-auto"
             aria-label="Your state"
           >
-            <StateList item={item} started={started} finished={finished} settled={settled} />
+            <StateList item={item} history={history} />
           </aside>
           <main className="min-w-0 space-y-8 @4xl:col-start-1 @4xl:row-start-1">
             {isEpisodic(item.category) &&
@@ -155,8 +131,8 @@ export function ItemPageDesktop({
               </h2>
               <Notes key={`note-${item._id}`} value={item.note} save={saveNote} />
             </section>
-            {rows.length > 0 && (
-              <History itemId={item._id} rows={rows} category={item.category} onLogDate={actions.logDate} />
+            {history.rows.length > 0 && (
+              <History itemId={item._id} rows={history.rows} category={item.category} onLogDate={actions.logDate} />
             )}
           </main>
         </div>

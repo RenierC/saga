@@ -4,7 +4,7 @@ import { Check, ChevronDown, ChevronLeft } from 'lucide-react'
 import { Drawer, sheetRow } from '@/components/saga/Drawer'
 import { isEpisodic } from '@convex/shared/categories'
 import { categoryOf } from '@/lib/categories'
-import { DATES_UNKNOWN, eventDate } from '@/lib/format'
+import { DATES_UNKNOWN } from '@/lib/format'
 import { STATUS_UI, STATUSES, statusWord } from '@/lib/status'
 import { cn } from '@/lib/utils'
 import { itemFacts, type ItemDoc } from './facts'
@@ -14,7 +14,8 @@ import { Notes } from './Notes'
 import { PlatformValue, PlaytimeValue } from './play'
 import { useEpisodes } from './progress/episodes'
 import { EpisodeTracker, NextEpisodeButton } from './progress/EpisodeTracker'
-import { CountValue, PageValue, RatingScale, RevisitValue, showsPage, usePersonal } from './values'
+import { personalRows } from './personalRows'
+import { CountValue, PageValue, RatingScale, RevisitValue, usePersonal } from './values'
 
 /** A fact in the folded About line: numbers keep their unit ("5 seasons", "1 episode"), text stands alone
  * ("Denis Villeneuve"). */
@@ -134,9 +135,15 @@ export function ItemPagePhone({
   actions: ItemActions
   saveNote: (text: string) => Promise<void>
 }) {
-  const { started, finished, settled, rows } = useItemHistory(item._id)
+  const history = useItemHistory(item._id)
   const episodes = useEpisodes(item)
-  const copy = categoryOf(item.category).words
+  const { rows, dates } = personalRows(item, history)
+  const control = {
+    page: <PageValue item={item} size="lg" />,
+    platform: <PlatformValue item={item} size="lg" />,
+    playtime: <PlaytimeValue item={item} size="lg" />,
+    count: <CountValue item={item} size="lg" />,
+  }
 
   return (
     <>
@@ -166,45 +173,26 @@ export function ItemPagePhone({
         </div>
         <Notes key={`note-${item._id}`} value={item.note} save={saveNote} />
         <section aria-label="Your state" className="divide-y divide-border rounded-lg border border-border bg-surface">
-          <div className="px-3 py-3">
-            <RatingScale item={item} />
-          </div>
-          <div className="flex flex-col gap-2 px-3 py-3">
-            <span className="t-label">{copy.revisit}</span>
-            <RevisitValue item={item} size="lg" />
-          </div>
-          {showsPage(item) && (
-            <Row label="Page">
-              <PageValue item={item} size="lg" />
-            </Row>
-          )}
-          {item.progress.kind === 'play' && (
-            <>
-              <Row label="Platform">
-                <PlatformValue item={item} size="lg" />
+          {rows.map((row) =>
+            row.kind === 'rating' ? (
+              <div key={row.kind} className="px-3 py-3">
+                <RatingScale item={item} />
+              </div>
+            ) : row.kind === 'revisit' ? (
+              <div key={row.kind} className="flex flex-col gap-2 px-3 py-3">
+                <span className="t-label">{row.label}</span>
+                <RevisitValue item={item} size="lg" />
+              </div>
+            ) : (
+              <Row key={row.kind} label={row.label}>
+                {control[row.kind]}
               </Row>
-              <Row label="Playtime">
-                <PlaytimeValue item={item} size="lg" />
-              </Row>
-            </>
+            ),
           )}
-          {/* Times finished only once it means something: "Watched 0×" mid-show reads as a bug. */}
-          {(item.status === 'completed' || item.completions > 0) && (
-            <Row label={copy.count}>
-              <CountValue item={item} size="lg" />
-            </Row>
-          )}
-          {(started || finished || (settled && item.completions > 0)) && (
+          {dates.length > 0 && (
             <Row label="Dates">
               <span className="t-value text-muted-foreground">
-                {[
-                  started && `started ${eventDate(started.at, started.precision)}`,
-                  finished
-                    ? `last ${copy.count.toLowerCase()} ${eventDate(finished.at, finished.precision)}`
-                    : settled && item.completions > 0 && DATES_UNKNOWN,
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
+                {dates.map(({ label, date }) => (date ? `${label.toLowerCase()} ${date}` : DATES_UNKNOWN)).join(' · ')}
               </span>
             </Row>
           )}
@@ -216,8 +204,8 @@ export function ItemPagePhone({
             <div className="h-24 rounded-md bg-surface" />
           ))}
         <About item={item} />
-        {rows.length > 0 && (
-          <History itemId={item._id} rows={rows} category={item.category} onLogDate={actions.logDate} />
+        {history.rows.length > 0 && (
+          <History itemId={item._id} rows={history.rows} category={item.category} onLogDate={actions.logDate} />
         )}
       </div>
     </>

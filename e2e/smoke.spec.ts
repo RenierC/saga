@@ -11,6 +11,16 @@ async function addFromProvider(page: Page, category: string, query: string, titl
   await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible()
 }
 
+/** Finish the item by picking Completed: the Count (and its "Log watch") shows only once something is finished. */
+async function complete(page: Page) {
+  await page
+    .getByRole('button', { name: /^Status: / })
+    .first()
+    .click()
+  await page.getByRole('button', { name: 'Completed', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Status: Completed' }).first()).toBeVisible()
+}
+
 // Convex prints "functions ready" a moment before queries are served, so wait for one to succeed.
 test.beforeAll(async () => {
   await expect
@@ -34,11 +44,13 @@ test.beforeAll(async () => {
 })
 
 test('add a movie, a series and a game, track them, see Activity', async ({ page }) => {
-  // A friend recommends a movie: find it, rate it, log a watch.
+  // A friend recommends a movie: find it, rate it, finish it, then watch it again.
   await addFromProvider(page, 'movies', 'Arrival', 'Arrival')
   await page.getByRole('radio', { name: '9 of 10' }).first().click()
+  await expect(page.getByRole('button', { name: /^Watched / })).toHaveCount(0)
+  await complete(page)
   await page.getByRole('button', { name: 'Log watch' }).first().click()
-  await expect(page.getByText('Completed').first()).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Watched 2 times. Type a number' }).first()).toBeVisible()
 
   // The completion survives a reload.
   await page.reload()
@@ -55,8 +67,8 @@ test('add a movie, a series and a game, track them, see Activity', async ({ page
 
   // Finish a game and review it: Steam doesn't have Pokémon Yellow, the broader games lookup does.
   await addFromProvider(page, 'games', 'Pokémon Yellow', 'Pokémon Yellow')
-  await page.getByRole('button', { name: 'Log finish' }).first().click()
-  await expect(page.getByText('Completed').first()).toBeVisible()
+  await complete(page)
+  await expect(page.getByRole('button', { name: 'Log finish' }).first()).toBeVisible()
 
   // Activity shows what happened.
   await page.goto('/activity')
