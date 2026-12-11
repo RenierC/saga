@@ -1,9 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { CATEGORIES, isCategory, type Category } from './categories'
+import { CATEGORY_ORDER, isCategory, type Category } from './categories'
 
 const STORAGE_KEY = 'saga-category-preferences'
-const DEFAULT_ORDER = CATEGORIES.map((category) => category.key)
-type Snapshot = { categoryOrder: Category[]; visibleCategories: Category[] }
+/** At least one: a category can't be hidden when it is the last one shown. */
+type Visible = [Category, ...Category[]]
+const DEFAULT_ORDER: Visible = [...CATEGORY_ORDER]
+type Snapshot = { categoryOrder: Category[]; visibleCategories: Visible }
 type CategoryPreferencesValue = Snapshot & {
   isVisible: (category: string) => boolean
   setVisible: (category: Category, visible: boolean) => void
@@ -21,6 +23,12 @@ const defaultValue: CategoryPreferencesValue = {
 }
 const CategoryPreferencesContext = createContext<CategoryPreferencesValue>(defaultValue)
 
+/** The shown categories, in the user's order. Should none be left, the first of the order is shown. */
+function visibleIn(order: Category[], shown: Set<Category>): Visible {
+  const [first, ...rest] = order.filter((category) => shown.has(category))
+  return first ? [first, ...rest] : [order[0] ?? DEFAULT_ORDER[0]]
+}
+
 function normalize(value: unknown): Snapshot {
   if (!value || typeof value !== 'object') return defaultSnapshot
   const record = value as Record<string, unknown>
@@ -28,10 +36,7 @@ function normalize(value: unknown): Snapshot {
   const order = [...new Set(rawOrder.filter(isCategory))]
   for (const category of DEFAULT_ORDER) if (!order.includes(category)) order.push(category)
   const rawVisible = Array.isArray(record.visibleCategories) ? record.visibleCategories : DEFAULT_ORDER
-  const visibleSet = new Set(rawVisible.filter(isCategory))
-  const visibleCategories = order.filter((category) => visibleSet.has(category))
-  if (visibleCategories.length === 0) visibleCategories.push(order[0] ?? DEFAULT_ORDER[0])
-  return { categoryOrder: order, visibleCategories }
+  return { categoryOrder: order, visibleCategories: visibleIn(order, new Set(rawVisible.filter(isCategory))) }
 }
 
 function readStorage(): Snapshot {
@@ -79,7 +84,7 @@ export function CategoryPreferencesProvider({ children }: { children: ReactNode 
       const visibleSet = new Set(current.visibleCategories)
       if (visible) visibleSet.add(category)
       else visibleSet.delete(category)
-      const next = { ...current, visibleCategories: current.categoryOrder.filter((key) => visibleSet.has(key)) }
+      const next = { ...current, visibleCategories: visibleIn(current.categoryOrder, visibleSet) }
       persist(next)
       return next
     })
@@ -92,8 +97,7 @@ export function CategoryPreferencesProvider({ children }: { children: ReactNode 
       order.splice(sourceIndex, 1)
       order.splice(Math.max(0, Math.min(order.length, targetIndex)), 0, category)
       if (order.every((key, index) => key === current.categoryOrder[index])) return current
-      const visible = new Set(current.visibleCategories)
-      const next = { categoryOrder: order, visibleCategories: order.filter((key) => visible.has(key)) }
+      const next = { categoryOrder: order, visibleCategories: visibleIn(order, new Set(current.visibleCategories)) }
       persist(next)
       return next
     })

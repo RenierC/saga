@@ -91,7 +91,8 @@ const UI: { [C in Category]: CategoryUI<C> } = {
 
 /** One entry per category, in the default navigation order. A category difference goes here or in
  * `categoryFacts`, not in a copied component. */
-export const CATEGORIES = (['anime', 'movies', 'books', 'series', 'games'] as const).map((key) => categoryOf(key))
+export const CATEGORY_ORDER = ['anime', 'movies', 'books', 'series', 'games'] as const
+export const CATEGORIES = CATEGORY_ORDER.map((key) => categoryOf(key))
 
 /** A category as the web shows it: its presentation, its fields and its words. */
 export type CategoryEntry = {

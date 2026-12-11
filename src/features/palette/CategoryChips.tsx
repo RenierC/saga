@@ -54,8 +54,9 @@ export function CategoryChips({
             available.length
     event.preventDefault()
     event.stopPropagation()
-    const category = available[next].key
-    onChange([category])
+    const target = available[next]
+    if (!target) return
+    onChange([target.key])
     event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]')[next]?.focus()
   }
 

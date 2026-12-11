@@ -169,13 +169,14 @@ export function PalettePanel({
 
   // Tab / Shift+Tab step the category (Add) or the scope (Search: All, then each category).
   const cycleCategory = (step: 1 | -1) => {
-    if (!visibleCategories.length) return
     if (mode === 'add') {
       const at = visibleCategories.indexOf(category)
-      chooseCategory(visibleCategories[(at + step + visibleCategories.length) % visibleCategories.length])
+      const next = visibleCategories[(at + step + visibleCategories.length) % visibleCategories.length]
+      if (next) chooseCategory(next)
     } else {
       const ring: (Category | null)[] = [null, ...visibleCategories]
-      const at = scoped.length === 1 ? ring.indexOf(scoped[0]) : 0
+      const [only, ...others] = scoped
+      const at = only && !others.length ? ring.indexOf(only) : 0
       const next = ring[(at + step + ring.length) % ring.length]
       setScope(next ? [next] : [])
     }
