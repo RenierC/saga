@@ -1,73 +1,27 @@
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { useMutation, useQuery } from 'convex/react'
 import { ChevronDown, Clock } from 'lucide-react'
 import { api } from '@convex/_generated/api'
 import { Drawer } from '@/components/saga/Drawer'
+import { Picker } from '@/components/saga/Picker'
 import { fieldWell } from '@/components/saga/field'
 import { Button } from '@/components/ui/button'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { PLATFORMS } from '@/lib/categories'
 import { saveFailed } from '@/lib/toasts'
 import { cn } from '@/lib/utils'
 import type { ItemDoc } from './facts'
 import type { Size } from './values'
 
+/** A value in a quiet chip that opens its picker or sheet. */
 const chip =
   'group inline-flex cursor-pointer items-center gap-1 rounded-md border border-border text-left transition-colors duration-fast ease-out hover:border-selected-border hover:bg-hover'
-
-/** A value in a quiet chip that opens a popover to change it. */
-function ChipMenu({
-  label,
-  size,
-  children,
-  menu,
-  onOpenChange,
-}: {
-  label: string
-  size: Size
-  children: ReactNode
-  menu: (close: () => void) => ReactNode
-  onOpenChange?: (open: boolean) => void
-}) {
-  const [open, setOpen] = useState(false)
-  const change = (next: boolean) => {
-    setOpen(next)
-    onOpenChange?.(next)
-  }
-  const trigger = (
-    <button
-      type="button"
-      aria-label={label}
-      className={cn(chip, size === 'lg' ? 'h-touch px-3' : cn(fieldWell, 'justify-between px-2.5'))}
-      onClick={size === 'lg' ? () => change(true) : undefined}
-    >
-      {children}
-      <ChevronDown
-        size={12}
-        aria-hidden="true"
-        className="text-muted-foreground transition-transform group-data-[state=open]:rotate-180"
-      />
-    </button>
-  )
-  // Phones: every picker is a sheet.
-  if (size === 'lg')
-    return (
-      <>
-        {trigger}
-        <Drawer open={open} title={label.replace(/, change$/, '')} onClose={() => change(false)}>
-          {menu(() => change(false))}
-        </Drawer>
-      </>
-    )
-  return (
-    <Popover open={open} onOpenChange={change}>
-      <PopoverTrigger asChild>{trigger}</PopoverTrigger>
-      <PopoverContent align="start" sideOffset={6} className="w-auto p-1.5">
-        {menu(() => change(false))}
-      </PopoverContent>
-    </Popover>
-  )
-}
+const chevron = (
+  <ChevronDown
+    size={12}
+    aria-hidden="true"
+    className="text-muted-foreground transition-transform group-data-[state=open]:rotate-180"
+  />
+)
 
 /** Provider names in the words you'd use: Steam says "windows", Wikidata "Microsoft Windows". */
 const PLATFORM_NAMES: Record<string, string> = {
@@ -109,28 +63,6 @@ function usePlay(item: ItemDoc) {
   return { ...play, save }
 }
 
-const row = (selected: boolean) =>
-  cn(
-    't-body block w-full rounded-md px-2.5 py-1.5 text-left hover:bg-hover max-md:min-h-touch',
-    selected && 'bg-selected',
-  )
-
-function PlatformRows({
-  names,
-  current,
-  onPick,
-}: {
-  names: string[]
-  current: string | undefined
-  onPick: (name: string) => void
-}) {
-  return names.map((name) => (
-    <button key={name} type="button" className={row(name === current)} onClick={() => onPick(name)}>
-      {name}
-    </button>
-  ))
-}
-
 /** Where you played it (decided: short list + search). The chip opens only this game's platforms (or your usual
  * three when the provider gave none), in the order you use them; "Another platform" turns the list into a
  * search over every platform, and Enter takes the top match or keeps what you typed.
@@ -140,67 +72,40 @@ export function PlatformValue({ item, size = 'field' }: { item: ItemDoc; size?: 
   const { game, rest, short } = usePlatformChoices(
     item.details.category === 'games' ? item.details.platform : undefined,
   )
-  const [text, setText] = useState<string | null>(null)
-  const pick = (value: string | null) => save({ playedOn: value })
-  const matches = (filter: string) =>
-    [...game, ...rest].filter((name) => name.toLowerCase().includes(filter.trim().toLowerCase()))
+  const option = (name: string) => ({ value: name, label: name })
+  const listed = playedOn && !short.includes(playedOn) ? [...short, playedOn] : short
   return (
-    <ChipMenu
-      label="Platform, change"
-      size={size}
-      onOpenChange={() => setText(null)}
-      menu={(close) => {
-        const choose = (name: string | null) => {
-          pick(name)
-          close()
-        }
-        return (
-          <div className="w-56 space-y-0.5">
-            {text === null ? (
-              <>
-                <PlatformRows names={short} current={playedOn} onPick={choose} />
-                {playedOn && !short.includes(playedOn) && (
-                  <PlatformRows names={[playedOn]} current={playedOn} onPick={choose} />
-                )}
-                <button type="button" className={cn(row(false), 'text-muted-foreground')} onClick={() => setText('')}>
-                  Another platform
-                </button>
-              </>
-            ) : (
-              <>
-                <input
-                  autoFocus
-                  aria-label="Search or type a platform"
-                  placeholder="Search or type a platform"
-                  value={text}
-                  className="t-body h-7 w-full rounded-md border border-border bg-background px-2"
-                  onChange={(event) => setText(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Enter' && text.trim()) choose(matches(text)[0] ?? text.trim())
-                  }}
-                />
-                <div className="max-h-64 overflow-y-auto">
-                  <PlatformRows names={matches(text)} current={playedOn} onPick={choose} />
-                </div>
-              </>
-            )}
-            {playedOn && (
-              <button
-                type="button"
-                className="t-label w-full rounded-md px-2.5 py-1 text-left hover:bg-hover"
-                onClick={() => choose(null)}
-              >
-                Clear
-              </button>
-            )}
-          </div>
-        )
+    <Picker
+      label="Platform"
+      align="start"
+      value={playedOn ?? NONE}
+      options={[
+        ...listed.map(option),
+        ...(playedOn ? [{ value: NONE, label: 'Clear', tone: 'text-muted-foreground', apart: true }] : []),
+      ]}
+      search={{
+        prompt: 'Another platform',
+        label: 'Search or type a platform',
+        options: [...game, ...rest].map(option),
+        free: (text) => text,
       }}
-    >
-      <span className="t-body">{playedOn ?? <span className="text-muted-foreground">Pick</span>}</span>
-    </ChipMenu>
+      onChange={(name) => save({ playedOn: name === NONE ? null : name })}
+      trigger={
+        <button
+          type="button"
+          aria-label="Platform, change"
+          className={cn(chip, size === 'lg' ? 'h-touch px-3' : cn(fieldWell, 'justify-between px-2.5'))}
+        >
+          <span className="t-body">{playedOn ?? <span className="text-muted-foreground">Pick</span>}</span>
+          {chevron}
+        </button>
+      }
+    />
   )
 }
+
+/** No platform: the Clear row's value. */
+const NONE = ''
 
 /** One number in the segmented field: as wide as its digits, highlighted while focused, ↑ / ↓ step it. */
 function Segment({
@@ -259,12 +164,29 @@ function PlaytimeSheet({ item }: { item: ItemDoc }) {
   const [draft, setDraft] = useState(() => split(stored))
   const field =
     't-value h-touch w-full rounded-md border border-input bg-background px-3 text-right tabular-nums outline-none focus:border-ring'
+  const [open, setOpen] = useState(false)
+  const close = () => setOpen(false)
   return (
-    <ChipMenu
-      label="Playtime, change"
-      size="lg"
-      onOpenChange={(open) => open && setDraft(split(stored))}
-      menu={(close) => (
+    <>
+      <button
+        type="button"
+        aria-label="Playtime, change"
+        className={cn(chip, 'h-touch px-3')}
+        onClick={() => {
+          setDraft(split(stored))
+          setOpen(true)
+        }}
+      >
+        <span className="t-value">
+          {stored === null ? (
+            <span className="text-muted-foreground">Add</span>
+          ) : (
+            `${split(stored).h} h ${split(stored).m} m`
+          )}
+        </span>
+        {chevron}
+      </button>
+      <Drawer open={open} title="Playtime" onClose={close}>
         <form
           className="flex flex-col gap-4"
           onSubmit={(event) => {
@@ -316,16 +238,8 @@ function PlaytimeSheet({ item }: { item: ItemDoc }) {
             <Button type="submit">Save</Button>
           </div>
         </form>
-      )}
-    >
-      <span className="t-value">
-        {stored === null ? (
-          <span className="text-muted-foreground">Add</span>
-        ) : (
-          `${split(stored).h} h ${split(stored).m} m`
-        )}
-      </span>
-    </ChipMenu>
+      </Drawer>
+    </>
   )
 }
 
