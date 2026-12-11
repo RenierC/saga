@@ -1,8 +1,8 @@
-// Filling details from a provider: linking a source ("Find on a provider") and refilling blanks (enrich, "Refresh
+// Filling details from a provider: linking a source ("Find on a provider") and refilling blanks (fillDetails, "Refresh
 // details"). Both apply the one merge in `shared/details.ts`, so what the preview and the CLI's dry run show is what
 // gets written. Never touches the personal layer.
 import type { MutationCtx } from '../_generated/server'
-import type { Metadata } from '../providers/types'
+import type { ProviderDetails } from '../providers/types'
 import { detailChanges, taken, type DetailChange, type Details, type ItemDetails } from '../shared/details'
 import { sourceKey } from '../shared/sources'
 import { titleSort } from '../shared/titles'
@@ -38,18 +38,19 @@ function merged(item: Item, changes: DetailChange[]) {
   }
 }
 
-const providerCover = (found: Metadata) =>
+const providerCover = (found: ProviderDetails) =>
   found.coverUrl ? valid.lenient(() => valid.httpsUrl(found.coverUrl!)) : null
-const providerRating = (found: Metadata) => valid.lenient(() => valid.providerRating(found.providerRating ?? null))
+const providerRating = (found: ProviderDetails) =>
+  valid.lenient(() => valid.providerRating(found.providerRating ?? null))
 
-/** Provider enrichment: fills only what is still empty, so your edits always win. A cover you removed stays removed.
+/** The provider details fill: fills only what is still empty, so your edits always win. A cover you removed stays removed.
  * Returns what was filled (a field of the merge, or 'rating' for the provider rating). With `log`, a refill that
  * changed something is one `details` History event; one that changed nothing writes none. */
-export async function applyMetadata(ctx: MutationCtx, item: Item, metadata: Metadata, { log = false } = {}) {
-  const fills = taken(detailChanges(own(item), metadata), []).filter(
+export async function fillDetails(ctx: MutationCtx, item: Item, found: ProviderDetails, { log = false } = {}) {
+  const fills = taken(detailChanges(own(item), found), []).filter(
     ({ field }) => field !== 'cover' || !item.providerCoverUrl,
   )
-  const rating = item.providerRating ?? providerRating(metadata)
+  const rating = item.providerRating ?? providerRating(found)
   const filled = [...fills.map(({ field }) => field), ...(rating !== item.providerRating ? ['rating'] : [])]
   const cover = fills.find(({ field }) => field === 'cover')?.theirs as string | undefined
   const now = Date.now()
@@ -57,7 +58,7 @@ export async function applyMetadata(ctx: MutationCtx, item: Item, metadata: Meta
   await ctx.db.patch('items', item._id, {
     ...details,
     providerRating: rating,
-    providerCoverUrl: item.providerCoverUrl ?? providerCover(metadata),
+    providerCoverUrl: item.providerCoverUrl ?? providerCover(found),
     ...(cover ? { cover: { kind: 'url' as const, url: cover } } : {}),
     enrichedAt: now,
     ...(log && filled.length ? { updatedAt: now } : {}),
@@ -73,7 +74,7 @@ export async function applyMetadata(ctx: MutationCtx, item: Item, metadata: Meta
 export async function relink(
   ctx: MutationCtx,
   item: Item,
-  { source, found, replace }: { source: Source; found: Metadata & { title: string }; replace: string[] },
+  { source, found, replace }: { source: Source; found: ProviderDetails & { title: string }; replace: string[] },
 ) {
   if (replace.length > 20) throw new Error('Too many fields to replace')
   const linked = valid.source(source)

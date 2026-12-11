@@ -1,6 +1,6 @@
 // Games: Steam store. Search probes each candidate's details, so only real games come back.
 import { normalizeGenres } from '../shared/genres'
-import type { Fetcher, Hit, Metadata, Provider } from './types'
+import type { Fetcher, Hit, ProviderDetails, Provider } from './types'
 import { boundedBody, fetchJson, httpsUrl, present, record } from './util'
 
 const STORE = 'https://store.steampowered.com'
@@ -18,7 +18,7 @@ type Game = {
   year: number | null
   url: string
   headerImage: string | null
-  metadata: Metadata
+  lookup: ProviderDetails
 }
 
 function yearOf(value: unknown): number | null {
@@ -75,7 +75,7 @@ function parseGame(id: string, value: unknown): Game | null {
     year,
     url: `${STORE}/app/${id}/`,
     headerImage: httpsUrl(value.header_image) ?? null,
-    metadata: {
+    lookup: {
       ...present({ year, description }),
       ...(genres.length ? { genres } : {}),
       details: { category: 'games', ...present({ platform }) },
@@ -198,7 +198,7 @@ export function createSteam(fetcher: Fetcher = fetch): Provider {
       const found = await game(id)
       if (!found) return null
       const art = await portrait(id).catch(() => null)
-      return { ...found.metadata, ...present({ coverUrl: art ?? found.headerImage }) }
+      return { ...found.lookup, ...present({ coverUrl: art ?? found.headerImage }) }
     },
   }
 }

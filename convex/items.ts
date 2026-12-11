@@ -11,8 +11,8 @@ import * as palette from './model/palette'
 import * as covers from './model/covers'
 
 const source = v.object({ provider: v.string(), id: v.string(), url: v.optional(v.string()) })
-/** What a provider lookup can fill (`providers/types.ts` → Metadata). */
-const metadata = {
+/** What a provider lookup can fill (`providers/types.ts` → ProviderDetails). */
+const providerDetails = {
   year: v.optional(v.number()),
   description: v.optional(v.string()),
   genres: v.optional(v.array(v.string())),
@@ -114,7 +114,7 @@ export const relink = mutation({
   args: {
     id: v.id('items'),
     source,
-    found: v.object({ title: v.string(), ...metadata }),
+    found: v.object({ title: v.string(), ...providerDetails }),
     replace: v.array(v.string()),
   },
   handler: async (ctx, { id, ...link }) => itemDetails.relink(ctx, await items.requireItem(ctx, id), link),
@@ -138,7 +138,7 @@ export const removeHistory = internalMutation({
   handler: (ctx, { itemId }) => items.removeHistory(ctx, itemId),
 })
 
-// The provider source of an item, read by the provider actions (enrich, guide).
+// The provider source of an item, read by the provider actions (fillDetails, refresh, guide).
 
 export const sourceOf = internalQuery({
   args: { id: v.id('items') },
@@ -160,22 +160,22 @@ export const fillGenres = internalMutation({
   },
 })
 
-export const applyMetadata = internalMutation({
+export const fillDetails = internalMutation({
   args: {
     id: v.id('items'),
-    metadata: v.object(metadata),
+    found: v.object(providerDetails),
   },
-  handler: async (ctx, { id, metadata }) => {
+  handler: async (ctx, { id, found }) => {
     const item = await items.getItem(ctx, id)
-    if (item) await itemDetails.applyMetadata(ctx, item, metadata)
+    if (item) await itemDetails.fillDetails(ctx, item, found)
   },
 })
 
 /** "Refresh details": the same fill-only-blanks, returning what it filled and logging it. */
-export const refreshMetadata = internalMutation({
-  args: { id: v.id('items'), metadata: v.object(metadata) },
-  handler: async (ctx, { id, metadata }) => {
+export const refreshDetails = internalMutation({
+  args: { id: v.id('items'), found: v.object(providerDetails) },
+  handler: async (ctx, { id, found }) => {
     const item = await items.getItem(ctx, id)
-    return item ? itemDetails.applyMetadata(ctx, item, metadata, { log: true }) : []
+    return item ? itemDetails.fillDetails(ctx, item, found, { log: true }) : []
   },
 })

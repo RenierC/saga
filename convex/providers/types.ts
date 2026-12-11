@@ -17,7 +17,7 @@ export type Hit = {
 }
 
 /** What a lookup can fill on an item. Absent fields stay as they are; the user's edits always win. */
-export type Metadata = {
+export type ProviderDetails = {
   year?: number
   description?: string
   genres?: string[]
@@ -30,8 +30,8 @@ export type Metadata = {
 export interface Provider {
   /** Matching titles for a search text, best first. Throws on failure, so "nothing found" is `[]`. */
   search(query: string): Promise<Hit[]>
-  /** The selected result's metadata, or null when the source no longer has it. */
-  lookup(id: string): Promise<Metadata | null>
+  /** The selected result's details, or null when the source no longer has it. */
+  lookup(id: string): Promise<ProviderDetails | null>
 }
 
 /** The `fetch` a provider uses; tests pass recorded responses. */

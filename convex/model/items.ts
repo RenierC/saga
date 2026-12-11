@@ -1,7 +1,7 @@
 // The item lifecycle: adding an item, its personal changes, editing its details, and removing it with its history,
 // plus the shape the item page reads. Other writers to `items`: a start, a finish and the count are
 // `model/finishes.ts`'s, progress is `model/progress.ts`'s, the cover `model/covers.ts`'s, and filling details from
-// a provider (linking, enrich, refresh) is `model/details.ts`'s. The shelf and the palette read in `model/shelf.ts`
+// a provider (linking, filling, refresh) is `model/details.ts`'s. The shelf and the palette read in `model/shelf.ts`
 // and `model/palette.ts`.
 import type { MutationCtx, QueryCtx } from '../_generated/server'
 import type { Doc, Id } from '../_generated/dataModel'
@@ -94,7 +94,7 @@ export async function create(ctx: MutationCtx, input: NewItem): Promise<{ id: Id
   })
   const item = { _id: id, category: input.category }
   for (const { change } of start.events) await record(ctx, item, change, now)
-  if (source) await ctx.scheduler.runAfter(0, internal.providers.index.enrich, { itemId: id })
+  if (source) await ctx.scheduler.runAfter(0, internal.providers.index.fillDetails, { itemId: id })
   return { id, created: true }
 }
 

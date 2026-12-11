@@ -2,7 +2,7 @@
 // Search is two light requests (Wikimedia rate-limits hard). Platforms, genres and the cover are
 // fetched in `lookup`, which runs once per added game.
 import { normalizeGenres } from '../shared/genres'
-import type { Fetcher, Hit, Metadata, Provider } from './types'
+import type { Fetcher, Hit, ProviderDetails, Provider } from './types'
 import { fetchJson, httpsUrl, present, record, text } from './util'
 
 const WIKIDATA = 'https://www.wikidata.org/w/api.php'
@@ -182,7 +182,7 @@ export function createWikidata(fetcher: Fetcher = fetch): Provider {
         }),
         ...(genres.length ? { genres } : {}),
         details: { category: 'games', ...present({ platform }) },
-      } satisfies Metadata
+      } satisfies ProviderDetails
     },
   }
 }

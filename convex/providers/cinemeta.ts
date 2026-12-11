@@ -1,6 +1,6 @@
 // Movies: Cinemeta (IMDb ids). Search is a catalog query, lookup is the full meta record.
 import { normalizeGenres } from '../shared/genres'
-import type { Fetcher, Hit, Metadata, Provider } from './types'
+import type { Fetcher, Hit, ProviderDetails, Provider } from './types'
 import { fetchJson, httpsUrl, present, record } from './util'
 
 const HOST = 'https://v3-cinemeta.strem.io'
@@ -55,7 +55,7 @@ function yearOf(meta: Meta): number | null {
     : null
 }
 
-function metadata(meta: Meta): Metadata {
+function detailsOf(meta: Meta): ProviderDetails {
   const runtimeMatch = typeof meta.runtime === 'string' ? /^\s*(\d+)\s*(?:min|minutes)\s*$/i.exec(meta.runtime) : null
   const runtime = runtimeMatch ? Number(runtimeMatch[1]) : null
   const ratingText =
@@ -119,7 +119,7 @@ export function createCinemeta(fetcher: Fetcher = fetch): Provider {
       if (payload === null) return null
       if (!record(payload) || !isMovie(payload.meta)) throw new Error('Cinemeta returned invalid movie details')
       if (payload.meta.id !== id) throw new Error('Cinemeta movie identity mismatch')
-      return metadata(payload.meta)
+      return detailsOf(payload.meta)
     },
   }
 }

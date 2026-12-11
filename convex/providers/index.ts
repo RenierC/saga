@@ -1,4 +1,4 @@
-// The providers seam: one search action for the palette, one enrichment after an item is added,
+// The providers seam: one search action for the palette, one details fill after an item is added,
 // and the TVmaze episode guide. Everything provider-specific lives in the sibling files.
 import { ConvexError, v } from 'convex/values'
 import { internal } from '../_generated/api'
@@ -51,7 +51,7 @@ export const search = action({
   },
 })
 
-/** One result's full metadata, for the preview in "Find on a provider" (search hits carry only a title, year and
+/** One result's full details, for the preview in "Find on a provider" (search hits carry only a title, year and
  * cover, and Wikidata's not even a cover). Null when the provider no longer has it. */
 export const lookup = action({
   args: { provider: v.string(), id: v.string() },
@@ -67,14 +67,14 @@ export const lookup = action({
 })
 
 /** Runs once after an item with a provider source is added. Fills only what is still empty. */
-export const enrich = internalAction({
+export const fillDetails = internalAction({
   args: { itemId: v.id('items') },
   handler: async (ctx, { itemId }): Promise<void> => {
     const source: Source = await ctx.runQuery(internal.items.sourceOf, { id: itemId })
     const provider = source && BY_NAME[source.provider]
     if (!source || !provider) return
-    const metadata = await provider.lookup(source.id)
-    if (metadata) await ctx.runMutation(internal.items.applyMetadata, { id: itemId, metadata })
+    const found = await provider.lookup(source.id)
+    if (found) await ctx.runMutation(internal.items.fillDetails, { id: itemId, found })
   },
 })
 
@@ -87,14 +87,14 @@ export const refresh = action({
     const source: Source = await ctx.runQuery(internal.items.sourceOf, { id: itemId })
     const provider = source && BY_NAME[source.provider]
     if (!source || !provider) return null
-    let metadata
+    let found
     try {
-      metadata = await provider.lookup(source.id)
+      found = await provider.lookup(source.id)
     } catch (error) {
       throw failure(error, 'Refresh could not complete')
     }
-    if (!metadata) throw new ConvexError('The provider no longer lists this')
-    return ctx.runMutation(internal.items.refreshMetadata, { id: itemId, metadata })
+    if (!found) throw new ConvexError('The provider no longer lists this')
+    return ctx.runMutation(internal.items.refreshDetails, { id: itemId, found })
   },
 })
 

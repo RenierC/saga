@@ -1,6 +1,6 @@
 // Anime: Kitsu.
 import { normalizeGenres } from '../shared/genres'
-import type { Fetcher, Hit, Metadata, Provider } from './types'
+import type { Fetcher, Hit, ProviderDetails, Provider } from './types'
 import { fetchJson, htmlText, httpsUrl, present, record, text } from './util'
 
 const BASE = 'https://kitsu.io/api/edge'
@@ -113,7 +113,7 @@ export function createKitsu(fetcher: Fetcher = fetch): Provider {
         }
       })
     },
-    async lookup(id): Promise<Metadata | null> {
+    async lookup(id): Promise<ProviderDetails | null> {
       if (!ID.test(id)) throw new Error('Invalid Kitsu anime ID')
       const payload = await get(`/anime/${id}`)
       if (payload === null) return null

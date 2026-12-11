@@ -1,12 +1,19 @@
 // Series: TVmaze. Search and lookup return the show; `guide` adds seasons and episode names.
 import { normalizeGenres } from '../shared/genres'
-import type { Fetcher, Hit, Metadata, Provider } from './types'
+import type { Fetcher, Hit, ProviderDetails, Provider } from './types'
 import { fetchJson, htmlText, httpsUrl, present, record, text } from './util'
 
 const HOST = 'https://api.tvmaze.com'
 const ID = /^[1-9][0-9]{0,9}$/
 
-type Show = { id: string; title: string; year: number | null; url: string; coverUrl: string | null; metadata: Metadata }
+type Show = {
+  id: string
+  title: string
+  year: number | null
+  url: string
+  coverUrl: string | null
+  lookup: ProviderDetails
+}
 
 function canonicalUrl(value: unknown, id: string): string | null {
   if (typeof value !== 'string' || value.length > 2000) return null
@@ -59,7 +66,7 @@ function parseShow(value: unknown): Show {
     year,
     url,
     coverUrl,
-    metadata: {
+    lookup: {
       ...present({ year, description: htmlText(value.summary), coverUrl }),
       ...(genres.length ? { genres } : {}),
       details: { category: 'series', ...present({ network: network ?? webChannel, airingStatus: text(value.status) }) },
@@ -141,7 +148,7 @@ export function createTvmaze(fetcher: Fetcher = fetch): Provider & { guide(id: s
       const payload = await get(`/shows/${id}`)
       if (payload === null) return null
       if (!record(payload) || String(payload.id) !== id) throw new Error('TVmaze show identity mismatch')
-      return parseShow(payload).metadata
+      return parseShow(payload).lookup
     },
     /** Seasons and episode names. Either half may be missing; both failing is an error. */
     async guide(id) {

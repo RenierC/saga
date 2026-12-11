@@ -51,13 +51,13 @@ describe('Cinemeta (movies)', () => {
   })
   test('lookup fills year, plot, genres, runtime, director and the IMDb rating', async () => {
     const { fetcher } = fakeFetch({ '/meta/movie/tt2543164.json': fixture('cinemeta-meta.json') })
-    const metadata = await createCinemeta(fetcher).lookup('tt2543164')
-    expect(metadata).toMatchObject({
+    const found = await createCinemeta(fetcher).lookup('tt2543164')
+    expect(found).toMatchObject({
       year: 2016,
       details: { category: 'movies', runtime: 116, director: expect.any(String) },
       providerRating: { label: 'IMDb', value: 7.9 },
     })
-    expect(metadata?.genres?.length).toBeGreaterThan(0)
+    expect(found?.genres?.length).toBeGreaterThan(0)
   })
   test('lookup refuses an unsupported id before any request, and a different movie than asked for', async () => {
     const { fetcher, urls } = fakeFetch({ '/meta/movie/tt0000001.json': fixture('cinemeta-meta.json') })
@@ -102,17 +102,17 @@ describe('TVmaze (series)', () => {
   })
   test('genres are trimmed, de-duplicated and spelled like the other providers', async () => {
     const show = fixture('tvmaze-show.json') as Record<string, unknown>
-    const metadata = await createTvmaze(async () =>
+    const found = await createTvmaze(async () =>
       json({ ...show, genres: [' Science-Fiction ', 'Drama', 'drama', ''] }),
     ).lookup('44933')
-    expect(metadata?.genres).toEqual(['Sci-Fi', 'Drama'])
+    expect(found?.genres).toEqual(['Sci-Fi', 'Drama'])
   })
   test('lookup normalises description text and reads the TVmaze rating', async () => {
     const { fetcher } = fakeFetch({ '/shows/44933': fixture('tvmaze-show.json') })
-    const metadata = await createTvmaze(fetcher).lookup('44933')
-    expect(metadata?.details).toMatchObject({ category: 'series', network: expect.any(String) })
-    expect(metadata?.description).not.toMatch(/[<>]/)
-    expect(metadata?.providerRating?.label).toBe('TVmaze')
+    const found = await createTvmaze(fetcher).lookup('44933')
+    expect(found?.details).toMatchObject({ category: 'series', network: expect.any(String) })
+    expect(found?.description).not.toMatch(/[<>]/)
+    expect(found?.providerRating?.label).toBe('TVmaze')
   })
   test('a show that no longer exists is null; a different show or a forged link is an error', async () => {
     expect(await createTvmaze(async () => new Response(null, { status: 404 })).lookup('42')).toBeNull()
@@ -190,9 +190,9 @@ describe('Kitsu (anime)', () => {
       'Sci-Fi',
     ])
     const flaky = fakeFetch({ ...routes, '/anime/1/genres': failures.down })
-    const metadata = await createKitsu(flaky.fetcher).lookup('1')
-    expect(metadata).toMatchObject({ description: expect.any(String) })
-    expect(metadata).not.toHaveProperty('genres')
+    const found = await createKitsu(flaky.fetcher).lookup('1')
+    expect(found).toMatchObject({ description: expect.any(String) })
+    expect(found).not.toHaveProperty('genres')
   })
   test('a newer title with no genre list gets its real-genre categories, most used first', async () => {
     const routes = {
@@ -277,12 +277,12 @@ describe('Steam (games)', () => {
     expect(await createSteam(async () => json({ 1145350: music })).lookup('1145350')).toBeNull()
   })
   test('lookup fills year, description, genres and platform; an app that is gone is null', async () => {
-    const metadata = await createSteam(store()).lookup('1145360')
-    expect(metadata).toMatchObject({
+    const found = await createSteam(store()).lookup('1145360')
+    expect(found).toMatchObject({
       year: 2020,
       details: { category: 'games', platform: expect.stringContaining('windows') },
     })
-    expect(metadata?.genres?.length).toBeGreaterThan(0)
+    expect(found?.genres?.length).toBeGreaterThan(0)
     expect(await createSteam(store()).lookup('999')).toBeNull()
   })
   test('Steam genres use the shared names, and store flags are not genres', async () => {
@@ -290,10 +290,10 @@ describe('Steam (games)', () => {
     const genres = ['Indie', 'Role-Playing', 'Free To Play', 'Early Access', 'Action'].map((description) => ({
       description,
     }))
-    const metadata = await createSteam(async () =>
-      json({ 1145360: { success: true, data: { ...data, genres } } }),
-    ).lookup('1145360')
-    expect(metadata?.genres).toEqual(['RPG', 'Action'])
+    const found = await createSteam(async () => json({ 1145360: { success: true, data: { ...data, genres } } })).lookup(
+      '1145360',
+    )
+    expect(found?.genres).toEqual(['RPG', 'Action'])
   })
   test('lookup refuses bad ids and an answer for a different app', async () => {
     await expect(createSteam(store()).lookup('../../bad')).rejects.toThrow('Invalid Steam app ID')
@@ -421,8 +421,8 @@ describe('Wikidata (games)', () => {
     expect(urls).toHaveLength(1)
   })
   test('lookup fills the first release year, platforms, tidy genres and the portrait box art', async () => {
-    const metadata = await createWikidata(fakeFetch(wiki()).fetcher).lookup('Q17185964')
-    expect(metadata).toEqual({
+    const found = await createWikidata(fakeFetch(wiki()).fetcher).lookup('Q17185964')
+    expect(found).toEqual({
       year: 2017,
       description: '2017 action-adventure video game developed by Nintendo',
       genres: ['Action-adventure', 'RPG', 'Post-apocalyptic'],
@@ -436,9 +436,9 @@ describe('Wikidata (games)', () => {
       coverUrl: 'https://upload.wikimedia.org/wikipedia/en/a/af/Pok%C3%A9mon_Red_and_Blue_cover_art.webp',
     })
     const down = { ...wiki(), 'en.wikipedia.org': failures.down }
-    const metadata = await createWikidata(fakeFetch(down).fetcher).lookup('Q17185964')
-    expect(metadata).toMatchObject({ year: 2017 })
-    expect(metadata).not.toHaveProperty('coverUrl')
+    const found = await createWikidata(fakeFetch(down).fetcher).lookup('Q17185964')
+    expect(found).toMatchObject({ year: 2017 })
+    expect(found).not.toHaveProperty('coverUrl')
   })
   test('lookup: an item that is not a video game or is gone is null; a bad id is refused before any request', async () => {
     const notAGame = fixture('wikidata-botw.json') as { entities: { Q17185964: { claims: { P31: unknown[] } } } }

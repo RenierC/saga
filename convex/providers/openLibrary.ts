@@ -1,6 +1,6 @@
 // Books: Open Library search (with the median page count) and a lookup of the work's description.
 import { normalizeGenres } from '../shared/genres'
-import type { Fetcher, Hit, Metadata, Provider } from './types'
+import type { Fetcher, Hit, ProviderDetails, Provider } from './types'
 import { fetchJson, present, record, text } from './util'
 
 const SITE = 'https://openlibrary.org'
@@ -108,7 +108,7 @@ export function createOpenLibrary(fetcher: Fetcher = fetch): Provider {
         throw new Error('Open Library returned an invalid search response. Try again later.')
       return payload.docs.map(parseDoc)
     },
-    async lookup(id): Promise<Metadata | null> {
+    async lookup(id): Promise<ProviderDetails | null> {
       if (!WORK_ID.test(id)) throw new Error('Invalid Open Library work ID')
       const work = await fetchJson(fetcher, 'Open Library', `${SITE}${id}.json`, HEADERS)
       if (work === null) return null

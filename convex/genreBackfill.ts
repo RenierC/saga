@@ -3,7 +3,7 @@
 import { internal } from './_generated/api'
 import type { ActionCtx } from './_generated/server'
 import type { Category } from './shared/categories'
-import type { Metadata } from './providers/types'
+import type { ProviderDetails } from './providers/types'
 
 type Ctx = Pick<ActionCtx, 'runQuery' | 'runMutation'>
 
@@ -20,7 +20,7 @@ export type BackfillRow = {
 
 export async function backfillPage(
   ctx: Ctx,
-  lookup: (provider: string, id: string) => Promise<Metadata | null> | undefined,
+  lookup: (provider: string, id: string) => Promise<ProviderDetails | null> | undefined,
   cursor: string | null,
   numItems = 25,
 ): Promise<{ cursor: string; done: boolean; rows: BackfillRow[] }> {

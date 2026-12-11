@@ -94,6 +94,7 @@ export default defineSchema({
     sourceKey: v.union(v.string(), v.null()), // `${category}:${provider}:${id}`, unique per library
     cover,
     providerCoverUrl: v.union(v.string(), v.null()), // providerCoverUrl backs "Use provider artwork"
+    // When the details were last filled from the source (stored name; "enrich" is the old word for the fill).
     enrichedAt: v.union(v.number(), v.null()),
     addedAt: v.number(),
     updatedAt: v.number(), // addedAt survives the milestone 6 import (not _creationTime)

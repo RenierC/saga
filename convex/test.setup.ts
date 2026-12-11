@@ -12,7 +12,7 @@ const modules = Object.fromEntries(
   ),
 )
 
-/** A fresh in-memory backend. Scheduled functions (provider enrichment) only run when a test advances fake timers. */
+/** A fresh in-memory backend. Scheduled functions (the provider details fill) only run when a test advances fake timers. */
 export function backend() {
   return convexTest(schema, modules)
 }

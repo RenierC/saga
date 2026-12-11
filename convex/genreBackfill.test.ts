@@ -3,9 +3,9 @@ import { expect, test } from 'vitest'
 import { api, internal } from './_generated/api'
 import { backend } from './test.setup'
 import { backfillPage } from './genreBackfill'
-import type { Metadata } from './providers/types'
+import type { ProviderDetails } from './providers/types'
 
-const lookups: Record<string, Metadata | null | Error> = {
+const lookups: Record<string, ProviderDetails | null | Error> = {
   'cinemeta:tt1': { genres: ['Sci-Fi', 'Drama'] },
   'cinemeta:tt2': { genres: ['Horror'] },
   'kitsu:7': { description: 'No genres here' },

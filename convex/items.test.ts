@@ -227,12 +227,12 @@ test('editing details records one event, and saving unchanged details records no
   )
 })
 
-test('provider metadata that fails validation is skipped, not fatal', async () => {
+test('provider details that fail validation is skipped, not fatal', async () => {
   const t = backend()
   const { id } = await t.mutation(api.items.create, { ...arrival, coverUrl: undefined })
-  await t.mutation(internal.items.applyMetadata, {
+  await t.mutation(internal.items.fillDetails, {
     id,
-    metadata: {
+    found: {
       year: 1.5,
       description: 'Plot',
       coverUrl: 'http://insecure.example/p.jpg',
@@ -247,7 +247,7 @@ test('provider metadata that fails validation is skipped, not fatal', async () =
   })
 })
 
-test('provider metadata fills only empty fields', async () => {
+test('provider details fill only empty fields', async () => {
   const t = backend()
   const { id } = await t.mutation(api.items.create, { ...arrival, coverUrl: undefined })
   await t.mutation(api.items.editDetails, {
@@ -258,9 +258,9 @@ test('provider metadata fills only empty fields', async () => {
     genres: [],
     details: { category: 'movies', director: 'Villeneuve' },
   })
-  await t.mutation(internal.items.applyMetadata, {
+  await t.mutation(internal.items.fillDetails, {
     id,
-    metadata: {
+    found: {
       year: 2017,
       description: 'Provider plot',
       genres: ['Sci-Fi'],
@@ -360,8 +360,8 @@ test('an item in another category cannot take these details', async () => {
 test('the provider rating is kept apart from the personal rating and never overwritten', async () => {
   const t = backend()
   const { id } = await t.mutation(api.items.create, arrival)
-  await t.mutation(internal.items.applyMetadata, { id, metadata: { providerRating: { label: 'IMDb', value: 7.9 } } })
-  await t.mutation(internal.items.applyMetadata, { id, metadata: { providerRating: { label: 'IMDb', value: 8.5 } } })
+  await t.mutation(internal.items.fillDetails, { id, found: { providerRating: { label: 'IMDb', value: 7.9 } } })
+  await t.mutation(internal.items.fillDetails, { id, found: { providerRating: { label: 'IMDb', value: 8.5 } } })
   expect(await t.query(api.items.get, { id })).toMatchObject({
     rating: null,
     providerRating: { label: 'IMDb', value: 7.9 },
@@ -591,7 +591,7 @@ test('refreshing fills only blanks, says what it filled, and writes one details 
   })
   const before = await t.query(api.items.get, { id })
   const eventsBefore = await history(t, id)
-  const refresh = (metadata: object) => t.mutation(internal.items.refreshMetadata, { id, metadata })
+  const refresh = (found: object) => t.mutation(internal.items.refreshDetails, { id, found })
   const found = {
     year: 2017,
     description: 'Provider plot',
@@ -619,7 +619,7 @@ test('a provider with nothing new leaves the item and its History alone', async 
   const t = backend()
   const { id } = await t.mutation(api.items.create, { ...arrival, coverUrl: undefined })
   const eventsBefore = await history(t, id)
-  expect(await t.mutation(internal.items.refreshMetadata, { id, metadata: { genres: [] } })).toEqual([])
+  expect(await t.mutation(internal.items.refreshDetails, { id, found: { genres: [] } })).toEqual([])
   expect(await history(t, id)).toEqual(eventsBefore)
 })
 
