@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { categoryOf, getShelfLabel, type Shelf } from '@/lib/categories'
 import { useCategoryPreferences } from '@/lib/categoryPreferences'
-import { againLabel, SORT_LABEL, sortsFor, type Sort } from '@/lib/shelfParams'
+import { revisitLabel, SORT_LABEL, sortsFor, type Sort } from '@/lib/shelfParams'
 import { STATUSES, statusWord, type Status } from '@/lib/status'
 import { cn } from '@/lib/utils'
 import { useFacets, useShelf } from './useShelf'
@@ -27,11 +27,11 @@ function useShelfView(shelf: Shelf) {
     status?: Status | undefined
     sort?: Sort
     genre?: string | undefined
-    again?: boolean
+    revisit?: boolean
   }) => {
     const next = new URLSearchParams(searchParams)
     if ('status' in change) {
-      for (const key of ['sort', 'genre', 'again']) next.delete(key)
+      for (const key of ['sort', 'genre', 'revisit', 'again']) next.delete(key)
       if (change.status) next.set('status', change.status)
       else next.delete('status')
     }
@@ -43,9 +43,10 @@ function useShelfView(shelf: Shelf) {
       if (change.genre) next.set('genre', change.genre)
       else next.delete('genre')
     }
-    if ('again' in change) {
-      if (change.again) next.set('again', '1')
-      else next.delete('again')
+    if ('revisit' in change) {
+      next.delete('again') // the old name, still read (`parseShelfParams`)
+      if (change.revisit) next.set('revisit', '1')
+      else next.delete('revisit')
     }
     setSearchParams(next, { replace: true })
   }
@@ -74,7 +75,7 @@ function useShelfView(shelf: Shelf) {
 /** The desktop shelf header: the title, status tabs (the count on the selected one), and genre, rewatch and sort
  * beside them. Categories live in the sidebar. */
 export function ShelfHeader({ shelf }: { shelf: Shelf }) {
-  const { status, sort, genre, again, facets, update, genreNote, pickStatus } = useShelfView(shelf)
+  const { status, sort, genre, revisit, facets, update, genreNote, pickStatus } = useShelfView(shelf)
   return (
     <header className="hidden flex-col gap-3 border-b border-border px-5 pt-4 md:flex">
       <div className="flex flex-wrap items-baseline gap-x-3">
@@ -99,12 +100,12 @@ export function ShelfHeader({ shelf }: { shelf: Shelf }) {
           {status === 'completed' && (
             <button
               type="button"
-              aria-pressed={again}
-              onClick={() => update({ again: !again })}
-              className={cn(pickerControl, again && controlSelected)}
+              aria-pressed={revisit}
+              onClick={() => update({ revisit: !revisit })}
+              className={cn(pickerControl, revisit && controlSelected)}
             >
-              {again ? <Check size={14} aria-hidden="true" /> : <Repeat2 size={14} aria-hidden="true" />}
-              {againLabel(shelf)}
+              {revisit ? <Check size={14} aria-hidden="true" /> : <Repeat2 size={14} aria-hidden="true" />}
+              {revisitLabel(shelf)}
             </button>
           )}
           <Picker
@@ -124,12 +125,13 @@ export function ShelfHeader({ shelf }: { shelf: Shelf }) {
 /** The phone shelf header, inside the shelf's scroll box: the title with a compact Status (its count) and a Sort &
  * filter icon, then the categories as one row of chips. The title row scrolls away; the chip row pins. */
 export function ShelfHeaderPhone({ shelf }: { shelf: Shelf }) {
-  const { status, sort, genre, again, facets, update, word, statusOptions, genreNote, pickStatus } = useShelfView(shelf)
+  const { status, sort, genre, revisit, facets, update, word, statusOptions, genreNote, pickStatus } =
+    useShelfView(shelf)
   const [filtersOpen, setFiltersOpen] = useState(false)
   const { visibleCategories } = useCategoryPreferences()
   const chips = useRef<HTMLDivElement>(null)
   const count = facets?.count
-  const activeFilters = (genre ? 1 : 0) + (again ? 1 : 0)
+  const activeFilters = (genre ? 1 : 0) + (revisit ? 1 : 0)
 
   // The row starts at its left edge; bring a category that sits past the fade into view.
   useLayoutEffect(() => {
@@ -194,7 +196,7 @@ export function ShelfHeaderPhone({ shelf }: { shelf: Shelf }) {
           <>
             <Button
               variant="quiet"
-              onClick={() => update({ genre: undefined, again: false })}
+              onClick={() => update({ genre: undefined, revisit: false })}
               disabled={activeFilters === 0}
             >
               Clear filters
@@ -236,8 +238,8 @@ export function ShelfHeaderPhone({ shelf }: { shelf: Shelf }) {
         {status === 'completed' && (
           // The whole row toggles: the label wraps the switch.
           <label className={cn(sheetRow(false), 'cursor-pointer text-foreground')}>
-            {againLabel(shelf)}
-            <Switch checked={again} onCheckedChange={(checked) => update({ again: checked })} />
+            {revisitLabel(shelf)}
+            <Switch checked={revisit} onCheckedChange={(checked) => update({ revisit: checked })} />
           </label>
         )}
       </Drawer>

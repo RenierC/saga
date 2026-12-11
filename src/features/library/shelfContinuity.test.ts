@@ -21,7 +21,7 @@ describe('shelf view continuity identity', () => {
       getShelfViewKey('anime', '?status=completed'),
       getShelfViewKey('anime', '?sort=rating'),
       getShelfViewKey('anime', '?genre=Horror'),
-      getShelfViewKey('anime', '?status=completed&again=1'),
+      getShelfViewKey('anime', '?status=completed&revisit=1'),
       getShelfViewKey('all', ''),
     ]
     expect(new Set(views).size).toBe(views.length)

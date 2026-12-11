@@ -410,7 +410,7 @@ test('Edit details saves genres in the shared vocabulary, on a manual item too',
 
 test('browse filters by genre and revisit, spans categories on All, and the facets count the shelf', async () => {
   const t = backend()
-  const make = async (category: 'movies' | 'games', title: string, genres: string[], again: boolean) => {
+  const make = async (category: 'movies' | 'games', title: string, genres: string[], revisit: boolean) => {
     const { id } = await t.mutation(api.items.create, { category, title, status: 'completed' })
     await t.mutation(api.items.editDetails, {
       id,
@@ -420,7 +420,7 @@ test('browse filters by genre and revisit, spans categories on All, and the face
       genres,
       details: { category },
     })
-    if (again) await t.mutation(api.items.update, { id, change: { field: 'revisit', value: true } })
+    if (revisit) await t.mutation(api.items.update, { id, change: { field: 'revisit', value: true } })
   }
   await make('movies', 'Alien', ['Horror', 'Sci-Fi'], true)
   await make('movies', 'Heat', ['Crime'], false)
@@ -430,8 +430,8 @@ test('browse filters by genre and revisit, spans categories on All, and the face
   expect(await titles({})).toEqual(['Alien', 'Doom', 'Heat'])
   expect(await titles({ exclude: ['games'] })).toEqual(['Alien', 'Heat'])
   expect(await titles({ category: 'movies', genre: 'Horror' })).toEqual(['Alien'])
-  expect(await titles({ genre: 'Horror', again: true, status: 'completed' })).toEqual(['Alien', 'Doom'])
-  expect(await titles({ category: 'movies', again: true })).toEqual(['Alien'])
+  expect(await titles({ genre: 'Horror', revisit: true, status: 'completed' })).toEqual(['Alien', 'Doom'])
+  expect(await titles({ category: 'movies', revisit: true })).toEqual(['Alien'])
   const facets = await t.query(api.items.browseFacets, { category: 'movies', status: 'completed', genre: 'Horror' })
   expect(facets).toMatchObject({ total: 2, byStatus: { completed: 2 }, count: 1, withGenres: 2 })
   expect(facets.genres[0]).toEqual(['Crime', 1])

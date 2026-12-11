@@ -27,7 +27,7 @@ const shelfArgs = {
   exclude: v.optional(v.array(category)),
   status: v.optional(status),
   genre: v.optional(v.string()),
-  again: v.optional(v.boolean()),
+  revisit: v.optional(v.boolean()),
 }
 
 /** A shelf (one category, or All) filtered by status, genre and revisit, ordered by an index. */

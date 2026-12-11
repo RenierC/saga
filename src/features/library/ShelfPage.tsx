@@ -22,7 +22,7 @@ export function ShelfPage({ shelf }: { shelf: Shelf }) {
   const facets = useFacets(shelf)
   const { openCmdK } = useCommandPalette()
   const { visibleCategories } = useCategoryPreferences()
-  const { status, genre, again } = params
+  const { status, genre, revisit } = params
   useDocumentTitle(id ? null : getShelfLabel(shelf))
   if (id) return <Outlet />
 
@@ -48,7 +48,7 @@ export function ShelfPage({ shelf }: { shelf: Shelf }) {
         loadingMore={page.status === 'LoadingMore'}
         onLoadMore={() => page.loadMore(PAGE)}
         status={status}
-        refined={genre !== undefined || again}
+        refined={genre !== undefined || revisit}
         count={facets?.count}
         onAdd={() => openCmdK({ mode: 'add', addCategory: shelf === 'all' ? visibleCategories[0] : shelf })}
         onClearFilter={() => void navigate({ pathname: `/${shelf}` }, { replace: true })}

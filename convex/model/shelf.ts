@@ -22,17 +22,17 @@ type BrowseArgs = Shelf & {
   sort?: Infer<typeof browseSort>
   genre?: string
   /** Only items marked as ones to revisit. */
-  again?: boolean
+  revisit?: boolean
   paginationOpts: PaginationOptions
 }
 
 /** What stays on the shelf once it is read: not in a hidden category, and matching the genre and revisit filters. */
 function onShelf(
   item: Item,
-  { exclude = [], genre, again }: Pick<Shelf, 'exclude'> & { genre?: string; again?: boolean },
+  { exclude = [], genre, revisit }: Pick<Shelf, 'exclude'> & { genre?: string; revisit?: boolean },
 ) {
   return (
-    !exclude.includes(item.category) && (!genre || item.genres.includes(genre)) && (!again || item.revisit === true)
+    !exclude.includes(item.category) && (!genre || item.genres.includes(genre)) && (!revisit || item.revisit === true)
   )
 }
 
@@ -79,10 +79,10 @@ function shelfRows(
 
 /** One shelf of cards, a bounded page at a time. Hidden categories, genre and revisit are filtered after the page is
  * read, so a page can come back short; the client keeps loading until the shelf is exhausted. */
-export async function browse(ctx: QueryCtx, { genre, again, paginationOpts, ...shelf }: BrowseArgs) {
+export async function browse(ctx: QueryCtx, { genre, revisit, paginationOpts, ...shelf }: BrowseArgs) {
   valid.pageSize(paginationOpts.numItems)
   const page = await shelfRows(ctx, shelf).paginate(paginationOpts)
-  const kept = page.page.filter((item) => onShelf(item, { exclude: shelf.exclude, genre, again }))
+  const kept = page.page.filter((item) => onShelf(item, { exclude: shelf.exclude, genre, revisit }))
   return { ...page, page: await Promise.all(kept.map((item) => toCard(ctx, item))) }
 }
 
@@ -92,7 +92,7 @@ const FACET_ROWS = 1000
  * genres with their counts and how many items have a genre at all. Reads at most FACET_ROWS items. */
 export async function browseFacets(
   ctx: QueryCtx,
-  { genre, again, ...shelf }: Shelf & { genre?: string; again?: boolean },
+  { genre, revisit, ...shelf }: Shelf & { genre?: string; revisit?: boolean },
 ) {
   const everything = (await shelfRows(ctx, { ...shelf, status: undefined }).take(FACET_ROWS)).filter((item) =>
     onShelf(item, { exclude: shelf.exclude }),
@@ -103,7 +103,7 @@ export async function browseFacets(
   const genres = new Map<string, number>()
   for (const item of inStatus) for (const name of item.genres) genres.set(name, (genres.get(name) ?? 0) + 1)
   const matching = inStatus.filter(
-    (item) => (!genre || item.genres.includes(genre)) && (!again || item.revisit === true),
+    (item) => (!genre || item.genres.includes(genre)) && (!revisit || item.revisit === true),
   )
   return {
     total: everything.length,

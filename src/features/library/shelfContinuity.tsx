@@ -9,8 +9,8 @@ const Context = createContext<Continuity>({ capture: () => {} })
 
 /** Match the effective shelf view, not query parameter ordering or irrelevant values. */
 export function getShelfViewKey(shelf: string | undefined, search: string) {
-  const { status, sort, genre, again } = parseShelfParams(search, isShelf(shelf) ? shelf : 'all')
-  return JSON.stringify([shelf ?? '', status ?? '', sort, genre ?? '', again])
+  const { status, sort, genre, revisit } = parseShelfParams(search, isShelf(shelf) ? shelf : 'all')
+  return JSON.stringify([shelf ?? '', status ?? '', sort, genre ?? '', revisit])
 }
 
 export function ShelfContinuityProvider({ children }: { children: ReactNode }) {

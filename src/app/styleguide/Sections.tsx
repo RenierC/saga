@@ -143,7 +143,7 @@ export function Foundations() {
     't-section': 'History',
     't-caption': short?.title ?? 'Arrival',
     't-body': 'Change status, edit details, add manually',
-    't-label': 'Rating · Again · Played on',
+    't-label': 'Rating · Rewatch · Played on',
     't-micro': (
       <span className="flex items-center gap-3">
         <span className="t-micro text-status-queued">Watchlist</span>

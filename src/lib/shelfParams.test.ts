@@ -14,12 +14,16 @@ describe('shelf params', () => {
     expect(parseShelfParams('?sort=title', 'movies').sort).toBe('title')
   })
 
-  it('keeps the rewatch filter to Completed and ignores unknown statuses', () => {
-    expect(parseShelfParams('?status=completed&again=1', 'books').again).toBe(true)
-    expect(parseShelfParams('?status=active&again=1', 'books').again).toBe(false)
+  it('keeps the revisit filter to Completed and ignores unknown statuses', () => {
+    expect(parseShelfParams('?status=completed&revisit=1', 'books').revisit).toBe(true)
+    expect(parseShelfParams('?status=active&revisit=1', 'books').revisit).toBe(false)
     expect(parseShelfParams('?status=nope&genre=Horror', 'books')).toMatchObject({
       status: undefined,
       genre: 'Horror',
     })
+  })
+
+  it('still reads the revisit filter from a link made before the rename (?again=1)', () => {
+    expect(parseShelfParams('?status=completed&again=1', 'books').revisit).toBe(true)
   })
 })

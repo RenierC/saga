@@ -15,16 +15,16 @@ export function useShelf(shelf: Shelf) {
   const hidden = CATEGORIES.map((c) => c.key)
     .filter((key) => !isVisible(key))
     .join()
-  const { status, genre, again } = params
+  const { status, genre, revisit } = params
   const args = useMemo(
     () => ({
       category: shelf === 'all' ? undefined : shelf,
       exclude: shelf === 'all' && hidden ? hidden.split(',').filter(isCategory) : undefined,
       status,
       genre,
-      again: again || undefined,
+      revisit: revisit || undefined,
     }),
-    [shelf, hidden, status, genre, again],
+    [shelf, hidden, status, genre, revisit],
   )
   return { params, args }
 }

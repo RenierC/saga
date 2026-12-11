@@ -5,8 +5,8 @@ import { isStatus, type Status } from './status'
 export const SORT_LABEL = { added: 'Recently added', rating: 'Rating', title: 'Title', year: 'Year' } as const
 export type Sort = keyof typeof SORT_LABEL
 
-/** The rewatch filter's words, per shelf. */
-export const againLabel = (shelf: Shelf) =>
+/** The revisit filter's words, per shelf. */
+export const revisitLabel = (shelf: Shelf) =>
   shelf === 'all' ? 'Would revisit' : `Would ${categoryFacts(shelf).words.verb} again`
 
 /** Only the sorts that mean something: nothing queued is rated, a finished shelf is browsed by rating, and the
@@ -23,10 +23,11 @@ export type ShelfParams = {
   sort: Sort
   genre: string | undefined
   /** Only items to revisit (Completed only). */
-  again: boolean
+  revisit: boolean
 }
 
-/** The shelf's view lives in the URL: `?status=`, `?sort=`, `?genre=`, `?again=1`. Anything absent or not offered
+/** The shelf's view lives in the URL: `?status=`, `?sort=`, `?genre=`, `?revisit=1` (links from
+ * before the rename say `?again=1`, still read). Anything absent or not offered
  * on this shelf and status falls back to its default. */
 export function parseShelfParams(search: string | URLSearchParams, shelf: Shelf): ShelfParams {
   const params = typeof search === 'string' ? new URLSearchParams(search) : search
@@ -38,6 +39,6 @@ export function parseShelfParams(search: string | URLSearchParams, shelf: Shelf)
     status,
     sort: rawSort && offered.includes(rawSort) ? rawSort : offered[0],
     genre: params.get('genre') || undefined,
-    again: status === 'completed' && params.get('again') === '1',
+    revisit: status === 'completed' && (params.get('revisit') === '1' || params.get('again') === '1'),
   }
 }
