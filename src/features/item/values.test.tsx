@@ -61,7 +61,7 @@ it('playtime minutes carry into hours: typed 75 m saves 75, and ↑ at 59 m read
   expect(minutes).toHaveValue('75')
   fireEvent.blur(screen.getByRole('group', { name: 'Playtime' }))
   expect(mutations.logPlay).toHaveBeenCalledTimes(1)
-  expect(mutations.logPlay.mock.calls[0][0]).toMatchObject({ playtimeMinutes: 135 })
+  expect(mutations.logPlay.mock.calls[0]![0]).toMatchObject({ playtimeMinutes: 135 })
 })
 
 it('the rating is a radio group with one tab stop; arrows step it, digits jump (0 is 10), Backspace clears', () => {

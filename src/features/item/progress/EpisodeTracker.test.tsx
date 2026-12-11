@@ -162,7 +162,7 @@ describe('EpisodeTracker', () => {
       const plusOne = screen.getAllByRole('button', { name: /^Mark .* watched$/ })
       expect(plusOne).toHaveLength(1)
       expect(plusOne[0]).toHaveTextContent('S2 E1')
-      await click(plusOne[0])
+      await click(plusOne[0]!)
       expect(state.send).toHaveBeenCalledWith({ id, command: { type: 'only', episode: 1, season: 2 } })
     })
 

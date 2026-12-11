@@ -49,8 +49,9 @@ async function world(files: Record<string, string> = {}) {
       backups.count += 1
     },
     readFile: (path) => {
-      if (!(path in files)) throw new Error('missing')
-      return files[path]
+      const content = files[path]
+      if (content === undefined) throw new Error('missing')
+      return content
     },
     urls: URLS,
   }
@@ -212,7 +213,7 @@ describe('batches', () => {
       category: 'games',
       sources: [{ provider: 'steam', id: '1145360' }],
     })
-    expect(await t.query(api.items.get, { id: hades.itemId })).toMatchObject({
+    expect(await t.query(api.items.get, { id: hades!.itemId })).toMatchObject({
       status: 'completed',
       completions: 1,
       rating: 9,
@@ -221,7 +222,7 @@ describe('batches', () => {
     const again = await saga('apply', 'games.jsonl', '--apply')
     expect(again.output).toContain('3 already there, 2 problem.')
     expect(await games()).toEqual(['Hades', 'Jam Game', 'Stray'])
-    expect(await t.query(api.items.get, { id: hades.itemId })).toMatchObject({ completions: 1 })
+    expect(await t.query(api.items.get, { id: hades!.itemId })).toMatchObject({ completions: 1 })
   })
 
   test('a provider id the provider doesn’t have is a problem before anything is added', async () => {
@@ -329,7 +330,7 @@ describe('a dry run predicts exactly what --apply does', () => {
     const [row] = JSON.parse((await saga('apply', 'one.jsonl', '--json')).stdout).rows
     await saga('apply', 'one.jsonl', '--apply')
     const [found] = await t.query(api.library.search, { text: 'Celeste', categories: ['games'] })
-    const item = await t.query(api.items.get, { id: found.id })
+    const item = await t.query(api.items.get, { id: found!.id })
     expect(row.after).toEqual({ status: item?.status, count: item?.completions })
   })
 })

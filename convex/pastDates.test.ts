@@ -206,7 +206,7 @@ test('removing a logged start sends a queued item back to the queue; a later sta
 
 test('only a start or a finish of this item can be removed', async () => {
   const { t, id } = await library()
-  const added = (await historyOf(t, id))[0]
+  const added = (await historyOf(t, id))[0]!
   await expect(t.mutation(api.progress.removeDate, { id, eventId: added._id })).rejects.toThrow('Only a start or')
   const other = await t.mutation(api.items.create, { category: 'games', title: 'Celeste', status: 'completed' })
   const finish = (await historyOf(t, other.id)).find((event) => event.change.type === 'completed')!

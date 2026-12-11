@@ -11,8 +11,8 @@ const anime = (airingStatus: string) =>
 
 it('shows provider status words as plain copy', () => {
   expect(itemFacts(anime('finished'))[0]).toMatchObject({ label: 'Airing status', value: 'Finished airing' })
-  expect(itemFacts(anime('current'))[0].value).toBe('Airing')
-  expect(itemFacts(anime('something new'))[0].value).toBe('Something new')
+  expect(itemFacts(anime('current'))[0]!.value).toBe('Airing')
+  expect(itemFacts(anime('something new'))[0]!.value).toBe('Something new')
 })
 
 it('capitalises lower-case provider values and leaves cased ones alone', () => {
