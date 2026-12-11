@@ -1,7 +1,7 @@
 // Episode range math, and the reads of a viewing (one time through a series or anime).
 import type { QueryCtx } from '../_generated/server'
 import type { Doc, Id } from '../_generated/dataModel'
-import { isEpisodic } from '../shared/categories'
+import { categoryFacts, isEpisodic } from '../shared/categories'
 
 export type Range = { from: number; to: number }
 export type Marks = Doc<'viewings'>['marks']
@@ -103,7 +103,7 @@ export async function positionLabel(ctx: QueryCtx, item: Doc<'items'>) {
   const viewing = await latest(ctx, item._id)
   const watched = viewing ? frontier(rangesOf(viewing.marks, viewing.season)) : 0
   if (!viewing || watched === 0) return null
-  if (item.details.category === 'anime')
-    return item.details.totalEpisodes ? `Ep ${watched}/${item.details.totalEpisodes}` : `Ep ${watched}`
-  return `S${viewing.season} · E${watched}`
+  if (categoryFacts(item.category).seasons) return `S${viewing.season} · E${watched}`
+  const total = item.details.category === 'anime' ? item.details.totalEpisodes : undefined
+  return total ? `Ep ${watched}/${total}` : `Ep ${watched}`
 }

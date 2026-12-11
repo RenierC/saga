@@ -27,7 +27,7 @@ export const nextUnmarked = (ranges: Range[]) => {
 function useGuide(item: ItemDoc) {
   const loadGuide = useAction(api.providers.index.guide)
   const [guide, setGuide] = useState<Guide | null>(null)
-  const hasGuide = item.source?.provider === 'tvmaze'
+  const hasGuide = categoryFacts(item.category).seasons && item.source?.provider === 'tvmaze'
   useEffect(() => {
     if (!hasGuide) return
     let current = true

@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { Doc } from '@convex/_generated/dataModel'
 import type { Category } from './categories'
-import { eventWording } from './events'
-
-type Change = Doc<'events'>['change']
+import { eventWording, type Change } from './events'
 
 /** The compact row (kind, what changed) and the sentence, as History and Activity show them. */
 const words = (change: Change, category: Category = 'movies') => {
