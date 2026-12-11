@@ -119,7 +119,7 @@ describe('the status on the phone item page', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
 
-  it('closes on Escape and on its Close button', async () => {
+  it('closes on Escape and on its Close button, back onto the control', async () => {
     asPhone()
     const user = userEvent.setup()
     await itemPage(ItemPagePhone)
@@ -127,9 +127,11 @@ describe('the status on the phone item page', () => {
     await user.click(control)
     await user.keyboard('{Escape}')
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(control).toHaveFocus()
     await user.click(control)
     await user.click(within(sheet('Status')).getByRole('button', { name: 'Close' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(control).toHaveFocus()
   })
 })
 
@@ -263,5 +265,6 @@ describe('the phone shelf’s sort', () => {
     expect(screen.getByRole('status', { name: 'URL', hidden: true })).toHaveTextContent('sort=title')
     await act(() => user.keyboard('{Escape}'))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(screen.getByRole('button', { name: 'Sort and filter' })).toHaveFocus()
   })
 })

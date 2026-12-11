@@ -1,11 +1,12 @@
-import type { ReactNode } from 'react'
+import { useRef, type ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 import { XIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogTitle } from '@/components/ui/dialog'
 
 /** A side drawer on desktop and a bottom sheet on phones: a title, a scrolling body and a footer of actions.
- * While `busy`, Escape and outside clicks don't close it. */
+ * While `busy`, Escape and outside clicks don't close it. Closing returns focus to whatever had it when it opened
+ * (the control that opened it), as a Radix trigger would. */
 export function Drawer({
   title,
   open = true,
@@ -25,6 +26,7 @@ export function Drawer({
   onEscapeKeyDown?: (event: KeyboardEvent) => void
   children: ReactNode
 }) {
+  const opener = useRef<HTMLElement | null>(null)
   return (
     <Dialog
       open={open}
@@ -37,6 +39,13 @@ export function Drawer({
         showCloseButton={false}
         aria-describedby={undefined}
         onEscapeKeyDown={onEscapeKeyDown}
+        onOpenAutoFocus={() => {
+          opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+        }}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault()
+          if (opener.current?.isConnected) opener.current.focus()
+        }}
       >
         <header className="border-b border-border px-5 py-3">
           <span aria-hidden="true" className="mx-auto mb-3 block h-1 w-10 rounded-full bg-border md:hidden" />

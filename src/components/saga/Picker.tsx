@@ -1,18 +1,44 @@
-import { useState, type ReactNode } from 'react'
+import { useState, type ReactElement, type ReactNode } from 'react'
 import { Check, ChevronDown } from 'lucide-react'
+import { Slot } from 'radix-ui'
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuItem,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { useShortcut } from '@/lib/shortcuts'
 import { useIsPhone } from '@/lib/useMediaQuery'
 import { cn } from '@/lib/utils'
 import { controlSelected, outlinedControl } from './Chip'
 import { Drawer, sheetRow } from './Drawer'
+import { Kbd, ShortcutTooltip } from './ShortcutTooltip'
 
-export type PickerOption<T extends string> = { value: T; label: string; count?: number }
+export type PickerOption<T extends string> = {
+  value: T
+  label: string
+  count?: number
+  /** A mark before the label: a status dot or icon. */
+  icon?: ReactNode
+  /** The row's own colour, from the theme tokens: a status, or `text-destructive`. */
+  tone?: string
+  /** Set apart at the end, below a rule: Delete, Clear. */
+  apart?: boolean
+}
+
+/** Searching past the short list: a last row opens a field over `options`; Enter takes the top match, or with `free`
+ * keeps what you typed. */
+export type PickerSearch<T extends string> = {
+  /** The row that opens the field ("Another platform"). */
+  prompt: string
+  /** The field's label and placeholder. */
+  label: string
+  options: readonly PickerOption<T>[]
+  free?: (text: string) => T
+}
 
 /** The outlined control that opens a picker or a sheet, in full foreground; add `controlSelected` for a non-default
  * choice. */
@@ -21,86 +47,230 @@ export const pickerControl = cn(
   'flex border-border bg-surface text-foreground hover:border-selected-border hover:bg-hover',
 )
 
-/** One way to choose from a list: a Radix menu on desktop, the shared Drawer as a bottom sheet on phones. */
+/** One way to choose from a list: a Radix menu by the control on desktop, the shared Drawer as a bottom sheet titled
+ * `label` on phones. It owns opening, the keyboard (arrows and type-ahead in the menu, Tab in the sheet), dismissal
+ * (Escape, outside, Android Back) and focus returning to the control. Choosing the current value changes nothing.
+ * Without a `value` it is a list of actions: nothing is marked. */
 export function Picker<T extends string>({
   label,
-  buttonLabel = label,
-  icon,
   value,
   options,
   onChange,
+  trigger,
+  buttonLabel = label,
+  icon,
   active = false,
   className,
+  align = 'end',
+  shortcut,
+  search,
 }: {
-  /** The sheet's title and the control's accessible name. */
+  /** The sheet's title and the default control's accessible name. */
   label: string
-  /** What the control shows; defaults to the label. */
-  buttonLabel?: ReactNode
-  icon?: ReactNode
-  value: T
+  value?: T
   options: readonly PickerOption<T>[]
   onChange: (value: T) => void
+  /** Your own control (it names itself); without it, the outlined control built from the four props below. */
+  trigger?: ReactElement
+  /** What the default control shows; defaults to the label. */
+  buttonLabel?: ReactNode
+  icon?: ReactNode
   active?: boolean
-  /** Extra classes for the control (the palette's added rows colour it by status). */
+  /** Extra classes for the default control (the palette's added rows colour it by status). */
   className?: string
+  /** Which edge of the control the desktop menu lines up with. */
+  align?: 'start' | 'end'
+  /** A key that opens it from anywhere (under the rule in `lib/shortcuts.ts`), named in a hover tooltip. */
+  shortcut?: string
+  search?: PickerSearch<T>
 }) {
   const phone = useIsPhone()
   const [open, setOpen] = useState(false)
-  const trigger = (
+  // null: the short list; a string: the search field and what's typed in it.
+  const [query, setQuery] = useState<string | null>(null)
+  const show = (next: boolean) => {
+    setOpen(next)
+    if (!next) setQuery(null)
+  }
+  useShortcut({ key: shortcut ?? '' }, () => {
+    if (shortcut) show(true)
+  })
+  const choose = (next: T) => {
+    show(false)
+    if (next !== value) onChange(next)
+  }
+
+  const control = trigger ?? (
     <button
       type="button"
       aria-label={typeof buttonLabel === 'string' ? `${label}: ${buttonLabel}` : label}
       className={cn(pickerControl, active && controlSelected, className)}
-      onClick={phone ? () => setOpen(true) : undefined}
     >
       {icon}
       {buttonLabel}
       <ChevronDown size={13} aria-hidden="true" className="text-muted-foreground" />
     </button>
   )
+  const named = (button: ReactElement) =>
+    shortcut ? (
+      <ShortcutTooltip label={label} shortcut={<Kbd>{shortcut.toUpperCase()}</Kbd>}>
+        {button}
+      </ShortcutTooltip>
+    ) : (
+      button
+    )
+
+  const listed = query === null ? options.filter((option) => !option.apart) : matches(search, query)
+  const apart = options.filter((option) => option.apart)
+  const searchField = search && query !== null && (
+    <input
+      autoFocus
+      aria-label={search.label}
+      placeholder={search.label}
+      value={query}
+      className="t-body h-touch w-full rounded-md border border-border bg-background px-2 md:h-7"
+      onChange={(event) => setQuery(event.target.value)}
+      onKeyDown={(event) => {
+        // The menu's type-ahead stays out of the field; Escape still closes.
+        if (event.key !== 'Escape') event.stopPropagation()
+        const text = query.trim()
+        const top = listed[0]
+        if (event.key === 'Enter' && text) {
+          if (top) choose(top.value)
+          else if (search.free) choose(search.free(text))
+        }
+      }}
+    />
+  )
+
   if (phone)
     return (
       <>
-        {trigger}
-        <Drawer open={open} title={label} onClose={() => setOpen(false)}>
-          <div className="flex flex-col gap-1">
-            {options.map((option) => (
-              <button
-                key={option.value}
-                type="button"
-                aria-pressed={option.value === value}
-                className={sheetRow(option.value === value)}
-                onClick={() => {
-                  onChange(option.value)
-                  setOpen(false)
-                }}
-              >
-                {option.label}
-                <span className="flex items-center gap-2">
-                  {option.count !== undefined && <span className="t-value text-muted-foreground">{option.count}</span>}
-                  {option.value === value ? <Check size={15} aria-hidden="true" /> : <span className="w-[15px]" />}
-                </span>
-              </button>
-            ))}
-          </div>
+        {named(
+          <Slot.Root data-state={open ? 'open' : 'closed'} aria-keyshortcuts={shortcut} onClick={() => show(true)}>
+            {control}
+          </Slot.Root>,
+        )}
+        <Drawer open={open} title={label} onClose={() => show(false)}>
+          {searchField}
+          <PickerRows options={listed} value={value} onChange={choose} />
+          {search && query === null && (
+            <button type="button" className={cn(sheetRow(false), 'text-muted-foreground')} onClick={() => setQuery('')}>
+              {search.prompt}
+            </button>
+          )}
+          {apart.length > 0 && (
+            <div className="border-t border-border pt-3">
+              <PickerRows options={apart} onChange={choose} />
+            </div>
+          )}
         </Drawer>
       </>
     )
+
+  const row = 't-body cursor-pointer gap-2 rounded-md px-2.5 py-1.5 hover:bg-hover focus:bg-hover'
+  const rowContent = (option: PickerOption<T>) => (
+    <>
+      {option.icon}
+      {option.label}
+      {option.count !== undefined && <span className="t-value ml-auto pl-4 text-muted-foreground">{option.count}</span>}
+    </>
+  )
+  const item = (option: PickerOption<T>) => (
+    <DropdownMenuItem
+      key={option.value}
+      className={cn(row, option.tone)}
+      onSelect={() => choose(option.value)}
+      // While searching, the pointer doesn't take focus from the field.
+      onPointerMove={query !== null ? (event) => event.preventDefault() : undefined}
+    >
+      {rowContent(option)}
+    </DropdownMenuItem>
+  )
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="max-h-80 overflow-y-auto">
-        <DropdownMenuRadioGroup value={value} onValueChange={(next) => onChange(next as T)}>
-          {options.map((option) => (
-            <DropdownMenuRadioItem key={option.value} value={option.value}>
-              {option.label}
-              {option.count !== undefined && (
-                <span className="t-value ml-auto pl-4 text-muted-foreground">{option.count}</span>
-              )}
-            </DropdownMenuRadioItem>
-          ))}
-        </DropdownMenuRadioGroup>
+    <DropdownMenu open={open} onOpenChange={show}>
+      {named(
+        <DropdownMenuTrigger asChild aria-keyshortcuts={shortcut}>
+          {control}
+        </DropdownMenuTrigger>,
+      )}
+      <DropdownMenuContent align={align} sideOffset={6} className="max-h-80 min-w-48 overflow-y-auto p-1.5">
+        {searchField && <div className="w-56 pb-1">{searchField}</div>}
+        {value === undefined || query !== null ? (
+          listed.map(item)
+        ) : (
+          <DropdownMenuRadioGroup value={value} onValueChange={(next) => choose(next as T)}>
+            {listed.map((option) => (
+              <DropdownMenuRadioItem key={option.value} value={option.value} className={cn(row, 'pl-8', option.tone)}>
+                {rowContent(option)}
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
+        )}
+        {search && query === null && (
+          <DropdownMenuItem
+            className={cn(row, 'text-muted-foreground')}
+            onSelect={(event) => {
+              event.preventDefault()
+              setQuery('')
+            }}
+          >
+            {search.prompt}
+          </DropdownMenuItem>
+        )}
+        {apart.length > 0 && (
+          <>
+            <DropdownMenuSeparator className="-mx-1.5 my-1.5 h-px bg-border" />
+            {apart.map(item)}
+          </>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
+  )
+}
+
+/** Every searchable option whose label holds what's typed. */
+function matches<T extends string>(search: PickerSearch<T> | undefined, query: string) {
+  const text = query.trim().toLowerCase()
+  return (search?.options ?? []).filter((option) => option.label.toLowerCase().includes(text))
+}
+
+/** The options as 44 px sheet rows, the current one filled and checked: a picker's sheet, or a choice that sits in a
+ * sheet of its own (the shelf's sort in Sort & filter). Without a `value`, rows are actions. */
+function PickerRows<T extends string>({
+  options,
+  value,
+  onChange,
+}: {
+  options: readonly PickerOption<T>[]
+  value?: T
+  onChange: (value: T) => void
+}) {
+  return (
+    <div className="flex flex-col gap-1">
+      {options.map((option) => {
+        const selected = option.value === value
+        return (
+          <button
+            key={option.value}
+            type="button"
+            aria-pressed={value === undefined ? undefined : selected}
+            className={cn(sheetRow(selected), value === undefined && 'text-foreground', option.tone)}
+            onClick={() => onChange(option.value)}
+          >
+            <span className="flex min-w-0 items-center gap-2.5">
+              {option.icon}
+              <span className="truncate">{option.label}</span>
+            </span>
+            {value !== undefined && (
+              <span className="flex items-center gap-2">
+                {option.count !== undefined && <span className="t-value text-muted-foreground">{option.count}</span>}
+                {selected ? <Check size={15} aria-hidden="true" /> : <span className="w-[15px]" />}
+              </span>
+            )}
+          </button>
+        )
+      })}
+    </div>
   )
 }
