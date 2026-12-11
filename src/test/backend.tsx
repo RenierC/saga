@@ -14,7 +14,7 @@ type Ref = FunctionReference<'query' | 'mutation' | 'action'>
 type Args = Record<string, unknown>
 type FakeAction = readonly [name: string, run: (args: Args) => unknown]
 
-let current: { t: Backend; actions: Map<string, FakeAction[1]> } | null = null
+let current: { t: Backend; actions: Map<string, FakeAction[1]>; failing: Set<string> } | null = null
 let version = 0
 const listeners = new Set<() => void>()
 /** Every write re-runs the mounted queries, as Convex's subscriptions would. */
@@ -42,8 +42,8 @@ export function fakeAction<Action extends FunctionReference<'action'>>(
 /** A fresh backend for one test, with its fake actions. Returns the convex-test handle, to seed data and to read it
  * back through the app's queries. */
 export function startBackend(...actions: FakeAction[]) {
-  // Scheduled work (the details fill after adding a linked item) runs too; it finds no network.
-  vi.stubGlobal('fetch', () => Promise.reject(new Error('No network in tests')))
+  // Scheduled work runs too: the details fill after adding a linked item finds nothing (every request is a 404).
+  vi.stubGlobal('fetch', async () => new Response('Not found', { status: 404 }))
   const t = backend()
   // Writes the test makes itself reach the mounted queries too, as any write would.
   const notifying = <Write,>(write: Write) => {
@@ -51,7 +51,7 @@ export function startBackend(...actions: FakeAction[]) {
     return ((...args: unknown[]) => run(...args).finally(changed)) as Write
   }
   const handle: Backend = { ...t, mutation: notifying(t.mutation), run: notifying(t.run) }
-  current = { t: handle, actions: new Map(actions) }
+  current = { t: handle, actions: new Map(actions), failing: new Set() }
   return handle
 }
 
@@ -69,6 +69,11 @@ async function call(kind: 'Q' | 'M' | 'A', ref: Ref, run: () => Promise<unknown>
   } finally {
     if (kind !== 'Q') changed()
   }
+}
+
+/** The UI's next call of this mutation fails before reaching the backend, as when the connection drops. */
+export function failNextCall(ref: FunctionReference<'mutation'>) {
+  live().failing.add(getFunctionName(ref))
 }
 
 type Answer = { key: string; value?: unknown; error?: unknown }
@@ -110,17 +115,26 @@ export const convexReact = {
     }
   },
   useMutation(ref: FunctionReference<'mutation'>) {
-    return useCallback((args: Args = {}) => call('M', ref, () => live().t.mutation(ref, args)), [ref])
+    const name = getFunctionName(ref)
+    // Stable per function, as Convex's own hooks are.
+    return useCallback(
+      (args: Args = {}) =>
+        call('M', ref, async () => {
+          if (live().failing.delete(name)) throw new Error('Connection lost')
+          return live().t.mutation(ref, args)
+        }),
+      [name], // eslint-disable-line react-hooks/exhaustive-deps
+    )
   },
   useAction(ref: FunctionReference<'action'>) {
+    const name = getFunctionName(ref)
     return useCallback(
       async (args: Args = {}) => {
-        const name = getFunctionName(ref)
         const fake = live().actions.get(name)
         if (!fake) throw new Error(`No fake for the action ${name}: actions reach providers, so a test supplies them`)
         return call('A', ref, async () => fake(args))
       },
-      [ref],
+      [name], // eslint-disable-line react-hooks/exhaustive-deps
     )
   },
   useConvexConnectionState() {
