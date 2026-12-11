@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useQuery } from 'convex/react'
 import { api } from '@convex/_generated/api'
-import { CATEGORIES, isCategory, type Shelf } from '@/lib/categories'
+import { NAV_ORDER, isCategory, type Shelf } from '@/lib/categories'
 import { useCategoryPreferences } from '@/lib/categoryPreferences'
 import { parseShelfParams } from '@/lib/shelfParams'
 
@@ -12,9 +12,7 @@ export function useShelf(shelf: Shelf) {
   const [search] = useSearchParams()
   const { isVisible } = useCategoryPreferences()
   const params = parseShelfParams(search, shelf)
-  const hidden = CATEGORIES.map((c) => c.key)
-    .filter((key) => !isVisible(key))
-    .join()
+  const hidden = NAV_ORDER.filter((key) => !isVisible(key)).join()
   const { status, genre, revisit } = params
   const args = useMemo(
     () => ({

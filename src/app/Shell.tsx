@@ -7,7 +7,7 @@ import { OfflineLine } from '@/components/saga/OfflineLine'
 import { Toaster } from '@/components/ui/sonner'
 import { Palette } from '@/features/palette/Palette'
 import { ShelfContinuityProvider } from '@/features/library/shelfContinuity'
-import { CATEGORIES, categoryOfPath, shelfOfPath, type Category } from '@/lib/categories'
+import { NAV_ORDER, categoryOfPath, shelfOfPath, type Category } from '@/lib/categories'
 import { useCategoryPreferences } from '@/lib/categoryPreferences'
 import { usePalette } from '@/lib/palette'
 import { useShortcut } from '@/lib/shortcuts'
@@ -44,7 +44,7 @@ export function Shell() {
   useCaptureTimeZone()
   // One count query per category: a fixed list, so the hook order never changes.
   // eslint-disable-next-line react-hooks/rules-of-hooks
-  const counts = Object.fromEntries(CATEGORIES.map(({ key }) => [key, useCategoryCount(key)])) as Record<
+  const counts = Object.fromEntries(NAV_ORDER.map((key) => [key, useCategoryCount(key)])) as Record<
     Category,
     number | undefined
   >

@@ -2,7 +2,7 @@ import { useMutation, useQuery } from 'convex/react'
 import { api } from '@convex/_generated/api'
 import type { Id } from '@convex/_generated/dataModel'
 import type { ResultItem } from '@/components/saga/ResultRow'
-import { CATEGORIES, type Category } from '@/lib/categories'
+import { NAV_ORDER, type Category } from '@/lib/categories'
 import { hitKey, type ProviderHit } from '@/lib/providerSearch'
 import type { Status } from '@/lib/status'
 
@@ -35,8 +35,8 @@ export function useLibraryMatches(
   hits: ProviderHit[],
 ): Map<string, { itemId: Id<'items'>; status: Status; rating: number | null }> {
   // One lookup per category: a fixed list, so the hook order never changes.
-  const perCategory = CATEGORIES.map(
-    ({ key }) =>
+  const perCategory = NAV_ORDER.map(
+    (key) =>
       [
         key,
         // eslint-disable-next-line react-hooks/rules-of-hooks

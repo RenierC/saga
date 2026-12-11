@@ -1,6 +1,6 @@
 import { Chip, ChipRow } from '@/components/saga/Chip'
 import { LibraryBig } from 'lucide-react'
-import { CATEGORIES, type Category } from '@/lib/categories'
+import { NAV_ORDER, categoryOf, type Category } from '@/lib/categories'
 
 interface CategoryChipsProps {
   /** `search` toggles any number of categories (none is All); `single` picks exactly one. */
@@ -24,9 +24,7 @@ export function CategoryChips({
   className,
 }: CategoryChipsProps) {
   const single = mode === 'single'
-  const available = (categories ?? CATEGORIES.map((item) => item.key))
-    .map((key) => CATEGORIES.find((item) => item.key === key))
-    .filter((item): item is (typeof CATEGORIES)[number] => Boolean(item))
+  const available = (categories ?? NAV_ORDER).map(categoryOf)
   const selected = value.filter((category) => available.some((item) => item.key === category))
 
   function select(category: Category) {

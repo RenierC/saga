@@ -1,10 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { CATEGORY_ORDER, isCategory, type Category } from './categories'
+import { NAV_ORDER, isCategory, type Category } from './categories'
 
 const STORAGE_KEY = 'saga-category-preferences'
 /** At least one: a category can't be hidden when it is the last one shown. */
 type NonEmptyCategories = [Category, ...Category[]]
-const DEFAULT_ORDER: NonEmptyCategories = [...CATEGORY_ORDER]
+const DEFAULT_ORDER: NonEmptyCategories = [...NAV_ORDER]
 type Snapshot = { categoryOrder: Category[]; visibleCategories: NonEmptyCategories }
 type CategoryPreferencesValue = Snapshot & {
   isVisible: (category: string) => boolean

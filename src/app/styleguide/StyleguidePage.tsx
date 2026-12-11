@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { isEpisodic } from '@convex/shared/categories'
-import { CATEGORIES, type Category } from '@/lib/categories'
+import { NAV_ORDER, categoryOf, type Category } from '@/lib/categories'
 import { THEMES, type ThemeId } from '@/lib/themes'
 import { useTheme } from '@/lib/theme'
 import { cn } from '@/lib/utils'
@@ -188,7 +188,7 @@ function BrowseSectionPage() {
           label="Shelf"
           name="shelf"
           fallback="movies"
-          options={CATEGORIES.map((c) => [c.key, c.label] as const)}
+          options={NAV_ORDER.map((key) => [key, categoryOf(key).label] as const)}
         />
       </div>
       <p className="t-body text-muted-foreground">
@@ -290,7 +290,7 @@ export function StyleguidePage() {
                 label="Category"
                 name="category"
                 fallback="movies"
-                options={CATEGORIES.map((c) => [c.key, c.label] as const)}
+                options={NAV_ORDER.map((key) => [key, categoryOf(key).label] as const)}
               />
             </div>
             <div className="@container">

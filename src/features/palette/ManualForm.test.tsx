@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { CATEGORIES } from '@/lib/categories'
+import { NAV_ORDER } from '@/lib/categories'
 import { ManualForm } from './ManualForm'
 
 const state = vi.hoisted(() => ({ manual: vi.fn() }))
@@ -13,7 +13,7 @@ const onAdded = vi.fn()
 function renderForm() {
   render(
     <ManualForm
-      categories={CATEGORIES.map((category) => category.key)}
+      categories={[...NAV_ORDER]}
       category="books"
       initialTitle=""
       onCategory={() => {}}
