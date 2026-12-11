@@ -1,22 +1,19 @@
-import { renderHook } from '@testing-library/react'
-import { beforeEach, expect, it, vi } from 'vitest'
-import type { Id } from '@convex/_generated/dataModel'
+import { renderHook, waitFor } from '@testing-library/react'
+import { expect, it, vi } from 'vitest'
+import { api } from '@convex/_generated/api'
+import { startBackend } from '@/test/backend'
 import { useItemHistory } from './History'
 
-const paginated = vi.hoisted(() => ({ status: 'CanLoadMore', loadMore: vi.fn(), results: [] as unknown[] }))
-vi.mock('convex/react', () => ({ usePaginatedQuery: () => paginated }))
+vi.mock('convex/react', async () => (await import('@/test/backend')).convexReact)
 
-beforeEach(() => {
-  paginated.loadMore.mockReset()
-})
-
-it('keeps loading history in pages the server accepts (at most 100) until it is all there', () => {
-  const { result, rerender } = renderHook(() => useItemHistory('item' as Id<'items'>))
-  expect(paginated.loadMore).toHaveBeenCalledTimes(1)
-  expect(paginated.loadMore.mock.calls[0]![0]).toBeLessThanOrEqual(100)
+it('loads the whole history, past the 100 events one server page holds, and says when it is all there', async () => {
+  const t = startBackend()
+  const { id } = await t.mutation(api.items.create, { category: 'movies', title: 'Arrival' })
+  // Added, its status set to Completed, then 130 finishes: 132 events.
+  for (let i = 0; i < 130; i++) await t.mutation(api.progress.logFinish, { id })
+  const { result } = renderHook(() => useItemHistory(id))
   expect(result.current.settled).toBe(false)
-  paginated.status = 'Exhausted'
-  rerender()
-  expect(paginated.loadMore).toHaveBeenCalledTimes(1)
-  expect(result.current.settled).toBe(true)
+  await waitFor(() => expect(result.current.settled).toBe(true))
+  expect(result.current.rows).toHaveLength(132)
+  expect(result.current.rows.at(-1)?.change).toEqual({ type: 'added' })
 })

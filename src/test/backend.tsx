@@ -103,12 +103,27 @@ export const convexReact = {
   useQuery(ref: FunctionReference<'query'>, args: Args | 'skip' = {}) {
     return useLiveResult(ref, args, (t, args) => call('Q', ref, () => t.query(ref, args)))
   },
+  /** Pages as the Convex client loads them: the first `initialNumItems`, then one page per `loadMore`, each asked of
+   * the server with the previous page's cursor (so a page size the server refuses fails here too). */
   usePaginatedQuery(ref: FunctionReference<'query'>, args: Args | 'skip', options: { initialNumItems: number }) {
-    const [numItems, setNumItems] = useState(options.initialNumItems)
-    const page = useLiveResult(ref, args === 'skip' ? args : { ...args, numItems }, (t, { numItems, ...args }) =>
-      call('Q', ref, () => t.query(ref, { ...args, paginationOpts: { numItems, cursor: null } })),
-    ) as { page: unknown[]; isDone: boolean } | undefined
-    const loadMore = useCallback((more: number) => setNumItems((n) => n + more), [])
+    const [sizes, setSizes] = useState([options.initialNumItems])
+    const page = useLiveResult(ref, args === 'skip' ? args : { ...args, sizes }, async (t, { sizes, ...args }) => {
+      const rows: unknown[] = []
+      let cursor: string | null = null
+      let isDone = false
+      for (const numItems of sizes as number[]) {
+        const next = (await call('Q', ref, () => t.query(ref, { ...args, paginationOpts: { numItems, cursor } }))) as {
+          page: unknown[]
+          isDone: boolean
+          continueCursor: string
+        }
+        rows.push(...next.page)
+        ;({ isDone, continueCursor: cursor } = next)
+        if (isDone) break
+      }
+      return { page: rows, isDone }
+    }) as { page: unknown[]; isDone: boolean } | undefined
+    const loadMore = useCallback((more: number) => setSizes((all) => [...all, more]), [])
     return {
       results: page?.page ?? [],
       status: !page ? 'LoadingFirstPage' : page.isDone ? 'Exhausted' : 'CanLoadMore',
