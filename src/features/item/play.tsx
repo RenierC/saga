@@ -90,7 +90,7 @@ export function PlatformValue({ item, size = 'field' }: { item: ItemDoc; size?: 
       trigger={
         <button
           type="button"
-          aria-label="Platform, change"
+          aria-label={`Platform: ${playedOn ?? 'not set'}`}
           className={cn(chip, size === 'lg' ? 'h-touch px-3' : cn(fieldWell, 'justify-between px-2.5'))}
         >
           <span className="t-body">{playedOn ?? <span className="text-muted-foreground">Pick</span>}</span>

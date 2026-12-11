@@ -34,7 +34,7 @@ export function StatusValue({ item, size = 'field' }: { item: ItemDoc; size?: Si
     size === 'lg' ? (
       <button
         type="button"
-        aria-label={`Status: ${word(current)}. Change`}
+        aria-label={`Status: ${word(current)}`}
         className={cn(
           't-body flex h-touch min-w-0 flex-1 items-center justify-between gap-2 rounded-md border border-border bg-surface px-3 text-foreground transition-colors duration-fast',
           controlHover,

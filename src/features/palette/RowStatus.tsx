@@ -2,7 +2,7 @@ import { useMutation } from 'convex/react'
 import { Check } from 'lucide-react'
 import { api } from '@convex/_generated/api'
 import type { Id } from '@convex/_generated/dataModel'
-import { Picker } from '@/components/saga/Picker'
+import { Picker, PickerButton } from '@/components/saga/Picker'
 import type { Category } from '@/lib/categories'
 import { STATUSES, STATUS_UI, statusWord, type Status } from '@/lib/status'
 
@@ -13,9 +13,14 @@ export function RowStatus({ itemId, status, category }: { itemId: Id<'items'>; s
   return (
     <Picker
       label="Status"
-      icon={<Check size={13} aria-hidden="true" />}
-      buttonLabel={statusWord(status, category)}
-      className={STATUS_UI[status].text}
+      trigger={
+        <PickerButton
+          label="Status"
+          value={statusWord(status, category)}
+          icon={<Check size={13} aria-hidden="true" />}
+          className={STATUS_UI[status].text}
+        />
+      }
       value={status}
       options={STATUSES.map((value) => ({ value, label: statusWord(value, category) }))}
       onChange={(value) => void update({ id: itemId, change: { field: 'status', value } })}

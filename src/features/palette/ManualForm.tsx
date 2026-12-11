@@ -3,7 +3,7 @@ import { ArrowLeft } from 'lucide-react'
 import { isYear, YEAR_PROBLEM } from '@convex/shared/year'
 import { Kbd, platformModifier } from '@/components/saga/ShortcutTooltip'
 import { CoverImage } from '@/components/saga/CoverImage'
-import { Picker } from '@/components/saga/Picker'
+import { Picker, PickerButton } from '@/components/saga/Picker'
 import { Button } from '@/components/ui/button'
 import type { Category } from '@/lib/categories'
 import { STATUSES, statusWord, type Status } from '@/lib/status'
@@ -155,8 +155,13 @@ export function ManualForm({
                 <span className="t-label">Status</span>
                 <Picker
                   label="Status"
-                  buttonLabel={statusWord(status, category)}
-                  className="h-9 w-full justify-between max-md:h-touch"
+                  trigger={
+                    <PickerButton
+                      label="Status"
+                      value={statusWord(status, category)}
+                      className="h-9 w-full justify-between max-md:h-touch"
+                    />
+                  }
                   value={status}
                   options={STATUSES.map((value) => ({ value, label: statusWord(value, category) }))}
                   onChange={setStatus}

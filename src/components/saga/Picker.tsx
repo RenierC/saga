@@ -1,4 +1,4 @@
-import { useState, type PointerEvent, type ReactElement, type ReactNode } from 'react'
+import { useState, type ComponentProps, type PointerEvent, type ReactElement, type ReactNode } from 'react'
 import { Check, ChevronDown } from 'lucide-react'
 import { Slot } from 'radix-ui'
 import {
@@ -47,6 +47,37 @@ export type PickerSearch<T extends string> = {
  * choice. */
 export const pickerControl = cn(outlinedControl, 'flex border-border bg-surface text-foreground', controlHover)
 
+/** The usual control for a `Picker`'s `trigger`: outlined, an optional icon, what it shows (`value` unless
+ * `children` say more) and a chevron. Named "Label: value" like every picker control; `active` marks a
+ * non-default choice. */
+export function PickerButton({
+  label,
+  value,
+  icon,
+  active = false,
+  className,
+  children,
+  ...button
+}: {
+  label: string
+  value: string
+  icon?: ReactNode
+  active?: boolean
+} & ComponentProps<'button'>) {
+  return (
+    <button
+      type="button"
+      aria-label={`${label}: ${value}`}
+      className={cn(pickerControl, active && controlSelected, className)}
+      {...button}
+    >
+      {icon}
+      {children ?? value}
+      <ChevronDown size={13} aria-hidden="true" className="text-muted-foreground" />
+    </button>
+  )
+}
+
 /** How a choice row fills under the pointer: in a sheet on hover; in a menu also under the keyboard's highlight
  * (`focus:`, which overrides the menu item's own accent). */
 const ROW_FILL = {
@@ -77,27 +108,18 @@ export function Picker<T extends string>({
   options,
   onChange,
   trigger,
-  buttonLabel = label,
-  icon,
-  active = false,
-  className,
   align = 'end',
   shortcut,
   search,
 }: {
-  /** The sheet's title and the default control's accessible name. */
+  /** The sheet's title and the shortcut tooltip's name. */
   label: string
   value?: T
   options: readonly PickerOption<T>[]
   onChange: (value: T) => void
-  /** Your own control (it names itself); without it, the outlined control built from the four props below. */
-  trigger?: ReactElement
-  /** What the default control shows; defaults to the label. */
-  buttonLabel?: ReactNode
-  icon?: ReactNode
-  active?: boolean
-  /** Extra classes for the default control (the palette's added rows colour it by status). */
-  className?: string
+  /** The control that opens it, named "Label: value" (or by what it does, for actions): a `PickerButton`, or a
+   * control drawn for its place (a status field, the ⋯ button). */
+  trigger: ReactElement
   /** Which edge of the control the desktop menu lines up with. */
   align?: 'start' | 'end'
   /** A key that opens it from anywhere (under the rule in `lib/shortcuts.ts`), named in a hover tooltip. */
@@ -120,17 +142,6 @@ export function Picker<T extends string>({
     if (next !== value) onChange(next)
   }
 
-  const control = trigger ?? (
-    <button
-      type="button"
-      aria-label={typeof buttonLabel === 'string' ? `${label}: ${buttonLabel}` : label}
-      className={cn(pickerControl, active && controlSelected, className)}
-    >
-      {icon}
-      {buttonLabel}
-      <ChevronDown size={13} aria-hidden="true" className="text-muted-foreground" />
-    </button>
-  )
   const named = (button: ReactElement) =>
     shortcut ? (
       <ShortcutTooltip label={label} shortcut={<Kbd>{shortcut.toUpperCase()}</Kbd>}>
@@ -168,7 +179,7 @@ export function Picker<T extends string>({
       <>
         {named(
           <Slot.Root data-state={open ? 'open' : 'closed'} aria-keyshortcuts={shortcut} onClick={() => show(true)}>
-            {control}
+            {trigger}
           </Slot.Root>,
         )}
         <Drawer open={open} title={label} onClose={() => show(false)}>
@@ -213,7 +224,7 @@ export function Picker<T extends string>({
     <DropdownMenu open={open} onOpenChange={show}>
       {named(
         <DropdownMenuTrigger asChild aria-keyshortcuts={shortcut}>
-          {control}
+          {trigger}
         </DropdownMenuTrigger>,
       )}
       <DropdownMenuContent align={align} sideOffset={6} className="max-h-80 min-w-48 overflow-y-auto p-1.5">

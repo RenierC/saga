@@ -92,9 +92,9 @@ test.describe('on a phone', () => {
     await page.getByRole('link', { name: /Frieren/ }).tap()
     await expect(page.getByRole('heading', { name: 'Frieren', exact: true })).toBeVisible()
 
-    await page.getByRole('button', { name: 'Status: Watchlist. Change' }).tap()
+    await page.getByRole('button', { name: 'Status: Watchlist' }).tap()
     await page.getByRole('dialog', { name: 'Status' }).getByRole('button', { name: 'Watching' }).tap()
-    await expect(page.getByRole('button', { name: 'Status: Watching. Change' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Status: Watching' })).toBeVisible()
 
     // One +1, beside Status.
     await page.getByRole('button', { name: 'Mark E1 watched' }).tap()

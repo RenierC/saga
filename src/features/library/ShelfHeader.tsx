@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { ArrowUpDown, Check, LibraryBig, Repeat2, SlidersHorizontal, Tag } from 'lucide-react'
 import { Drawer } from '@/components/saga/Drawer'
 import { Chip, ChipRow, chipClass, controlSelected } from '@/components/saga/Chip'
-import { Picker, PickerRows, pickerControl, sheetRow } from '@/components/saga/Picker'
+import { Picker, PickerButton, PickerRows, pickerControl, sheetRow } from '@/components/saga/Picker'
 import { ScratchLabel } from '@/components/saga/ScratchLabel'
 import { StatusTabs } from '@/components/saga/StatusTabs'
 import { Button } from '@/components/ui/button'
@@ -86,11 +86,18 @@ export function ShelfHeader({ shelf }: { shelf: Shelf }) {
         <StatusTabs category={shelf} value={status ?? 'all'} count={facets?.count} onChange={pickStatus} />
         <div className="flex flex-wrap items-center gap-2 pb-1.5">
           <Picker
-            icon={<Tag size={14} aria-hidden="true" />}
             label="Genre"
-            buttonLabel={genre ?? 'Genre'}
+            trigger={
+              <PickerButton
+                label="Genre"
+                value={genre ?? 'Any genre'}
+                icon={<Tag size={14} aria-hidden="true" />}
+                active={genre !== undefined}
+              >
+                {genre ?? 'Genre'}
+              </PickerButton>
+            }
             value={genre ?? 'any'}
-            active={genre !== undefined}
             onChange={(next) => update({ genre: next === 'any' ? undefined : next })}
             options={[
               { value: 'any', label: 'Any genre' },
@@ -109,9 +116,10 @@ export function ShelfHeader({ shelf }: { shelf: Shelf }) {
             </button>
           )}
           <Picker
-            icon={<ArrowUpDown size={14} aria-hidden="true" />}
             label="Sort"
-            buttonLabel={SORT_LABEL[sort]}
+            trigger={
+              <PickerButton label="Sort" value={SORT_LABEL[sort]} icon={<ArrowUpDown size={14} aria-hidden="true" />} />
+            }
             value={sort}
             onChange={(next: Sort) => update({ sort: next })}
             options={sortsFor(shelf, status).map((value) => ({ value, label: SORT_LABEL[value] }))}
@@ -148,17 +156,20 @@ export function ShelfHeaderPhone({ shelf }: { shelf: Shelf }) {
         <ScratchLabel />
         <Picker
           label="Status"
-          buttonLabel={
-            <>
+          trigger={
+            <PickerButton
+              label="Status"
+              value={status ? word(status) : 'All'}
+              active={status !== undefined}
+              className="max-w-40 shrink-0"
+            >
               <span className="truncate">{status ? word(status) : 'All'}</span>
               {count !== undefined && <span className="t-value text-muted-foreground">{count}</span>}
-            </>
+            </PickerButton>
           }
           value={status ?? 'all'}
-          active={status !== undefined}
           onChange={pickStatus}
           options={statusOptions}
-          className="max-w-40 shrink-0"
         />
         <button
           type="button"
