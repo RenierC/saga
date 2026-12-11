@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url'
 import { ConvexHttpClient } from 'convex/browser'
 import { api } from '../convex/_generated/api'
 import type { Id } from '../convex/_generated/dataModel'
-import { CATEGORIES, type Category } from '../convex/shared/categories'
+import { CATEGORIES, isCategory, type Category } from '../convex/shared/categories'
 import { detailChanges } from '../convex/shared/details'
 import { overview, parseArgs, usage, UsageError, type Flags } from './args'
 import {
@@ -54,9 +54,6 @@ export function resolveTarget(flags: Flags, urls: World['urls']): Target {
 
 const describe = (target: Target) =>
   target.name === 'library' ? `THE OWNER’S LIBRARY (${target.url})` : `scratch (${target.url})`
-
-const isCategory = (value: string | undefined): value is Category =>
-  (CATEGORIES as readonly string[]).includes(value ?? '')
 
 function needCategory(value: string | undefined, command: string): Category {
   if (!isCategory(value)) throw new UsageError(`${command} needs a category: ${CATEGORIES.join(', ')}.`)

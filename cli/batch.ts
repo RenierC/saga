@@ -3,8 +3,8 @@
 import type { FunctionArgs, FunctionReference, FunctionReturnType } from 'convex/server'
 import { api } from '../convex/_generated/api'
 import type { Id } from '../convex/_generated/dataModel'
-import { CATEGORIES, type Category } from '../convex/shared/categories'
-import { STATUSES, type Status } from '../convex/shared/status'
+import { CATEGORIES, isCategory, type Category } from '../convex/shared/categories'
+import { isStatus, STATUSES, type Status } from '../convex/shared/status'
 import { added, milestoneOf, planMove, type Standing, type Milestone } from '../convex/shared/finishes'
 import { sourceKey } from '../convex/shared/sources'
 import { sameTitle } from '../convex/shared/titles'
@@ -93,8 +93,7 @@ function checkDate(on: unknown, field: string, today: string) {
 export function toEntry(raw: Record<string, unknown>, line: number, today: string): Entry {
   for (const key of Object.keys(raw)) if (!KEYS.has(key)) throw new Error(`Unknown field “${key}”`)
   const category = raw.category
-  if (typeof category !== 'string' || !(CATEGORIES as readonly string[]).includes(category))
-    throw new Error(`category must be one of ${CATEGORIES.join(', ')}`)
+  if (!isCategory(category)) throw new Error(`category must be one of ${CATEGORIES.join(', ')}`)
   const title = typeof raw.title === 'string' ? raw.title.trim() : ''
   if (!title) throw new Error('title is required')
   if (raw.manual !== undefined && raw.manual !== true) throw new Error('manual is true or left out')
@@ -103,13 +102,13 @@ export function toEntry(raw: Record<string, unknown>, line: number, today: strin
   if (raw.source !== undefined && typeof raw.source !== 'string') throw new Error('source is a "provider:id" string')
   const entry: Entry = {
     line,
-    category: category as Category,
+    category,
     title,
-    source: typeof raw.source === 'string' ? parseSource(raw.source, category as Category) : null,
+    source: typeof raw.source === 'string' ? parseSource(raw.source, category) : null,
   }
   if (raw.status !== undefined) {
-    if (!(STATUSES as readonly unknown[]).includes(raw.status)) throw new Error(`status must be ${STATUSES.join(', ')}`)
-    entry.status = raw.status as Status
+    if (!isStatus(raw.status)) throw new Error(`status must be ${STATUSES.join(', ')}`)
+    entry.status = raw.status
   }
   if (raw.rating !== undefined) {
     if (!Number.isInteger(raw.rating) || (raw.rating as number) < 0 || (raw.rating as number) > 10)
