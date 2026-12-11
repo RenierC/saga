@@ -7,7 +7,7 @@ import { Picker, PickerButton } from '@/components/saga/Picker'
 import { Button } from '@/components/ui/button'
 import type { Category } from '@/lib/categories'
 import { STATUSES, statusWord, type Status } from '@/lib/status'
-import { cn } from '@/lib/utils'
+import { cn, errorText } from '@/lib/utils'
 import { CategoryChips } from './CategoryChips'
 import { useAddItem, type ManualDraft } from './usePaletteData'
 
@@ -98,8 +98,8 @@ export function ManualForm({
     setBusy(true)
     try {
       onAdded(category, await add.manual(draft), draft.title)
-    } catch {
-      setProblems({ save: `Couldn’t add ${draft.title}. Try again.` })
+    } catch (cause) {
+      setProblems({ save: errorText(cause, `Couldn’t add ${draft.title}. Try again.`) })
       setBusy(false)
     }
   }
