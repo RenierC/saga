@@ -5,6 +5,8 @@ import { fetchJson, htmlText, httpsUrl, present, record, text } from './util'
 
 const BASE = 'https://kitsu.io/api/edge'
 const ID = /^[0-9]{1,20}$/
+/** An anime's own page, for its hits and its lookup. */
+const page = (id: string) => `https://kitsu.io/anime/${id}`
 
 /** Kitsu's `averageRating` is a percentage string such as "82.5"; the app shows 0–10. */
 function rating(value: unknown): number | null {
@@ -108,7 +110,7 @@ export function createKitsu(fetcher: Fetcher = fetch): Provider {
           title: anime.title,
           year: anime.year,
           coverUrl: anime.coverUrl,
-          url: `https://kitsu.io/anime/${anime.id}`,
+          url: page(anime.id),
           ...(anime.totalEpisodes === null ? {} : { totalEpisodes: anime.totalEpisodes }),
         }
       })
@@ -122,6 +124,7 @@ export function createKitsu(fetcher: Fetcher = fetch): Provider {
       const anime = parse(payload.data)
       const genres = await kitsuGenres(get, id)
       return {
+        url: page(id),
         ...(genres.length ? { genres } : {}),
         ...present({ year: anime.year, description: anime.description, coverUrl: anime.coverUrl }),
         details: {

@@ -7,6 +7,8 @@ const HOST = 'https://v3-cinemeta.strem.io'
 const RESULT_LIMIT = 8
 const MAX_QUERY_LENGTH = 200
 const IMDB_ID = /^tt[0-9]{7,10}$/
+/** A movie's own page, for its hits and its lookup. */
+const page = (id: string) => `https://www.imdb.com/title/${id}/`
 
 type Meta = {
   id: string
@@ -110,7 +112,7 @@ export function createCinemeta(fetcher: Fetcher = fetch): Provider {
           title: meta.name,
           year: yearOf(meta),
           coverUrl: httpsUrl(meta.poster) ?? null,
-          url: `https://www.imdb.com/title/${meta.id}/`,
+          url: page(meta.id),
         }))
     },
     async lookup(id) {
@@ -119,7 +121,7 @@ export function createCinemeta(fetcher: Fetcher = fetch): Provider {
       if (payload === null) return null
       if (!record(payload) || !isMovie(payload.meta)) throw new Error('Cinemeta returned invalid movie details')
       if (payload.meta.id !== id) throw new Error('Cinemeta movie identity mismatch')
-      return detailsOf(payload.meta)
+      return { url: page(id), ...detailsOf(payload.meta) }
     },
   }
 }

@@ -361,3 +361,23 @@ describe('a link dry run lists exactly what --apply changes', () => {
     expect(listed('replaces')).toEqual(replace)
   })
 })
+
+describe('a provider:id keeps the source page', () => {
+  const page = { provider: 'steam', id: '1145360', url: 'https://store.steampowered.com/app/1145360/' }
+
+  test('link stores the provider’s page, as linking in the app does', async () => {
+    const { t, saga } = await world()
+    const { id } = await t.mutation(api.items.create, { category: 'games', title: 'Hades' })
+    expect((await saga('link', 'Hades', 'steam:1145360', '--apply')).code).toBe(0)
+    expect((await t.query(api.items.get, { id }))?.source).toEqual(page)
+  })
+
+  test('add stores it once the details are filled', async () => {
+    const { t, saga } = await world()
+    const added = await saga('add', 'games', 'steam:1145360', '--title', 'Hades', '--apply')
+    expect(added.code, added.output).toBe(0)
+    await t.finishAllScheduledFunctions(vi.runAllTimers)
+    const [found] = await t.query(api.library.search, { text: 'Hades', categories: ['games'] })
+    expect((await t.query(api.items.get, { id: found!.id }))?.source).toEqual(page)
+  })
+})

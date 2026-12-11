@@ -114,7 +114,10 @@ export function createOpenLibrary(fetcher: Fetcher = fetch): Provider {
       if (work === null) return null
       if (!record(work) || work.key !== id)
         throw new Error('Open Library returned a different work than the one asked for')
-      return present({ description: describe(work.description), genres: subjectGenres(work.subjects) })
+      return {
+        url: `${SITE}${id}`,
+        ...present({ description: describe(work.description), genres: subjectGenres(work.subjects) }),
+      }
     },
   }
 }

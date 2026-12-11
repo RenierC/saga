@@ -67,6 +67,7 @@ function parseShow(value: unknown): Show {
     url,
     coverUrl,
     lookup: {
+      url,
       ...present({ year, description: htmlText(value.summary), coverUrl }),
       ...(genres.length ? { genres } : {}),
       details: { category: 'series', ...present({ network: network ?? webChannel, airingStatus: text(value.status) }) },

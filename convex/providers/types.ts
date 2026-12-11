@@ -18,6 +18,8 @@ export type Hit = {
 
 /** What a lookup can fill on an item. Absent fields stay as they are; the user's edits always win. */
 export type ProviderDetails = {
+  /** The source's own page (the same as its search hit's), kept on the item's source. */
+  url?: string
   year?: number
   description?: string
   genres?: string[]

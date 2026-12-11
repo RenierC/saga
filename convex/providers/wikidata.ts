@@ -11,6 +11,12 @@ const VIDEO_GAME = 'Q7889'
 const RESULT_LIMIT = 6
 const MAX_QUERY_LENGTH = 120
 const ENTITY_ID = /^Q[1-9][0-9]{0,12}$/
+
+/** A game's own page: its English Wikipedia article, else its Wikidata item. For its hits and its lookup. */
+const page = (id: string, article: string | null) =>
+  article
+    ? `https://en.wikipedia.org/wiki/${encodeURIComponent(article.replace(/ /g, '_'))}`
+    : `https://www.wikidata.org/wiki/${id}`
 const HEADERS = { 'user-agent': 'Saga personal media tracker' }
 
 type Entity = {
@@ -146,9 +152,7 @@ export function createWikidata(fetcher: Fetcher = fetch): Provider {
             title: entity.title,
             year: yearOf(entity.description),
             coverUrl: null,
-            url: entity.article
-              ? `https://en.wikipedia.org/wiki/${encodeURIComponent(entity.article.replace(/ /g, '_'))}`
-              : `https://www.wikidata.org/wiki/${id}`,
+            url: page(id, entity.article),
           },
         ]
       })
@@ -175,6 +179,7 @@ export function createWikidata(fetcher: Fetcher = fetch): Provider {
       const platform = named(platformIds).join(', ') || null
       const genres = normalizeGenres(named(genreIds).map(genreName)).slice(0, 5)
       return {
+        url: page(id, entity.article),
         ...present({
           year: releaseYear(entity) ?? yearOf(entity.description),
           description: entity.description,

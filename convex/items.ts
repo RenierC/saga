@@ -13,6 +13,7 @@ import * as covers from './model/covers'
 const source = v.object({ provider: v.string(), id: v.string(), url: v.optional(v.string()) })
 /** What a provider lookup can fill (`providers/types.ts` → ProviderDetails). */
 const providerDetails = {
+  url: v.optional(v.string()),
   year: v.optional(v.number()),
   description: v.optional(v.string()),
   genres: v.optional(v.array(v.string())),

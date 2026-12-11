@@ -40,12 +40,16 @@ function merged(item: Item, changes: DetailChange[]) {
 
 const providerCover = (found: ProviderDetails) =>
   found.coverUrl ? valid.lenient(() => valid.httpsUrl(found.coverUrl!)) : null
+/** The source's own page from a lookup, or undefined when it has none (or one that fails validation). */
+const sourcePage = (found: ProviderDetails) =>
+  (found.url && valid.lenient(() => valid.httpsUrl(found.url!))) || undefined
 const providerRating = (found: ProviderDetails) =>
   valid.lenient(() => valid.providerRating(found.providerRating ?? null))
 
 /** The provider details fill: fills only what is still empty, so your edits always win. A cover you removed stays removed.
  * Returns what was filled (a field of the merge, or 'rating' for the provider rating). With `log`, a refill that
- * changed something is one `details` History event; one that changed nothing writes none. */
+ * changed something is one `details` History event; one that changed nothing writes none. A source added as
+ * provider:id (the agent CLI) gets its page here. */
 export async function fillDetails(ctx: MutationCtx, item: Item, found: ProviderDetails, { log = false } = {}) {
   const fills = taken(detailChanges(own(item), found), []).filter(
     ({ field }) => field !== 'cover' || !item.providerCoverUrl,
@@ -55,8 +59,10 @@ export async function fillDetails(ctx: MutationCtx, item: Item, found: ProviderD
   const cover = fills.find(({ field }) => field === 'cover')?.theirs as string | undefined
   const now = Date.now()
   const { title: _title, titleSort: _sort, searchText: _search, ...details } = merged(item, fills)
+  const page = item.source && !item.source.url ? sourcePage(found) : undefined
   await ctx.db.patch('items', item._id, {
     ...details,
+    ...(page ? { source: { ...item.source!, url: page } } : {}),
     providerRating: rating,
     providerCoverUrl: item.providerCoverUrl ?? providerCover(found),
     ...(cover ? { cover: { kind: 'url' as const, url: cover } } : {}),
@@ -77,7 +83,8 @@ export async function link(
   { source, found, replace }: { source: Source; found: ProviderDetails & { title: string }; replace: string[] },
 ) {
   if (replace.length > 20) throw new Error('Too many fields to replace')
-  const linked = valid.source(source)
+  const page = source.url ?? sourcePage(found)
+  const linked = valid.source(page ? { ...source, url: page } : source)
   const key = sourceKey(item.category, linked)
   const owner = await ctx.db
     .query('items')

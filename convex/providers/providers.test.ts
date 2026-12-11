@@ -75,7 +75,7 @@ describe('Cinemeta (movies)', () => {
         releaseInfo: '2016–2019',
         poster: 'http://insecure.example/p.jpg',
       }),
-    ).toEqual({ details: { category: 'movies' } })
+    ).toEqual({ url: 'https://www.imdb.com/title/tt0000001/', details: { category: 'movies' } })
     expect((await lookup({ genres: ['Sci-Fi', 'science fiction', 'Drama'], director: ['A', 'B'] }))?.genres).toEqual([
       'Sci-Fi',
       'Drama',
@@ -365,14 +365,17 @@ describe('Open Library (books)', () => {
   test('lookup reads the description, whether a string or { value }, without markdown links or the source footer', async () => {
     const work = (description: unknown) => json({ key: '/works/OL59800W', title: 'T', description })
     const lookup = (description: unknown) => createOpenLibrary(async () => work(description)).lookup('/works/OL59800W')
-    expect(await lookup('Plain text.')).toEqual({ description: 'Plain text.' })
+    expect(await lookup('Plain text.')).toEqual({
+      url: 'https://openlibrary.org/works/OL59800W',
+      description: 'Plain text.',
+    })
     expect(
       await lookup({
         type: '/type/text',
         value: 'See [the review](https://example.com/r).\r\n\r\n----------\r\nSource: x',
       }),
-    ).toEqual({ description: 'See the review.' })
-    expect(await lookup(undefined)).toEqual({})
+    ).toMatchObject({ description: 'See the review.' })
+    expect(await lookup(undefined)).toEqual({ url: 'https://openlibrary.org/works/OL59800W' })
   })
   test('lookup keeps only the subjects that clearly are genres (a recorded work with 40 subjects)', async () => {
     const { fetcher } = fakeFetch({ '/works/OL59800W.json': fixture('openlibrary-work.json') })
@@ -423,6 +426,7 @@ describe('Wikidata (games)', () => {
   test('lookup fills the first release year, platforms, tidy genres and the portrait box art', async () => {
     const found = await createWikidata(fakeFetch(wiki()).fetcher).lookup('Q17185964')
     expect(found).toEqual({
+      url: 'https://en.wikipedia.org/wiki/The_Legend_of_Zelda%3A_Breath_of_the_Wild',
       year: 2017,
       description: '2017 action-adventure video game developed by Nintendo',
       genres: ['Action-adventure', 'RPG', 'Post-apocalyptic'],

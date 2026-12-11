@@ -69,13 +69,15 @@ function parseGame(id: string, value: unknown): Game | null {
     Array.isArray(value.genres) ? value.genres.map((genre) => (record(genre) ? genre.description : null)) : [],
   )
   const year = yearOf(value.release_date)
+  const url = `${STORE}/app/${id}/`
   return {
     id,
     title: value.name.trim().slice(0, 500),
     year,
-    url: `${STORE}/app/${id}/`,
+    url,
     headerImage: httpsUrl(value.header_image) ?? null,
     lookup: {
+      url,
       ...present({ year, description }),
       ...(genres.length ? { genres } : {}),
       details: { category: 'games', ...present({ platform }) },
