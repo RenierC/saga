@@ -69,6 +69,7 @@ export const change = v.union(
     removed: v.array(range),
   }),
   v.object({ type: v.literal('viewing_started'), viewing: v.number() }),
+  // A Finish in the glossary; the stored type stays 'completed' (P11, skipped by the owner: it needs a migration).
   v.object({ type: v.literal('completed'), count: v.number() }), // count after; also written when status → completed
   v.object({ type: v.literal('started') }), // a past start logged on an item already past Queued
 )
@@ -89,6 +90,7 @@ export default defineSchema({
     rating: v.union(v.number(), v.null()),
     revisit: v.union(v.boolean(), v.null()),
     note: v.string(),
+    // The glossary's Count; the stored name stays (P11, the owner's call: a rename would need a library migration).
     completions: v.number(), // times finished
     source: v.union(v.object({ provider: v.string(), id: v.string(), url: v.optional(v.string()) }), v.null()),
     sourceKey: v.union(v.string(), v.null()), // `${category}:${provider}:${id}`, unique per library
