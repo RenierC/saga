@@ -4,13 +4,13 @@ import { internalMutation, internalQuery, mutation, query } from './_generated/s
 import { details } from './schema'
 import { category } from './shared/categories'
 import { status } from './shared/status'
+import { source } from './shared/sources'
 import * as items from './model/items'
 import * as itemDetails from './model/details'
 import * as shelf from './model/shelf'
 import * as palette from './model/palette'
 import * as covers from './model/covers'
 
-const source = v.object({ provider: v.string(), id: v.string(), url: v.optional(v.string()) })
 /** What a provider lookup can fill (`providers/types.ts` → ProviderDetails). */
 const providerDetails = {
   url: v.optional(v.string()),

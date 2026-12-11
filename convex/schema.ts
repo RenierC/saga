@@ -2,6 +2,7 @@ import { defineSchema, defineTable } from 'convex/server'
 import { v } from 'convex/values'
 import { status } from './shared/status'
 import { category } from './shared/categories'
+import { source } from './shared/sources'
 
 const range = v.object({ from: v.number(), to: v.number() })
 
@@ -92,7 +93,7 @@ export default defineSchema({
     note: v.string(),
     // The glossary's Count; the stored name stays (the owner's call: a rename would need a library migration).
     completions: v.number(), // times finished
-    source: v.union(v.object({ provider: v.string(), id: v.string(), url: v.optional(v.string()) }), v.null()),
+    source: v.union(source, v.null()),
     sourceKey: v.union(v.string(), v.null()), // `${category}:${provider}:${id}`, unique per library
     cover,
     providerCoverUrl: v.union(v.string(), v.null()), // providerCoverUrl backs "Use provider artwork"

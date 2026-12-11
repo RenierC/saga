@@ -11,11 +11,10 @@ import { createKitsu } from './kitsu'
 import { createOpenLibrary } from './openLibrary'
 import { createSteam } from './steam'
 import { createTvmaze } from './tvmaze'
+import type { Source } from '../shared/sources'
 import type { Hit, Provider } from './types'
 import { createWikidata } from './wikidata'
 import type { Guide } from './tvmaze'
-
-type Source = { provider: string; id: string } | null
 
 const cinemeta = createCinemeta()
 const tvmaze = createTvmaze()
@@ -70,7 +69,7 @@ export const lookup = action({
 export const fillFromSource = internalAction({
   args: { itemId: v.id('items') },
   handler: async (ctx, { itemId }): Promise<void> => {
-    const source: Source = await ctx.runQuery(internal.items.sourceOf, { id: itemId })
+    const source: Source | null = await ctx.runQuery(internal.items.sourceOf, { id: itemId })
     const provider = source && BY_NAME[source.provider]
     if (!source || !provider) return
     const found = await provider.lookup(source.id)
@@ -84,7 +83,7 @@ export const fillFromSource = internalAction({
 export const refresh = action({
   args: { itemId: v.id('items') },
   handler: async (ctx, { itemId }): Promise<string[] | null> => {
-    const source: Source = await ctx.runQuery(internal.items.sourceOf, { id: itemId })
+    const source: Source | null = await ctx.runQuery(internal.items.sourceOf, { id: itemId })
     const provider = source && BY_NAME[source.provider]
     if (!source || !provider) return null
     let found
@@ -108,7 +107,7 @@ export const backfillGenres = internalAction({
 export const guide = action({
   args: { itemId: v.id('items') },
   handler: async (ctx, { itemId }): Promise<Guide> => {
-    const source: Source = await ctx.runQuery(internal.items.sourceOf, { id: itemId })
+    const source: Source | null = await ctx.runQuery(internal.items.sourceOf, { id: itemId })
     if (source?.provider !== 'tvmaze') throw new ConvexError('This series has no TVmaze guide')
     try {
       return await tvmaze.guide(source.id)

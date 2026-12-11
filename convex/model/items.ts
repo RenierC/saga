@@ -10,7 +10,7 @@ import type { Status } from '../shared/status'
 import type { Details } from '../shared/details'
 import { added } from '../shared/finishes'
 import { categoryFacts, initialProgress } from '../shared/categories'
-import { sourceKey } from '../shared/sources'
+import { sourceKey, type Source } from '../shared/sources'
 import { titleSort } from '../shared/titles'
 import * as valid from '../shared/validators'
 import { latest, record, remove as removeEvent } from './events'
@@ -18,7 +18,6 @@ import * as finishes from './finishes'
 import { coverUrl, deleteUpload } from './covers'
 
 export type Item = Doc<'items'>
-export type Source = { provider: string; id: string; url?: string }
 
 export async function getItem(ctx: QueryCtx, id: Id<'items'>) {
   return ctx.db.get('items', id)

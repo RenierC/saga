@@ -6,7 +6,7 @@ import type { Id } from '../convex/_generated/dataModel'
 import { CATEGORIES, isCategory, type Category } from '../convex/shared/categories'
 import { isStatus, STATUSES, type Status } from '../convex/shared/status'
 import { added, milestoneOf, planMove, type Standing, type Milestone } from '../convex/shared/finishes'
-import { sourceKey } from '../convex/shared/sources'
+import { sourceKey, type Source } from '../convex/shared/sources'
 import { sameTitle } from '../convex/shared/titles'
 import { zoneOr } from '../convex/shared/timeZone'
 import { check, localToday, pastDate } from '../convex/model/dates'
@@ -26,8 +26,6 @@ const PROVIDERS: Record<Category, string[]> = {
   books: ['openlibrary'],
   games: ['wikidata', 'steam'],
 }
-
-export type Source = { provider: string; id: string }
 
 /** One item to add or bring up to date. `itemId` names an item directly (`saga set`); otherwise it is matched by
  * provider id, or for a manual entry by exact title. */

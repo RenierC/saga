@@ -9,7 +9,8 @@ import { titleSort } from '../shared/titles'
 import * as valid from '../shared/validators'
 import { deleteUpload } from './covers'
 import { record } from './events'
-import { searchText, type Item, type Source } from './items'
+import type { Source } from '../shared/sources'
+import { searchText, type Item } from './items'
 
 /** The item as the merge reads it. */
 function own(item: Item): ItemDetails {
