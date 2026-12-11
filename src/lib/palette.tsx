@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { categoryOfPath, type Category } from './categories'
+import { useShortcut } from './shortcuts'
 
 export type PaletteMode = 'default' | 'add'
 type PaletteOpenOptions = { mode?: PaletteMode; query?: string; returnFocusTo?: HTMLElement; addCategory?: Category }
@@ -80,34 +81,11 @@ export function useCommandPalette(): PaletteContextValue {
   return value
 }
 
-/** Whether a key event comes from a text field, where single-key shortcuts must stay out of the way. */
-export function isTyping(event: KeyboardEvent) {
-  const target = event.target as HTMLElement | null
-  return (
-    target?.tagName === 'INPUT' ||
-    target?.tagName === 'TEXTAREA' ||
-    target?.tagName === 'SELECT' ||
-    Boolean(target?.isContentEditable)
-  )
-}
-
-/** ⌘K or `/` opens Search; `+` opens Add. Never while typing in a field, and never over browser or OS shortcuts. */
+/** ⌘K or `/` opens Search; `+` opens Add (under the shortcut rule in `shortcuts.ts`). */
 export function usePaletteShortcuts() {
-  const { isOpen, openCmdK } = useCommandPalette()
-  useEffect(() => {
-    const handler = (event: KeyboardEvent) => {
-      if (isOpen || event.defaultPrevented || isTyping(event)) return
-      const commandK = (event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === 'k'
-      if (!commandK && (event.ctrlKey || event.metaKey || event.altKey)) return
-      if (commandK || event.key === '/') {
-        event.preventDefault()
-        openCmdK({ mode: 'default' })
-      } else if (event.key === '+') {
-        event.preventDefault()
-        openCmdK({ mode: 'add' })
-      }
-    }
-    window.addEventListener('keydown', handler)
-    return () => window.removeEventListener('keydown', handler)
-  }, [isOpen, openCmdK])
+  const { openCmdK } = useCommandPalette()
+  const search = () => openCmdK({ mode: 'default' })
+  useShortcut({ key: 'k', mod: true }, search)
+  useShortcut({ key: '/' }, search)
+  useShortcut({ key: '+' }, () => openCmdK({ mode: 'add' }))
 }

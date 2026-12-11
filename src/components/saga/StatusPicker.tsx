@@ -1,10 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Check, ChevronDown, Circle, CircleSlash, Pause } from 'lucide-react'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import type { Category } from '@/lib/categories'
 import { STATUSES, STATUS_UI, statusWord, type Status } from '@/lib/status'
 import { cn } from '@/lib/utils'
-import { isTyping } from '@/lib/palette'
+import { useShortcut } from '@/lib/shortcuts'
 import { fieldWell } from './field'
 import { Kbd, ShortcutTooltip } from './ShortcutTooltip'
 
@@ -33,17 +33,8 @@ export function StatusPicker({
   onSelect: (status: Status) => void
 }) {
   const [open, setOpen] = useState(false)
-  // `s` opens the list, unless you're typing or something else (a drawer, the palette) is open.
-  useEffect(() => {
-    const handler = (event: KeyboardEvent) => {
-      if (event.key !== 's' || event.defaultPrevented || isTyping(event)) return
-      if (event.ctrlKey || event.metaKey || event.altKey || document.querySelector('[role="dialog"]')) return
-      event.preventDefault()
-      setOpen(true)
-    }
-    window.addEventListener('keydown', handler)
-    return () => window.removeEventListener('keydown', handler)
-  }, [])
+  // `s` opens the list (under the shortcut rule in `lib/shortcuts.ts`).
+  useShortcut({ key: 's' }, () => setOpen(true))
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <ShortcutTooltip label="Status" shortcut={<Kbd>S</Kbd>}>

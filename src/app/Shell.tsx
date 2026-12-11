@@ -9,7 +9,8 @@ import { Palette } from '@/features/palette/Palette'
 import { ShelfContinuityProvider } from '@/features/library/shelfContinuity'
 import { CATEGORIES, categoryOfPath, shelfOfPath, type Category } from '@/lib/categories'
 import { useCategoryPreferences } from '@/lib/categoryPreferences'
-import { isTyping, useCommandPalette } from '@/lib/palette'
+import { useCommandPalette } from '@/lib/palette'
+import { useShortcut } from '@/lib/shortcuts'
 import { useMediaQuery } from '@/lib/useMediaQuery'
 import { useTyping } from '@/lib/useTyping'
 import { cn } from '@/lib/utils'
@@ -71,22 +72,7 @@ export function Shell() {
     if (narrowDesktop) setNarrowOverride(!collapsed)
     else setSidebarCollapsed(!collapsed)
   }
-  useEffect(() => {
-    const handler = (event: KeyboardEvent) => {
-      if (
-        event.key === '[' &&
-        !isTyping(event) &&
-        !event.defaultPrevented &&
-        !isOpen &&
-        !event.ctrlKey &&
-        !event.metaKey &&
-        !event.altKey
-      )
-        toggleSidebar()
-    }
-    window.addEventListener('keydown', handler)
-    return () => window.removeEventListener('keydown', handler)
-  })
+  useShortcut({ key: '[' }, toggleSidebar)
 
   const openSearch = (element?: HTMLElement, query?: string) =>
     openCmdK({ mode: 'default', returnFocusTo: element, query })
