@@ -4,7 +4,7 @@ import { X } from 'lucide-react'
 import { api } from '@convex/_generated/api'
 import type { Id } from '@convex/_generated/dataModel'
 import { milestoneOf } from '@convex/shared/finishes'
-import type { CategoryKey } from '@/lib/categories'
+import type { Category } from '@/lib/categories'
 import { HistoryRows, type HistoryRow } from '@/components/saga/HistoryRows'
 import { Button } from '@/components/ui/button'
 import { eventDate } from '@/lib/format'
@@ -68,7 +68,7 @@ export function History({
 }: {
   itemId: Id<'items'>
   rows: HistoryRow[]
-  category: CategoryKey
+  category: Category
   onLogDate: () => void
 }) {
   const [all, setAll] = useState(false)

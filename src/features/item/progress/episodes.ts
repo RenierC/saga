@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useAction, useMutation, useQuery } from 'convex/react'
 import type { FunctionArgs } from 'convex/server'
 import { api } from '@convex/_generated/api'
+import { categoryFacts, isEpisodic } from '@convex/shared/categories'
 import type { ItemDoc } from '@/features/item/facts'
 import { tick } from '@/lib/haptics'
 import { saveFailed } from '@/lib/toasts'
@@ -22,13 +23,11 @@ export const nextUnmarked = (ranges: Range[]) => {
   return episode
 }
 
-export const isEpisodic = (item: ItemDoc) => item.category === 'series' || item.category === 'anime'
-
 /** Series from TVmaze get season and episode names; everything else counts plain numbers. */
 function useGuide(item: ItemDoc) {
   const loadGuide = useAction(api.providers.index.guide)
   const [guide, setGuide] = useState<Guide | null>(null)
-  const hasGuide = item.category === 'series' && item.source?.provider === 'tvmaze'
+  const hasGuide = item.source?.provider === 'tvmaze'
   useEffect(() => {
     if (!hasGuide) return
     let current = true
@@ -50,7 +49,7 @@ function useGuide(item: ItemDoc) {
  * slip), else nothing (all caught up). Stand-in for air dates (backlog): a season whose episodes are all
  * placeholders ("Episode 1", "TBA") is only announced. */
 export function useEpisodes(item: ItemDoc) {
-  const episodic = isEpisodic(item)
+  const episodic = isEpisodic(item.category)
   const viewing = useQuery(api.progress.viewing, episodic ? { id: item._id } : 'skip')
   const send = useMutation(api.progress.episodeCommand)
   const guide = useGuide(item)
@@ -60,9 +59,10 @@ export function useEpisodes(item: ItemDoc) {
   const [busy, setBusy] = useState(false)
   if (!episodic || viewing === undefined) return null
 
-  const anime = item.category === 'anime'
-  const stored = item.details as Record<string, unknown>
-  const number = (key: string) => (typeof stored[key] === 'number' ? (stored[key] as number) : null)
+  const oneSeason = !categoryFacts(item.category).seasons
+  const { details } = item
+  const totalEpisodes = (details.category === 'anime' ? details.totalEpisodes : undefined) ?? null
+  const totalSeasons = (details.category === 'series' ? details.totalSeasons : undefined) ?? 0
   const run = async (command: Command): Promise<void> => {
     setBusy(true)
     try {
@@ -74,20 +74,20 @@ export function useEpisodes(item: ItemDoc) {
     }
   }
 
-  const season = anime ? 1 : (viewing?.season ?? 1)
+  const season = oneSeason ? 1 : (viewing?.season ?? 1)
   const marks = (s: number) => viewing?.marks.find((entry) => entry.season === s)?.ranges ?? []
   const totalOf = (s: number) =>
-    anime
-      ? number('totalEpisodes')
+    oneSeason
+      ? totalEpisodes
       : (guide?.seasons.find((row) => row.season === s)?.episodeOrder ??
         (guide?.episodes.filter((row) => row.season === s).length || null))
-  const seasons = anime
+  const seasons = oneSeason
     ? [1]
     : [
         ...new Set([
           season,
           ...(guide?.seasons.map((row) => row.season) ?? []),
-          ...Array.from({ length: Math.min(number('totalSeasons') ?? 0, 100) }, (_, i) => i + 1),
+          ...Array.from({ length: Math.min(totalSeasons, 100) }, (_, i) => i + 1),
         ]),
       ].sort((a, b) => a - b)
   const nameOf = (s: number, episode: number) =>
@@ -104,8 +104,8 @@ export function useEpisodes(item: ItemDoc) {
     : following !== undefined
       ? { season: following, episode: nextUnmarked(marks(following)) }
       : null
-  const where = (s: number) => (anime ? {} : { season: s })
-  const label = (s: number, episode: number) => (anime ? `E${episode}` : `S${s} E${episode}`)
+  const where = (s: number) => (oneSeason ? {} : { season: s })
+  const label = (s: number, episode: number) => (oneSeason ? `E${episode}` : `S${s} E${episode}`)
   const markNext = () => {
     if (!upNext) return
     tick()
@@ -118,7 +118,7 @@ export function useEpisodes(item: ItemDoc) {
   return {
     item,
     viewing,
-    anime,
+    oneSeason,
     busy,
     run,
     season,

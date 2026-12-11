@@ -1,3 +1,4 @@
+import { categoryFacts } from '@convex/shared/categories'
 import { isCategory, PROVIDER_LABELS } from './categories'
 import { isStatus, statusWord, type Status } from './status'
 
@@ -113,7 +114,7 @@ export function eventParts(change: Event, category: string): { kind: string; ton
         detail: [{ text: change.page !== undefined ? `p. ${change.page}` : playtimeText(change.playtimeMinutes ?? 0) }],
       }
     case 'episodes': {
-      const where = category === 'series' ? `S${change.season} ` : ''
+      const where = isCategory(category) && categoryFacts(category).seasons ? `S${change.season} ` : ''
       return {
         kind: 'Episodes',
         tone: 'active',
@@ -158,7 +159,7 @@ export function describeEvent(change: Event, category: string) {
         ? `Logged ${playtimeText(change.playtimeMinutes)} played`
         : 'Updated the play log'
     case 'episodes': {
-      const where = category === 'series' ? `S${change.season} ` : ''
+      const where = isCategory(category) && categoryFacts(category).seasons ? `S${change.season} ` : ''
       return [
         change.added?.length ? `Watched ${where}${episodeRanges(change.added)}` : '',
         change.removed?.length ? `Unmarked ${where}${episodeRanges(change.removed)}` : '',

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import { isEpisodic } from '@convex/shared/categories'
 import { CATEGORIES, type Category } from '@/lib/categories'
 import { THEMES, type ThemeId } from '@/lib/themes'
 import { useTheme } from '@/lib/theme'
@@ -110,7 +111,7 @@ function ItemSection() {
         />
       </div>
       <div className="flex flex-wrap gap-x-6 gap-y-2">
-        {(item?.category === 'series' || item?.category === 'anime') && (
+        {item && isEpisodic(item.category) && (
           <Choice
             label="Episode data"
             name="trackerData"
@@ -123,7 +124,7 @@ function ItemSection() {
             }
           />
         )}
-        {item?.category === 'games' && (
+        {item?.progress.kind === 'play' && (
           <Choice
             label="Game’s platforms"
             name="gamePlatforms"

@@ -9,6 +9,7 @@ import { internal } from '../_generated/api'
 import type { Status } from '../shared/status'
 import type { Details } from '../shared/details'
 import { added } from '../shared/finishes'
+import { initialProgress } from '../shared/categories'
 import { sourceKey } from '../shared/sources'
 import { titleSort } from '../shared/titles'
 import * as valid from '../shared/validators'
@@ -76,12 +77,7 @@ export async function create(ctx: MutationCtx, input: NewItem): Promise<{ id: Id
     description: valid.description(input.description ?? null),
     genres: valid.genres(input.genres ?? []),
     details,
-    progress:
-      input.category === 'books'
-        ? { kind: 'page', page: 0 }
-        : input.category === 'games'
-          ? { kind: 'play' }
-          : { kind: 'none' },
+    progress: initialProgress(input.category),
     providerRating: null,
     status,
     rating: null,

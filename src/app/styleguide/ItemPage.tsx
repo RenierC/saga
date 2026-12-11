@@ -1,3 +1,4 @@
+import { isEpisodic } from '@convex/shared/categories'
 import type { ItemDoc } from '@/features/item/facts'
 import { ItemPageDesktop as RealItemPage } from '@/features/item/ItemPageDesktop'
 import { getShelfLabel } from '@/lib/categories'
@@ -11,9 +12,9 @@ export type ItemOptions = {
 
 /** The sample item with the toggles applied: no episode data (a manual series), or a provider's platform list. */
 export function withOptions(item: ItemDoc, options: ItemOptions): ItemDoc {
-  if (options.trackerData === 'none' && (item.category === 'series' || item.category === 'anime'))
+  if (options.trackerData === 'none' && isEpisodic(item.category))
     return { ...item, source: null, details: { category: item.category } } as ItemDoc
-  if (options.gamePlatforms === 'sample' && item.category === 'games')
+  if (options.gamePlatforms === 'sample' && item.progress.kind === 'play')
     return { ...item, details: { category: 'games', platform: SAMPLE_PLATFORMS } }
   return item
 }

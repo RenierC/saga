@@ -40,7 +40,7 @@ export function PastDateDrawer({
   onClose: () => void
 }) {
   const logDate = useMutation(api.progress.logDate)
-  const finishedWord = categoryOf(item.category).completion.done
+  const finishedWord = categoryOf(item.category).words.count
   const [milestone, setMilestone] = useState<Milestone>('finished')
   const [{ known, day, month, year }, setDate] = useState(initial)
   const [error, setError] = useState('')

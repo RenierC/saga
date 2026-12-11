@@ -1,3 +1,4 @@
+import { categoryFacts } from '@convex/shared/categories'
 import type { Shelf } from './categories'
 import { isStatus, type Status } from './status'
 
@@ -6,13 +7,7 @@ export type Sort = keyof typeof SORT_LABEL
 
 /** The rewatch filter's words, per shelf. */
 export const againLabel = (shelf: Shelf) =>
-  shelf === 'all'
-    ? 'Would revisit'
-    : shelf === 'books'
-      ? 'Would read again'
-      : shelf === 'games'
-        ? 'Would play again'
-        : 'Would watch again'
+  shelf === 'all' ? 'Would revisit' : `Would ${categoryFacts(shelf).words.verb} again`
 
 /** Only the sorts that mean something: nothing queued is rated, a finished shelf is browsed by rating, and the
  * All shelf has one index (when things were added). */

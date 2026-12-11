@@ -2,6 +2,7 @@ import { useId, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { ChevronLeft } from 'lucide-react'
 import { StatusPicker } from '@/components/saga/StatusPicker'
+import { isEpisodic } from '@convex/shared/categories'
 import { categoryOf } from '@/lib/categories'
 import { DATES_UNKNOWN, eventDate } from '@/lib/format'
 import type { HistoryRow } from '@/components/saga/HistoryRows'
@@ -10,9 +11,9 @@ import { History, useItemHistory } from './History'
 import { Cover, Facts, ItemMenu, MetaLine, Synopsis, type BackLink, type ItemActions } from './ItemParts'
 import { Notes } from './Notes'
 import { PlatformValue, PlaytimeValue } from './play'
-import { isEpisodic, useEpisodes } from './progress/episodes'
+import { useEpisodes } from './progress/episodes'
 import { EpisodeTracker } from './progress/EpisodeTracker'
-import { CountValue, PageValue, RatingValue, RevisitValue, revisitLabel, showsPage, usePersonal } from './values'
+import { CountValue, PageValue, RatingValue, RevisitValue, showsPage, usePersonal } from './values'
 
 const labels = 'grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-3'
 
@@ -40,7 +41,7 @@ function StateList({
   settled: boolean
 }) {
   const personal = usePersonal(item._id)
-  const copy = categoryOf(item.category).completion
+  const copy = categoryOf(item.category).words
   const date = (row: HistoryRow) => (
     <span className="t-value text-muted-foreground">{eventDate(row.at, row.precision)}</span>
   )
@@ -57,7 +58,7 @@ function StateList({
         <Row label="Rating">
           <RatingValue item={item} />
         </Row>
-        <Row label={revisitLabel(item.category)}>
+        <Row label={copy.revisit}>
           <RevisitValue item={item} />
         </Row>
         {showsPage(item) && (
@@ -65,7 +66,7 @@ function StateList({
             <PageValue item={item} />
           </Row>
         )}
-        {item.category === 'games' && (
+        {item.progress.kind === 'play' && (
           <>
             <Row label="Platform">
               <PlatformValue item={item} />
@@ -75,7 +76,7 @@ function StateList({
             </Row>
           </>
         )}
-        <Row label={copy.done}>
+        <Row label={copy.count}>
           <CountValue item={item} />
         </Row>
       </dl>
@@ -83,7 +84,7 @@ function StateList({
         <dl className={`${labels} gap-y-1.5 border-t border-border pt-4`}>
           {started && <Row label="Started">{date(started)}</Row>}
           {(finished || (settled && item.completions > 0)) && (
-            <Row label={`Last ${copy.done.toLowerCase()}`}>
+            <Row label={`Last ${copy.count.toLowerCase()}`}>
               {finished ? date(finished) : <span className="t-value text-muted-foreground">{DATES_UNKNOWN}</span>}
             </Row>
           )}
@@ -142,7 +143,7 @@ export function ItemPageDesktop({
             <StateList item={item} started={started} finished={finished} settled={settled} />
           </aside>
           <main className="min-w-0 space-y-8 @4xl:col-start-1 @4xl:row-start-1">
-            {isEpisodic(item) &&
+            {isEpisodic(item.category) &&
               (episodes ? (
                 <EpisodeTracker key={`tracker-${item._id}`} episodes={episodes} />
               ) : (

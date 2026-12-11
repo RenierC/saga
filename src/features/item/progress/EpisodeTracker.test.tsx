@@ -34,7 +34,12 @@ function EpisodeTracker({ item, phone = false }: { item: ItemDoc; phone?: boolea
 
 const id = 'item-1' as Id<'items'>
 const item = (category: 'series' | 'anime', details: object = {}, tvmaze = false) =>
-  ({ _id: id, category, details, source: tvmaze ? { provider: 'tvmaze', id: '1' } : null }) as unknown as ItemDoc
+  ({
+    _id: id,
+    category,
+    details: { category, ...details },
+    source: tvmaze ? { provider: 'tvmaze', id: '1' } : null,
+  }) as unknown as ItemDoc
 const watched = (marks: Record<number, [number, number][]>, extra: { canUndo?: boolean; season?: number } = {}) => {
   state.viewing = {
     number: 1,

@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Check, ChevronDown, ChevronLeft } from 'lucide-react'
 import { Drawer, sheetRow } from '@/components/saga/Drawer'
+import { isEpisodic } from '@convex/shared/categories'
 import { categoryOf } from '@/lib/categories'
 import { DATES_UNKNOWN, eventDate } from '@/lib/format'
 import { STATUS_UI, STATUSES, statusWord } from '@/lib/status'
@@ -11,12 +12,9 @@ import { History, useItemHistory } from './History'
 import { Cover, Facts, ItemMenu, MetaLine, Synopsis, type BackLink, type ItemActions } from './ItemParts'
 import { Notes } from './Notes'
 import { PlatformValue, PlaytimeValue } from './play'
-import { isEpisodic, useEpisodes } from './progress/episodes'
+import { useEpisodes } from './progress/episodes'
 import { EpisodeTracker, NextEpisodeButton } from './progress/EpisodeTracker'
-import { CountValue, PageValue, RatingScale, RevisitValue, revisitLabel, showsPage, usePersonal } from './values'
-
-const doneVerb = (category: ItemDoc['category']) =>
-  category === 'games' ? 'played' : category === 'books' ? 'read' : 'watched'
+import { CountValue, PageValue, RatingScale, RevisitValue, showsPage, usePersonal } from './values'
 
 /** A fact in the folded About line: numbers keep their unit ("5 seasons", "1 episode"), text stands alone
  * ("Denis Villeneuve"). */
@@ -138,7 +136,7 @@ export function ItemPagePhone({
 }) {
   const { started, finished, settled, rows } = useItemHistory(item._id)
   const episodes = useEpisodes(item)
-  const copy = categoryOf(item.category).completion
+  const copy = categoryOf(item.category).words
 
   return (
     <>
@@ -172,7 +170,7 @@ export function ItemPagePhone({
             <RatingScale item={item} />
           </div>
           <div className="flex flex-col gap-2 px-3 py-3">
-            <span className="t-label">{revisitLabel(item.category)}</span>
+            <span className="t-label">{copy.revisit}</span>
             <RevisitValue item={item} size="lg" />
           </div>
           {showsPage(item) && (
@@ -180,7 +178,7 @@ export function ItemPagePhone({
               <PageValue item={item} size="lg" />
             </Row>
           )}
-          {item.category === 'games' && (
+          {item.progress.kind === 'play' && (
             <>
               <Row label="Platform">
                 <PlatformValue item={item} size="lg" />
@@ -192,7 +190,7 @@ export function ItemPagePhone({
           )}
           {/* Times finished only once it means something: "Watched 0×" mid-show reads as a bug. */}
           {(item.status === 'completed' || item.completions > 0) && (
-            <Row label={copy.done}>
+            <Row label={copy.count}>
               <CountValue item={item} size="lg" />
             </Row>
           )}
@@ -202,7 +200,7 @@ export function ItemPagePhone({
                 {[
                   started && `started ${eventDate(started.at, started.precision)}`,
                   finished
-                    ? `last ${doneVerb(item.category)} ${eventDate(finished.at, finished.precision)}`
+                    ? `last ${copy.count.toLowerCase()} ${eventDate(finished.at, finished.precision)}`
                     : settled && item.completions > 0 && DATES_UNKNOWN,
                 ]
                   .filter(Boolean)
@@ -211,7 +209,7 @@ export function ItemPagePhone({
             </Row>
           )}
         </section>
-        {isEpisodic(item) &&
+        {isEpisodic(item.category) &&
           (episodes ? (
             <EpisodeTracker key={`tracker-${item._id}`} episodes={episodes} phone />
           ) : (

@@ -1,6 +1,7 @@
 // Episode range math, and the reads of a viewing (one time through a series or anime).
 import type { QueryCtx } from '../_generated/server'
 import type { Doc, Id } from '../_generated/dataModel'
+import { isEpisodic } from '../shared/categories'
 
 export type Range = { from: number; to: number }
 export type Marks = Doc<'viewings'>['marks']
@@ -81,10 +82,6 @@ export function rangesOf(marks: Marks, season: number): Range[] {
 export function withRanges(marks: Marks, season: number, ranges: Range[]): Marks {
   const others = marks.filter((entry) => entry.season !== season)
   return (ranges.length ? [...others, { season, ranges }] : others).sort((a, b) => a.season - b.season)
-}
-
-export function isEpisodic(category: Doc<'items'>['category']) {
-  return category === 'series' || category === 'anime'
 }
 
 /** The newest viewing of an item. */

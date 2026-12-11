@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import type { FunctionReturnType } from 'convex/server'
 import type { api } from '@convex/_generated/api'
-import { categoryOf } from '@/lib/categories'
+import { fieldValues } from '@/lib/categories'
 import { playtimeText } from '@/lib/format'
 
 export type Fact = { label: string; value: ReactNode }
@@ -29,7 +29,7 @@ const capitalised = (text: string) =>
     .map((part) => (part === part.toLowerCase() ? part.charAt(0).toUpperCase() + part.slice(1) : part))
     .join(', ')
 
-function formatFact(key: string, value: unknown) {
+function formatFact(key: string, value: string | number) {
   if (key === 'airingStatus' && typeof value === 'string')
     return AIRING[value.trim().toLowerCase()] ?? capitalised(value)
   if (key === 'runtime' && typeof value === 'number') return playtimeText(value)
@@ -38,14 +38,10 @@ function formatFact(key: string, value: unknown) {
 
 /** The media facts an item shows: its category's stored fields, genres and the provider's rating. */
 export function itemFacts(item: ItemDoc): Fact[] {
-  const stored = item.details as Record<string, unknown>
   return [
-    ...categoryOf(item.category)
-      .fields.filter((field) => stored[field.key] !== undefined)
-      .map((field) => ({
-        label: field.label.replace(/ \(.*\)$/, ''),
-        value: formatFact(field.key, stored[field.key]),
-      })),
+    ...fieldValues(item.details).flatMap(({ field, value }) =>
+      value === undefined ? [] : [{ label: field.label.replace(/ \(.*\)$/, ''), value: formatFact(field.key, value) }],
+    ),
     ...(item.genres.length ? [{ label: 'Genres', value: capitalised(item.genres.join(', ')) }] : []),
     ...(item.providerRating
       ? [

@@ -4,7 +4,7 @@ import { Minus, Plus } from 'lucide-react'
 import type { FunctionArgs } from 'convex/server'
 import { api } from '@convex/_generated/api'
 import type { Id } from '@convex/_generated/dataModel'
-import { categoryOf, type Category } from '@/lib/categories'
+import { categoryOf } from '@/lib/categories'
 import { fieldWell } from '@/components/saga/field'
 import { plural } from '@/lib/format'
 import { tick } from '@/lib/haptics'
@@ -33,12 +33,6 @@ export function usePersonal(id: Id<'items'>) {
 }
 
 /* ── State values that are also their controls ─────────────────────────── */
-
-const verb = (category: Category) => (category === 'games' ? 'play' : category === 'books' ? 'read' : 'watch')
-
-/** The label for "would watch again", in the word you'd say for the category. */
-export const revisitLabel = (category: Category) =>
-  category === 'games' ? 'Replay' : category === 'books' ? 'Reread' : 'Rewatch'
 
 /** The rating as a radio group (decided): one tab stop, ←/→ (or ↑/↓) step the value and it applies at once, 1–9 and 0
  * (= 10) jump to a value, Backspace or Delete clears it. Spread `radio(value)` on each step and `keys` on the group. */
@@ -126,7 +120,8 @@ export function RatingValue({ item }: { item: ItemDoc }) {
 export function RevisitValue({ item, size = 'field' }: { item: ItemDoc; size?: Size }) {
   const personal = usePersonal(item._id)
   const set = (value: boolean | null) => void personal({ field: 'revisit', value })
-  const again = `${verb(item.category)} again`
+  const { verb, revisit } = categoryOf(item.category).words
+  const again = `${verb} again`
   const options = [
     {
       value: true,
@@ -159,7 +154,7 @@ export function RevisitValue({ item, size = 'field' }: { item: ItemDoc; size?: S
         size === 'lg' ? 'w-full' : 'h-8 w-full',
       )}
       role="group"
-      aria-label={revisitLabel(item.category)}
+      aria-label={revisit}
     >
       <span
         aria-hidden="true"
@@ -203,7 +198,7 @@ export function CountValue({ item, size = 'field' }: { item: ItemDoc; size?: Siz
   const logCompletion = useMutation(api.progress.logCompletion)
   const setCompletions = useMutation(api.progress.setCompletions)
   const [draft, setDraft] = useState<string | null>(null)
-  const copy = categoryOf(item.category).completion
+  const words = categoryOf(item.category).words
   const count = item.completions
   const lg = size === 'lg'
   const save = (count: number): void =>
@@ -237,7 +232,7 @@ export function CountValue({ item, size = 'field' }: { item: ItemDoc; size?: Siz
       {draft === null ? (
         <button
           type="button"
-          aria-label={`${copy.done} ${plural(count, 'time')}. Type a number`}
+          aria-label={`${words.count} ${plural(count, 'time')}. Type a number`}
           title="Type a number"
           onClick={() => {
             committed.current = false
@@ -251,7 +246,7 @@ export function CountValue({ item, size = 'field' }: { item: ItemDoc; size?: Siz
         <input
           autoFocus
           inputMode="numeric"
-          aria-label={`${copy.done}, times`}
+          aria-label={`${words.count}, times`}
           value={draft}
           onFocus={(event) => event.currentTarget.select()}
           onChange={(event) => setDraft(event.target.value.replace(/\D/g, '').slice(0, 3))}
@@ -269,8 +264,8 @@ export function CountValue({ item, size = 'field' }: { item: ItemDoc; size?: Siz
       <button
         type="button"
         className={step[size]}
-        aria-label={copy.log}
-        title={copy.log}
+        aria-label={words.logFinish}
+        title={words.logFinish}
         onClick={() => void logCompletion({ id: item._id }).catch(() => saveFailed('Couldn’t log that.'))}
       >
         <Plus size={lg ? 16 : 12} strokeWidth={lg ? 2.25 : 2.5} />
@@ -359,14 +354,13 @@ export function RatingScale({ item }: { item: ItemDoc }) {
 
 /** A queued book has no page yet, so its page control stays out of the way until one is set. */
 export const showsPage = (item: ItemDoc) =>
-  item.category === 'books' && (item.status !== 'queued' || (item.progress.kind === 'page' && item.progress.page > 0))
+  item.progress.kind === 'page' && (item.status !== 'queued' || item.progress.page > 0)
 
 /** Books: the current page and, when known, the total. Type a page; Enter or leaving the field saves, Esc cancels. */
 export function PageValue({ item, size = 'field' }: { item: ItemDoc; size?: Size }) {
   const setPage = useMutation(api.progress.setPage)
   const page = item.progress.kind === 'page' ? item.progress.page : 0
-  const stored = item.details as { totalPages?: number }
-  const total = typeof stored.totalPages === 'number' ? stored.totalPages : null
+  const total = (item.details.category === 'books' ? item.details.totalPages : undefined) ?? null
   const [draft, setDraft] = useState<string | null>(null)
   const [tooFar, setTooFar] = useState(false)
   const committed = useRef(false)

@@ -137,7 +137,9 @@ function PlatformRows({
  * `details.platform` is the provider's list. */
 export function PlatformValue({ item, size = 'field' }: { item: ItemDoc; size?: Size }) {
   const { playedOn, save } = usePlay(item)
-  const { game, rest, short } = usePlatformChoices((item.details as { platform?: string }).platform)
+  const { game, rest, short } = usePlatformChoices(
+    item.details.category === 'games' ? item.details.platform : undefined,
+  )
   const [text, setText] = useState<string | null>(null)
   const pick = (value: string | null) => save({ playedOn: value })
   const matches = (filter: string) =>

@@ -7,7 +7,7 @@ import { Drawer, DrawerField } from '@/components/saga/Drawer'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
-import { categoryOf } from '@/lib/categories'
+import { categoryOf, fieldValues } from '@/lib/categories'
 import { errorText } from '@/lib/utils'
 
 /** On phones each field is a 44 px target. */
@@ -20,14 +20,13 @@ type Details = FunctionArgs<typeof api.items.editDetails>['details']
 export function EditDetailsDrawer({ item, onClose }: { item: Item; onClose: () => void }) {
   const editDetails = useMutation(api.items.editDetails)
   const fields = categoryOf(item.category).fields
-  const stored = item.details as Record<string, unknown>
   const [title, setTitle] = useState(item.title)
   const [year, setYear] = useState(item.year === null ? '' : String(item.year))
   const [description, setDescription] = useState(item.description ?? '')
   const [genres, setGenres] = useState(item.genres.join(', '))
   const [values, setValues] = useState<Record<string, string>>(() =>
     Object.fromEntries(
-      fields.map((field) => [field.key, stored[field.key] === undefined ? '' : String(stored[field.key])]),
+      fieldValues(item.details).map(({ field, value }) => [field.key, value === undefined ? '' : String(value)]),
     ),
   )
   const [error, setError] = useState('')

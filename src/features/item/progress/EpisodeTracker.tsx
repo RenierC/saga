@@ -40,7 +40,7 @@ export function NextEpisodeButton({ episodes }: { episodes: Episodes }) {
  *   "Next season" starts the following one, since there are no bounds to move on by itself.
  * - Compact: one header line (it names the hovered pip instead), thin pips, one footer line. */
 export function EpisodeTracker({ episodes, phone = false }: { episodes: Episodes; phone?: boolean }) {
-  const { item, viewing, anime, busy, run, season, seasons, seasonDone, announced, upNext, browse, setBrowse } =
+  const { item, viewing, oneSeason, busy, run, season, seasons, seasonDone, announced, upNext, browse, setBrowse } =
     episodes
   const { marks, totalOf, nameOf, where, label, markNext } = episodes
   const [open, setOpen] = useState(false)
@@ -51,7 +51,7 @@ export function EpisodeTracker({ episodes, phone = false }: { episodes: Episodes
   // Just finished a season, with the next one aired: hold shows the finished season until you start the next.
   const finished = seasonDone && upNext !== null ? season : null
   const anchor = `${viewing?.number ?? 0}:${upNext?.season ?? 'done'}`
-  const shown = anime ? 1 : browse?.anchor === anchor ? browse.season : (finished ?? upNext?.season ?? season)
+  const shown = oneSeason ? 1 : browse?.anchor === anchor ? browse.season : (finished ?? upNext?.season ?? season)
   const shownTotal = totalOf(shown)
   const shownMarks = marks(shown)
   const watched = Math.min(countOf(shownMarks), shownTotal ?? Infinity)
@@ -149,8 +149,8 @@ export function EpisodeTracker({ episodes, phone = false }: { episodes: Episodes
   const track =
     shownTotal === null ? (
       <p className="t-body text-muted-foreground">
-        {countOf(shownMarks)} watched{anime ? '' : ` in season ${shown}`}. No episode list: add episode counts in Edit
-        details to see them here.
+        {countOf(shownMarks)} watched{oneSeason ? '' : ` in season ${shown}`}. No episode list: add episode counts in
+        Edit details to see them here.
       </p>
     ) : shownTotal > 60 ? (
       <div
@@ -223,7 +223,7 @@ export function EpisodeTracker({ episodes, phone = false }: { episodes: Episodes
     setAsking(episode)
   }
   const list = numbers.length > 0 && (
-    <ol className="divide-y divide-border" aria-label={anime ? 'Episodes' : `Episodes in season ${shown}`}>
+    <ol className="divide-y divide-border" aria-label={oneSeason ? 'Episodes' : `Episodes in season ${shown}`}>
       {numbers.map((episode) => {
         const marked = isMarked(shownMarks, episode)
         const ask = asking === episode
@@ -299,7 +299,7 @@ export function EpisodeTracker({ episodes, phone = false }: { episodes: Episodes
           Episodes
           <ChevronDown aria-hidden="true" className={cn('transition-transform', open && 'rotate-180')} />
         </Button>
-      ) : !anime && shownTotal === null ? (
+      ) : !oneSeason && shownTotal === null ? (
         // Counter mode has no season bounds, so moving on is the user's call.
         <Button
           variant="secondary"

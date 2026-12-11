@@ -84,8 +84,7 @@ it('the rating is a radio group with one tab stop; arrows step it, digits jump (
 })
 
 it('a queued book shows no page control until a page is set', () => {
-  const book = (status: string, page: number) =>
-    item({ category: 'books', status, progress: page ? { kind: 'page', page } : { kind: 'none' } })
+  const book = (status: string, page: number) => item({ category: 'books', status, progress: { kind: 'page', page } })
   expect(showsPage(book('queued', 0))).toBe(false)
   expect(showsPage(book('queued', 12))).toBe(true)
   expect(showsPage(book('active', 0))).toBe(true)

@@ -7,6 +7,7 @@ import { record, remove } from './events'
 import { move, undoStart } from './finishes'
 import * as ranges from './episodes'
 import * as valid from '../shared/validators'
+import { categoryFacts, isEpisodic } from '../shared/categories'
 
 /** Where the reader is in a book. */
 export async function setPage(ctx: MutationCtx, item: Item, pageNumber: number) {
@@ -53,7 +54,7 @@ export type EpisodeCommand =
 
 /** One change to the episodes watched. Marking starts the first viewing; `undo` reverses the latest change. */
 export async function episodes(ctx: MutationCtx, item: Item, command: EpisodeCommand) {
-  if (!ranges.isEpisodic(item.category)) throw new Error('Only series and anime track episodes')
+  if (!isEpisodic(item.category)) throw new Error('Only series and anime track episodes')
   if (command.type === 'undo') return undo(ctx, item)
   const now = Date.now()
   let viewing = await ranges.latest(ctx, item._id)
@@ -61,7 +62,7 @@ export async function episodes(ctx: MutationCtx, item: Item, command: EpisodeCom
   if (!viewing) viewing = await startViewing(ctx, item, 1, now)
 
   const season = command.type === 'next' || command.season === undefined ? viewing.season : valid.season(command.season)
-  if (item.category === 'anime' && season !== 1) throw new Error('Anime has one season')
+  if (!categoryFacts(item.category).seasons && season !== 1) throw new Error('Anime has one season')
   const before = ranges.rangesOf(viewing.marks, season)
   const number = command.type === 'next' ? ranges.nextUnmarked(before) : valid.episode(command.episode)
   const after =

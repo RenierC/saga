@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import type { FunctionReturnType } from 'convex/server'
 import { api } from '@convex/_generated/api'
+import { categoryFacts } from '@convex/shared/categories'
 import { milestoneOf } from '@convex/shared/finishes'
 import { CoverImage } from '@/components/saga/CoverImage'
 import { HistoryRows } from '@/components/saga/HistoryRows'
@@ -49,7 +50,10 @@ export function periodSummary(title: Title, words: Category | 'all') {
     parts.push(
       `watched ${[...watched]
         .sort((a, b) => a[0] - b[0])
-        .map(([season, numbers]) => `${title.category === 'series' ? `S${season} ` : ''}${episodeRanges(numbers)}`)
+        .map(
+          ([season, numbers]) =>
+            `${categoryFacts(title.category).seasons ? `S${season} ` : ''}${episodeRanges(numbers)}`,
+        )
         .join(', ')}`,
     )
   if (finished) parts.push('finished')
