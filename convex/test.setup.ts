@@ -1,11 +1,7 @@
+/// <reference types="vite/client" />
 import { convexTest } from 'convex-test'
 import schema from './schema'
 
-declare global {
-  interface ImportMeta {
-    glob(pattern: string): Record<string, () => Promise<unknown>>
-  }
-}
 const modules = Object.fromEntries(
   Object.entries(import.meta.glob('./**/*.ts')).filter(
     ([path]) => !path.includes('test.') && !path.endsWith('vitest.config.ts'),
