@@ -74,7 +74,7 @@ test('changing only the platform is not progress in History', async () => {
   const { id } = await t.mutation(api.items.create, { category: 'games', title: 'Celeste' })
   await t.mutation(api.progress.logPlay, { id, playtimeMinutes: 90, playedOn: 'PC' })
   await t.mutation(api.progress.logPlay, { id, playtimeMinutes: 90, playedOn: 'Switch' })
-  const events = await t.run((ctx) => ctx.db.query('events').collect())
+  const { page: events } = await t.query(api.activity.history, { itemId: id, paginationOpts: page })
   expect(events.filter((event) => event.change.type === 'progress')).toHaveLength(1)
 })
 
@@ -205,5 +205,5 @@ test('removing a series removes its viewings', async () => {
   const { id } = await t.mutation(api.items.create, { category: 'series', title: 'Severance' })
   await send(t, id, { type: 'next' })
   await t.mutation(api.items.remove, { id })
-  expect(await t.run((ctx) => ctx.db.query('viewings').collect())).toEqual([])
+  expect(await t.query(api.progress.viewing, { id })).toBeNull()
 })

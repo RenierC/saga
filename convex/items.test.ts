@@ -106,6 +106,10 @@ test('each personal change is one event in the item history', async () => {
 
 const MINUTE = 60_000
 
+/** Whether an uploaded file is still in storage. No query exposes storage, so this one fact is read raw. */
+const inStorage = async (t: ReturnType<typeof backend>, storageId: Id<'_storage'>) =>
+  (await t.run((ctx) => ctx.db.system.get('_storage', storageId))) !== null
+
 async function writer(startAt: string) {
   vi.setSystemTime(new Date(startAt))
   const t = backend()
@@ -115,10 +119,14 @@ async function writer(startAt: string) {
     await t.mutation(api.items.update, { id, change: { field: 'note', value } })
   }
   const notes = async () => (await history(t, id)).slice(1)
-  /** Events counted per day in the rollup, for this one title. */
-  const counted = () =>
-    t.run(async (ctx) =>
-      (await ctx.db.query('days').collect()).map((row) => [row.day, row.entries.map((entry) => entry.events)]),
+  /** Per day in Activity, how many records each title has (here the one title). */
+  const counted = async () =>
+    Promise.all(
+      (await t.query(api.activity.days, {})).map(async ({ day }) => {
+        const from = Date.parse(`${day}T00:00:00Z`)
+        const { journal, additions } = await t.query(api.activity.titles, { from, to: from + 24 * 60 * MINUTE })
+        return [day, [...journal, ...additions].map((title) => title.recordCount)]
+      }),
     )
   return { t, id, write, notes, counted }
 }
@@ -300,7 +308,7 @@ test('an uploaded cover is deleted when it is replaced', async () => {
   await t.mutation(api.items.setCover, { id, choice: { kind: 'upload', storageId } })
   expect(await t.query(api.items.get, { id })).toMatchObject({ coverKind: 'upload', coverUrl: expect.any(String) })
   await t.mutation(api.items.setCover, { id, choice: { kind: 'none' } })
-  expect(await t.run((ctx) => ctx.db.system.get('_storage', storageId))).toBeNull()
+  expect(await inStorage(t, storageId)).toBe(false)
 })
 
 test('an upload that is not an image is rejected', async () => {
@@ -320,7 +328,7 @@ test('removing an item deletes it with its history and uploaded cover', async ()
   await t.mutation(api.items.remove, { id })
   expect(await t.query(api.items.get, { id })).toBeNull()
   expect(await history(t, id)).toEqual([])
-  expect(await t.run((ctx) => ctx.db.system.get('_storage', storageId))).toBeNull()
+  expect(await inStorage(t, storageId)).toBe(false)
 })
 
 test('invalid input is rejected', async () => {
@@ -541,7 +549,7 @@ test('replacing an uploaded cover on link deletes the upload', async () => {
   expect((await t.query(api.items.get, { id }))?.coverKind).toBe('upload')
   await t.mutation(api.items.link, { id, source: steamSource, found: eldenRing, replace: ['cover'] })
   expect((await t.query(api.items.get, { id }))?.coverUrl).toBe(eldenRing.coverUrl)
-  expect(await t.run((ctx) => ctx.db.system.get('_storage', storageId))).toBeNull()
+  expect(await inStorage(t, storageId)).toBe(false)
 })
 
 test('a source another item already has is refused, and linking moves an item off its old source', async () => {

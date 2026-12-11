@@ -152,6 +152,7 @@ test('the backfill rebuilds the rollup from the events, matching what recording 
   await t.mutation(api.settings.captureTimeZone, { timeZone: 'UTC' })
   await oneOfEach(t)
   const written = await dayRows(t)
+  // A library from before the rollup existed: only a raw write can empty it.
   await t.run(async (ctx) => {
     for (const row of await ctx.db.query('days').collect()) await ctx.db.delete('days', row._id)
   })
@@ -185,6 +186,7 @@ test('a year reads one row per day however many events it holds, and genres are 
     genres: ['Drama'],
     details: { category: 'movies' },
   })
+  // 3100 finishes in one day, written raw: through the mutations this would be 3100 calls.
   await t.run(async (ctx) => {
     const item = (await ctx.db.get('items', movie.id))!
     for (let i = 0; i < 3100; i++)

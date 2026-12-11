@@ -52,7 +52,7 @@ test('fills only empty genres, reports why the rest stay empty, and a second run
   // Personal state the backfill must not touch.
   await t.mutation(api.items.update, { id: filled, change: { field: 'note', value: 'my notes' } })
   await t.mutation(api.items.update, { id: filled, change: { field: 'rating', value: 9 } })
-  const before = await t.run((ctx) => ctx.db.get('items', filled))
+  const before = await t.query(api.items.get, { id: filled })
 
   const first = await run(t)
   expect(first.done).toBe(true)
@@ -65,10 +65,10 @@ test('fills only empty genres, reports why the rest stay empty, and a second run
   expect(byTitle.Manual).toMatchObject({ after: false, reason: 'no provider source' })
   expect(byTitle.Odd?.reason).toBe('unknown provider "nowhere"')
 
-  const after = await t.run((ctx) => ctx.db.get('items', filled))
+  const after = await t.query(api.items.get, { id: filled })
   expect(after?.genres).toEqual(['Sci-Fi', 'Drama'])
   expect({ ...after, genres: [] }).toEqual({ ...before, genres: [] }) // nothing else changed
-  expect((await t.run((ctx) => ctx.db.get('items', keeps)))?.genres).toEqual(['Drama'])
+  expect((await t.query(api.items.get, { id: keeps }))?.genres).toEqual(['Drama'])
 
   const second = await run(t)
   expect(second.rows.filter((row) => !row.before && row.after)).toHaveLength(0)
@@ -93,5 +93,5 @@ test('fillGenres never replaces genres that exist', async () => {
   const t = backend()
   const { keeps } = await seed(t)
   expect(await t.mutation(internal.items.fillGenres, { id: keeps, genres: ['Horror'] })).toBe(false)
-  expect((await t.run((ctx) => ctx.db.get('items', keeps)))?.genres).toEqual(['Drama'])
+  expect((await t.query(api.items.get, { id: keeps }))?.genres).toEqual(['Drama'])
 })
