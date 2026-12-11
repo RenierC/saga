@@ -78,6 +78,23 @@ test('changing only the platform is not progress in History', async () => {
   expect(events.filter((event) => event.change.type === 'progress')).toHaveLength(1)
 })
 
+test('the platforms played on are counted across games, most-used first', async () => {
+  const t = backend()
+  for (const [title, playedOn] of [
+    ['Celeste', 'Switch'],
+    ['Hades', 'PC'],
+    ['Tunic', 'PC'],
+  ] as const) {
+    const { id } = await t.mutation(api.items.create, { category: 'games', title })
+    await t.mutation(api.progress.logPlay, { id, playtimeMinutes: null, playedOn })
+  }
+  await t.mutation(api.items.create, { category: 'movies', title: 'Arrival' })
+  expect(await t.query(api.progress.platforms, {})).toEqual([
+    { name: 'PC', count: 2 },
+    { name: 'Switch', count: 1 },
+  ])
+})
+
 test('logging a play records playtime and where it was played', async () => {
   const t = backend()
   const { id } = await t.mutation(api.items.create, { category: 'games', title: 'Celeste' })

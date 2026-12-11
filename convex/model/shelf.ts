@@ -4,7 +4,7 @@
 import { v, type Infer, type ObjectType } from 'convex/values'
 import type { PaginationOptions } from 'convex/server'
 import type { QueryCtx } from '../_generated/server'
-import { category } from '../shared/categories'
+import { CATEGORIES, category, categoryFacts } from '../shared/categories'
 import { status, type Status } from '../shared/status'
 import * as valid from '../shared/validators'
 import { coverUrl } from './covers'
@@ -116,16 +116,22 @@ export async function countPage(ctx: QueryCtx, category: Item['category'], pagin
   return { ...page, page: [page.page.length] }
 }
 
-/** Games: the platforms played on, most-used first, with how many games each. */
+/** The platforms played on, across the categories whose progress is a play log (games), most-used first, with how
+ * many items each. */
 export async function platforms(ctx: QueryCtx) {
-  const games = await ctx.db
-    .query('items')
-    .withIndex('by_category_added', (q) => q.eq('category', 'games'))
-    .take(2000)
+  const played = CATEGORIES.filter((c) => categoryFacts(c).progress === 'play')
+  const rows = await Promise.all(
+    played.map((c) =>
+      ctx.db
+        .query('items')
+        .withIndex('by_category_added', (q) => q.eq('category', c))
+        .take(2000),
+    ),
+  )
   const counts = new Map<string, number>()
-  for (const game of games)
-    if (game.progress.kind === 'play' && game.progress.playedOn)
-      counts.set(game.progress.playedOn, (counts.get(game.progress.playedOn) ?? 0) + 1)
+  for (const item of rows.flat())
+    if (item.progress.kind === 'play' && item.progress.playedOn)
+      counts.set(item.progress.playedOn, (counts.get(item.progress.playedOn) ?? 0) + 1)
   return [...counts].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count)
 }
 
