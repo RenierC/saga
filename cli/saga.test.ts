@@ -283,7 +283,7 @@ describe('a dry run predicts exactly what --apply does', () => {
     wall: '2026-12-10T13:00',
     setup: (async (t, id) => {
       await t.mutation(api.items.update, { id, change: { field: 'status', value: 'completed' } })
-      await t.mutation(api.progress.setCompletions, { id, count: 3 })
+      await t.mutation(api.progress.setCount, { id, count: 3 })
       await t.run(async (ctx) => {
         for (const event of await ctx.db.query('events').collect())
           if (event.change.type === 'completed') await ctx.db.delete('events', event._id)

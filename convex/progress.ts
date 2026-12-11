@@ -11,7 +11,7 @@ import * as dates from './model/dates'
 const on = v.string()
 
 /** One more time through the item ("Log watch", "Log read", "Log finish"); marks it completed. */
-export const logCompletion = mutation({
+export const logFinish = mutation({
   args: { id: v.id('items') },
   handler: async (ctx, { id }) => finishes.move(ctx, await items.requireItem(ctx, id), { kind: 'finish' }),
 })
@@ -30,7 +30,7 @@ export const removeDate = mutation({
 })
 
 /** Corrects how many times the item was finished. */
-export const setCompletions = mutation({
+export const setCount = mutation({
   args: { id: v.id('items'), count: v.number() },
   handler: async (ctx, { id, count }) => finishes.setCount(ctx, await items.requireItem(ctx, id), count),
 })

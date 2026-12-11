@@ -13,7 +13,7 @@ const DEC = { from: Date.parse('2026-12-01T00:00:00Z'), to: Date.parse('2027-01-
 /** One item per category, each with some real activity. */
 async function oneOfEach(t: ReturnType<typeof backend>) {
   const movie = await t.mutation(api.items.create, { category: 'movies', title: 'Arrival', status: 'queued' })
-  await t.mutation(api.progress.logCompletion, { id: movie.id })
+  await t.mutation(api.progress.logFinish, { id: movie.id })
   const series = await t.mutation(api.items.create, { category: 'series', title: 'Severance' })
   await t.mutation(api.progress.episodeCommand, { id: series.id, command: { type: 'through', episode: 3, season: 1 } })
   const anime = await t.mutation(api.items.create, { category: 'anime', title: 'Cowboy Bebop' })
@@ -54,7 +54,7 @@ test('only events inside the period count, and a category narrows them', async (
   await oneOfEach(t)
   vi.setSystemTime(new Date('2027-02-01T12:00:00Z'))
   const late = await t.mutation(api.items.create, { category: 'movies', title: 'Solaris' })
-  await t.mutation(api.progress.logCompletion, { id: late.id })
+  await t.mutation(api.progress.logFinish, { id: late.id })
   expect((await t.query(api.activity.titles, DEC)).journal.map((title) => title.title)).not.toContain('Solaris')
   const movies = await t.query(api.activity.titles, { category: 'movies' })
   expect(movies.journal.map((title) => title.title).sort()).toEqual(['Arrival', 'Solaris'])
@@ -123,7 +123,7 @@ test('a day is the stored time zone’s, so the same moment can land on differen
   const t = backend()
   await t.mutation(api.settings.captureTimeZone, { timeZone: 'America/Los_Angeles' })
   const movie = await t.mutation(api.items.create, { category: 'movies', title: 'Arrival' })
-  await t.mutation(api.progress.logCompletion, { id: movie.id })
+  await t.mutation(api.progress.logFinish, { id: movie.id })
   expect((await dayRows(t)).map((row) => row.day)).toEqual(['2026-12-09'])
 })
 
@@ -132,7 +132,7 @@ test('marking Completed counts as a finish, once, even with a completion logged 
   const status = await t.mutation(api.items.create, { category: 'books', title: 'Dune' })
   await t.mutation(api.items.update, { id: status.id, change: { field: 'status', value: 'completed' } })
   const logged = await t.mutation(api.items.create, { category: 'movies', title: 'Arrival' })
-  await t.mutation(api.progress.logCompletion, { id: logged.id })
+  await t.mutation(api.progress.logFinish, { id: logged.id })
   expect((await dayRows(t))[0]?.finished).toBe(2)
 })
 

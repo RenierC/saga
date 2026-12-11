@@ -84,7 +84,7 @@ test('a start then a finish, logged in that order, leaves the item completed', a
 
 test('finishes are numbered in date order, whenever they were entered', async () => {
   const { t, id } = await library()
-  await t.mutation(api.progress.logCompletion, { id })
+  await t.mutation(api.progress.logFinish, { id })
   await t.mutation(api.progress.logDate, { id, milestone: 'finished', on: '2019-05' })
   const finishes = (await t.query(api.activity.history, { itemId: id, paginationOpts: page })).page.filter(
     (event) => event.change.type === 'completed',

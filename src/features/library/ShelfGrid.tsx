@@ -48,7 +48,7 @@ export function ShelfGrid({
   onLoadMore: () => void
   /** The selected status tab, if any: the cards leave their status tag out. */
   status: Status | undefined
-  /** A genre or rewatch filter is on, on top of any status. */
+  /** A genre or revisit filter is on, on top of any status. */
   refined: boolean
   /** The shelf's total under the filters, shown at the end. */
   count: number | undefined

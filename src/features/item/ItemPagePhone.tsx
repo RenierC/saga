@@ -77,7 +77,7 @@ function About({ item }: { item: ItemDoc }) {
 }
 
 /** The item page on phones (decided 2026-12-10, order A): a slim top row (icon back, ⋯), the header, Status and +1
- * side by side, the note, then rating, rewatch and the rest of your state, the tracker (without its own +1), About
+ * side by side, the note, then rating, revisit and the rest of your state, the tracker (without its own +1), About
  * folded and History. Status, +1 and the note sit above the fold. */
 export function ItemPagePhone({
   item,

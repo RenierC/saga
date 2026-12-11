@@ -18,7 +18,7 @@ export type Size = 'field' | 'lg'
 
 type PersonalChange = FunctionArgs<typeof api.items.update>['change']
 
-/** Your changes to an item (status, rating, rewatch, note), with one failure message. A status or a rating set gives
+/** Your changes to an item (status, rating, revisit, note), with one failure message. A status or a rating set gives
  * a haptic tick on phones that have one. */
 export function usePersonal(id: Id<'items'>) {
   const update = useMutation(api.items.update)
@@ -195,14 +195,14 @@ const step = {
 /** Times finished with − and +: + logs a dated finish, − takes one back. The number is a small field: tap it and type
  * (Enter or leaving the field saves, Esc cancels), so 10 is one edit, not ten taps. */
 export function CountValue({ item, size = 'field' }: { item: ItemDoc; size?: Size }) {
-  const logCompletion = useMutation(api.progress.logCompletion)
-  const setCompletions = useMutation(api.progress.setCompletions)
+  const logFinish = useMutation(api.progress.logFinish)
+  const setCount = useMutation(api.progress.setCount)
   const [draft, setDraft] = useState<string | null>(null)
   const words = categoryOf(item.category).words
   const count = item.completions
   const lg = size === 'lg'
   const save = (count: number): void =>
-    void setCompletions({ id: item._id, count }).catch(() => saveFailed('Couldn’t save that.', () => save(count)))
+    void setCount({ id: item._id, count }).catch(() => saveFailed('Couldn’t save that.', () => save(count)))
   // Enter commits and unmounts the field; a blur fired by that unmount must not save a second time.
   const committed = useRef(false)
   const commit = () => {
@@ -266,7 +266,7 @@ export function CountValue({ item, size = 'field' }: { item: ItemDoc; size?: Siz
         className={step[size]}
         aria-label={words.logFinish}
         title={words.logFinish}
-        onClick={() => void logCompletion({ id: item._id }).catch(() => saveFailed('Couldn’t log that.'))}
+        onClick={() => void logFinish({ id: item._id }).catch(() => saveFailed('Couldn’t log that.'))}
       >
         <Plus size={lg ? 16 : 12} strokeWidth={lg ? 2.25 : 2.5} />
       </button>

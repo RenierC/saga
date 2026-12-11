@@ -72,7 +72,7 @@ function useShelfView(shelf: Shelf) {
   }
 }
 
-/** The desktop shelf header: the title, status tabs (the count on the selected one), and genre, rewatch and sort
+/** The desktop shelf header: the title, status tabs (the count on the selected one), and genre, revisit and sort
  * beside them. Categories live in the sidebar. */
 export function ShelfHeader({ shelf }: { shelf: Shelf }) {
   const { status, sort, genre, revisit, facets, update, genreNote, pickStatus } = useShelfView(shelf)
