@@ -9,7 +9,7 @@ import { internal } from '../_generated/api'
 import type { Status } from '../shared/status'
 import type { Details } from '../shared/details'
 import { added } from '../shared/finishes'
-import { initialProgress } from '../shared/categories'
+import { categoryFacts, initialProgress } from '../shared/categories'
 import { sourceKey } from '../shared/sources'
 import { titleSort } from '../shared/titles'
 import * as valid from '../shared/validators'
@@ -30,9 +30,14 @@ export async function requireItem(ctx: QueryCtx, id: Id<'items'>) {
   return item
 }
 
-/** What the library search matches: the title, plus the author for books. */
+/** What the library search matches: the title, plus the details fields its category is searched by (a book's
+ * author). */
 export function searchText(title: string, details: Details) {
-  return details.category === 'books' && details.author ? `${title} ${details.author}` : title
+  const fields = details as Record<string, unknown>
+  const extra = categoryFacts(details.category).searchedBy.flatMap((field) =>
+    typeof fields[field] === 'string' && fields[field] ? [fields[field]] : [],
+  )
+  return [title, ...extra].join(' ')
 }
 
 // ── create ──────────────────────────────────────────────────────────────────

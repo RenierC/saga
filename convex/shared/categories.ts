@@ -18,6 +18,8 @@ type Facts = {
   progress: 'episodes' | 'page' | 'play' | 'none'
   /** Episodes come in seasons (series); otherwise one season (anime). */
   seasons: boolean
+  /** Details fields the library search matches besides the title (a book's author). */
+  searchedBy: string[]
   words: {
     /** Queued, in its words: "Watchlist". */
     queued: string
@@ -46,12 +48,13 @@ const WATCH: CategoryWords = {
 }
 
 const FACTS = {
-  anime: { progress: 'episodes', seasons: false, words: WATCH },
-  movies: { progress: 'none', seasons: false, words: WATCH },
-  series: { progress: 'episodes', seasons: true, words: WATCH },
+  anime: { progress: 'episodes', seasons: false, searchedBy: [], words: WATCH },
+  movies: { progress: 'none', seasons: false, searchedBy: [], words: WATCH },
+  series: { progress: 'episodes', seasons: true, searchedBy: [], words: WATCH },
   books: {
     progress: 'page',
     seasons: false,
+    searchedBy: ['author'],
     words: {
       queued: 'Reading list',
       active: 'Reading',
@@ -64,6 +67,7 @@ const FACTS = {
   games: {
     progress: 'play',
     seasons: false,
+    searchedBy: [],
     words: {
       queued: 'Backlog',
       active: 'Playing',
@@ -73,7 +77,7 @@ const FACTS = {
       verb: 'play',
     },
   },
-} satisfies Record<Category, Facts>
+} satisfies { [C in Category]: Facts & { searchedBy: FieldKey<C>[] } }
 
 export const categoryFacts = (category: Category): Facts => FACTS[category]
 
