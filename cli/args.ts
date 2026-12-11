@@ -45,7 +45,7 @@ const COMMANDS: Record<string, Spec> = {
       ...TARGET,
     ],
     examples: ['saga find hades', 'saga find "modern warfare" --category games --json'],
-    more: 'Shows each item’s id; `set` and `relink` take that id (or the exact title).',
+    more: 'Shows each item’s id; `set` and `link` take that id (or the exact title).',
   },
   lookup: {
     summary: 'Search a category’s providers and show their ids',
@@ -53,7 +53,7 @@ const COMMANDS: Record<string, Spec> = {
     flags: [['json', 'Print JSON (one array) instead of a table'], ...TARGET],
     examples: ['saga lookup games "elden ring"', 'saga lookup movies "the thing" --json'],
     more:
-      'Each result has an id like steam:1245620 or wikidata:Q64826862. `add`, `relink` and batch files take that id.\n' +
+      'Each result has an id like steam:1245620 or wikidata:Q64826862. `add`, `link` and batch files take that id.\n' +
       'Pick the result you mean yourself: the first hit is often another edition, a remaster or a namesake.\n' +
       'Providers: movies cinemeta, series tvmaze, anime kitsu, books openlibrary, games wikidata or steam.',
   },
@@ -73,7 +73,7 @@ const COMMANDS: Record<string, Spec> = {
     ],
     more:
       'Never adds a guess: give the id from `saga lookup`, or --manual. An item already in the library (same id) is\n' +
-      'reported, and only what differs changes. An item with the same title but no such id is a problem: relink it.\n' +
+      'reported, and only what differs changes. An item with the same title but no such id is a problem: link it.\n' +
       DATES,
   },
   set: {
@@ -86,9 +86,9 @@ const COMMANDS: Record<string, Spec> = {
       'time through (a date already logged is left alone). Wrong date? Remove it in the item’s History in the app.\n' +
       DATES,
   },
-  relink: {
+  link: {
     summary: 'Attach a provider source to an item (fills its empty details)',
-    usage: 'saga relink <id | exact title> <provider:id> [--replace <fields>] [--apply] [--library]',
+    usage: 'saga link <id | exact title> <provider:id> [--replace <fields>] [--apply] [--library]',
     flags: [
       ['category=', 'Narrow a title to one category'],
       [
@@ -97,7 +97,7 @@ const COMMANDS: Record<string, Spec> = {
       ],
       ...WRITE,
     ],
-    examples: ['saga relink "Hades" steam:1145360', 'saga relink Hades wikidata:Q55241586 --replace cover --apply'],
+    examples: ['saga link "Hades" steam:1145360', 'saga link Hades wikidata:Q55241586 --replace cover --apply'],
     more: 'Fills only empty fields unless --replace names them. Your note, status, rating and History stay.',
   },
   apply: {

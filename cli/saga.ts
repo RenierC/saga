@@ -231,11 +231,11 @@ const COMMANDS: Record<
     return runPlan(world, client, target, flags, await plan(client, [entry]), [entry])
   },
 
-  async relink(world, client, target, positional, flags) {
+  async link(world, client, target, positional, flags) {
     const [ref, sourceText, ...extra] = positional
-    if (extra.length) throw new UsageError('Quote a title with spaces: saga relink "Elden Ring" steam:1245620')
+    if (extra.length) throw new UsageError('Quote a title with spaces: saga link "Elden Ring" steam:1245620')
     const item = await findItem(client, ref, flags)
-    if (!sourceText) throw new UsageError(`relink needs a provider id from \`saga lookup ${item.category} …\`.`)
+    if (!sourceText) throw new UsageError(`link needs a provider id from \`saga lookup ${item.category} …\`.`)
     const source = parseSource(sourceText, item.category)
     const replace = (text(flags, 'replace') ?? '')
       .split(',')
@@ -276,7 +276,7 @@ const COMMANDS: Record<
       world.note('Backing up the owner’s library first (bun run library:export)…')
       world.backup()
     }
-    await client.mutation(api.items.relink, {
+    await client.mutation(api.items.link, {
       id: item._id as Id<'items'>,
       source,
       found,

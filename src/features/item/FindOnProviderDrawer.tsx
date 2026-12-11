@@ -26,7 +26,7 @@ import {
 } from '@/lib/providerSearch'
 import type { ItemDoc } from './facts'
 
-type Found = FunctionArgs<typeof api.items.relink>['found']
+type Found = FunctionArgs<typeof api.items.link>['found']
 type Lookup = FunctionReturnType<typeof api.providers.index.lookup>
 type Preview = { hit: ProviderHit; found?: Found; missing?: boolean; error?: string }
 /** One field the provider would change: filled when the item has none, replaced only when switched on. */
@@ -50,7 +50,7 @@ export function FindOnProviderDrawer({
 }) {
   const search = useProviderSearch()
   const lookup = useAction(api.providers.index.lookup)
-  const relink = useMutation(api.items.relink)
+  const link = useMutation(api.items.link)
   const phone = useIsPhone()
   const [text, setText] = useState(item.title)
   const [retry, setRetry] = useState(0)
@@ -119,7 +119,7 @@ export function FindOnProviderDrawer({
     const { hit, found } = preview
     setBusy(true)
     try {
-      await relink({
+      await link({
         id: item._id,
         source: { provider: hit.provider, id: hit.id, ...(hit.url ? { url: hit.url } : {}) },
         found,

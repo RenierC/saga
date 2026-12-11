@@ -459,7 +459,7 @@ test('searching All ranks the best title match first, across categories', async 
   expect(await titles('of')).toEqual([])
 })
 
-// ── Find on a provider (relink) ─────────────────────────────────────────────
+// ── Find on a provider (link) ─────────────────────────────────────────────
 
 const eldenRing = {
   title: 'ELDEN RING',
@@ -491,7 +491,7 @@ test('linking an item to a provider fills empty fields and leaves the personal l
   const id = await importedGame(t)
   const before = await t.query(api.items.get, { id })
   const eventsBefore = await history(t, id)
-  await t.mutation(api.items.relink, { id, source: steamSource, found: eldenRing, replace: [] })
+  await t.mutation(api.items.link, { id, source: steamSource, found: eldenRing, replace: [] })
   const after = await t.query(api.items.get, { id })
   expect(after).toMatchObject({
     // filled, because they were empty
@@ -518,7 +518,7 @@ test('linking an item to a provider fills empty fields and leaves the personal l
 test('the provider cover and filled fields are replaced only when chosen', async () => {
   const t = backend()
   const id = await importedGame(t)
-  await t.mutation(api.items.relink, {
+  await t.mutation(api.items.link, {
     id,
     source: steamSource,
     found: eldenRing,
@@ -532,19 +532,19 @@ test('the provider cover and filled fields are replaced only when chosen', async
   })
 })
 
-test('replacing an uploaded cover on relink deletes the upload', async () => {
+test('replacing an uploaded cover on link deletes the upload', async () => {
   const t = backend()
   const id = await importedGame(t)
   const storageId = await t.run((ctx) => ctx.storage.store(new Blob(['jpeg'], { type: 'image/jpeg' })))
   await t.mutation(api.items.setCover, { id, choice: { kind: 'upload', storageId } })
-  await t.mutation(api.items.relink, { id, source: steamSource, found: eldenRing, replace: [] })
+  await t.mutation(api.items.link, { id, source: steamSource, found: eldenRing, replace: [] })
   expect((await t.query(api.items.get, { id }))?.coverKind).toBe('upload')
-  await t.mutation(api.items.relink, { id, source: steamSource, found: eldenRing, replace: ['cover'] })
+  await t.mutation(api.items.link, { id, source: steamSource, found: eldenRing, replace: ['cover'] })
   expect((await t.query(api.items.get, { id }))?.coverUrl).toBe(eldenRing.coverUrl)
   expect(await t.run((ctx) => ctx.db.system.get('_storage', storageId))).toBeNull()
 })
 
-test('a source another item already has is refused, and relinking moves an item off its old source', async () => {
+test('a source another item already has is refused, and linking moves an item off its old source', async () => {
   const t = backend()
   const { id: owner } = await t.mutation(api.items.create, {
     category: 'games',
@@ -552,16 +552,16 @@ test('a source another item already has is refused, and relinking moves an item 
     source: steamSource,
   })
   const id = await importedGame(t)
-  await expect(
-    t.mutation(api.items.relink, { id, source: steamSource, found: eldenRing, replace: [] }),
-  ).rejects.toThrow('already has this source')
-  await t.mutation(api.items.relink, {
+  await expect(t.mutation(api.items.link, { id, source: steamSource, found: eldenRing, replace: [] })).rejects.toThrow(
+    'already has this source',
+  )
+  await t.mutation(api.items.link, {
     id: owner,
     source: { provider: 'wikidata', id: 'Q64826862' },
     found: { title: 'Elden Ring' },
     replace: [],
   })
-  await t.mutation(api.items.relink, { id, source: steamSource, found: eldenRing, replace: [] })
+  await t.mutation(api.items.link, { id, source: steamSource, found: eldenRing, replace: [] })
   expect(
     await t.query(api.items.bySource, {
       category: 'games',
@@ -693,7 +693,7 @@ test.each<[string, (t: ReturnType<typeof backend>) => Promise<Id<'items'>>, Foun
   const id = await setup(t)
   const before = (await getItem(t, id))!
   const preview = detailChanges(before, found)
-  await t.mutation(api.items.relink, { id, source: steamSource, found: { title: before.title, ...found }, replace })
+  await t.mutation(api.items.link, { id, source: steamSource, found: { title: before.title, ...found }, replace })
   const after = (await getItem(t, id))!
   const fields = [...BASICS, ...Object.keys(found.details ?? {}).filter((key) => key !== 'category')]
   for (const field of fields) {
@@ -708,6 +708,6 @@ test('a link takes each provider detail on its own: one that fails validation le
   const { id } = await t.mutation(api.items.create, { ...arrival, coverUrl: undefined })
   const found = { title: 'Arrival', details: { category: 'movies' as const, runtime: 116, director: 'x'.repeat(600) } }
   expect(detailChanges((await getItem(t, id))!, found)).toEqual([{ field: 'runtime', mine: null, theirs: 116 }])
-  await t.mutation(api.items.relink, { id, source: arrival.source, found, replace: [] })
+  await t.mutation(api.items.link, { id, source: arrival.source, found, replace: [] })
   expect((await getItem(t, id))?.details).toEqual({ category: 'movies', runtime: 116 })
 })

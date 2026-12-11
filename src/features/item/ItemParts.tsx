@@ -104,7 +104,7 @@ export function MetaLine({ item, label }: { item: ItemDoc; label: string }) {
 /** Where Back goes: the shelf the item was opened from, with the filters it had. */
 export type BackLink = { to: string; label: string }
 
-/** `find` (relink to a provider result) is only for a linked item: an unlinked one finds through `refresh`. */
+/** `find` (link to a provider result) is only for a linked item: an unlinked one finds through `refresh`. */
 export type ItemActions = {
   /** Log a start or a finish on a past date (`PastDateDrawer`). */
   logDate: () => void

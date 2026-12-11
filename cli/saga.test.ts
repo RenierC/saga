@@ -228,7 +228,7 @@ describe('batches', () => {
     })
     await t.mutation(api.items.create, { category: 'games', title: 'Hades', source: { provider: 'rawg', id: '1' } })
     const result = await saga('apply', 'one.jsonl', '--apply')
-    expect(result.output).toContain('Relink it first: saga relink')
+    expect(result.output).toContain('Link it first: saga link')
     expect(await games()).toEqual(['Hades'])
   })
 
@@ -325,7 +325,7 @@ describe('a dry run predicts exactly what --apply does', () => {
   })
 })
 
-describe('a relink dry run lists exactly what --apply changes', () => {
+describe('a link dry run lists exactly what --apply changes', () => {
   test.each([[[] as string[]], [['year', 'description']]])('replacing %j', async (replace) => {
     const { t, saga } = await world()
     const { id } = await t.mutation(api.items.create, { category: 'games', title: 'Hades', year: 2018 })
@@ -338,7 +338,7 @@ describe('a relink dry run lists exactly what --apply changes', () => {
       details: { category: 'games' },
     })
     const before = (await t.query(api.items.get, { id }))!
-    const args = ['relink', 'Hades', 'steam:1145360', ...(replace.length ? ['--replace', replace.join(',')] : [])]
+    const args = ['link', 'Hades', 'steam:1145360', ...(replace.length ? ['--replace', replace.join(',')] : [])]
     const dry = (await saga(...args)).output
     const listed = (name: string) =>
       new RegExp(`${name}:\\s+(.*)`)

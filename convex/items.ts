@@ -110,14 +110,14 @@ export const setCover = mutation({
 
 /** "Find on a provider": the picked result becomes the item's source. Empty fields are filled; `replace` names the
  * filled ones to overwrite. Notes and personal state are never touched. */
-export const relink = mutation({
+export const link = mutation({
   args: {
     id: v.id('items'),
     source,
     found: v.object({ title: v.string(), ...providerDetails }),
     replace: v.array(v.string()),
   },
-  handler: async (ctx, { id, ...link }) => itemDetails.relink(ctx, await items.requireItem(ctx, id), link),
+  handler: async (ctx, { id, ...args }) => itemDetails.link(ctx, await items.requireItem(ctx, id), args),
 })
 
 export const generateCoverUploadUrl = mutation({

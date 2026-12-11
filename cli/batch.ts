@@ -236,7 +236,7 @@ async function planEntry(client: Client, entry: Entry, timeZone: string, now: nu
     if (entry.source && named.length)
       return fail(
         `“${named[0].title}” (${named[0].id}) is already here without ${entry.source.provider}:${entry.source.id}. ` +
-          `Relink it first: saga relink ${named[0].id} ${entry.source.provider}:${entry.source.id}`,
+          `Link it first: saga link ${named[0].id} ${entry.source.provider}:${entry.source.id}`,
       )
     if (named.length > 1)
       return fail(`${named.length} ${entry.category} are titled “${entry.title}”; use saga set <id>`)

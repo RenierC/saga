@@ -71,7 +71,7 @@ export async function fillDetails(ctx: MutationCtx, item: Item, found: ProviderD
  * is replaced only when named in `replace` (a field of the merge). The provider rating and cover are the new
  * source's. The personal layer (note, status, rating, progress, history) is never touched; the link is one History
  * event. */
-export async function relink(
+export async function link(
   ctx: MutationCtx,
   item: Item,
   { source, found, replace }: { source: Source; found: ProviderDetails & { title: string }; replace: string[] },
