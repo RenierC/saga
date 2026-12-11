@@ -60,6 +60,14 @@ describe('eventWording', () => {
     expect(words(change, category)).toEqual(expected)
   })
 
+  it('numbers finishes and viewings in English ordinals, teens included', () => {
+    const time = (count: number) => eventWording({ type: 'completed', count }, 'movies').detail[0]?.text
+    const cases = { 1: '1st', 2: '2nd', 3: '3rd', 4: '4th', 11: '11th', 12: '12th', 13: '13th', 21: '21st' }
+    for (const [count, text] of Object.entries(cases)) expect(time(Number(count))).toBe(`${text} time`)
+    expect(time(22)).toBe('22nd time')
+    expect(time(111)).toBe('111th time')
+  })
+
   it('colors an event by its meaning: a status by where it moved, a finish as completed, a rating as the rating', () => {
     const tone = (change: Change) => eventWording(change, 'movies').tone
     expect(tone({ type: 'status', from: 'active', to: 'dropped' })).toBe('dropped')

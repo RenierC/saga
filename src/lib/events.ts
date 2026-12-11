@@ -19,17 +19,12 @@ const providerName = (provider: string) => PROVIDER_LABELS[provider] ?? provider
 const episodeRanges = (ranges: Range[]) =>
   ranges.map(({ from, to }) => (from === to ? `E${from}` : `E${from}–${to}`)).join(', ')
 
-const ordinal = (n: number) => {
-  const suffix =
-    n % 10 === 1 && n % 100 !== 11
-      ? 'st'
-      : n % 10 === 2 && n % 100 !== 12
-        ? 'nd'
-        : n % 10 === 3 && n % 100 !== 13
-          ? 'rd'
-          : 'th'
-  return `${n}${suffix}`
-}
+/** English ordinal suffixes by plural category: 1st, 2nd, 3rd, 4th; 11th–13th and 111th come out as "other". */
+const ORDINAL_SUFFIX: Partial<Record<Intl.LDMLPluralRule, string>> = { one: 'st', two: 'nd', few: 'rd' }
+const ordinalRules = new Intl.PluralRules('en', { type: 'ordinal' })
+
+/** "1st", "2nd", "12th", "23rd". */
+const ordinal = (n: number) => `${n}${ORDINAL_SUFFIX[ordinalRules.select(n)] ?? 'th'}`
 
 const NOTE = {
   added: ['added', 'Added a note'],
