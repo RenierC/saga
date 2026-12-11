@@ -4,12 +4,11 @@
 import type { MutationCtx } from '../_generated/server'
 import type { ProviderDetails } from '../providers/types'
 import { detailChanges, taken, type DetailChange, type Details, type ItemDetails } from '../shared/details'
-import { sourceKey } from '../shared/sources'
+import { sourceKey, type Source } from '../shared/sources'
 import { titleSort } from '../shared/titles'
 import * as valid from '../shared/validators'
 import { deleteUpload } from './covers'
 import { record } from './events'
-import type { Source } from '../shared/sources'
 import { searchText, type Item } from './items'
 
 /** The item as the merge reads it. */
@@ -91,7 +90,7 @@ export async function link(
     .query('items')
     .withIndex('by_source', (q) => q.eq('sourceKey', key))
     .first()
-  if (owner && owner._id !== item._id) throw new Error(`“${owner.title}” already has this source`)
+  if (owner && owner._id !== item._id) valid.fail(`“${owner.title}” already has this source`)
   const changes = taken(detailChanges(own(item), found), replace)
   const cover = changes.find(({ field }) => field === 'cover')?.theirs as string | undefined
   const now = Date.now()

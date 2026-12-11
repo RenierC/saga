@@ -28,14 +28,14 @@ async function resolve(ctx: MutationCtx, item: Item, choice: CoverChoice): Promi
     case 'url':
       return { kind: 'url', url: valid.httpsUrl(choice.url) }
     case 'provider':
-      if (!item.providerCoverUrl) throw new Error('This item has no provider artwork')
+      if (!item.providerCoverUrl) valid.fail('This item has no provider artwork')
       return { kind: 'url', url: item.providerCoverUrl }
     case 'none':
       return null
     case 'upload': {
       const file = await ctx.db.system.get('_storage', choice.storageId)
       if (!file || !file.contentType?.startsWith('image/') || file.size > MAX_UPLOAD_BYTES)
-        throw new Error('Upload an image of 2 MB or less')
+        valid.fail('Upload an image of 2 MB or less')
       return { kind: 'upload', storageId: choice.storageId }
     }
   }

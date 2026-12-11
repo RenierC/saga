@@ -109,6 +109,24 @@ describe('Find on a provider', () => {
     expect(screen.queryByRole('button', { name: 'Link to IMDb' })).not.toBeInTheDocument()
   })
 
+  it('shows the server’s sentence when another item takes the source while the preview is open', async () => {
+    const { t, id, onClose } = await findFor()
+    fireEvent.click(await screen.findByRole('button', { name: /Arrival/ }))
+    await screen.findByRole('region', { name: 'What to take' })
+    // Linked elsewhere (another tab, the agent CLI) after the preview opened.
+    const other = await t.mutation(api.items.create, { category: 'movies', title: 'Arrival (another copy)' })
+    await t.mutation(api.items.link, {
+      id: other.id,
+      source: { provider: arrival.provider, id: arrival.id },
+      found: { title: arrival.title },
+      replace: [],
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Link to IMDb' }))
+    expect(await screen.findByText('“Arrival (another copy)” already has this source')).toBeInTheDocument()
+    expect(onClose).not.toHaveBeenCalled()
+    expect(await stored(t, id)).toMatchObject({ source: null })
+  })
+
   it('says when the provider no longer lists the pick, and cannot link it', async () => {
     const { t, id } = await findFor({ lookup: async () => null })
     fireEvent.click(await screen.findByRole('button', { name: /Arrival/ }))

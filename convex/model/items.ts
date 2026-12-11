@@ -21,7 +21,7 @@ export type Item = Doc<'items'>
 
 export async function requireItem(ctx: QueryCtx, id: Id<'items'>) {
   const item = await ctx.db.get('items', id)
-  if (!item) throw new Error('This item no longer exists')
+  if (!item) valid.fail('This item no longer exists')
   return item
 }
 

@@ -1,6 +1,7 @@
 // Bounds checks shared by all public functions. Public functions are callable
 // without the UI, so every user-supplied value goes through one of these.
 
+import { ConvexError } from 'convex/values'
 import { normalizeGenres } from './genres'
 import { isYear, YEAR_PROBLEM } from './year'
 
@@ -13,8 +14,11 @@ export function lenient<T>(check: () => T): T | null {
   }
 }
 
-function fail(message: string): never {
-  throw new Error(message)
+/** Rejects with a sentence meant for the person. A `ConvexError`, so it reaches the UI (`errorText`) and the agent
+ * CLI as written; a plain `Error` arrives as "Server Error". Internal invariants (the UI never sends that) stay plain
+ * `Error`s. */
+export function fail(message: string): never {
+  throw new ConvexError(message)
 }
 
 export function title(value: string) {

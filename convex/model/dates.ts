@@ -1,17 +1,12 @@
 // Past dates: "I played this on 2019-05-04", "in May 2019", "in 2019". The one parser for the date a person (or
 // the agent CLI's `--on`) gives, and where on the timeline such a date sits.
-import { ConvexError } from 'convex/values'
 import type { QueryCtx } from '../_generated/server'
 import type { When } from '../shared/finishes'
+import { fail } from '../shared/validators'
 import { libraryZone, localDay, type Precision } from './days'
 
 const PATTERN = /^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?$/
 const EARLIEST_YEAR = 1900
-
-/** A ConvexError, so the sentence reaches the person through the Convex client. */
-function fail(message: string): never {
-  throw new ConvexError(message)
-}
 
 /** Epoch ms of local noon on a calendar day in a time zone. Noon keeps the day the same if the library's time zone
  * later moves by up to eleven hours. */
