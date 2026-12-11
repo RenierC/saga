@@ -1,7 +1,7 @@
 // The command line: which commands there are, their flags and help, and the one argv parser.
 
 export type Flags = Record<string, string | true>
-export type Parsed = { command: string; positional: string[]; flags: Flags }
+export type Parsed = { command: Command; positional: string[]; flags: Flags }
 
 type Spec = {
   summary: string
@@ -29,7 +29,7 @@ const DATES =
   'A date is as precise as you know it: 2019-05-04, 2019-05 or 2019. A month or year date counts in that period’s\n' +
   'totals in Activity but puts no dot on a day.'
 
-const COMMANDS: Record<string, Spec> = {
+const COMMANDS = {
   help: {
     summary: 'List the commands, or explain one (saga help <command>)',
     usage: 'saga help [command]',
@@ -131,6 +131,15 @@ it, show it to the owner, then --apply.
 
 Exit codes: 0 fine, 1 problems in the batch (the rest still applies), 2 usage or connection errors.`,
   },
+} satisfies Record<string, Spec>
+
+export type Command = keyof typeof COMMANDS
+
+/** Own keys only: `saga constructor` is an unknown command, not an object's property. */
+const isCommand = (name: string): name is Command => Object.prototype.hasOwnProperty.call(COMMANDS, name)
+
+function assertCommand(name: string): asserts name is Command {
+  if (!isCommand(name)) throw new UsageError(`Unknown command “${name}”. Run \`saga help\` for the list.`)
 }
 
 const BOOLEAN = new Set(['apply', 'library', 'json', 'manual', 'help'])
@@ -142,14 +151,14 @@ export class UsageError extends Error {}
 export function parseArgs(argv: string[]): Parsed {
   const [first, ...rest] = argv
   const command = first === undefined || first === '--help' || first === '-h' ? 'help' : first
-  const spec = COMMANDS[command]
-  if (!spec) throw new UsageError(`Unknown command “${command}”. Run \`saga help\` for the list.`)
+  assertCommand(command)
+  const spec: Spec = COMMANDS[command]
   const allowed = new Set(['help', ...spec.flags.map(([name]) => name.replace(/=$/, ''))])
   const positional: string[] = []
   const flags: Flags = {}
   const tokens = first === undefined || command !== first ? [] : rest
-  for (let i = 0; i < tokens.length; i++) {
-    const token = tokens[i]
+  const queue = [...tokens]
+  for (let token = queue.shift(); token !== undefined; token = queue.shift()) {
     if (token === '-h') {
       flags.help = true
       continue
@@ -158,7 +167,7 @@ export function parseArgs(argv: string[]): Parsed {
       positional.push(token)
       continue
     }
-    const [name, inline] = token.slice(2).split(/=(.*)/s, 2) as [string, string | undefined]
+    const [name = '', inline] = token.slice(2).split(/=(.*)/s, 2)
     if (!allowed.has(name))
       throw new UsageError(`Unknown flag --${name} for ${command}. See \`saga ${command} --help\`.`)
     if (BOOLEAN.has(name)) {
@@ -166,7 +175,7 @@ export function parseArgs(argv: string[]): Parsed {
       flags[name] = true
       continue
     }
-    const value = inline ?? tokens[++i]
+    const value = inline ?? queue.shift()
     if (value === undefined || (inline === undefined && value.startsWith('--')))
       throw new UsageError(`--${name} needs a value. See \`saga ${command} --help\`.`)
     flags[name] = value
@@ -189,9 +198,9 @@ export function overview() {
 
 /** `saga <command> --help`: usage, flags, examples and notes. */
 export function usage(command: string) {
-  const spec = COMMANDS[command]
-  if (!spec) throw new UsageError(`Unknown command “${command}”. Run \`saga help\` for the list.`)
-  const flags = spec.flags.map(([name, text]) => [
+  assertCommand(command)
+  const spec: Spec = COMMANDS[command]
+  const flags = spec.flags.map(([name, text]): [string, string] => [
     name.endsWith('=') ? `--${name.slice(0, -1)} <value>` : `--${name}`,
     text,
   ])

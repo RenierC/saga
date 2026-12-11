@@ -13,7 +13,7 @@ import { api } from '../convex/_generated/api'
 import type { Id } from '../convex/_generated/dataModel'
 import { CATEGORIES, isCategory, type Category } from '../convex/shared/categories'
 import { detailChanges } from '../convex/shared/details'
-import { overview, parseArgs, usage, UsageError, type Flags } from './args'
+import { overview, parseArgs, usage, UsageError, type Command, type Flags } from './args'
 import {
   applyPlan,
   byTitle,
@@ -83,22 +83,24 @@ async function findItem(client: Client, ref: string | undefined, flags: Flags) {
   const found = (
     await Promise.all((category ? [category] : [...CATEGORIES]).map((name) => byTitle(client, name, ref)))
   ).flat()
-  if (!found.length) throw new UsageError(`Nothing in the library is titled “${ref}”. Try \`saga find ${ref}\`.`)
-  if (found.length > 1)
+  const [only, ...others] = found
+  if (!only) throw new UsageError(`Nothing in the library is titled “${ref}”. Try \`saga find ${ref}\`.`)
+  if (others.length)
     throw new UsageError(
       `${found.length} items are titled “${ref}”; use the id:\n` +
         found.map((item) => `  ${item.id}  ${item.category}  ${item.title}`).join('\n'),
     )
-  const item = await client.query(api.items.get, { id: found[0].id })
+  const item = await client.query(api.items.get, { id: only.id })
   if (!item) throw new UsageError(`“${ref}” just went away.`)
   return item
 }
 
 /** Columns padded to their widest cell (the last one isn't). */
 function columns(rows: string[][]) {
-  const widths = rows[0]?.map((_, i) => Math.max(...rows.map((row) => row[i].length))) ?? []
+  const widths: number[] = []
+  for (const row of rows) row.forEach((cell, i) => (widths[i] = Math.max(widths[i] ?? 0, cell.length)))
   return rows
-    .map((row) => row.map((cell, i) => (i < row.length - 1 ? cell.padEnd(widths[i]) : cell)).join('  '))
+    .map((row) => row.map((cell, i) => (i < row.length - 1 ? cell.padEnd(widths[i] ?? 0) : cell)).join('  '))
     .join('\n')
 }
 
@@ -124,7 +126,7 @@ async function runPlan(world: World, client: Client, target: Target, flags: Flag
 }
 
 const COMMANDS: Record<
-  string,
+  Exclude<Command, 'help'>,
   (world: World, client: Client, target: Target, positional: string[], flags: Flags) => Promise<number>
 > = {
   async find(world, client, _target, positional, flags) {
@@ -342,7 +344,7 @@ const root = resolve(fileURLToPath(import.meta.url), '../..')
 function convexUrl(projectDir: string, fallback: string) {
   const file = resolve(projectDir, '.env.local')
   if (!existsSync(file)) return fallback
-  return /^VITE_CONVEX_URL=(.+)$/m.exec(readFileSync(file, 'utf8'))?.[1].trim() ?? fallback
+  return /^VITE_CONVEX_URL=(.+)$/m.exec(readFileSync(file, 'utf8'))?.[1]?.trim() ?? fallback
 }
 
 if (import.meta.main) {

@@ -178,7 +178,8 @@ function problem(line: number, fields: { category?: unknown; title?: unknown }, 
 export function reason(error: unknown) {
   const text = error instanceof Error ? error.message : String(error)
   const uncaught = /Uncaught (?:Convex)?Error: (.*)/.exec(text)
-  return (uncaught?.[1] ?? text.split('\n')[0]).trim()
+  const [firstLine = ''] = text.split('\n')
+  return (uncaught?.[1] ?? firstLine).trim()
 }
 
 /** Items in a category with this exact title (ignoring case, accents and punctuation). */
@@ -232,14 +233,15 @@ async function planEntry(client: Client, entry: Entry, timeZone: string, now: nu
   }
   if (!itemId) {
     const named = await byTitle(client, entry.category, entry.title)
-    if (entry.source && named.length)
+    const [first] = named
+    if (entry.source && first)
       return fail(
-        `“${named[0].title}” (${named[0].id}) is already here without ${entry.source.provider}:${entry.source.id}. ` +
-          `Link it first: saga link ${named[0].id} ${entry.source.provider}:${entry.source.id}`,
+        `“${first.title}” (${first.id}) is already here without ${entry.source.provider}:${entry.source.id}. ` +
+          `Link it first: saga link ${first.id} ${entry.source.provider}:${entry.source.id}`,
       )
     if (named.length > 1)
       return fail(`${named.length} ${entry.category} are titled “${entry.title}”; use saga set <id>`)
-    itemId = named[0]?.id
+    itemId = first?.id
   }
 
   if (!itemId) {
@@ -417,14 +419,23 @@ export function table(rows: Done[], { applied = false } = {}) {
       ...(row.error ? [row.error] : row.problem ? [row.problem] : row.steps.map(describeStep)),
       ...row.notes.map((note) => `(${note})`),
     ].join('; ') || '–'
-  const cells = rows.map((row) => [String(row.line), outcome(row), row.category, row.title, what(row)])
-  const header = ['line', 'outcome', 'category', 'title', applied ? 'did' : 'would']
-  const widths = header
-    .slice(0, 4)
-    .map((name, i) => Math.min(40, Math.max(name.length, ...cells.map((c) => c[i].length))))
   const fit = (text: string, width: number) =>
     text.length > width ? `${text.slice(0, width - 1)}…` : text.padEnd(width)
-  const render = (cols: string[]) => [...cols.slice(0, 4).map((col, i) => fit(col, widths[i])), cols[4]].join('  ')
+  // The padded columns, each as wide as its widest cell (40 at most). The last one, what happens, runs free.
+  const columns = (
+    [
+      ['line', (row: Done) => String(row.line)],
+      ['outcome', outcome],
+      ['category', (row: Done) => row.category],
+      ['title', (row: Done) => row.title],
+    ] as const
+  ).map(([head, cell]) => ({
+    head,
+    cell,
+    width: Math.min(40, Math.max(head.length, ...rows.map((row) => cell(row).length))),
+  }))
+  const header = [...columns.map(({ head, width }) => fit(head, width)), applied ? 'did' : 'would']
+  const lines = rows.map((row) => [...columns.map(({ cell, width }) => fit(cell(row), width)), what(row)])
   const counts = (['new', 'there', 'change', 'problem'] as const)
     .map((kind) => {
       const count = rows.filter((row) => row.outcome === kind && !row.error).length
@@ -434,8 +445,7 @@ export function table(rows: Done[], { applied = false } = {}) {
     .map(([count, label]) => `${count} ${label}`)
   const failed = rows.filter((row) => row.error).length
   return [
-    render(header),
-    ...cells.map(render),
+    ...[header, ...lines].map((cols) => cols.join('  ')),
     '',
     [counts.join(', ') || 'Nothing in the batch', failed ? `${failed} failed` : ''].filter(Boolean).join('; ') + '.',
   ].join('\n')

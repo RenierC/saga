@@ -85,6 +85,15 @@ describe('arguments', () => {
     expect(() => parseArgs(argv)).toThrow(message)
   })
 
+  test('a name every object has is still an unknown command', async () => {
+    for (const argv of [['constructor'], ['help', 'toString']]) {
+      const { saga } = await world()
+      const { code, output } = await saga(...argv)
+      expect(code).toBe(2)
+      expect(output).toContain('Unknown command')
+    }
+  })
+
   test('no arguments, --help and help <command> all help', async () => {
     const { saga } = await world()
     expect((await saga()).output).toContain('Run `saga <command> --help`')
