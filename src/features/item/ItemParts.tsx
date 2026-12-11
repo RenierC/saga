@@ -2,13 +2,11 @@ import './item.css'
 import { useRef, useState } from 'react'
 import { ArrowUpRight, Ellipsis } from 'lucide-react'
 import { CoverImage } from '@/components/saga/CoverImage'
-import { Drawer } from '@/components/saga/Drawer'
 import { Lightbox } from '@/components/saga/Lightbox'
+import { Picker } from '@/components/saga/Picker'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from '@/components/ui/dialog'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { PROVIDER_LABELS } from '@/lib/categories'
-import { useIsPhone } from '@/lib/useMediaQuery'
 import { cn } from '@/lib/utils'
 import { itemFacts, type ItemDoc } from './facts'
 
@@ -115,75 +113,31 @@ export type ItemActions = {
   remove: () => void
 }
 
-/** The rare actions on an item behind one outlined ⋯ button by the title: a menu on desktop, a bottom sheet on phones
- * with Delete set apart at the bottom. */
+/** The rare actions on an item behind one outlined ⋯ button by the title: a menu on desktop, a bottom sheet on phones,
+ * with Delete set apart at the end. */
 export function ItemMenu({ actions }: { actions: ItemActions }) {
-  const phone = useIsPhone()
-  const [open, setOpen] = useState(false)
   const entries = [
-    { label: 'Edit details', run: actions.edit },
-    { label: 'Change cover', run: actions.changeCover },
-    { label: 'Refresh details', run: actions.refresh },
-    ...(actions.find ? [{ label: 'Find on a provider', run: actions.find }] : []),
+    { value: 'edit', label: 'Edit details', run: actions.edit },
+    { value: 'cover', label: 'Change cover', run: actions.changeCover },
+    { value: 'refresh', label: 'Refresh details', run: actions.refresh },
+    ...(actions.find ? [{ value: 'find', label: 'Find on a provider', run: actions.find }] : []),
+    { value: 'delete', label: 'Delete', run: actions.remove, tone: 'text-destructive', apart: true },
   ]
-  const trigger = (
-    <button
-      type="button"
-      aria-label="More actions"
-      // On desktop the Radix trigger sets these; on phones the sheet does.
-      {...(phone ? { 'data-state': open ? 'open' : 'closed', onClick: () => setOpen(true) } : {})}
-      className="grid size-8 shrink-0 place-items-center rounded-md border border-border bg-surface text-foreground transition-colors duration-fast ease-out hover:border-selected-border hover:bg-hover data-[state=open]:border-selected-border data-[state=open]:bg-selected max-md:size-touch"
-    >
-      <Ellipsis size={16} aria-hidden="true" />
-    </button>
-  )
-  if (phone) {
-    const row =
-      't-body flex h-touch w-full items-center rounded-md px-3 text-left transition-colors duration-fast hover:bg-hover'
-    const choose = (run: () => void) => () => {
-      setOpen(false)
-      run()
-    }
-    return (
-      <>
-        {trigger}
-        <Drawer open={open} title="More actions" onClose={() => setOpen(false)}>
-          <div className="flex flex-col gap-1">
-            {entries.map((entry) => (
-              <button
-                key={entry.label}
-                type="button"
-                className={cn(row, 'text-foreground')}
-                onClick={choose(entry.run)}
-              >
-                {entry.label}
-              </button>
-            ))}
-          </div>
-          <div className="mt-auto border-t border-border pt-3">
-            <button type="button" className={cn(row, 'text-destructive')} onClick={choose(actions.remove)}>
-              Delete
-            </button>
-          </div>
-        </Drawer>
-      </>
-    )
-  }
-  const entry = 't-body cursor-pointer rounded-md px-2.5 py-1.5 hover:bg-hover focus:bg-hover'
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
-      <DropdownMenuContent align="end" sideOffset={6} className="w-48 p-1.5">
-        {entries.map((item) => (
-          <DropdownMenuItem key={item.label} className={entry} onSelect={item.run}>
-            {item.label}
-          </DropdownMenuItem>
-        ))}
-        <DropdownMenuItem className={cn(entry, 'text-destructive')} onSelect={actions.remove}>
-          Delete
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <Picker
+      label="More actions"
+      options={entries}
+      onChange={(action) => entries.find((entry) => entry.value === action)?.run()}
+      trigger={
+        <button
+          type="button"
+          aria-label="More actions"
+          className="grid size-8 shrink-0 place-items-center rounded-md border border-border bg-surface text-foreground transition-colors duration-fast ease-out hover:border-selected-border hover:bg-hover data-[state=open]:border-selected-border data-[state=open]:bg-selected max-md:size-touch"
+        >
+          <Ellipsis size={16} aria-hidden="true" />
+        </button>
+      }
+    />
   )
 }
 
