@@ -11,7 +11,7 @@ import { eventDate } from '@/lib/format'
 import { saveFailed } from '@/lib/toasts'
 import { cn } from '@/lib/utils'
 
-const dateOf = (row: HistoryRow) => milestoneOf(row.change as { type: string; to?: unknown })
+const dateOf = (row: HistoryRow) => milestoneOf(row.change)
 
 /** The item's events, newest first, and the dates derived from them: when you first started and last finished.
  * `settled` is true once every event has loaded, so a missing date can be told from one still on its way. */

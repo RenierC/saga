@@ -9,7 +9,7 @@ type Change = Doc<'events'>['change']
 export type Milestone = 'started' | 'finished'
 
 /** Which date an event is: a start (Started, or a move to Active) or a finish (Finished, or a move to Completed). */
-export function milestoneOf(change: { type: string; to?: unknown }): Milestone | null {
+export function milestoneOf(change: Change): Milestone | null {
   if (change.type === 'started' || (change.type === 'status' && change.to === 'active')) return 'started'
   if (change.type === 'completed' || (change.type === 'status' && change.to === 'completed')) return 'finished'
   return null

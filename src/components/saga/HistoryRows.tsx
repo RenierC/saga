@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import type { Category } from '@/lib/categories'
-import { eventDate, eventParts, type EventTone, type Precision } from '@/lib/format'
+import { eventWording, type Change, type EventTone } from '@/lib/events'
+import { eventDate, type Precision } from '@/lib/format'
 import { STATUS_UI, isStatus } from '@/lib/status'
 import { cn } from '@/lib/utils'
 
@@ -13,7 +14,7 @@ const toneClass = (tone: EventTone | undefined) =>
         ? 'text-rating'
         : 'text-muted-foreground'
 
-export type HistoryRow = { _id: string; at: number; precision?: Precision; change: unknown }
+export type HistoryRow = { _id: string; at: number; precision?: Precision; change: Change }
 
 /** The compact event rows: date (as far as it's known), kind in its color, what changed, and optionally a control at
  * the end of a row (`end`). Columns size to their widest entry. */
@@ -36,7 +37,7 @@ export function HistoryRows({
       )}
     >
       {rows.map((row) => {
-        const event = eventParts(row.change as Parameters<typeof eventParts>[0], category)
+        const event = eventWording(row.change, category)
         return (
           <li key={row._id} className="contents">
             <time className="t-value text-muted-foreground" dateTime={new Date(row.at).toISOString()}>

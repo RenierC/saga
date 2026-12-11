@@ -7,7 +7,8 @@ import { milestoneOf } from '@convex/shared/finishes'
 import { CoverImage } from '@/components/saga/CoverImage'
 import { HistoryRows } from '@/components/saga/HistoryRows'
 import type { Category } from '@/lib/categories'
-import { dayDate, describeEvent, eventDate, playtimeText } from '@/lib/format'
+import { eventWording } from '@/lib/events'
+import { dayDate, eventDate, playtimeText } from '@/lib/format'
 import { statusWord } from '@/lib/status'
 import { cn } from '@/lib/utils'
 
@@ -68,7 +69,7 @@ export function periodSummary(title: Title, words: Category | 'all') {
       has((change) => change.type === 'note' && change.action !== 'removed') ? 'wrote in the note' : 'removed the note',
     )
   if (!parts.length && has((change) => change.type === 'added')) parts.push('added')
-  const text = parts.join(', ') || describeEvent(changes[0]!, title.category)
+  const text = parts.join(', ') || eventWording(changes[0]!, title.category).sentence
   return text.charAt(0).toUpperCase() + text.slice(1)
 }
 
