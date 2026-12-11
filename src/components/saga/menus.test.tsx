@@ -263,6 +263,7 @@ describe('the phone shelf’s sort', () => {
     const rows = within(sheet('Sort & filter'))
     await user.click(rows.getByRole('button', { name: 'Title' }))
     expect(screen.getByRole('status', { name: 'URL', hidden: true })).toHaveTextContent('sort=title')
+    expect(rows.getByRole('button', { name: 'Title' })).toHaveAttribute('aria-pressed', 'true')
     await act(() => user.keyboard('{Escape}'))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(screen.getByRole('button', { name: 'Sort and filter' })).toHaveFocus()

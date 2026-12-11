@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { ArrowUpDown, Check, LibraryBig, Repeat2, SlidersHorizontal, Tag } from 'lucide-react'
 import { Drawer, sheetRow } from '@/components/saga/Drawer'
 import { Chip, ChipRow, chipClass, controlSelected } from '@/components/saga/Chip'
-import { Picker, pickerControl } from '@/components/saga/Picker'
+import { Picker, PickerRows, pickerControl } from '@/components/saga/Picker'
 import { ScratchLabel } from '@/components/saga/ScratchLabel'
 import { StatusTabs } from '@/components/saga/StatusTabs'
 import { Button } from '@/components/ui/button'
@@ -209,17 +209,11 @@ export function ShelfHeaderPhone({ shelf }: { shelf: Shelf }) {
       >
         <section className="flex flex-col gap-1">
           <h3 className="t-label px-3">Sort</h3>
-          {sortsFor(shelf, status).map((value) => (
-            <button
-              key={value}
-              type="button"
-              onClick={() => update({ sort: value })}
-              className={sheetRow(value === sort)}
-            >
-              {SORT_LABEL[value]}
-              {value === sort && <Check size={15} aria-hidden="true" />}
-            </button>
-          ))}
+          <PickerRows
+            value={sort}
+            options={sortsFor(shelf, status).map((value) => ({ value, label: SORT_LABEL[value] }))}
+            onChange={(next) => update({ sort: next })}
+          />
         </section>
         <section className="flex flex-col gap-2">
           <h3 className="t-label px-3">Genre</h3>

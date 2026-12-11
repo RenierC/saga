@@ -237,7 +237,7 @@ function matches<T extends string>(search: PickerSearch<T> | undefined, query: s
 
 /** The options as 44 px sheet rows, the current one filled and checked: a picker's sheet, or a choice that sits in a
  * sheet of its own (the shelf's sort in Sort & filter). Without a `value`, rows are actions. */
-function PickerRows<T extends string>({
+export function PickerRows<T extends string>({
   options,
   value,
   onChange,
