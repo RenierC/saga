@@ -24,7 +24,7 @@ export function useLibrarySearch(text: string, categories: Category[], enabled =
     category: row.category,
     title: row.title,
     year: row.year,
-    coverUrl: row.coverImage,
+    coverUrl: row.coverUrl,
     status: row.status,
     rating: row.rating,
   }))

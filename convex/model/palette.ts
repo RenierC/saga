@@ -82,11 +82,10 @@ export async function searchLibrary(ctx: QueryCtx, text: string, categories: Ite
       id: item._id,
       category: item.category,
       title: item.title,
-      created: item.addedAt,
       year: item.year,
       status: item.status,
       rating: item.rating,
-      coverImage: await coverUrl(ctx, item.cover),
+      coverUrl: await coverUrl(ctx, item.cover),
     })),
   )
 }
