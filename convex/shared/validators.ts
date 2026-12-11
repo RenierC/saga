@@ -1,8 +1,17 @@
 // Bounds checks shared by all public functions. Public functions are callable
 // without the UI, so every user-supplied value goes through one of these.
 
-import { normalizeGenres } from '../shared/genres'
-import { isYear, YEAR_PROBLEM } from '../shared/year'
+import { normalizeGenres } from './genres'
+import { isYear, YEAR_PROBLEM } from './year'
+
+/** A value that passes its check, or null: a provider field that fails validation is skipped, never fatal. */
+export function lenient<T>(check: () => T): T | null {
+  try {
+    return check()
+  } catch {
+    return null
+  }
+}
 
 function fail(message: string): never {
   throw new Error(message)
@@ -46,8 +55,8 @@ export function genres(values: string[]) {
   return normalizeGenres(values)
 }
 
-export function pageSize(numItems: number) {
-  if (!Number.isSafeInteger(numItems) || numItems < 1 || numItems > 100) fail('Page size must be 1–100')
+export function pageSize(numItems: number, max = 100) {
+  if (!Number.isSafeInteger(numItems) || numItems < 1 || numItems > max) fail(`Page size must be 1–${max}`)
 }
 
 export function source<T extends { provider: string; id: string; url?: string }>(value: T): T {

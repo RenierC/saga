@@ -5,6 +5,9 @@ import { details } from './schema'
 import { category } from './shared/categories'
 import { status } from './shared/status'
 import * as items from './model/items'
+import * as itemDetails from './model/details'
+import * as shelf from './model/shelf'
+import * as palette from './model/palette'
 import * as covers from './model/covers'
 
 const source = v.object({ provider: v.string(), id: v.string(), url: v.optional(v.string()) })
@@ -28,14 +31,14 @@ const shelfArgs = {
 
 /** A shelf (one category, or All) filtered by status, genre and revisit, ordered by an index. */
 export const browse = query({
-  args: { ...shelfArgs, sort: v.optional(items.browseSort), paginationOpts: paginationOptsValidator },
-  handler: (ctx, args) => items.browse(ctx, args),
+  args: { ...shelfArgs, sort: v.optional(shelf.browseSort), paginationOpts: paginationOptsValidator },
+  handler: (ctx, args) => shelf.browse(ctx, args),
 })
 
 /** Counts and genres for the shelf's controls. */
 export const browseFacets = query({
   args: shelfArgs,
-  handler: (ctx, args) => items.browseFacets(ctx, args),
+  handler: (ctx, args) => shelf.browseFacets(ctx, args),
 })
 
 export const get = query({
@@ -50,7 +53,7 @@ export const get = query({
 /** Which provider results are already in the library. */
 export const bySource = query({
   args: { category: category, sources: v.array(v.object({ provider: v.string(), id: v.string() })) },
-  handler: (ctx, args) => items.bySource(ctx, args),
+  handler: (ctx, args) => palette.bySource(ctx, args),
 })
 
 export const create = mutation({
@@ -114,7 +117,7 @@ export const relink = mutation({
     found: v.object({ title: v.string(), ...metadata }),
     replace: v.array(v.string()),
   },
-  handler: async (ctx, { id, ...link }) => items.relink(ctx, await items.requireItem(ctx, id), link),
+  handler: async (ctx, { id, ...link }) => itemDetails.relink(ctx, await items.requireItem(ctx, id), link),
 })
 
 export const generateCoverUploadUrl = mutation({
@@ -146,20 +149,7 @@ export const sourceOf = internalQuery({
 
 export const genreBatch = internalQuery({
   args: { cursor: v.union(v.string(), v.null()), numItems: v.number() },
-  handler: async (ctx, { cursor, numItems }) => {
-    const page = await ctx.db.query('items').paginate({ cursor, numItems })
-    return {
-      cursor: page.continueCursor,
-      done: page.isDone,
-      items: page.page.map((item) => ({
-        id: item._id,
-        title: item.title,
-        category: item.category,
-        source: item.source ? { provider: item.source.provider, id: item.source.id } : null,
-        hasGenres: item.genres.length > 0,
-      })),
-    }
-  },
+  handler: (ctx, args) => items.genrePage(ctx, args),
 })
 
 export const fillGenres = internalMutation({
@@ -177,7 +167,7 @@ export const applyMetadata = internalMutation({
   },
   handler: async (ctx, { id, metadata }) => {
     const item = await items.getItem(ctx, id)
-    if (item) await items.applyMetadata(ctx, item, metadata)
+    if (item) await itemDetails.applyMetadata(ctx, item, metadata)
   },
 })
 
@@ -186,6 +176,6 @@ export const refreshMetadata = internalMutation({
   args: { id: v.id('items'), metadata: v.object(metadata) },
   handler: async (ctx, { id, metadata }) => {
     const item = await items.getItem(ctx, id)
-    return item ? items.applyMetadata(ctx, item, metadata, { log: true }) : []
+    return item ? itemDetails.applyMetadata(ctx, item, metadata, { log: true }) : []
   },
 })

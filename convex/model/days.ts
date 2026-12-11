@@ -5,6 +5,7 @@
 import type { Doc } from '../_generated/dataModel'
 import type { MutationCtx, QueryCtx } from '../_generated/server'
 import { milestoneOf } from '../shared/finishes'
+import { zoneOr } from '../shared/timeZone'
 
 const DAY_MS = 86_400_000
 const formats = new Map<string, Intl.DateTimeFormat>()
@@ -44,8 +45,14 @@ export function within(key: string, fromDay: string, toDay: string) {
   return first >= fromDay && nextDay(key) <= toDay
 }
 
+/** The stored time zone, null until the app has opened once. */
 export async function timeZone(ctx: QueryCtx) {
   return (await ctx.db.query('settings').first())?.timeZone ?? null
+}
+
+/** The zone the library's days are read in (`shared/timeZone.ts`). */
+export async function libraryZone(ctx: QueryCtx) {
+  return zoneOr(await timeZone(ctx))
 }
 
 type Entry = Doc<'days'>['entries'][number]
@@ -71,7 +78,7 @@ export async function refresh(
   ctx: MutationCtx,
   event: Pick<Doc<'events'>, 'itemId' | 'category' | 'at' | 'precision'>,
 ) {
-  const zone = (await timeZone(ctx)) ?? 'UTC'
+  const zone = await libraryZone(ctx)
   const key = periodKey(event, zone)
   // A local day is at most 25 hours long, so a day-and-a-half either side of `at` holds all of it. A month or year
   // event sits at noon on the period's first day (`model/dates.ts`), so its whole period's events are there too.
@@ -116,7 +123,7 @@ function coveredPeriods(fromDay: string, toDay: string) {
 /** Rollup rows for [from, to) in epoch milliseconds (both optional): the days in it, plus the months and years it
  * covers whole. Day rows come oldest first. */
 export async function between(ctx: QueryCtx, from?: number, to?: number) {
-  const zone = (await timeZone(ctx)) ?? 'UTC'
+  const zone = await libraryZone(ctx)
   if (from === undefined && to === undefined) return ctx.db.query('days').withIndex('by_day').take(MAX_ROWS)
   const fromDay = from === undefined ? '0000-01-01' : localDay(from, zone)
   const toDay = to === undefined ? '9999-12-31' : localDay(to, zone)

@@ -2,7 +2,7 @@ import { Fragment, useEffect, useRef, useState } from 'react'
 import { useAction, useMutation, useQuery } from 'convex/react'
 import type { FunctionArgs, FunctionReturnType } from 'convex/server'
 import { api } from '@convex/_generated/api'
-import { normalizeGenres } from '@convex/shared/genres'
+import { detailChanges, type DetailChange } from '@convex/shared/details'
 import { CoverImage } from '@/components/saga/CoverImage'
 import { Drawer } from '@/components/saga/Drawer'
 import { ResultRow, SearchInput } from '@/components/saga/ResultRow'
@@ -403,38 +403,28 @@ function merge(hit: ProviderHit, lookup: NonNullable<Lookup>): Found {
   return { ...lookup, title: hit.title, ...(year !== null ? { year } : {}), ...(coverUrl ? { coverUrl } : {}) }
 }
 
-/** The fields the result has and the item doesn't already show the same way. */
+const LABELS: Record<string, string> = {
+  cover: 'Cover',
+  title: 'Title',
+  year: 'Year',
+  description: 'Description',
+  genres: 'Genres',
+}
+
+/** The details merge's changes, as rows: the same diff the link applies. */
 function changes(item: ItemDoc, found: Found): Take[] {
-  const mine = item.details as Record<string, unknown>
-  const theirs = (found.details?.category === item.category ? found.details : {}) as Record<string, unknown>
-  const text = (value: unknown) => (value === undefined || value === null || value === '' ? null : String(value))
-  const genres = normalizeGenres(found.genres ?? [])
-  const rows: (Take | null)[] = [
-    found.coverUrl
-      ? // An item with a cover counts as filled even when its upload no longer resolves, as on the server.
-        {
-          field: 'cover',
-          label: 'Cover',
-          mine: item.coverKind ? (item.coverUrl ?? '') : null,
-          theirs: found.coverUrl,
-          image: true,
-        }
-      : null,
-    { field: 'title', label: 'Title', mine: item.title, theirs: found.title },
-    found.year !== undefined
-      ? { field: 'year', label: 'Year', mine: text(item.year), theirs: String(found.year) }
-      : null,
-    found.description
-      ? { field: 'description', label: 'Description', mine: item.description, theirs: found.description }
-      : null,
-    genres.length
-      ? { field: 'genres', label: 'Genres', mine: text(item.genres.join(', ')), theirs: genres.join(', ') }
-      : null,
-    ...categoryOf(item.category).fields.map((field) =>
-      text(theirs[field.key])
-        ? { field: field.key, label: field.label, mine: text(mine[field.key]), theirs: text(theirs[field.key])! }
-        : null,
-    ),
-  ]
-  return rows.filter((row): row is Take => row !== null && row.mine !== row.theirs)
+  const fields = categoryOf(item.category).fields
+  const text = (value: DetailChange['mine']) =>
+    value === null ? null : Array.isArray(value) ? value.join(', ') : String(value)
+  // Details rows in the category's own order, after the basics, as Edit details lists them.
+  const order = (field: string) => (field in LABELS ? -1 : fields.findIndex((known) => known.key === field))
+  return detailChanges(item, found)
+    .sort((a, b) => order(a.field) - order(b.field))
+    .map((change) => ({
+      field: change.field,
+      label: LABELS[change.field] ?? fields.find((field) => field.key === change.field)?.label ?? change.field,
+      mine: text(change.mine),
+      theirs: text(change.theirs)!,
+      image: change.field === 'cover',
+    }))
 }

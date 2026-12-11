@@ -1,6 +1,7 @@
 import { v } from 'convex/values'
 import { mutation, query } from './_generated/server'
 import * as items from './model/items'
+import * as shelf from './model/shelf'
 import * as progress from './model/progress'
 import * as finishes from './model/finishes'
 import * as episodes from './model/episodes'
@@ -49,7 +50,7 @@ export const logPlay = mutation({
 /** Games: the platforms you've played on, most-used first, with how many games each. */
 export const platforms = query({
   args: {},
-  handler: (ctx) => items.platforms(ctx),
+  handler: (ctx) => shelf.platforms(ctx),
 })
 
 /** Series and anime: one change to the episodes watched. */

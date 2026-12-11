@@ -6,7 +6,7 @@ import type { Id } from '../_generated/dataModel'
 import { finishNumbers, milestoneOf, planMove, type Move } from '../shared/finishes'
 import { all as allEvents, record, recount, remove } from './events'
 import type { Item } from './items'
-import * as valid from './validators'
+import * as valid from '../shared/validators'
 
 /** Makes a move: the status and count it reaches, and its events, at its past date or at `now`. A past finish also
  * renumbers the item's finishes into date order. */

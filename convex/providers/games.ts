@@ -1,20 +1,12 @@
 // Games search: Wikidata knows any platform, Steam is the floor. Takes the two providers as arguments so
 // this file imports neither. A failing source leaves the other's results, but a failure with nothing to show
 // is an error: an empty list means "no such game", never "Wikidata was rate-limited".
+import { sameTitle, titleKey } from '../shared/titles'
 import type { Hit, Provider } from './types'
-
-/** Case-, accent- and punctuation-insensitive title. */
-const titleKey = (title: string) =>
-  title
-    .normalize('NFKD')
-    .replace(/\p{M}/gu, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim()
 
 /** The same game when the titles match and the (known) years are within one, since early access and ports shift the date. "Doom" (1993) is not "DOOM" (2016). */
 const sameGame = (a: Hit, b: Hit) =>
-  a.year !== null && b.year !== null && Math.abs(a.year - b.year) <= 1 && titleKey(a.title) === titleKey(b.title)
+  a.year !== null && b.year !== null && Math.abs(a.year - b.year) <= 1 && sameTitle(a.title, b.title)
 
 /** Wikidata's order; where Steam lists the same game its entry is kept (portrait cover, Steam link). Other Steam games follow. */
 export function mergeGames(wikidata: Hit[], steam: Hit[]): Hit[] {

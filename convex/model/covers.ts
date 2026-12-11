@@ -3,7 +3,7 @@ import type { MutationCtx, QueryCtx } from '../_generated/server'
 import type { Id } from '../_generated/dataModel'
 import type { cover } from '../schema'
 import type { Item } from './items'
-import * as valid from './validators'
+import * as valid from '../shared/validators'
 
 export type Cover = Infer<typeof cover>
 export type CoverChoice =

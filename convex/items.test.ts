@@ -2,6 +2,7 @@ import { beforeEach, expect, test, vi } from 'vitest'
 import { api, internal } from './_generated/api'
 import type { Id } from './_generated/dataModel'
 import { backend } from './test.setup'
+import { detailChanges } from './shared/details'
 
 beforeEach(() => {
   vi.useFakeTimers()
@@ -598,7 +599,7 @@ test('refreshing fills only blanks, says what it filled, and writes one details 
     coverUrl: 'https://images.example/poster.jpg',
     details: { category: 'movies' as const, runtime: 116, director: 'Denis Villeneuve' },
   }
-  expect(await refresh(found)).toEqual(['genres', 'cover', 'runtime'])
+  expect(await refresh(found)).toEqual(['cover', 'genres', 'runtime'])
   expect(await t.query(api.items.get, { id })).toMatchObject({
     year: 2016,
     description: 'My own summary',
@@ -620,4 +621,93 @@ test('a provider with nothing new leaves the item and its History alone', async 
   const eventsBefore = await history(t, id)
   expect(await t.mutation(internal.items.refreshMetadata, { id, metadata: { genres: [] } })).toEqual([])
   expect(await history(t, id)).toEqual(eventsBefore)
+})
+
+// ── One details merge: the link preview is what the link applies ────────────
+
+type Found = Parameters<typeof detailChanges>[1]
+const BASICS = ['cover', 'title', 'year', 'description', 'genres'] as const
+
+/** What the item shows for a field, as the preview names it: a basic or a details key. */
+function shown(item: NonNullable<Awaited<ReturnType<typeof getItem>>>, field: string) {
+  if (field === 'cover') return item.coverUrl
+  if ((BASICS as readonly string[]).includes(field)) return item[field as 'title' | 'year' | 'description' | 'genres']
+  return (item.details as Record<string, unknown>)[field] ?? null
+}
+const getItem = (t: ReturnType<typeof backend>, id: Id<'items'>) => t.query(api.items.get, { id })
+
+const kenLiu = {
+  title: 'The Paper Menagerie',
+  year: 2016,
+  description: 'Stories.',
+  genres: ['science fiction', 'Fantasy'],
+  coverUrl: 'https://covers.example/menagerie.jpg',
+  details: { category: 'books' as const, author: 'Ken Liu', publisher: 'Saga Press', totalPages: 450 },
+}
+
+test.each<[string, (t: ReturnType<typeof backend>) => Promise<Id<'items'>>, Found, string[]]>([
+  ['an imported game, taking only blanks', importedGame, eldenRing, []],
+  ['an imported game, replacing its cover and title', importedGame, eldenRing, ['cover', 'title']],
+  [
+    'a book with an edited author and genres, replacing genres but not the author',
+    async (t) => {
+      const { id } = await t.mutation(api.items.create, { category: 'books', title: 'The paper menagerie' })
+      await t.mutation(api.items.editDetails, {
+        id,
+        title: 'The paper menagerie',
+        year: null,
+        description: null,
+        genres: ['Short Stories'],
+        details: { category: 'books', author: 'Liu' },
+      })
+      return id
+    },
+    kenLiu,
+    ['genres', 'author', 'isbn'],
+  ],
+  [
+    'a movie whose provider repeats its year and sends one detail too long',
+    async (t) => (await t.mutation(api.items.create, { ...arrival, coverUrl: undefined })).id,
+    {
+      title: 'Arrival',
+      year: 2016,
+      description: '  ',
+      coverUrl: 'http://insecure.example/arrival.jpg',
+      details: { category: 'movies', runtime: 116, director: 'x'.repeat(600) },
+    },
+    ['year', 'cover', 'runtime'],
+  ],
+  [
+    'a manual game with an uploaded cover, replacing it',
+    async (t) => {
+      const { id } = await t.mutation(api.items.create, { category: 'games', title: 'Elden Ring', year: 2021 })
+      const storageId = await t.run((ctx) => ctx.storage.store(new Blob(['jpeg'], { type: 'image/jpeg' })))
+      await t.mutation(api.items.setCover, { id, choice: { kind: 'upload', storageId } })
+      return id
+    },
+    eldenRing,
+    ['cover', 'year', 'platform'],
+  ],
+])('link preview = applied: %s', async (_name, setup, found, replace) => {
+  const t = backend()
+  const id = await setup(t)
+  const before = (await getItem(t, id))!
+  const preview = detailChanges(before, found)
+  await t.mutation(api.items.relink, { id, source: steamSource, found: { title: before.title, ...found }, replace })
+  const after = (await getItem(t, id))!
+  const fields = [...BASICS, ...Object.keys(found.details ?? {}).filter((key) => key !== 'category')]
+  for (const field of fields) {
+    const change = preview.find((row) => row.field === field)
+    const taken = change && (change.mine === null || replace.includes(field))
+    expect([field, shown(after, field)]).toEqual([field, taken ? change.theirs : shown(before, field)])
+  }
+})
+
+test('a link takes each provider detail on its own: one that fails validation leaves the rest', async () => {
+  const t = backend()
+  const { id } = await t.mutation(api.items.create, { ...arrival, coverUrl: undefined })
+  const found = { title: 'Arrival', details: { category: 'movies' as const, runtime: 116, director: 'x'.repeat(600) } }
+  expect(detailChanges((await getItem(t, id))!, found)).toEqual([{ field: 'runtime', mine: null, theirs: 116 }])
+  await t.mutation(api.items.relink, { id, source: arrival.source, found, replace: [] })
+  expect((await getItem(t, id))?.details).toEqual({ category: 'movies', runtime: 116 })
 })

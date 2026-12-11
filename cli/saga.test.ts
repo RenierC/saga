@@ -324,3 +324,40 @@ describe('a dry run predicts exactly what --apply does', () => {
     expect(row.after).toEqual({ status: item?.status, count: item?.completions })
   })
 })
+
+describe('a relink dry run lists exactly what --apply changes', () => {
+  test.each([[[] as string[]], [['year', 'description']]])('replacing %j', async (replace) => {
+    const { t, saga } = await world()
+    const { id } = await t.mutation(api.items.create, { category: 'games', title: 'Hades', year: 2018 })
+    await t.mutation(api.items.editDetails, {
+      id,
+      title: 'Hades',
+      year: 2018,
+      description: 'My own words.',
+      genres: [],
+      details: { category: 'games' },
+    })
+    const before = (await t.query(api.items.get, { id }))!
+    const args = ['relink', 'Hades', 'steam:1145360', ...(replace.length ? ['--replace', replace.join(',')] : [])]
+    const dry = (await saga(...args)).output
+    const listed = (name: string) =>
+      new RegExp(`${name}:\\s+(.*)`)
+        .exec(dry)![1]!
+        .split(', ')
+        .filter((field) => field !== '–')
+    expect((await saga(...args, '--apply')).code).toBe(0)
+    const after = (await t.query(api.items.get, { id }))!
+    const value = (item: typeof before, field: string) =>
+      field === 'cover'
+        ? item.coverUrl
+        : field in item
+          ? item[field as keyof typeof item]
+          : (item.details as Record<string, unknown>)[field]
+    const changed = ['cover', 'title', 'year', 'description', 'genres', 'platform'].filter(
+      (field) => JSON.stringify(value(before, field)) !== JSON.stringify(value(after, field)),
+    )
+    expect(changed.sort()).toEqual([...listed('fills'), ...listed('replaces')].sort())
+    expect(listed('keeps').some((field) => changed.includes(field))).toBe(false)
+    expect(listed('replaces')).toEqual(replace)
+  })
+})

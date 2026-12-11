@@ -24,7 +24,7 @@ async function load(ctx: QueryCtx, period: TitlesPeriod) {
   const events = category
     ? ctx.db.query('events').withIndex('by_category_at', (q) => q.eq('category', category).gte('at', from).lt('at', to))
     : ctx.db.query('events').withIndex('by_at', (q) => q.gte('at', from).lt('at', to))
-  const zone = (await days.timeZone(ctx)) ?? 'UTC'
+  const zone = await days.libraryZone(ctx)
   const fromDay = period.from === undefined ? '0000-01-01' : days.localDay(period.from, zone)
   const toDay = period.to === undefined ? '9999-12-31' : days.localDay(period.to, zone)
   const rows = (await events.order('desc').take(EVENT_LIMIT)).filter((event) =>

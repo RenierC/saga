@@ -1,25 +1,22 @@
-// The item lifecycle: create, personal changes, details, linking, removal, and the shapes the UI reads. Most writes
-// to `items` happen here; a status move on a start or a finish and the count are `model/finishes.ts`'s, progress is
-// `model/progress.ts`'s and the cover is `model/covers.ts`'s.
-import { v, type Infer } from 'convex/values'
-import type { PaginationOptions } from 'convex/server'
+// The item lifecycle: adding an item, its personal changes, editing its details, and removing it with its history,
+// plus the shape the item page reads. Other writers to `items`: a start, a finish and the count are
+// `model/finishes.ts`'s, progress is `model/progress.ts`'s, the cover `model/covers.ts`'s, and filling details from
+// a provider (linking, enrich, refresh) is `model/details.ts`'s. The shelf and the palette read in `model/shelf.ts`
+// and `model/palette.ts`.
 import type { MutationCtx, QueryCtx } from '../_generated/server'
 import type { Doc, Id } from '../_generated/dataModel'
 import { internal } from '../_generated/api'
 import type { Status } from '../shared/status'
-import { CATEGORIES } from '../shared/categories'
-import type { details as detailsValidator } from '../schema'
-import { latest, record, remove as removeEvent } from './events'
-import * as finishes from './finishes'
+import type { Details } from '../shared/details'
 import { added } from '../shared/finishes'
 import { sourceKey } from '../shared/sources'
+import { titleSort } from '../shared/titles'
+import * as valid from '../shared/validators'
+import { latest, record, remove as removeEvent } from './events'
+import * as finishes from './finishes'
 import { coverUrl, deleteUpload } from './covers'
-import { positionLabel } from './episodes'
-import * as valid from './validators'
-import type { Metadata } from '../providers/types'
 
 export type Item = Doc<'items'>
-export type Details = Infer<typeof detailsValidator>
 export type Source = { provider: string; id: string; url?: string }
 
 export async function getItem(ctx: QueryCtx, id: Id<'items'>) {
@@ -30,11 +27,6 @@ export async function requireItem(ctx: QueryCtx, id: Id<'items'>) {
   const item = await getItem(ctx, id)
   if (!item) throw new Error('This item no longer exists')
   return item
-}
-
-/** Accent- and case-insensitive key for title ordering. */
-export function titleSort(title: string) {
-  return title.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase()
 }
 
 /** What the library search matches: the title, plus the author for books. */
@@ -209,115 +201,21 @@ export async function fillGenres(ctx: MutationCtx, item: Item, genres: string[])
   return true
 }
 
-/** Provider enrichment: fills only what is still empty, so user edits always win. A provider field that fails
- * validation is skipped. Returns what was filled ('year', 'description', 'genres', 'cover', 'rating' or a details
- * key). With `log`, a refill that changed something is one `details` History event; one that changed nothing writes none. */
-export async function applyMetadata(ctx: MutationCtx, item: Item, metadata: Metadata, { log = false } = {}) {
-  const details =
-    metadata.details?.category === item.category
-      ? lenient(() => valid.details({ ...metadata.details, ...stripUndefined(item.details) } as Details), item.details)
-      : item.details
-  const cover = metadata.coverUrl ? lenient(() => valid.httpsUrl(metadata.coverUrl!), null) : null
-  const year = item.year ?? lenient(() => valid.year(metadata.year ?? null), null)
-  const description = item.description ?? lenient(() => valid.description(metadata.description ?? null), null)
-  const genres = item.genres.length ? item.genres : lenient(() => valid.genres(metadata.genres ?? []), [])
-  const providerRating =
-    item.providerRating ?? lenient(() => valid.providerRating(metadata.providerRating ?? null), null)
-  const mine = stripUndefined(item.details) as Record<string, unknown>
-  const filled = [
-    ...(year !== item.year ? ['year'] : []),
-    ...(description !== item.description ? ['description'] : []),
-    ...(!item.genres.length && genres.length ? ['genres'] : []),
-    ...(cover && !item.cover && !item.providerCoverUrl ? ['cover'] : []),
-    ...(providerRating !== item.providerRating ? ['rating'] : []),
-    ...Object.keys(stripUndefined(details)).filter((key) => key !== 'category' && mine[key] === undefined),
-  ]
-  const now = Date.now()
-  await ctx.db.patch('items', item._id, {
-    year,
-    description,
-    genres,
-    details,
-    providerRating,
-    ...(cover && !item.providerCoverUrl
-      ? { providerCoverUrl: cover, ...(item.cover ? {} : { cover: { kind: 'url' as const, url: cover } }) }
-      : {}),
-    enrichedAt: now,
-    ...(log && filled.length ? { updatedAt: now } : {}),
-  })
-  if (log && filled.length) await record(ctx, item, { type: 'details' }, now)
-  return filled
-}
-
-/** What "Find on a provider" previewed: the picked result's title plus its lookup. */
-export type Found = Metadata & { title: string }
-
-/** Makes a provider result the item's source ("Find on a provider"). An empty field is filled; one that has a value
- * is replaced only when named in `replace` ('cover', 'title', 'year', 'description', 'genres' or a details key).
- * The personal layer (note, status, rating, progress, history) is never touched; the link is one History event. */
-export async function relink(
-  ctx: MutationCtx,
-  item: Item,
-  { source, found, replace }: { source: Source; found: Found; replace: string[] },
-) {
-  if (replace.length > 20) throw new Error('Too many fields to replace')
-  const linked = valid.source(source)
-  const key = sourceKey(item.category, linked)
-  const owner = await ctx.db
-    .query('items')
-    .withIndex('by_source', (q) => q.eq('sourceKey', key))
-    .first()
-  if (owner && owner._id !== item._id) throw new Error(`“${owner.title}” already has this source`)
-  const take = (field: string, filled: boolean) => !filled || replace.includes(field)
-
-  // A provider value that is missing or fails validation keeps the item's own.
-  const title = take('title', true) ? lenient(() => valid.title(found.title), item.title) : item.title
-  const year = take('year', item.year !== null) ? lenient(() => valid.year(found.year ?? null), null) : null
-  const description = take('description', item.description !== null)
-    ? lenient(() => valid.description(found.description ?? null), null)
-    : null
-  const genres = take('genres', item.genres.length > 0) ? lenient(() => valid.genres(found.genres ?? []), []) : []
-  const mine = stripUndefined(item.details) as Record<string, unknown>
-  const theirs =
-    found.details?.category === item.category
-      ? Object.fromEntries(
-          Object.entries(stripUndefined(found.details)).filter(([field]) => take(field, mine[field] !== undefined)),
-        )
-      : {}
-  const details = lenient(() => valid.details({ ...mine, ...theirs } as Details), item.details)
-  const cover = found.coverUrl ? lenient(() => valid.httpsUrl(found.coverUrl!), null) : null
-  const newCover = cover !== null && take('cover', item.cover !== null)
-  const now = Date.now()
-  await ctx.db.patch('items', item._id, {
-    title,
-    titleSort: titleSort(title),
-    searchText: searchText(title, details),
-    year: year ?? item.year,
-    description: description ?? item.description,
-    genres: genres.length ? genres : item.genres,
-    details,
-    providerRating: lenient(() => valid.providerRating(found.providerRating ?? null), null),
-    source: linked,
-    sourceKey: key,
-    providerCoverUrl: cover,
-    ...(newCover ? { cover: { kind: 'url' as const, url: cover } } : {}),
-    enrichedAt: now,
-    updatedAt: now,
-  })
-  if (newCover) await deleteUpload(ctx, item)
-  await record(ctx, item, { type: 'source', provider: linked.provider }, now)
-}
-
-function lenient<T>(check: () => T, fallback: T) {
-  try {
-    return check()
-  } catch {
-    return fallback
+/** The genre backfill (`genreBackfill.ts`): a bounded page of items, with what it needs to look each one up. */
+export async function genrePage(ctx: QueryCtx, { cursor, numItems }: { cursor: string | null; numItems: number }) {
+  valid.pageSize(numItems)
+  const page = await ctx.db.query('items').paginate({ cursor, numItems })
+  return {
+    cursor: page.continueCursor,
+    done: page.isDone,
+    items: page.page.map((item) => ({
+      id: item._id,
+      title: item.title,
+      category: item.category,
+      source: item.source ? { provider: item.source.provider, id: item.source.id } : null,
+      hasGenres: item.genres.length > 0,
+    })),
   }
-}
-
-function stripUndefined<T extends object>(value: T): Partial<T> {
-  return Object.fromEntries(Object.entries(value).filter(([, field]) => field !== undefined)) as Partial<T>
 }
 
 // ── remove ──────────────────────────────────────────────────────────────────
@@ -348,237 +246,7 @@ export async function removeHistory(ctx: MutationCtx, itemId: Id<'items'>) {
   }
 }
 
-// ── reads ───────────────────────────────────────────────────────────────────
-
-export const browseSort = v.union(v.literal('added'), v.literal('title'), v.literal('rating'), v.literal('year'))
-type Shelf = {
-  /** Absent = the All shelf. */
-  category?: Item['category']
-  /** Categories left out of All (the ones hidden in Settings). */
-  exclude?: Item['category'][]
-  status?: Status
-}
-type BrowseArgs = Shelf & {
-  sort?: Infer<typeof browseSort>
-  genre?: string
-  /** Only items marked as ones to revisit. */
-  again?: boolean
-  paginationOpts: PaginationOptions
-}
-
-/** What stays on the shelf once it is read: not in a hidden category, and matching the genre and revisit filters. */
-function onShelf(
-  item: Item,
-  { exclude = [], genre, again }: Pick<Shelf, 'exclude'> & { genre?: string; again?: boolean },
-) {
-  return (
-    !exclude.includes(item.category) && (!genre || item.genres.includes(genre)) && (!again || item.revisit === true)
-  )
-}
-
-/** The shelf's rows in one index order. A category shelf uses the per-category indexes; All has only `addedAt`. */
-function shelfRows(
-  ctx: QueryCtx,
-  { category, status, sort = 'added' }: Pick<Shelf, 'category' | 'status'> & { sort?: string },
-) {
-  const table = ctx.db.query('items')
-  if (!category) {
-    const rows = status
-      ? table.withIndex('by_status_added', (q) => q.eq('status', status))
-      : table.withIndex('by_added')
-    return rows.order('desc')
-  }
-  const order = sort === 'title' ? 'asc' : 'desc'
-  switch (sort) {
-    case 'title':
-      return status
-        ? table
-            .withIndex('by_category_status_title', (q) => q.eq('category', category).eq('status', status))
-            .order(order)
-        : table.withIndex('by_category_title', (q) => q.eq('category', category)).order(order)
-    case 'rating':
-      return status
-        ? table
-            .withIndex('by_category_status_rating', (q) => q.eq('category', category).eq('status', status))
-            .order(order)
-        : table.withIndex('by_category_rating', (q) => q.eq('category', category)).order(order)
-    case 'year':
-      return status
-        ? table
-            .withIndex('by_category_status_year', (q) => q.eq('category', category).eq('status', status))
-            .order(order)
-        : table.withIndex('by_category_year', (q) => q.eq('category', category)).order(order)
-    default:
-      return status
-        ? table
-            .withIndex('by_category_status_added', (q) => q.eq('category', category).eq('status', status))
-            .order(order)
-        : table.withIndex('by_category_added', (q) => q.eq('category', category)).order(order)
-  }
-}
-
-/** One shelf of cards, a bounded page at a time. Hidden categories, genre and revisit are filtered after the page is
- * read, so a page can come back short; the client keeps loading until the shelf is exhausted. */
-export async function browse(ctx: QueryCtx, { genre, again, paginationOpts, ...shelf }: BrowseArgs) {
-  valid.pageSize(paginationOpts.numItems)
-  const page = await shelfRows(ctx, shelf).paginate(paginationOpts)
-  const kept = page.page.filter((item) => onShelf(item, { exclude: shelf.exclude, genre, again }))
-  return { ...page, page: await Promise.all(kept.map((item) => toCard(ctx, item))) }
-}
-
-const FACET_ROWS = 1000
-
-/** What the browse controls need to know about a shelf: item counts per status, and for the chosen status the
- * genres with their counts and how many items have a genre at all. Reads at most FACET_ROWS items. */
-export async function browseFacets(
-  ctx: QueryCtx,
-  { genre, again, ...shelf }: Shelf & { genre?: string; again?: boolean },
-) {
-  const everything = (await shelfRows(ctx, { ...shelf, status: undefined }).take(FACET_ROWS)).filter((item) =>
-    onShelf(item, { exclude: shelf.exclude }),
-  )
-  const byStatus: Partial<Record<Status, number>> = {}
-  for (const item of everything) byStatus[item.status] = (byStatus[item.status] ?? 0) + 1
-  const inStatus = shelf.status ? everything.filter((item) => item.status === shelf.status) : everything
-  const genres = new Map<string, number>()
-  for (const item of inStatus) for (const name of item.genres) genres.set(name, (genres.get(name) ?? 0) + 1)
-  const matching = inStatus.filter(
-    (item) => (!genre || item.genres.includes(genre)) && (!again || item.revisit === true),
-  )
-  return {
-    total: everything.length,
-    byStatus,
-    count: matching.length,
-    genres: [...genres].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])),
-    withGenres: inStatus.filter((item) => item.genres.length > 0).length,
-    inStatus: inStatus.length,
-  }
-}
-
-export async function bySource(
-  ctx: QueryCtx,
-  { category, sources }: { category: Item['category']; sources: { provider: string; id: string }[] },
-) {
-  if (sources.length > 50) throw new Error('Too many sources')
-  const found = await Promise.all(
-    sources.map(async (source) => {
-      const key = sourceKey(category, source)
-      const item = await ctx.db
-        .query('items')
-        .withIndex('by_source', (q) => q.eq('sourceKey', key))
-        .first()
-      return item ? { ...source, itemId: item._id, status: item.status, rating: item.rating } : null
-    }),
-  )
-  return found.filter((match) => match !== null)
-}
-
-// ── library lookups ─────────────────────────────────────────────────────────
-
-/** One bounded page of a category's items, reduced to its size so a count never ships documents. */
-export async function countPage(ctx: QueryCtx, category: Item['category'], paginationOpts: PaginationOptions) {
-  const page = await ctx.db
-    .query('items')
-    .withIndex('by_category_added', (q) => q.eq('category', category))
-    .paginate(paginationOpts)
-  return { ...page, page: [page.page.length] }
-}
-
-/** Games: the platforms played on, most-used first, with how many games each. */
-export async function platforms(ctx: QueryCtx) {
-  const games = await ctx.db
-    .query('items')
-    .withIndex('by_category_added', (q) => q.eq('category', 'games'))
-    .take(2000)
-  const counts = new Map<string, number>()
-  for (const game of games)
-    if (game.progress.kind === 'play' && game.progress.playedOn)
-      counts.set(game.progress.playedOn, (counts.get(game.progress.playedOn) ?? 0) + 1)
-  return [...counts].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count)
-}
-
-// Words that never make a match on their own ("call of duty" must not find every title with "of").
-const STOP_WORDS = new Set(['a', 'an', 'and', 'at', 'for', 'in', 'is', 'of', 'on', 'or', 'the', 'to'])
-const words = (text: string): string[] => text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []
-
-/** Lower is better: 0 exact title, 1 title starts with the search, 2 every word is in the title, 3+ some are; null is no match. */
-function matchRank(title: string, term: string): number | null {
-  const wanted = words(term)
-  if (wanted.length === 0) return null
-  const own = words(title)
-  const [ownText, wantedText] = [own.join(' '), wanted.join(' ')]
-  if (ownText === wantedText) return 0
-  if (ownText.startsWith(wantedText)) return 1
-  const keys = wanted.filter((word) => !STOP_WORDS.has(word))
-  if (keys.length === 0) return null
-  // The last word is still being typed, so it may be a prefix.
-  const last = wanted[wanted.length - 1]
-  const hit = (word: string) =>
-    own.some((candidate) => (word === last ? candidate.startsWith(word) : candidate === word))
-  const found = keys.filter(hit).length
-  if (found === 0) return null
-  return found === keys.length ? 2 : 3 + (keys.length - found)
-}
-
-/** Library items for the palette. A search ranks across the categories (best match first, then the search
- * index's own relevance); a blank one gives the ten most recently added. */
-export async function searchLibrary(ctx: QueryCtx, text: string, categories: Item['category'][]) {
-  const term = text.trim()
-  if (term.length > 120 || new Set(categories).size !== categories.length) throw new Error('Invalid palette search')
-  const selected: Item['category'][] = categories.length ? categories : [...CATEGORIES]
-  const found = (
-    await Promise.all(
-      selected.map((name) =>
-        term
-          ? ctx.db
-              .query('items')
-              .withSearchIndex('search', (q) => q.search('searchText', term).eq('category', name))
-              .take(50)
-          : ctx.db
-              .query('items')
-              .withIndex('by_category_added', (q) => q.eq('category', name))
-              .order('desc')
-              .take(10),
-      ),
-    )
-  ).flat()
-  const ranked = term
-    ? found
-        .map((item, order) => ({ item, order, rank: matchRank(item.searchText, term) }))
-        .flatMap((entry) => (entry.rank === null ? [] : [{ ...entry, rank: entry.rank }]))
-        .sort((a, b) => a.rank - b.rank || a.order - b.order)
-        .map((entry) => entry.item)
-    : found.sort((a, b) => b.addedAt - a.addedAt || String(a._id).localeCompare(String(b._id))).slice(0, 10)
-  return Promise.all(
-    ranked.map(async (item) => ({
-      id: item._id,
-      category: item.category,
-      title: item.title,
-      created: item.addedAt,
-      year: item.year,
-      status: item.status,
-      rating: item.rating,
-      coverImage: await coverUrl(ctx, item.cover),
-    })),
-  )
-}
-
-// ── read shapes ─────────────────────────────────────────────────────────────
-
-/** What a gallery card needs. */
-export async function toCard(ctx: QueryCtx, item: Item) {
-  return {
-    _id: item._id,
-    category: item.category,
-    title: item.title,
-    year: item.year,
-    status: item.status,
-    rating: item.rating,
-    completions: item.completions,
-    coverUrl: await coverUrl(ctx, item.cover),
-    position: await positionLabel(ctx, item),
-  }
-}
+// ── read shape ──────────────────────────────────────────────────────────────
 
 /** What the detail page needs. */
 export async function toDetail(ctx: QueryCtx, item: Item) {

@@ -5,7 +5,7 @@ import type { Doc, Id } from '../_generated/dataModel'
 import type { change } from '../schema'
 import type { PastDate } from './dates'
 import * as days from './days'
-import * as valid from './validators'
+import * as valid from '../shared/validators'
 
 export type Change = Infer<typeof change>
 

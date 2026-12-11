@@ -7,6 +7,8 @@ import { CATEGORIES, type Category } from '../convex/shared/categories'
 import { STATUSES, type Status } from '../convex/shared/status'
 import { added, milestoneOf, planMove, type Standing, type Milestone } from '../convex/shared/finishes'
 import { sourceKey } from '../convex/shared/sources'
+import { sameTitle } from '../convex/shared/titles'
+import { zoneOr } from '../convex/shared/timeZone'
 import { check, localToday, pastDate } from '../convex/model/dates'
 import { periodKey } from '../convex/model/days'
 
@@ -180,18 +182,6 @@ export function reason(error: unknown) {
   return (uncaught?.[1] ?? text.split('\n')[0]).trim()
 }
 
-/** Accent- and case-insensitive title key, as the app sorts titles. */
-const sameTitle = (a: string, b: string) => {
-  const key = (title: string) =>
-    title
-      .normalize('NFKD')
-      .replace(/\p{M}/gu, '')
-      .toLowerCase()
-      .replace(/[^\p{L}\p{N}]+/gu, ' ')
-      .trim()
-  return key(a) === key(b)
-}
-
 /** Items in a category with this exact title (ignoring case, accents and punctuation). */
 export async function byTitle(client: Client, category: Category, title: string) {
   const found = await client.query(api.library.search, { text: title.slice(0, 120), categories: [category] })
@@ -327,7 +317,7 @@ async function planEntry(client: Client, entry: Entry, timeZone: string, now: nu
 /** The dry run of a batch: one row per entry, in line order, with the problems from reading it. Each new provider id
  * is looked up, so an id the provider doesn't have is a problem before anything is added. */
 export async function plan(client: Client, entries: Entry[], problems: Row[] = []) {
-  const timeZone = (await client.query(api.settings.get, {})).timeZone ?? 'UTC'
+  const timeZone = zoneOr((await client.query(api.settings.get, {})).timeZone)
   const rows: Row[] = [...problems]
   for (const entry of entries) {
     try {
@@ -341,7 +331,7 @@ export async function plan(client: Client, entries: Entry[], problems: Row[] = [
 
 /** Today's date ('YYYY-MM-DD') in the library's time zone, for checking dates before anything is sent. */
 export async function today(client: Client) {
-  return localToday((await client.query(api.settings.get, {})).timeZone ?? 'UTC')
+  return localToday(zoneOr((await client.query(api.settings.get, {})).timeZone))
 }
 
 export type Done = Row & { error?: string }

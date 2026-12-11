@@ -12,6 +12,7 @@ import { ConvexHttpClient } from 'convex/browser'
 import { api } from '../convex/_generated/api'
 import type { Id } from '../convex/_generated/dataModel'
 import { CATEGORIES, type Category } from '../convex/shared/categories'
+import { detailChanges } from '../convex/shared/details'
 import { overview, parseArgs, usage, UsageError, type Flags } from './args'
 import {
   applyPlan,
@@ -255,29 +256,16 @@ const COMMANDS: Record<
       world.out(`${label}: problem: ${source.provider} has no ${source.id}.`)
       return 1
     }
-    const mine: Record<string, unknown> = {
-      year: item.year,
-      description: item.description,
-      genres: item.genres.length ? item.genres : null,
-      cover: item.coverKind,
-      ...item.details,
-    }
-    const theirs: Record<string, unknown> = {
-      year: metadata.year,
-      description: metadata.description,
-      genres: metadata.genres?.length ? metadata.genres : undefined,
-      cover: metadata.coverUrl,
-      ...(metadata.details?.category === item.category ? metadata.details : {}),
-    }
-    delete theirs.category
-    const fills = Object.keys(theirs).filter((field) => theirs[field] !== undefined && (mine[field] ?? null) === null)
-    const replaces = Object.keys(theirs).filter(
-      (field) => theirs[field] !== undefined && (mine[field] ?? null) !== null && replace.includes(field),
-    )
+    const found = { title: item.title, ...metadata }
+    const changes = detailChanges(item, found)
+    const fills = changes.filter((change) => change.mine === null).map((change) => change.field)
+    const edited = changes.filter((change) => change.mine !== null).map((change) => change.field)
+    const list = (fields: string[]) => fields.join(', ') || '–'
     const lines = [
       `${label}${item.source ? ` (was ${item.source.provider}:${item.source.id})` : ''}`,
-      `  fills:    ${fills.join(', ') || '–'}`,
-      `  replaces: ${[...replaces, ...(replace.includes('title') ? ['title'] : [])].join(', ') || '–'}`,
+      `  fills:    ${list(fills)}`,
+      `  replaces: ${list(edited.filter((field) => replace.includes(field)))}`,
+      `  keeps:    ${list(edited.filter((field) => !replace.includes(field)))}`,
     ]
     world.out(lines.join('\n'))
     if (!flags.apply) {
@@ -291,7 +279,7 @@ const COMMANDS: Record<
     await client.mutation(api.items.relink, {
       id: item._id as Id<'items'>,
       source,
-      found: { title: item.title, ...metadata },
+      found,
       replace,
     })
     world.note(`\nLinked on ${describe(target)}.`)

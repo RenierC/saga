@@ -2,7 +2,7 @@
 // the agent CLI's `--on`) gives, and where on the timeline such a date sits.
 import type { QueryCtx } from '../_generated/server'
 import type { When } from '../shared/finishes'
-import { localDay, timeZone, type Precision } from './days'
+import { libraryZone, localDay, type Precision } from './days'
 
 export type PastDate = When
 
@@ -69,5 +69,5 @@ export function pastDate(on: string, zone: string, now = Date.now()): PastDate {
 
 /** `pastDate` in the library's time zone. */
 export async function parse(ctx: QueryCtx, on: string, now = Date.now()): Promise<PastDate> {
-  return pastDate(on, (await timeZone(ctx)) ?? 'UTC', now)
+  return pastDate(on, await libraryZone(ctx), now)
 }

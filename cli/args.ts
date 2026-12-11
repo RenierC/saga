@@ -91,7 +91,10 @@ const COMMANDS: Record<string, Spec> = {
     usage: 'saga relink <id | exact title> <provider:id> [--replace <fields>] [--apply] [--library]',
     flags: [
       ['category=', 'Narrow a title to one category'],
-      ['replace=', 'Comma-separated fields to overwrite too: title, year, description, genres, cover, or a detail'],
+      [
+        'replace=',
+        'Comma-separated fields to overwrite too: year, description, genres, cover, or a detail (the title stays yours)',
+      ],
       ...WRITE,
     ],
     examples: ['saga relink "Hades" steam:1145360', 'saga relink Hades wikidata:Q55241586 --replace cover --apply'],

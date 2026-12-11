@@ -501,6 +501,11 @@ describe('Games search (Wikidata + Steam)', () => {
     const found = await searchGames('hades', { wikidata: provider(hits.slice(0, 2)), steam: provider([steamHades]) })
     expect(found.map((h) => h.title)).toEqual(['HADES', 'Hades II', 'Hades Nebula'])
   })
+  test('two games titled only in Japanese are told apart by their letters', () => {
+    const persona = hit('wikidata', 'Q4', 'ペルソナ', 2016)
+    const yakuza = hit('steam', '638970', '龍が如く', 2015)
+    expect(mergeGames([persona], [yakuza])).toEqual([persona, yakuza])
+  })
   test('an unknown year never merges two entries', () => {
     expect(mergeGames([hit('wikidata', 'Q2', 'Hades', null)], [steamHades])).toHaveLength(2)
   })

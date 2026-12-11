@@ -30,6 +30,7 @@ export default tseslint.config(
       '.saga-e2e/**',
       '.convex',
       '.saga-data',
+      '.claude',
       'docs',
     ],
   },

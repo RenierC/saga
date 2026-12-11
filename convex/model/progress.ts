@@ -6,7 +6,7 @@ import type { Item } from './items'
 import { record, remove } from './events'
 import { move, undoStart } from './finishes'
 import * as ranges from './episodes'
-import * as valid from './validators'
+import * as valid from '../shared/validators'
 
 /** Where the reader is in a book. */
 export async function setPage(ctx: MutationCtx, item: Item, pageNumber: number) {
