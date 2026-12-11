@@ -44,6 +44,8 @@ export function Drawer({
         }}
         onCloseAutoFocus={(event) => {
           event.preventDefault()
+          // A drawer that opened as this one closed (⋯ → Edit details) keeps the focus.
+          if (document.querySelector('[role="dialog"][data-state="open"]')) return
           if (opener.current?.isConnected) opener.current.focus()
         }}
       >

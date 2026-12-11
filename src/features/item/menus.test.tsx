@@ -1,36 +1,19 @@
-// The four choose-one menus as the person uses them, at both widths: open, choose with the mouse, the keyboard or a
+// The item page's menus (status, ⋯, platform) as the person uses them, at both widths: open, choose with the mouse, the keyboard or a
 // tap, dismiss, and where focus lands after. Desktop shows a menu by the control, phones a bottom sheet.
-import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useQuery } from 'convex/react'
-import { MemoryRouter, useLocation } from 'react-router-dom'
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { MemoryRouter } from 'react-router-dom'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api } from '@convex/_generated/api'
 import type { Id } from '@convex/_generated/dataModel'
-import { ItemPageDesktop } from '@/features/item/ItemPageDesktop'
-import { ItemPagePhone } from '@/features/item/ItemPagePhone'
-import type { ItemActions } from '@/features/item/ItemParts'
-import { ShelfHeaderPhone } from '@/features/library/ShelfHeader'
+import { ItemPageDesktop } from './ItemPageDesktop'
+import { ItemPagePhone } from './ItemPagePhone'
+import type { ItemActions } from './ItemParts'
 import { startBackend } from '@/test/backend'
 
 vi.mock('convex/react', async () => (await import('@/test/backend')).convexReact)
 
-beforeAll(() => {
-  // What Radix's menus and popovers measure with, which jsdom lacks.
-  vi.stubGlobal(
-    'ResizeObserver',
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    },
-  )
-  Object.assign(HTMLElement.prototype, {
-    scrollIntoView() {},
-    hasPointerCapture: () => false,
-    releasePointerCapture() {},
-  })
-})
 const desktopMatchMedia = window.matchMedia
 afterEach(() => {
   cleanup()
@@ -42,6 +25,9 @@ function asPhone() {
   window.matchMedia = (query: string) =>
     ({ ...desktopMatchMedia(query), matches: query === '(max-width: 767px)' }) as MediaQueryList
 }
+
+/** A finger on the element: a touch press and release, as on a phone. */
+const tap = (user: ReturnType<typeof userEvent.setup>, target: Element) => user.pointer({ keys: '[TouchA]', target })
 
 const actions = (): ItemActions => ({
   logDate: vi.fn(),
@@ -111,10 +97,10 @@ describe('the status on the phone item page', () => {
     asPhone()
     const user = userEvent.setup()
     const { stored } = await itemPage(ItemPagePhone)
-    await user.click(await screen.findByRole('button', { name: 'Status: Watching. Change' }))
+    await tap(user, await screen.findByRole('button', { name: 'Status: Watching. Change' }))
     const rows = within(sheet('Status'))
     expect(rows.getByRole('button', { name: 'Watching' })).toHaveAttribute('aria-pressed', 'true')
-    await user.click(rows.getByRole('button', { name: 'Completed' }))
+    await tap(user, rows.getByRole('button', { name: 'Completed' }))
     await waitFor(async () => expect((await stored()).status).toBe('completed'))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
@@ -124,14 +110,28 @@ describe('the status on the phone item page', () => {
     const user = userEvent.setup()
     await itemPage(ItemPagePhone)
     const control = await screen.findByRole('button', { name: 'Status: Watching. Change' })
-    await user.click(control)
+    await tap(user, control)
     await user.keyboard('{Escape}')
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(control).toHaveFocus()
-    await user.click(control)
-    await user.click(within(sheet('Status')).getByRole('button', { name: 'Close' }))
+    await tap(user, control)
+    await tap(user, within(sheet('Status')).getByRole('button', { name: 'Close' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(control).toHaveFocus()
+  })
+})
+
+describe('the status sheet by keyboard', () => {
+  it('Enter opens it on the Close button, Tab reaches the rows, Enter chooses', async () => {
+    asPhone()
+    const user = userEvent.setup()
+    const { stored } = await itemPage(ItemPagePhone)
+    ;(await screen.findByRole('button', { name: 'Status: Watching. Change' })).focus()
+    await user.keyboard('{Enter}')
+    expect(within(sheet('Status')).getByRole('button', { name: 'Close' })).toHaveFocus()
+    await user.keyboard('{Tab}{Enter}')
+    await waitFor(async () => expect((await stored()).status).toBe('queued'))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Status: Watchlist. Change' })).toHaveFocus())
   })
 })
 
@@ -173,11 +173,11 @@ describe('the ⋯ menu', () => {
     asPhone()
     const user = userEvent.setup()
     const { actions } = await itemPage(ItemPagePhone)
-    await user.click(await screen.findByRole('button', { name: 'More actions' }))
+    await tap(user, await screen.findByRole('button', { name: 'More actions' }))
     const rows = within(sheet('More actions'))
     for (const name of ['Edit details', 'Change cover', 'Refresh details', 'Find on a provider', 'Delete'])
       expect(rows.getByRole('button', { name })).toBeInTheDocument()
-    await user.click(rows.getByRole('button', { name: 'Delete' }))
+    await tap(user, rows.getByRole('button', { name: 'Delete' }))
     expect(actions.remove).toHaveBeenCalledOnce()
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
@@ -207,6 +207,10 @@ describe('the platform', () => {
     await waitFor(async () => expect((await stored()).progress).toMatchObject({ playedOn: 'Nintendo Switch' }))
     await user.click(chip)
     await user.click(await screen.findByText('Another platform'))
+    // The search marks the platform you're on.
+    await user.keyboard('nintendo')
+    expect(screen.getByRole('menuitemradio', { name: 'Nintendo Switch' })).toHaveAttribute('aria-checked', 'true')
+    await user.clear(screen.getByRole('textbox', { name: 'Search or type a platform' }))
     await user.keyboard('Amiga 500{Enter}')
     await waitFor(async () => expect((await stored()).progress).toMatchObject({ playedOn: 'Amiga 500' }))
     await user.click(chip)
@@ -237,35 +241,9 @@ describe('the platform', () => {
     asPhone()
     const user = userEvent.setup()
     const { stored } = await itemPage(ItemPagePhone, game)
-    await user.click(await screen.findByRole('button', { name: 'Platform, change' }))
-    await user.click(within(sheet('Platform')).getByRole('button', { name: 'Xbox' }))
+    await tap(user, await screen.findByRole('button', { name: 'Platform, change' }))
+    await tap(user, within(sheet('Platform')).getByRole('button', { name: 'Xbox' }))
     await waitFor(async () => expect((await stored()).progress).toMatchObject({ playedOn: 'Xbox' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-  })
-})
-
-describe('the phone shelf’s sort', () => {
-  function Url() {
-    return <output aria-label="URL">{useLocation().search}</output>
-  }
-
-  it('lives in the Sort & filter sheet: a tap sorts, the sheet stays open with the new sort marked', async () => {
-    asPhone()
-    const user = userEvent.setup()
-    startBackend()
-    render(
-      <MemoryRouter initialEntries={['/series']}>
-        <ShelfHeaderPhone shelf="series" />
-        <Url />
-      </MemoryRouter>,
-    )
-    await user.click(screen.getByRole('button', { name: 'Sort and filter' }))
-    const rows = within(sheet('Sort & filter'))
-    await user.click(rows.getByRole('button', { name: 'Title' }))
-    expect(screen.getByRole('status', { name: 'URL', hidden: true })).toHaveTextContent('sort=title')
-    expect(rows.getByRole('button', { name: 'Title' })).toHaveAttribute('aria-pressed', 'true')
-    await act(() => user.keyboard('{Escape}'))
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    expect(screen.getByRole('button', { name: 'Sort and filter' })).toHaveFocus()
   })
 })

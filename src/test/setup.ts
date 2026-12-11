@@ -9,3 +9,17 @@ if (typeof window !== 'undefined' && !window.matchMedia)
       addEventListener: () => {},
       removeEventListener: () => {},
     }) as unknown as MediaQueryList
+
+// What Radix's menus and popovers measure and capture the pointer with, which jsdom lacks.
+if (typeof window !== 'undefined') {
+  window.ResizeObserver ??= class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  }
+  Object.assign(HTMLElement.prototype, {
+    scrollIntoView() {},
+    hasPointerCapture: () => false,
+    releasePointerCapture() {},
+  })
+}

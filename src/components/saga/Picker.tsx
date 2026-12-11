@@ -1,4 +1,4 @@
-import { useState, type ReactElement, type ReactNode } from 'react'
+import { useState, type PointerEvent, type ReactElement, type ReactNode } from 'react'
 import { Check, ChevronDown } from 'lucide-react'
 import { Slot } from 'radix-ui'
 import {
@@ -176,13 +176,14 @@ export function Picker<T extends string>({
       {option.count !== undefined && <span className="t-value ml-auto pl-4 text-muted-foreground">{option.count}</span>}
     </>
   )
+  // While searching, the pointer doesn't take focus from the field.
+  const keepSearchFocus = query !== null ? (event: PointerEvent<HTMLDivElement>) => event.preventDefault() : undefined
   const item = (option: PickerOption<T>) => (
     <DropdownMenuItem
       key={option.value}
       className={cn(row, option.tone)}
       onSelect={() => choose(option.value)}
-      // While searching, the pointer doesn't take focus from the field.
-      onPointerMove={query !== null ? (event) => event.preventDefault() : undefined}
+      onPointerMove={keepSearchFocus}
     >
       {rowContent(option)}
     </DropdownMenuItem>
@@ -196,12 +197,17 @@ export function Picker<T extends string>({
       )}
       <DropdownMenuContent align={align} sideOffset={6} className="max-h-80 min-w-48 overflow-y-auto p-1.5">
         {searchField && <div className="w-56 pb-1">{searchField}</div>}
-        {value === undefined || query !== null ? (
+        {value === undefined ? (
           listed.map(item)
         ) : (
           <DropdownMenuRadioGroup value={value} onValueChange={(next) => choose(next as T)}>
             {listed.map((option) => (
-              <DropdownMenuRadioItem key={option.value} value={option.value} className={cn(row, 'pl-8', option.tone)}>
+              <DropdownMenuRadioItem
+                key={option.value}
+                value={option.value}
+                className={cn(row, 'pl-8', option.tone)}
+                onPointerMove={keepSearchFocus}
+              >
                 {rowContent(option)}
               </DropdownMenuRadioItem>
             ))}
