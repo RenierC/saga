@@ -1,11 +1,9 @@
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { Check, ChevronDown, ChevronLeft } from 'lucide-react'
-import { Drawer, sheetRow } from '@/components/saga/Drawer'
+import { ChevronDown, ChevronLeft } from 'lucide-react'
 import { isEpisodic } from '@convex/shared/categories'
 import { categoryOf } from '@/lib/categories'
 import { DATES_UNKNOWN } from '@/lib/format'
-import { STATUS_UI, STATUSES, statusWord } from '@/lib/status'
 import { cn } from '@/lib/utils'
 import { itemFacts, type ItemDoc } from './facts'
 import { History, useItemHistory } from './History'
@@ -15,7 +13,8 @@ import { PlatformValue, PlaytimeValue } from './play'
 import { useEpisodes } from './progress/episodes'
 import { EpisodeTracker, NextEpisodeButton } from './progress/EpisodeTracker'
 import { personalRows } from './personalRows'
-import { CountValue, PageValue, RatingScale, RevisitValue, usePersonal } from './values'
+import { StatusValue } from './StatusValue'
+import { CountValue, PageValue, RatingScale, RevisitValue } from './values'
 
 /** A fact in the folded About line: numbers keep their unit ("5 seasons", "1 episode"), text stands alone
  * ("Denis Villeneuve"). */
@@ -35,50 +34,6 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
       <span className="t-label shrink-0">{label}</span>
       <span className="flex min-w-0 items-center justify-end gap-1.5">{children}</span>
     </div>
-  )
-}
-
-/** The status as an outlined control: a tap opens the sheet. */
-function StatusButton({ item }: { item: ItemDoc }) {
-  const personal = usePersonal(item._id)
-  const [open, setOpen] = useState(false)
-  return (
-    <>
-      <button
-        type="button"
-        aria-label={`Status: ${statusWord(item.status, item.category)}. Change`}
-        onClick={() => setOpen(true)}
-        className="t-body flex h-touch min-w-0 flex-1 items-center justify-between gap-2 rounded-md border border-border bg-surface px-3 text-foreground transition-colors duration-fast hover:border-selected-border hover:bg-hover"
-      >
-        <span className={cn('flex min-w-0 items-center gap-1.5', STATUS_UI[item.status].text)}>
-          <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-current" />
-          <span className="truncate">{statusWord(item.status, item.category)}</span>
-        </span>
-        <ChevronDown size={14} aria-hidden="true" className="shrink-0 text-muted-foreground" />
-      </button>
-      <Drawer open={open} title="Status" onClose={() => setOpen(false)}>
-        <div className="flex flex-col gap-1">
-          {STATUSES.map((value) => (
-            <button
-              key={value}
-              type="button"
-              aria-pressed={value === item.status}
-              onClick={() => {
-                if (value !== item.status) void personal({ field: 'status', value })
-                setOpen(false)
-              }}
-              className={sheetRow(value === item.status)}
-            >
-              <span className="flex items-center gap-2.5">
-                <span aria-hidden="true" className={cn('size-2 rounded-full bg-current', STATUS_UI[value].text)} />
-                {statusWord(value, item.category)}
-              </span>
-              {value === item.status && <Check size={15} aria-hidden="true" />}
-            </button>
-          ))}
-        </div>
-      </Drawer>
-    </>
   )
 }
 
@@ -168,7 +123,7 @@ export function ItemPagePhone({
           </div>
         </header>
         <div className="flex gap-2">
-          <StatusButton item={item} />
+          <StatusValue item={item} size="lg" />
           {episodes && <NextEpisodeButton episodes={episodes} />}
         </div>
         <Notes key={`note-${item._id}`} value={item.note} save={saveNote} />

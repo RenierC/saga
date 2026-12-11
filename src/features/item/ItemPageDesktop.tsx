@@ -1,7 +1,6 @@
 import { useId, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { ChevronLeft } from 'lucide-react'
-import { StatusPicker } from '@/components/saga/StatusPicker'
 import { isEpisodic } from '@convex/shared/categories'
 import { categoryOf } from '@/lib/categories'
 import { DATES_UNKNOWN } from '@/lib/format'
@@ -14,7 +13,8 @@ import { PlatformValue, PlaytimeValue } from './play'
 import { useEpisodes } from './progress/episodes'
 import { EpisodeTracker } from './progress/EpisodeTracker'
 import { personalRows } from './personalRows'
-import { CountValue, PageValue, RatingValue, RevisitValue, usePersonal } from './values'
+import { StatusValue } from './StatusValue'
+import { CountValue, PageValue, RatingValue, RevisitValue } from './values'
 
 const labels = 'grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-3'
 
@@ -31,7 +31,6 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 /** Your state as one family of controls, every value in the same field well; then the derived dates as plain text
  * under a hairline (they aren't controls). */
 function StateList({ item, history }: { item: ItemDoc; history: { rows: HistoryRow[]; settled: boolean } }) {
-  const personal = usePersonal(item._id)
   const { rows, dates } = personalRows(item, history)
   const control = {
     rating: <RatingValue item={item} />,
@@ -45,11 +44,7 @@ function StateList({ item, history }: { item: ItemDoc; history: { rows: HistoryR
     <div className="space-y-4">
       <dl className={`${labels} gap-y-2`}>
         <Row label="Status">
-          <StatusPicker
-            value={item.status}
-            category={item.category}
-            onSelect={(value) => void personal({ field: 'status', value })}
-          />
+          <StatusValue item={item} />
         </Row>
         {rows.map((row) => (
           <Row key={row.kind} label={row.label}>
