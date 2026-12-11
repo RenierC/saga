@@ -3,9 +3,9 @@ import { CATEGORY_ORDER, isCategory, type Category } from './categories'
 
 const STORAGE_KEY = 'saga-category-preferences'
 /** At least one: a category can't be hidden when it is the last one shown. */
-type Visible = [Category, ...Category[]]
-const DEFAULT_ORDER: Visible = [...CATEGORY_ORDER]
-type Snapshot = { categoryOrder: Category[]; visibleCategories: Visible }
+type NonEmptyCategories = [Category, ...Category[]]
+const DEFAULT_ORDER: NonEmptyCategories = [...CATEGORY_ORDER]
+type Snapshot = { categoryOrder: Category[]; visibleCategories: NonEmptyCategories }
 type CategoryPreferencesValue = Snapshot & {
   isVisible: (category: string) => boolean
   setVisible: (category: Category, visible: boolean) => void
@@ -24,7 +24,7 @@ const defaultValue: CategoryPreferencesValue = {
 const CategoryPreferencesContext = createContext<CategoryPreferencesValue>(defaultValue)
 
 /** The shown categories, in the user's order. Should none be left, the first of the order is shown. */
-function visibleIn(order: Category[], shown: Set<Category>): Visible {
+function visibleIn(order: Category[], shown: Set<Category>): NonEmptyCategories {
   const [first, ...rest] = order.filter((category) => shown.has(category))
   return first ? [first, ...rest] : [order[0] ?? DEFAULT_ORDER[0]]
 }
