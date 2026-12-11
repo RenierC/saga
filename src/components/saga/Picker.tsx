@@ -27,7 +27,8 @@ export type PickerOption<T extends string> = {
   tone?: string
   /** Set apart at the end, below a rule: Delete, Clear. */
   apart?: boolean
-  /** In the desktop menu, the hover and the current row fill with the tone's own colour instead of the neutral fill. */
+  /** In the desktop menu, the row is drawn in its tone: hover, keyboard highlight and the current row take a border
+   * and fill of the tone's own colour, and the current row needs no check (a status). */
   tinted?: boolean
 }
 
@@ -47,13 +48,17 @@ export type PickerSearch<T extends string> = {
 export const pickerControl = cn(outlinedControl, 'flex border-border bg-surface text-foreground', controlHover)
 
 /** How a choice row fills under the pointer: in a sheet on hover; in a menu also under the keyboard's highlight
- * (`focus:`, which overrides the menu item's own accent); `tinted`, the row's own colour (its tone) at 12 %, the
- * current row kept filled. */
+ * (`focus:`, which overrides the menu item's own accent). */
 const ROW_FILL = {
   sheet: 'hover:bg-hover',
   menu: 'hover:bg-hover focus:bg-hover',
-  tinted: 'hover:bg-current/12 focus:bg-current/12 data-[state=checked]:bg-current/12',
 } as const
+
+/** A tinted menu row (a status): the item is a bare `group`, and its inner row carries the tone, so the menu item's
+ * own focus colours never replace it. Hover, highlight and the current row take the tone's border and fill. */
+const TINTED_ITEM = 'group cursor-pointer p-0 focus:bg-transparent'
+const TINTED_ROW =
+  't-body inline-flex h-7 w-full items-center gap-2 rounded-lg border border-transparent px-2.5 leading-none transition-colors duration-fast group-hover:border-current/35 group-hover:bg-current/12 group-focus:border-current/35 group-focus:bg-current/12 group-data-[state=checked]:border-current/35 group-data-[state=checked]:bg-current/12'
 
 /** A choice in a sheet: a 44 px row on phones, the chosen one filled. */
 export const sheetRow = (selected: boolean) =>
@@ -183,8 +188,8 @@ export function Picker<T extends string>({
       </>
     )
 
-  const row = ({ tinted, tone }: Pick<PickerOption<T>, 'tinted' | 'tone'> = {}) =>
-    cn('t-body cursor-pointer gap-2 rounded-md px-2.5 py-1.5', ROW_FILL[tinted ? 'tinted' : 'menu'], tone)
+  const row = ({ tone }: Pick<PickerOption<T>, 'tone'> = {}) =>
+    cn('t-body cursor-pointer gap-2 rounded-md px-2.5 py-1.5', ROW_FILL.menu, tone)
   const rowContent = (option: PickerOption<T>) => (
     <>
       {option.icon}
@@ -216,15 +221,24 @@ export function Picker<T extends string>({
         {value === undefined ? (
           listed.map(item)
         ) : (
-          <DropdownMenuRadioGroup value={value} onValueChange={(next) => choose(next as T)}>
+          <DropdownMenuRadioGroup
+            value={value}
+            onValueChange={(next) => choose(next as T)}
+            className={cn(listed.some((option) => option.tinted) && 'flex flex-col gap-1')}
+          >
             {listed.map((option) => (
               <DropdownMenuRadioItem
                 key={option.value}
                 value={option.value}
-                className={cn(row(option), 'pl-8')}
+                indicator={!option.tinted}
+                className={option.tinted ? TINTED_ITEM : cn(row(option), 'pl-8')}
                 onPointerMove={keepSearchFocus}
               >
-                {rowContent(option)}
+                {option.tinted ? (
+                  <span className={cn(TINTED_ROW, option.tone)}>{rowContent(option)}</span>
+                ) : (
+                  rowContent(option)
+                )}
               </DropdownMenuRadioItem>
             ))}
           </DropdownMenuRadioGroup>

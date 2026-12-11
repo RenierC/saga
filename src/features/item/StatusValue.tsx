@@ -73,7 +73,13 @@ export function StatusValue({ item, size = 'field' }: { item: ItemDoc; size?: Si
       options={STATUSES.map((status) =>
         size === 'lg'
           ? { value: status, label: word(status), icon: dot(status) }
-          : { value: status, label: word(status), icon: <StatusIcon status={status} />, tone: STATUS_UI[status].text },
+          : {
+              value: status,
+              label: word(status),
+              icon: <StatusIcon status={status} />,
+              tone: STATUS_UI[status].text,
+              tinted: true,
+            },
       )}
       onChange={(status) => void personal({ field: 'status', value: status })}
     />

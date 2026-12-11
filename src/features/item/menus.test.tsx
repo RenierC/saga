@@ -68,6 +68,8 @@ describe('the status on the desktop item page', () => {
     const { stored } = await itemPage(ItemPageDesktop)
     const control = await screen.findByRole('button', { name: 'Status: Watching' })
     await user.click(control)
+    // The current status is marked by its tint, read out as checked.
+    expect(await screen.findByRole('menuitemradio', { name: 'Watching' })).toHaveAttribute('aria-checked', 'true')
     await user.click(await screen.findByText('Paused'))
     await waitFor(async () => expect((await stored()).status).toBe('paused'))
     expect(screen.queryByText('Completed')).not.toBeInTheDocument()
