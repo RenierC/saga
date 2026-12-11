@@ -11,13 +11,14 @@ async function addFromProvider(page: Page, category: string, query: string, titl
   await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible()
 }
 
-/** Finish the item by picking Completed: the Count (and its "Log watch") shows only once something is finished. */
+/** Finish the item by picking Completed in the status menu: the Count (and its "Log watch") shows only once something
+ * is finished. */
 async function complete(page: Page) {
   await page
     .getByRole('button', { name: /^Status: / })
     .first()
     .click()
-  await page.getByRole('button', { name: 'Completed', exact: true }).click()
+  await page.getByRole('menuitemradio', { name: 'Completed', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Status: Completed' }).first()).toBeVisible()
 }
 
