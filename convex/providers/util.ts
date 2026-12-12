@@ -103,13 +103,17 @@ export async function boundedBody(response: Response, name: string, limit = MAX_
   return bytes
 }
 
-/** GET a JSON document: 5 s timeout (or `timeoutMs`), no redirects, 1 MB cap. A 404 is `null`; every other failure throws. */
+/** GET a JSON document: 5 s timeout (or `timeoutMs`), no redirects, 1 MB cap (or `limit`). A 404 is `null`; every other
+ * failure throws. */
 export async function fetchJson(
   fetcher: Fetcher,
   name: string,
   url: string,
-  headers: Record<string, string> = {},
-  timeoutMs = 5_000,
+  {
+    headers = {},
+    timeoutMs = 5_000,
+    limit = MAX_BYTES,
+  }: { headers?: Record<string, string>; timeoutMs?: number; limit?: number } = {},
 ): Promise<unknown> {
   let response: Response
   try {
@@ -133,7 +137,7 @@ export async function fetchJson(
     throw new Error(`${name} request failed (HTTP ${response.status})`)
   }
   try {
-    return JSON.parse(new TextDecoder().decode(await boundedBody(response, name)))
+    return JSON.parse(new TextDecoder().decode(await boundedBody(response, name, limit)))
   } catch (error) {
     if (error instanceof Error && error.message.includes('size limit')) throw error
     throw new Error(`${name} returned invalid JSON`, { cause: error })

@@ -25,6 +25,7 @@ import type * as model_palette from "../model/palette.js";
 import type * as model_progress from "../model/progress.js";
 import type * as model_shelf from "../model/shelf.js";
 import type * as progress from "../progress.js";
+import type * as providers_animeGuide from "../providers/animeGuide.js";
 import type * as providers_cinemeta from "../providers/cinemeta.js";
 import type * as providers_fixtures from "../providers/fixtures.js";
 import type * as providers_games from "../providers/games.js";
@@ -73,6 +74,7 @@ declare const fullApi: ApiFromModules<{
   "model/progress": typeof model_progress;
   "model/shelf": typeof model_shelf;
   progress: typeof progress;
+  "providers/animeGuide": typeof providers_animeGuide;
   "providers/cinemeta": typeof providers_cinemeta;
   "providers/fixtures": typeof providers_fixtures;
   "providers/games": typeof providers_games;

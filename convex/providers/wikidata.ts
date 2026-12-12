@@ -71,7 +71,7 @@ function genreName(label: string): string {
 
 export function createWikidata(fetcher: Fetcher = fetch): Provider {
   const get = (name: string, base: string, params: Record<string, string>) =>
-    fetchJson(fetcher, name, `${base}?${strings(params)}`, HEADERS)
+    fetchJson(fetcher, name, `${base}?${strings(params)}`, { headers: HEADERS })
 
   async function entities(ids: string[], props: string): Promise<Entity[]> {
     const payload = await get('Wikidata', WIKIDATA, {

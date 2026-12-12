@@ -1,0 +1,581 @@
+{
+  "data": {
+    "id": "8671",
+    "type": "anime",
+    "links": {
+      "self": "https://kitsu.io/api/edge/anime/8671"
+    },
+    "attributes": {
+      "canonicalTitle": "Attack on Titan Season 2",
+      "titles": {
+        "en": "Attack on Titan Season 2",
+        "en_jp": "Shingeki no Kyojin Season 2",
+        "ja_jp": "進撃の巨人 Season 2"
+      },
+      "startDate": "2017-04-01",
+      "endDate": "2017-06-17",
+      "episodeCount": 12,
+      "subtype": "TV"
+    },
+    "relationships": {
+      "mappings": {
+        "links": {
+          "self": "https://kitsu.io/api/edge/anime/8671/relationships/mappings",
+          "related": "https://kitsu.io/api/edge/anime/8671/mappings"
+        },
+        "data": [
+          {
+            "type": "mappings",
+            "id": "3985"
+          },
+          {
+            "type": "mappings",
+            "id": "61359"
+          },
+          {
+            "type": "mappings",
+            "id": "86997"
+          },
+          {
+            "type": "mappings",
+            "id": "86998"
+          },
+          {
+            "type": "mappings",
+            "id": "90803"
+          },
+          {
+            "type": "mappings",
+            "id": "255451"
+          }
+        ]
+      },
+      "mediaRelationships": {
+        "links": {
+          "self": "https://kitsu.io/api/edge/anime/8671/relationships/media-relationships",
+          "related": "https://kitsu.io/api/edge/anime/8671/media-relationships"
+        },
+        "data": [
+          {
+            "type": "mediaRelationships",
+            "id": "33535"
+          },
+          {
+            "type": "mediaRelationships",
+            "id": "33282"
+          },
+          {
+            "type": "mediaRelationships",
+            "id": "33274"
+          },
+          {
+            "type": "mediaRelationships",
+            "id": "33268"
+          },
+          {
+            "type": "mediaRelationships",
+            "id": "2740"
+          },
+          {
+            "type": "mediaRelationships",
+            "id": "2741"
+          },
+          {
+            "type": "mediaRelationships",
+            "id": "21114"
+          },
+          {
+            "type": "mediaRelationships",
+            "id": "18376"
+          }
+        ]
+      }
+    }
+  },
+  "included": [
+    {
+      "id": "47259",
+      "type": "anime",
+      "links": {
+        "self": "https://kitsu.io/api/edge/anime/47259"
+      },
+      "attributes": {
+        "canonicalTitle": "25-pun de Oitsukeru: Shingeki no Kyojin",
+        "titles": {
+          "en": "Attack on Titan in 25 Minutes",
+          "en_jp": "25-pun de Oitsukeru: Shingeki no Kyojin",
+          "ja_jp": "25分で追いつける！アニメ『進撃の巨人』"
+        },
+        "startDate": "2023-02-18",
+        "endDate": "2023-02-18",
+        "episodeCount": 1,
+        "subtype": "ONA"
+      },
+      "relationships": {
+        "mappings": {
+          "links": {
+            "self": "https://kitsu.io/api/edge/anime/47259/relationships/mappings",
+            "related": "https://kitsu.io/api/edge/anime/47259/mappings"
+          }
+        },
+        "mediaRelationships": {
+          "links": {
+            "self": "https://kitsu.io/api/edge/anime/47259/relationships/media-relationships",
+            "related": "https://kitsu.io/api/edge/anime/47259/media-relationships"
+          }
+        }
+      }
+    },
+    {
+      "id": "47131",
+      "type": "anime",
+      "links": {
+        "self": "https://kitsu.io/api/edge/anime/47131"
+      },
+      "attributes": {
+        "canonicalTitle": "20-pun de Oitsukeru: Shingeki no Kyojin",
+        "titles": {
+          "en": "Attack on Titan in 20 Minutes",
+          "en_jp": "20-pun de Oitsukeru: Shingeki no Kyojin",
+          "ja_jp": "20分で追いつける！アニメ『進撃の巨人』"
+        },
+        "startDate": "2021-12-27",
+        "endDate": "2021-12-27",
+        "episodeCount": 1,
+        "subtype": "ONA"
+      },
+      "relationships": {
+        "mappings": {
+          "links": {
+            "self": "https://kitsu.io/api/edge/anime/47131/relationships/mappings",
+            "related": "https://kitsu.io/api/edge/anime/47131/mappings"
+          }
+        },
+        "mediaRelationships": {
+          "links": {
+            "self": "https://kitsu.io/api/edge/anime/47131/relationships/media-relationships",
+            "related": "https://kitsu.io/api/edge/anime/47131/media-relationships"
+          }
+        }
+      }
+    },
+    {
+      "id": "47130",
+      "type": "anime",
+      "links": {
+        "self": "https://kitsu.io/api/edge/anime/47130"
+      },
+      "attributes": {
+        "canonicalTitle": "15-pun de Oitsukeru: Shingeki no Kyojin",
+        "titles": {
+          "en": "Attack on Titan in 15 Minutes",
+          "en_jp": "15-pun de Oitsukeru: Shingeki no Kyojin",
+          "ja_jp": "15分で追いつける！アニメ『進撃の巨人』"
+        },
+        "startDate": "2020-12-02",
+        "endDate": "2020-12-02",
+        "episodeCount": 1,
+        "subtype": "ONA"
+      },
+      "relationships": {
+        "mappings": {
+          "links": {
+            "self": "https://kitsu.io/api/edge/anime/47130/relationships/mappings",
+            "related": "https://kitsu.io/api/edge/anime/47130/mappings"
+          }
+        },
+        "mediaRelationships": {
+          "links": {
+            "self": "https://kitsu.io/api/edge/anime/47130/relationships/media-relationships",
+            "related": "https://kitsu.io/api/edge/anime/47130/media-relationships"
+          }
+        }
+      }
+    },
+    {
+      "id": "47129",
+      "type": "anime",
+      "links": {
+        "self": "https://kitsu.io/api/edge/anime/47129"
+      },
+      "attributes": {
+        "canonicalTitle": "10-pun de Oitsukeru: Shingeki no Kyojin",
+        "titles": {
+          "en": "Attack on Titan in 10 Minutes",
+          "en_jp": "10-pun de Oitsukeru: Shingeki no Kyojin",
+          "ja_jp": "10分で追いつける！アニメ「進撃の巨人」"
+        },
+        "startDate": "2018-07-02",
+        "endDate": "2018-07-02",
+        "episodeCount": 1,
+        "subtype": "ONA"
+      },
+      "relationships": {
+        "mappings": {
+          "links": {
+            "self": "https://kitsu.io/api/edge/anime/47129/relationships/mappings",
+            "related": "https://kitsu.io/api/edge/anime/47129/mappings"
+          }
+        },
+        "mediaRelationships": {
+          "links": {
+            "self": "https://kitsu.io/api/edge/anime/47129/relationships/media-relationships",
+            "related": "https://kitsu.io/api/edge/anime/47129/media-relationships"
+          }
+        }
+      }
+    },
+    {
+      "id": "7442",
+      "type": "anime",
+      "links": {
+        "self": "https://kitsu.io/api/edge/anime/7442"
+      },
+      "attributes": {
+        "canonicalTitle": "Attack on Titan",
+        "titles": {
+          "en": "Attack on Titan",
+          "en_jp": "Shingeki no Kyojin",
+          "en_us": "Attack on Titan",
+          "ja_jp": "進撃の巨人"
+        },
+        "startDate": "2013-04-07",
+        "endDate": "2013-09-29",
+        "episodeCount": 25,
+        "subtype": "TV"
+      },
+      "relationships": {
+        "mappings": {
+          "links": {
+            "self": "https://kitsu.io/api/edge/anime/7442/relationships/mappings",
+            "related": "https://kitsu.io/api/edge/anime/7442/mappings"
+          }
+        },
+        "mediaRelationships": {
+          "links": {
+            "self": "https://kitsu.io/api/edge/anime/7442/relationships/media-relationships",
+            "related": "https://kitsu.io/api/edge/anime/7442/media-relationships"
+          }
+        }
+      }
+    },
+    {
+      "id": "41487",
+      "type": "anime",
+      "links": {
+        "self": "https://kitsu.io/api/edge/anime/41487"
+      },
+      "attributes": {
+        "canonicalTitle": "Attack on Titan: Roar of Awakening",
+        "titles": {
+          "en": "Attack on Titan: Roar of Awakening",
+          "en_jp": "Shingeki no Kyojin Movie 3: Kakusei no Houkou",
+          "ja_jp": "劇場版 進撃の巨人 覚醒の咆哮"
+        },
+        "startDate": "2018-01-13",
+        "endDate": "2018-01-13",
+        "episodeCount": 1,
+        "subtype": "movie"
+      },
+      "relationships": {
+        "mappings": {
+          "links": {
+            "self": "https://kitsu.io/api/edge/anime/41487/relationships/mappings",
+            "related": "https://kitsu.io/api/edge/anime/41487/mappings"
+          }
+        },
+        "mediaRelationships": {
+          "links": {
+            "self": "https://kitsu.io/api/edge/anime/41487/relationships/media-relationships",
+            "related": "https://kitsu.io/api/edge/anime/41487/media-relationships"
+          }
+        }
+      }
+    },
+    {
+      "id": "13569",
+      "type": "anime",
+      "links": {
+        "self": "https://kitsu.io/api/edge/anime/13569"
+      },
+      "attributes": {
+        "canonicalTitle": "Attack on Titan Season 3",
+        "titles": {
+          "en": "Attack on Titan Season 3",
+          "en_jp": "Shingeki no Kyojin Season 3",
+          "ja_jp": "進撃の巨人 Season 3"
+        },
+        "startDate": "2018-07-23",
+        "endDate": "2018-10-15",
+        "episodeCount": 12,
+        "subtype": "TV"
+      },
+      "relationships": {
+        "mappings": {
+          "links": {
+            "self": "https://kitsu.io/api/edge/anime/13569/relationships/mappings",
+            "related": "https://kitsu.io/api/edge/anime/13569/mappings"
+          }
+        },
+        "mediaRelationships": {
+          "links": {
+            "self": "https://kitsu.io/api/edge/anime/13569/relationships/media-relationships",
+            "related": "https://kitsu.io/api/edge/anime/13569/media-relationships"
+          }
+        }
+      }
+    },
+    {
+      "id": "3985",
+      "type": "mappings",
+      "links": {
+        "self": "https://kitsu.io/api/edge/mappings/3985"
+      },
+      "attributes": {
+        "externalSite": "myanimelist/anime",
+        "externalId": "25777"
+      }
+    },
+    {
+      "id": "61359",
+      "type": "mappings",
+      "links": {
+        "self": "https://kitsu.io/api/edge/mappings/61359"
+      },
+      "attributes": {
+        "externalSite": "anidb",
+        "externalId": "10944"
+      }
+    },
+    {
+      "id": "86997",
+      "type": "mappings",
+      "links": {
+        "self": "https://kitsu.io/api/edge/mappings/86997"
+      },
+      "attributes": {
+        "externalSite": "aozora",
+        "externalId": "cqsWA7hQwq"
+      }
+    },
+    {
+      "id": "86998",
+      "type": "mappings",
+      "links": {
+        "self": "https://kitsu.io/api/edge/mappings/86998"
+      },
+      "attributes": {
+        "externalSite": "trakt",
+        "externalId": "1420"
+      }
+    },
+    {
+      "id": "90803",
+      "type": "mappings",
+      "links": {
+        "self": "https://kitsu.io/api/edge/mappings/90803"
+      },
+      "attributes": {
+        "externalSite": "thetvdb",
+        "externalId": "267440/2"
+      }
+    },
+    {
+      "id": "255451",
+      "type": "mappings",
+      "links": {
+        "self": "https://kitsu.io/api/edge/mappings/255451"
+      },
+      "attributes": {
+        "externalSite": "anilist/anime",
+        "externalId": "20958"
+      }
+    },
+    {
+      "id": "33535",
+      "type": "mediaRelationships",
+      "links": {
+        "self": "https://kitsu.io/api/edge/media-relationships/33535"
+      },
+      "attributes": {
+        "role": "summary"
+      },
+      "relationships": {
+        "destination": {
+          "links": {
+            "self": "https://kitsu.io/api/edge/media-relationships/33535/relationships/destination",
+            "related": "https://kitsu.io/api/edge/media-relationships/33535/destination"
+          },
+          "data": {
+            "type": "anime",
+            "id": "47259"
+          }
+        }
+      }
+    },
+    {
+      "id": "33282",
+      "type": "mediaRelationships",
+      "links": {
+        "self": "https://kitsu.io/api/edge/media-relationships/33282"
+      },
+      "attributes": {
+        "role": "summary"
+      },
+      "relationships": {
+        "destination": {
+          "links": {
+            "self": "https://kitsu.io/api/edge/media-relationships/33282/relationships/destination",
+            "related": "https://kitsu.io/api/edge/media-relationships/33282/destination"
+          },
+          "data": {
+            "type": "anime",
+            "id": "47131"
+          }
+        }
+      }
+    },
+    {
+      "id": "33274",
+      "type": "mediaRelationships",
+      "links": {
+        "self": "https://kitsu.io/api/edge/media-relationships/33274"
+      },
+      "attributes": {
+        "role": "summary"
+      },
+      "relationships": {
+        "destination": {
+          "links": {
+            "self": "https://kitsu.io/api/edge/media-relationships/33274/relationships/destination",
+            "related": "https://kitsu.io/api/edge/media-relationships/33274/destination"
+          },
+          "data": {
+            "type": "anime",
+            "id": "47130"
+          }
+        }
+      }
+    },
+    {
+      "id": "33268",
+      "type": "mediaRelationships",
+      "links": {
+        "self": "https://kitsu.io/api/edge/media-relationships/33268"
+      },
+      "attributes": {
+        "role": "summary"
+      },
+      "relationships": {
+        "destination": {
+          "links": {
+            "self": "https://kitsu.io/api/edge/media-relationships/33268/relationships/destination",
+            "related": "https://kitsu.io/api/edge/media-relationships/33268/destination"
+          },
+          "data": {
+            "type": "anime",
+            "id": "47129"
+          }
+        }
+      }
+    },
+    {
+      "id": "2740",
+      "type": "mediaRelationships",
+      "links": {
+        "self": "https://kitsu.io/api/edge/media-relationships/2740"
+      },
+      "attributes": {
+        "role": "prequel"
+      },
+      "relationships": {
+        "destination": {
+          "links": {
+            "self": "https://kitsu.io/api/edge/media-relationships/2740/relationships/destination",
+            "related": "https://kitsu.io/api/edge/media-relationships/2740/destination"
+          },
+          "data": {
+            "type": "anime",
+            "id": "7442"
+          }
+        }
+      }
+    },
+    {
+      "id": "2741",
+      "type": "mediaRelationships",
+      "links": {
+        "self": "https://kitsu.io/api/edge/media-relationships/2741"
+      },
+      "attributes": {
+        "role": "adaptation"
+      },
+      "relationships": {
+        "destination": {
+          "links": {
+            "self": "https://kitsu.io/api/edge/media-relationships/2741/relationships/destination",
+            "related": "https://kitsu.io/api/edge/media-relationships/2741/destination"
+          },
+          "data": {
+            "type": "manga",
+            "id": "14916"
+          }
+        }
+      }
+    },
+    {
+      "id": "21114",
+      "type": "mediaRelationships",
+      "links": {
+        "self": "https://kitsu.io/api/edge/media-relationships/21114"
+      },
+      "attributes": {
+        "role": "alternative_version"
+      },
+      "relationships": {
+        "destination": {
+          "links": {
+            "self": "https://kitsu.io/api/edge/media-relationships/21114/relationships/destination",
+            "related": "https://kitsu.io/api/edge/media-relationships/21114/destination"
+          },
+          "data": {
+            "type": "anime",
+            "id": "41487"
+          }
+        }
+      }
+    },
+    {
+      "id": "18376",
+      "type": "mediaRelationships",
+      "links": {
+        "self": "https://kitsu.io/api/edge/media-relationships/18376"
+      },
+      "attributes": {
+        "role": "sequel"
+      },
+      "relationships": {
+        "destination": {
+          "links": {
+            "self": "https://kitsu.io/api/edge/media-relationships/18376/relationships/destination",
+            "related": "https://kitsu.io/api/edge/media-relationships/18376/destination"
+          },
+          "data": {
+            "type": "anime",
+            "id": "13569"
+          }
+        }
+      }
+    },
+    {
+      "id": "14916",
+      "type": "manga",
+      "links": {
+        "self": "https://kitsu.io/api/edge/manga/14916"
+      },
+      "attributes": {
+        "slug": "shingeki-no-kyojin"
+      }
+    }
+  ]
+}

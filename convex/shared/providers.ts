@@ -14,13 +14,17 @@ type Facts = {
 export const PROVIDERS = {
   cinemeta: { label: 'IMDb', categories: ['movies'], guide: false },
   tvmaze: { label: 'TVmaze', categories: ['series'], guide: true },
-  kitsu: { label: 'Kitsu', categories: ['anime'], guide: false },
+  kitsu: { label: 'Kitsu', categories: ['anime'], guide: true },
   openlibrary: { label: 'Open Library', categories: ['books'], guide: false },
   wikidata: { label: 'Wikidata', categories: ['games'], guide: false },
   steam: { label: 'Steam', categories: ['games'], guide: false },
 } as const satisfies Record<string, Facts>
 
 export type ProviderName = keyof typeof PROVIDERS
+/** The providers with an episode guide. */
+export type GuideProvider = {
+  [P in ProviderName]: (typeof PROVIDERS)[P]['guide'] extends true ? P : never
+}[ProviderName]
 
 const NAMES = Object.keys(PROVIDERS) as ProviderName[]
 
@@ -37,7 +41,9 @@ export const providersOf = (category: Category): ProviderName[] =>
 export const searchedAt = (category: Category) => providersOf(category).map(providerLabel).join(' or ')
 
 /** Whether an item's source has an episode guide. */
-export const hasGuide = (source: { provider: string } | null | undefined) =>
+export const hasGuide = <S extends { provider: string }>(
+  source: S | null | undefined,
+): source is S & { provider: GuideProvider } =>
   !!source && isProviderName(source.provider) && PROVIDERS[source.provider].guide
 
 /** Every category with its providers, for help text: "movies cinemeta, …, games wikidata or steam". */

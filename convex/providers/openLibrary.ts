@@ -103,14 +103,14 @@ export function createOpenLibrary(fetcher: Fetcher = fetch): Provider {
       url.searchParams.set('q', query)
       url.searchParams.set('fields', 'key,title,author_name,first_publish_year,cover_i,number_of_pages_median')
       url.searchParams.set('limit', String(RESULT_LIMIT))
-      const payload = await fetchJson(fetcher, 'Open Library', url.toString(), HEADERS)
+      const payload = await fetchJson(fetcher, 'Open Library', url.toString(), { headers: HEADERS })
       if (!record(payload) || !Array.isArray(payload.docs) || payload.docs.length > RESULT_LIMIT)
         throw new Error('Open Library returned an invalid search response. Try again later.')
       return payload.docs.map(parseDoc)
     },
     async lookup(id): Promise<ProviderDetails | null> {
       if (!WORK_ID.test(id)) throw new Error('Invalid Open Library work ID')
-      const work = await fetchJson(fetcher, 'Open Library', `${SITE}${id}.json`, HEADERS)
+      const work = await fetchJson(fetcher, 'Open Library', `${SITE}${id}.json`, { headers: HEADERS })
       if (work === null) return null
       if (!record(work) || work.key !== id)
         throw new Error('Open Library returned a different work than the one asked for')

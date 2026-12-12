@@ -4,6 +4,8 @@ import cinemetaMeta from './__fixtures__/cinemeta-meta.json'
 import cinemetaSearch from './__fixtures__/cinemeta-search.json'
 import kitsuAnime from './__fixtures__/kitsu-anime.json'
 import kitsuCategories from './__fixtures__/kitsu-categories.json'
+import kitsuEntry from './__fixtures__/kitsu-entry.json'
+import kitsuEpisodes from './__fixtures__/kitsu-episodes.json'
 import kitsuGenres from './__fixtures__/kitsu-genres.json'
 import kitsuSearch from './__fixtures__/kitsu-search.json'
 import openlibraryWork from './__fixtures__/openlibrary-work.json'
@@ -15,6 +17,7 @@ import wikidataEntities from './__fixtures__/wikidata-entities.json'
 import wikidataLabels from './__fixtures__/wikidata-labels.json'
 import wikidataSearch from './__fixtures__/wikidata-search.json'
 import wikipediaCovers from './__fixtures__/wikipedia-covers.json'
+import tvmazeAnimeEpisodes from './__fixtures__/tvmaze-anime-episodes.json'
 import tvmazeEpisodes from './__fixtures__/tvmaze-episodes.json'
 import tvmazeSearch from './__fixtures__/tvmaze-search.json'
 import tvmazeSeasons from './__fixtures__/tvmaze-seasons.json'
@@ -25,6 +28,8 @@ const FIXTURES: Record<string, unknown> = {
   'cinemeta-search.json': cinemetaSearch,
   'kitsu-anime.json': kitsuAnime,
   'kitsu-categories.json': kitsuCategories,
+  'kitsu-entry.json': kitsuEntry,
+  'kitsu-episodes.json': kitsuEpisodes,
   'kitsu-genres.json': kitsuGenres,
   'kitsu-search.json': kitsuSearch,
   'openlibrary-work.json': openlibraryWork,
@@ -36,6 +41,7 @@ const FIXTURES: Record<string, unknown> = {
   'wikidata-labels.json': wikidataLabels,
   'wikidata-search.json': wikidataSearch,
   'wikipedia-covers.json': wikipediaCovers,
+  'tvmaze-anime-episodes.json': tvmazeAnimeEpisodes,
   'tvmaze-episodes.json': tvmazeEpisodes,
   'tvmaze-search.json': tvmazeSearch,
   'tvmaze-seasons.json': tvmazeSeasons,

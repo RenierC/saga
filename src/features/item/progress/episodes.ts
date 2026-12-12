@@ -24,7 +24,9 @@ export const nextUnmarked = (ranges: Range[]) => {
   return episode
 }
 
-/** Series from TVmaze get season and episode names; everything else counts plain numbers. */
+/** Episode names when the source has a guide (`shared/providers.ts`): series from TVmaze get seasons and names, anime
+ * from Kitsu get names (Kitsu's, or TVmaze's where it lists the same show). Without one, or while it loads or when it
+ * fails, episodes are plain numbers. */
 function useGuide(item: ItemDoc) {
   const loadGuide = useAction(api.providers.index.guide)
   const [guide, setGuide] = useState<Guide | null>(null)

@@ -118,6 +118,10 @@ _Avoid_: relink, match, sync
 An **item** added by hand, with no **source**. Everything works without one.
 _Avoid_: custom item, offline item
 
+**Episode guide**:
+The names (and air dates) of an episodic **item's** episodes, read from its **source** when the Episodes list opens and never stored: seasons and names from TVmaze for a series, names for a Kitsu anime from TVmaze where it lists the same show, else from Kitsu. Lending names doesn't **link**: the source stays the one you picked. Without a guide, episodes are numbers.
+_Avoid_: episode list (the tracker's rows), metadata
+
 ## Libraries
 
 **Library**:

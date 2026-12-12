@@ -1,23 +1,23 @@
 // The providers seam: one search action for the palette, one details fill from the source after an item is added,
-// and the TVmaze episode guide. Everything provider-specific lives in the sibling files.
+// and the episode guides (series from TVmaze, anime from Kitsu and TVmaze). Everything provider-specific lives in the sibling files.
 import { v } from 'convex/values'
 import { internal } from '../_generated/api'
 import { action, internalAction, type ActionCtx } from '../_generated/server'
 import type { Id } from '../_generated/dataModel'
 import { category, type Category } from '../shared/categories'
 import { backfillPage } from '../genreBackfill'
+import { animeGuide } from './animeGuide'
 import { createCinemeta } from './cinemeta'
 import { searchGames } from './games'
 import { createKitsu } from './kitsu'
 import { createOpenLibrary } from './openLibrary'
 import { createSteam } from './steam'
 import { createTvmaze } from './tvmaze'
-import { hasGuide, isProviderName, type ProviderName } from '../shared/providers'
+import { hasGuide, isProviderName, type GuideProvider, type ProviderName } from '../shared/providers'
 import type { Source } from '../shared/sources'
 import * as valid from '../shared/validators'
-import type { Hit, Provider } from './types'
+import type { Guide, Hit, Provider } from './types'
 import { createWikidata } from './wikidata'
-import type { Guide } from './tvmaze'
 
 const cinemeta = createCinemeta()
 const tvmaze = createTvmaze()
@@ -44,6 +44,12 @@ async function linked(ctx: ActionCtx, itemId: Id<'items'>): Promise<{ source: So
   const source: Source | null = await ctx.runQuery(internal.items.sourceOf, { id: itemId })
   const provider = source && adapter(source.provider)
   return source && provider ? { source, provider } : null
+}
+
+/** Each guide provider's episode guide for the item it is the source of. */
+const GUIDES: Record<GuideProvider, (id: string) => Promise<Guide>> = {
+  tvmaze: (id) => tvmaze.guide(id),
+  kitsu: (id) => animeGuide(id, { kitsu, tvmaze }),
 }
 
 /** A provider's failure, as a sentence for the person (`valid.fail`). */
@@ -114,16 +120,17 @@ export const backfillGenres = internalAction({
   handler: (ctx, { cursor }) => backfillPage(ctx, (provider, id) => adapter(provider)?.lookup(id), cursor),
 })
 
-/** Seasons and episode names for a series added from TVmaze. */
+/** Episode names for the item's episodes view: seasons and names for a series from TVmaze, names (one season) for an
+ * anime from Kitsu, with TVmaze's where it lists the same show. Fetched on opening, never stored. */
 export const guide = action({
   args: { itemId: v.id('items') },
   handler: async (ctx, { itemId }): Promise<Guide> => {
     const source: Source | null = await ctx.runQuery(internal.items.sourceOf, { id: itemId })
-    if (!source || !hasGuide(source)) valid.fail('This series has no TVmaze guide')
+    if (!hasGuide(source)) valid.fail('This item has no episode guide')
     try {
-      return await tvmaze.guide(source.id)
+      return await GUIDES[source.provider](source.id)
     } catch (error) {
-      failure(error, 'TVmaze guide failed')
+      failure(error, 'The episode guide could not be loaded')
     }
   },
 })

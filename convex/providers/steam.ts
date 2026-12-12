@@ -119,7 +119,7 @@ function imageSize(bytes: Uint8Array, mime: string | undefined) {
 }
 
 export function createSteam(fetcher: Fetcher = fetch): Provider {
-  const get = (path: string) => fetchJson(fetcher, 'Steam', `${STORE}${path}`, {}, TIMEOUT_MS)
+  const get = (path: string) => fetchJson(fetcher, 'Steam', `${STORE}${path}`, { timeoutMs: TIMEOUT_MS })
   const details = (id: string) => get(`/api/appdetails?${new URLSearchParams({ appids: id, cc: 'US', l: 'en' })}`)
 
   /** Steam's vertical art, which fits a shelf card better than the wide header. Null when there is none. */

@@ -121,6 +121,7 @@ export default tseslint.config(
                 './wikidata',
                 './openLibrary',
                 './games',
+                './animeGuide',
                 '../model/*',
                 '../_generated/*',
               ],

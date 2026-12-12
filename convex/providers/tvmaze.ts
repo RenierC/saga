@@ -1,10 +1,14 @@
-// Series: TVmaze. Search and lookup return the show; `guide` adds seasons and episode names.
+// Series: TVmaze. Search and lookup return the show; `guide` adds seasons and episode names. Anime guides also read
+// a show's episodes, found by its TheTVDB id (`animeGuide.ts`).
 import { normalizeGenres } from '../shared/genres'
-import type { Fetcher, Hit, ProviderDetails, Provider } from './types'
+import type { Fetcher, Guide, Hit, ProviderDetails, Provider } from './types'
 import { fetchJson, htmlText, httpsUrl, present, record, text } from './util'
 
 const HOST = 'https://api.tvmaze.com'
 const ID = /^[1-9][0-9]{0,9}$/
+const DATE = /^\d{4}-\d{2}-\d{2}$/
+/** A long-running show's episode list is bigger than the usual cap (Pokémon: 1,220 episodes, 1.2 MB). */
+const EPISODES_LIMIT = 5_000_000
 
 type Show = {
   id: string
@@ -42,7 +46,7 @@ function parseShow(value: unknown): Show {
   if (!url) throw new Error('TVmaze show identity did not match its canonical URL')
   let year: number | null = null
   if (value.premiered != null) {
-    if (typeof value.premiered !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value.premiered))
+    if (typeof value.premiered !== 'string' || !DATE.test(value.premiered))
       throw new Error('TVmaze returned an invalid premiere date')
     const n = Number(value.premiered.slice(0, 4))
     if (n >= 1800 && n <= 2100) year = n
@@ -98,7 +102,7 @@ function parseSeasons(value: unknown) {
   return rows
 }
 
-function parseEpisodes(value: unknown) {
+function parseEpisodes(value: unknown): Guide['episodes'] {
   if (!Array.isArray(value)) throw new Error('TVmaze returned an invalid episodes response')
   return value.map((row) => {
     if (
@@ -112,17 +116,26 @@ function parseEpisodes(value: unknown) {
       typeof row.name !== 'string'
     )
       throw new Error('TVmaze returned an invalid episode')
-    return { season: row.season as number, number: row.number as number, name: row.name.slice(0, 500) }
+    return {
+      season: row.season as number,
+      number: row.number as number,
+      name: row.name.slice(0, 500),
+      ...(typeof row.airdate === 'string' && DATE.test(row.airdate) ? { airdate: row.airdate } : {}),
+    }
   })
 }
 
-export type Guide = {
-  seasons: { season: number; episodeOrder: number | null }[]
-  episodes: { season: number; number: number; name: string }[]
+export type Tvmaze = Provider & {
+  guide(id: string): Promise<Guide>
+  /** A show's regular episodes (no specials), in airing order. */
+  episodes(id: string): Promise<Guide['episodes']>
+  /** The show TheTVDB knows by `tvdbId`, or null when TVmaze has none. */
+  showForTvdb(tvdbId: string): Promise<string | null>
 }
 
-export function createTvmaze(fetcher: Fetcher = fetch): Provider & { guide(id: string): Promise<Guide> } {
-  const get = (path: string) => fetchJson(fetcher, 'TVmaze', `${HOST}${path}`)
+export function createTvmaze(fetcher: Fetcher = fetch): Tvmaze {
+  const get = (path: string, limit?: number) => fetchJson(fetcher, 'TVmaze', `${HOST}${path}`, { limit })
+  const episodeList = (id: string) => get(`/shows/${id}/episodes`, EPISODES_LIMIT).then(parseEpisodes)
   return {
     async search(text) {
       const query = text.trim()
@@ -156,7 +169,7 @@ export function createTvmaze(fetcher: Fetcher = fetch): Provider & { guide(id: s
       if (!ID.test(id)) throw new Error('Invalid TVmaze show ID')
       const [seasons, episodes] = await Promise.allSettled([
         get(`/shows/${id}/seasons`).then(parseSeasons),
-        get(`/shows/${id}/episodes`).then(parseEpisodes),
+        episodeList(id),
       ])
       if (seasons.status === 'rejected' && episodes.status === 'rejected')
         throw new Error('TVmaze guide could not be loaded')
@@ -164,6 +177,29 @@ export function createTvmaze(fetcher: Fetcher = fetch): Provider & { guide(id: s
         seasons: seasons.status === 'fulfilled' ? seasons.value : [],
         episodes: episodes.status === 'fulfilled' ? episodes.value : [],
       }
+    },
+    async episodes(id) {
+      if (!ID.test(id)) throw new Error('Invalid TVmaze show ID')
+      return episodeList(id)
+    },
+    /** TVmaze answers a lookup with a redirect to the show; only its id is read from it, nothing is followed. */
+    async showForTvdb(tvdbId) {
+      if (!ID.test(tvdbId)) throw new Error('Invalid TheTVDB ID')
+      let response: Response
+      try {
+        response = await fetcher(`${HOST}/lookup/shows?thetvdb=${tvdbId}`, {
+          signal: AbortSignal.timeout(5_000),
+          redirect: 'manual',
+        })
+      } catch (error) {
+        throw new Error('TVmaze could not be reached', { cause: error })
+      }
+      await response.body?.cancel()
+      if (response.status === 404) return null
+      const location = response.status === 301 || response.status === 302 ? response.headers.get('location') : null
+      const match = location && /^https:\/\/api\.tvmaze\.com\/shows\/([1-9][0-9]{0,9})$/.exec(location)
+      if (!match) throw new Error(`TVmaze lookup failed (HTTP ${response.status})`)
+      return match[1] ?? null
     },
   }
 }

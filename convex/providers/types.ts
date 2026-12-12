@@ -36,5 +36,26 @@ export interface Provider {
   lookup(id: string): Promise<ProviderDetails | null>
 }
 
+/** Episode names (and air dates, `YYYY-MM-DD`) by season and number. An anime's guide is one season. */
+export type Guide = {
+  seasons: { season: number; episodeOrder: number | null }[]
+  episodes: { season: number; number: number; name: string; airdate?: string }[]
+}
+
+/** One Kitsu entry (Kitsu often splits seasons and cours into entries), as far as an episode guide needs it. */
+export type KitsuEntry = {
+  titles: string[]
+  startDate: string | null
+  endDate: string | null
+  episodeCount: number | null
+  /** TheTVDB's series, and the season when Kitsu's mapping names one (`267440/2`). */
+  tvdb: { series: string; season: number | null } | null
+  /** The entries it follows (Season 2 → Season 1; a recut can be a second one), TV series first. */
+  prequels: string[]
+}
+
+/** An episode's number in its entry (1, 2, … even in "Season 2"), with its English name when Kitsu has one. */
+export type KitsuEpisode = { number: number; name: string | null; airdate: string | null }
+
 /** The `fetch` a provider uses; tests pass recorded responses. */
 export type Fetcher = (url: string, init?: RequestInit) => Promise<Response>

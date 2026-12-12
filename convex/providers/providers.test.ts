@@ -7,8 +7,9 @@ import { createSteam } from './steam'
 import { createTvmaze } from './tvmaze'
 import { createWikidata } from './wikidata'
 import { mergeGames, searchGames } from './games'
+import { alignEpisodes, animeGuide, mergeGuide } from './animeGuide'
 import { failures, fakeFetch, fixture, json } from './fixtures'
-import type { Fetcher, Hit, Provider } from './types'
+import type { Fetcher, Guide, Hit, KitsuEntry, Provider } from './types'
 
 describe.each<[string, (fetcher?: Fetcher) => Provider]>([
   ['Cinemeta', createCinemeta],
@@ -149,6 +150,17 @@ describe('TVmaze (series)', () => {
     await expect(createTvmaze(async () => failures.down()).guide('44933')).rejects.toThrow('could not be loaded')
     await expect(half.guide('../../bad')).rejects.toThrow('Invalid TVmaze show ID')
   })
+  test("a TheTVDB lookup reads the show id from TVmaze's redirect without following it", async () => {
+    const answer = (status: number, location?: string) =>
+      createTvmaze(async () => new Response(null, { status, headers: location ? { location } : {} })).showForTvdb(
+        '267440',
+      )
+    expect(await answer(301, 'https://api.tvmaze.com/shows/919')).toBe('919')
+    expect(await answer(404)).toBeNull()
+    await expect(answer(301, 'https://evil.example/shows/919')).rejects.toThrow('lookup failed')
+    await expect(answer(503)).rejects.toThrow('lookup failed')
+    await expect(createTvmaze(fakeFetch({}).fetcher).showForTvdb('1/2')).rejects.toThrow('Invalid TheTVDB ID')
+  })
 })
 
 describe('Kitsu (anime)', () => {
@@ -222,6 +234,204 @@ describe('Kitsu (anime)', () => {
       }),
     ).search('x')
     expect(hit?.coverUrl).toBeNull()
+  })
+  test('an entry carries its dates, episode count and TheTVDB series and season from the mappings', async () => {
+    const { fetcher, urls } = fakeFetch({ '/anime/8671': fixture('kitsu-entry.json') })
+    expect(await createKitsu(fetcher).entry('8671')).toEqual({
+      titles: ['Attack on Titan Season 2', 'Shingeki no Kyojin Season 2'],
+      startDate: '2017-04-01',
+      endDate: '2017-06-17',
+      episodeCount: 12,
+      tvdb: { series: '267440', season: 2 },
+      prequels: ['7442'],
+    })
+    expect(urls[0]).toContain('include=mappings')
+    const bare = fixture('kitsu-entry.json') as { included: unknown }
+    bare.included = [{ type: 'mappings', attributes: { externalSite: 'thetvdb/series', externalId: '267440' } }]
+    expect((await createKitsu(async () => json(bare)).entry('8671'))?.tvdb).toEqual({ series: '267440', season: null })
+  })
+  test('episodes read every page of 20 up to the count, at most 500, with English names first', async () => {
+    const pages = (count: number) => {
+      const offsets: number[] = []
+      const fetcher: Fetcher = async (url) => {
+        const offset = Number(new URL(url).searchParams.get('page[offset]'))
+        offsets.push(offset)
+        const data = Array.from({ length: Math.max(0, Math.min(20, count - offset)) }, (_, i) => ({
+          id: String(offset + i),
+          type: 'episodes',
+          attributes: { number: offset + i + 1, canonicalTitle: `Romaji ${offset + i + 1}`, titles: {} },
+        }))
+        return json({ data, meta: { count } })
+      }
+      return { kitsu: createKitsu(fetcher), offsets }
+    }
+    const short = pages(45)
+    const episodes = await short.kitsu.episodes('1')
+    expect(short.offsets.sort((a, b) => a - b)).toEqual([0, 20, 40])
+    expect(episodes.map((row) => row.number)).toEqual(Array.from({ length: 45 }, (_, i) => i + 1))
+    const long = pages(1100)
+    expect((await long.kitsu.episodes('1')).length).toBe(500)
+    expect(long.offsets.length).toBe(25)
+    const [first] = await createKitsu(async () => json(fixture('kitsu-episodes.json'))).episodes('8671')
+    expect(first).toEqual({ number: 1, name: 'Beast Titan', airdate: '2017-04-01' })
+  })
+})
+
+describe('Anime guide (TVmaze and Kitsu)', () => {
+  const show = () => fixture('tvmaze-anime-episodes.json') as Guide['episodes']
+  const entry = (extra: Partial<KitsuEntry> = {}): KitsuEntry => ({
+    titles: ['Attack on Titan Season 2'],
+    startDate: '2017-04-01',
+    endDate: '2017-06-17',
+    episodeCount: 12,
+    tvdb: { series: '267440', season: 2 },
+    prequels: [],
+    ...extra,
+  })
+  const names = (episodes: Guide['episodes']) => episodes.map((row) => row.name)
+
+  test('a Kitsu season is the TVmaze episodes from the one that aired on its start date, numbered from 1', () => {
+    const season2 = alignEpisodes(entry(), show())
+    expect(season2).toHaveLength(12)
+    expect(season2[0]).toEqual({ season: 1, number: 1, name: 'Beast Titan', airdate: '2017-04-01' })
+    expect(season2[11]?.name).toBe('Scream')
+  })
+  test('a second cour starts mid-season, a day off across time zones', () => {
+    const part2 = alignEpisodes(
+      entry({
+        startDate: '2019-04-29',
+        endDate: '2019-07-01',
+        episodeCount: 10,
+        tvdb: { series: '267440', season: 3 },
+      }),
+      show(),
+    )
+    expect(part2[0]).toMatchObject({ number: 1, name: 'The Town Where Everything Began' })
+    expect(part2).toHaveLength(10)
+  })
+  test('no guide beats a wrong one: no episode on the start date, or a run that ends on another day', () => {
+    expect(alignEpisodes(entry({ startDate: '2017-03-20' }), show())).toEqual([])
+    expect(alignEpisodes(entry({ episodeCount: 13 }), show())).toEqual([])
+    expect(alignEpisodes(entry({ startDate: null }), show())).toEqual([])
+  })
+  test('a finished entry TVmaze has fewer episodes of gets none of them; an airing one gets what is listed', () => {
+    const throughSeason2 = show().filter((row) => row.season <= 2)
+    expect(alignEpisodes(entry({ episodeCount: 13 }), throughSeason2)).toEqual([])
+    expect(alignEpisodes(entry({ episodeCount: 13, endDate: null }), throughSeason2)).toHaveLength(12)
+  })
+  test('an airing entry with no count runs to the end of its season', () => {
+    const airing = alignEpisodes(entry({ episodeCount: null, endDate: null }), show())
+    expect(airing).toHaveLength(12)
+  })
+  test('a season released all at once passes on its own: exactly one TVmaze season, though the end date differs', () => {
+    const allAtOnce = show().map((row) => (row.season === 2 ? { ...row, airdate: '2017-04-01' } : row))
+    expect(alignEpisodes(entry({ endDate: '2017-05-01' }), allAtOnce)).toHaveLength(12)
+  })
+  test("per episode TVmaze's name wins, Kitsu fills empty, stand-in or Japanese-script names, and unnamed episodes are left out", () => {
+    const merged = mergeGuide(
+      [
+        { season: 1, number: 1, name: 'From TVmaze', airdate: '2020-01-01' },
+        { season: 1, number: 2, name: 'TBA' },
+        { season: 1, number: 3, name: '' },
+        { season: 1, number: 5, name: 'コレマデ×ト×コレカラ' },
+        { season: 1, number: 6, name: '寄生獣' },
+      ],
+      [
+        { number: 1, name: 'From Kitsu', airdate: '2019-12-31' },
+        { number: 2, name: 'Kitsu only', airdate: '2020-01-08' },
+        { number: 3, name: 'Episode 3', airdate: null },
+        { number: 4, name: null, airdate: null },
+        { number: 5, name: 'Until Now × And × From Now', airdate: null },
+      ],
+    )
+    expect(merged).toEqual({
+      seasons: [],
+      episodes: [
+        { season: 1, number: 1, name: 'From TVmaze', airdate: '2020-01-01' },
+        { season: 1, number: 2, name: 'Kitsu only', airdate: '2020-01-08' },
+        { season: 1, number: 5, name: 'Until Now × And × From Now' },
+        { season: 1, number: 6, name: '寄生獣' },
+      ],
+    })
+  })
+  test("a Kitsu anime gets TVmaze's names through its TheTVDB id, and Kitsu's episodes only when names are missing", async () => {
+    const routes = {
+      '/anime/8671/episodes': fixture('kitsu-episodes.json'),
+      '/anime/8671': fixture('kitsu-entry.json'),
+      '/lookup/shows?thetvdb=267440': () =>
+        new Response(null, { status: 301, headers: { location: 'https://api.tvmaze.com/shows/919' } }),
+      '/shows/919/episodes': fixture('tvmaze-anime-episodes.json'),
+    }
+    const kitsu = fakeFetch(routes)
+    const tvmaze = fakeFetch(routes)
+    const guide = await animeGuide('8671', { kitsu: createKitsu(kitsu.fetcher), tvmaze: createTvmaze(tvmaze.fetcher) })
+    expect(names(guide.episodes).slice(0, 2)).toEqual(['Beast Titan', "I'm Home"])
+    expect(guide.episodes).toHaveLength(12)
+    expect(kitsu.urls.some((url) => url.includes('/episodes'))).toBe(false)
+  })
+  test("TVmaze failing or not knowing the show leaves Kitsu's names; nothing at all is an empty guide", async () => {
+    const kitsu = createKitsu(
+      fakeFetch({ '/anime/8671/episodes': fixture('kitsu-episodes.json'), '/anime/8671': fixture('kitsu-entry.json') })
+        .fetcher,
+    )
+    const down = await animeGuide('8671', { kitsu, tvmaze: createTvmaze(async () => failures.down()) })
+    expect(names(down.episodes)[0]).toBe('Beast Titan')
+    const unknown = await animeGuide('8671', { kitsu, tvmaze: createTvmaze(fakeFetch({}).fetcher) })
+    expect(unknown.episodes).toHaveLength(12)
+    const gone = await animeGuide('8671', {
+      kitsu: createKitsu(fakeFetch({}).fetcher),
+      tvmaze: createTvmaze(fakeFetch({}).fetcher),
+    })
+    expect(gone).toEqual({ seasons: [], episodes: [] })
+  })
+  test('a sequel Kitsu maps to nothing finds the show through its prequels, and still needs its own start date there', async () => {
+    // Kitsu entry `id`: the recorded Season 2 (TheTVDB-mapped) without `prequels`, else unmapped with those prequels.
+    const entryBody = (id: string, prequels?: string[], startDate = '2017-04-01') => {
+      const body = fixture('kitsu-entry.json') as { data: { id: string; attributes: object }; included: unknown[] }
+      body.data = { ...body.data, id, attributes: { ...body.data.attributes, startDate } }
+      if (prequels)
+        body.included = prequels.map((prequel) => ({
+          type: 'mediaRelationships',
+          attributes: { role: 'prequel' },
+          relationships: { destination: { data: { type: 'anime', id: prequel } } },
+        }))
+      return body
+    }
+    const guide = async (sequelStart: string) => {
+      const { fetcher } = fakeFetch({
+        '/anime/3/episodes': { data: [], meta: { count: 0 } },
+        // A recut (4) that leads nowhere comes first; the walk still reaches 2 and then 1.
+        '/anime/3?': entryBody('3', ['4', '2'], sequelStart),
+        '/anime/4?': entryBody('4', []),
+        '/anime/2?': entryBody('2', ['1']),
+        '/anime/1?': entryBody('1'),
+        '/lookup/shows?thetvdb=267440': () =>
+          new Response(null, { status: 301, headers: { location: 'https://api.tvmaze.com/shows/919' } }),
+        '/shows/919/episodes': fixture('tvmaze-anime-episodes.json'),
+        '/search/shows': [],
+      })
+      return animeGuide('3', { kitsu: createKitsu(fetcher), tvmaze: createTvmaze(fetcher) })
+    }
+    expect(names((await guide('2017-04-01')).episodes)[0]).toBe('Beast Titan')
+    expect((await guide('2017-03-15')).episodes).toEqual([])
+  })
+  test('without a TheTVDB id only one search hit with the same title and year is used', async () => {
+    const bare = fixture('kitsu-entry.json') as { included: unknown }
+    bare.included = []
+    const kitsu = createKitsu(
+      fakeFetch({ '/anime/8671/episodes': { data: [], meta: { count: 0 } }, '/anime/8671': bare }).fetcher,
+    )
+    const hit = (name: string, premiered: string) => ({
+      show: { id: 919, name, premiered, url: `https://www.tvmaze.com/shows/919/x` },
+    })
+    const search = (results: unknown[]) =>
+      createTvmaze(
+        fakeFetch({ '/search/shows': results, '/shows/919/episodes': fixture('tvmaze-anime-episodes.json') }).fetcher,
+      )
+    const guide = (results: unknown[]) => animeGuide('8671', { kitsu, tvmaze: search(results) })
+    expect((await guide([hit('Attack on Titan: Season 2', '2017-04-01')])).episodes).toHaveLength(12)
+    expect((await guide([hit('Attack on Titan', '2017-04-01')])).episodes).toEqual([])
+    expect((await guide([hit('Attack on Titan Season 2', '2016-04-01')])).episodes).toEqual([])
   })
 })
 
