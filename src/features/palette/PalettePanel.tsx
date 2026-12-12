@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { PenLine } from 'lucide-react'
 import { toast } from 'sonner'
+import { searchedAt } from '@convex/shared/providers'
 import { ResultRow, SearchInput, type ResultItem } from '@/components/saga/ResultRow'
 import { RowsSkeleton } from '@/components/saga/RowsSkeleton'
 import { Kbd } from '@/components/saga/ShortcutTooltip'
@@ -14,7 +15,6 @@ import {
   hitKey,
   providerRow,
   searchFailure,
-  SOURCE_NAMES,
   useProviderResults,
   useProviderSearch,
   type ProviderHit,
@@ -210,7 +210,7 @@ export function PalettePanel({
   }
 
   const selected = rows[selectedIndex]
-  const source = SOURCE_NAMES[category]
+  const source = searchedAt(category)
   const sep = <span className="text-border">·</span>
   const hint =
     mode === 'add' && !selected?.itemId ? (

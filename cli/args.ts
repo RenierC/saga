@@ -1,4 +1,5 @@
 // The command line: which commands there are, their flags and help, and the one argv parser.
+import { providerList } from '../convex/shared/providers'
 
 export type Flags = Record<string, string | true>
 export type Parsed = { command: Command; positional: string[]; flags: Flags }
@@ -55,7 +56,7 @@ const COMMANDS = {
     more:
       'Each result has an id like steam:1245620 or wikidata:Q64826862. `add`, `link` and batch files take that id.\n' +
       'Pick the result you mean yourself: the first hit is often another edition, a remaster or a namesake.\n' +
-      'Providers: movies cinemeta, series tvmaze, anime kitsu, books openlibrary, games wikidata or steam.',
+      `Providers: ${providerList()}.`,
   },
   add: {
     summary: 'Add one item by provider id, or by hand with --manual',

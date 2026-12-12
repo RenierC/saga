@@ -41,6 +41,7 @@ import type * as shared_categories from "../shared/categories.js";
 import type * as shared_details from "../shared/details.js";
 import type * as shared_finishes from "../shared/finishes.js";
 import type * as shared_genres from "../shared/genres.js";
+import type * as shared_providers from "../shared/providers.js";
 import type * as shared_sources from "../shared/sources.js";
 import type * as shared_status from "../shared/status.js";
 import type * as shared_timeZone from "../shared/timeZone.js";
@@ -88,6 +89,7 @@ declare const fullApi: ApiFromModules<{
   "shared/details": typeof shared_details;
   "shared/finishes": typeof shared_finishes;
   "shared/genres": typeof shared_genres;
+  "shared/providers": typeof shared_providers;
   "shared/sources": typeof shared_sources;
   "shared/status": typeof shared_status;
   "shared/timeZone": typeof shared_timeZone;

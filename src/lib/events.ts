@@ -2,7 +2,8 @@
 // wording per event type. Typed by the schema's own Change union, so a new event type fails to compile here.
 import type { Doc } from '@convex/_generated/dataModel'
 import { categoryFacts } from '@convex/shared/categories'
-import { PROVIDER_LABELS, type Category } from './categories'
+import { providerLabel } from '@convex/shared/providers'
+import type { Category } from './categories'
 import { playtimeText } from './format'
 import { statusWord, type Status } from './status'
 
@@ -13,8 +14,6 @@ type Range = { from: number; to: number }
 export type EventTone = Status | 'rating' | 'muted'
 type EventPart = { text: string; tone?: EventTone }
 export type EventWording = { kind: string; tone: EventTone; detail: EventPart[]; sentence: string }
-
-const providerName = (provider: string) => PROVIDER_LABELS[provider] ?? provider
 
 const episodeRanges = (ranges: Range[]) =>
   ranges.map(({ from, to }) => (from === to ? `E${from}` : `E${from}–${to}`)).join(', ')
@@ -72,7 +71,7 @@ export function eventWording(change: Change, category: Category): EventWording {
     case 'details':
       return { kind: 'Details', tone: 'muted', detail: [{ text: 'edited' }], sentence: 'Edited details' }
     case 'source': {
-      const name = providerName(change.provider)
+      const name = providerLabel(change.provider)
       return { kind: 'Source', tone: 'muted', detail: [{ text: `linked to ${name}` }], sentence: `Linked to ${name}` }
     }
     case 'progress':

@@ -1,13 +1,13 @@
 import './item.css'
 import { useRef, useState } from 'react'
 import { ArrowUpRight, Ellipsis } from 'lucide-react'
+import { providerLabel } from '@convex/shared/providers'
 import { controlHover, controlOpen } from '@/components/saga/Chip'
 import { CoverImage } from '@/components/saga/CoverImage'
 import { Lightbox } from '@/components/saga/Lightbox'
 import { Picker } from '@/components/saga/Picker'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from '@/components/ui/dialog'
-import { PROVIDER_LABELS } from '@/lib/categories'
 import { cn } from '@/lib/utils'
 import { itemFacts, type ItemDoc } from './facts'
 
@@ -78,7 +78,7 @@ export function Facts({ facts }: { facts: ReturnType<typeof itemFacts> }) {
 
 /** The year line: `2016 · Movies · IMDb ↗`. The source is provenance, so it sits here and not among the facts. */
 export function MetaLine({ item, label }: { item: ItemDoc; label: string }) {
-  const provider = item.source ? (PROVIDER_LABELS[item.source.provider] ?? item.source.provider) : null
+  const provider = item.source ? providerLabel(item.source.provider) : null
   return (
     <p className="t-value mt-1 text-muted-foreground">
       {[item.year, label].filter(Boolean).join(' · ')}

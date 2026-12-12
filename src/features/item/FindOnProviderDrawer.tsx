@@ -3,6 +3,7 @@ import { useAction, useMutation, useQuery } from 'convex/react'
 import type { FunctionArgs, FunctionReturnType } from 'convex/server'
 import { api } from '@convex/_generated/api'
 import { detailChanges, type DetailChange } from '@convex/shared/details'
+import { providerLabel, searchedAt } from '@convex/shared/providers'
 import { CoverImage } from '@/components/saga/CoverImage'
 import { Drawer } from '@/components/saga/Drawer'
 import { ResultRow, SearchInput } from '@/components/saga/ResultRow'
@@ -10,7 +11,7 @@ import { RowsSkeleton } from '@/components/saga/RowsSkeleton'
 import { Kbd } from '@/components/saga/ShortcutTooltip'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
-import { categoryOf, PROVIDER_LABELS } from '@/lib/categories'
+import { categoryOf } from '@/lib/categories'
 import { useIsPhone } from '@/lib/useMediaQuery'
 import { cn, errorText } from '@/lib/utils'
 import {
@@ -19,7 +20,6 @@ import {
   providerError,
   providerRow,
   searchFailure,
-  SOURCE_NAMES,
   useProviderResults,
   useProviderSearch,
   type ProviderHit,
@@ -84,7 +84,7 @@ export function FindOnProviderDrawer({
   })
   const ownerOf = (hit: ProviderHit) =>
     owners?.find((owner) => owner.provider === hit.provider && owner.id === hit.id && owner.itemId !== item._id)
-  const source = SOURCE_NAMES[item.category]
+  const source = searchedAt(item.category)
 
   const open = (hit: ProviderHit) => {
     if (ownerOf(hit)) return setTaken(hitKey(hit))
@@ -149,7 +149,7 @@ export function FindOnProviderDrawer({
   }
 
   const takes = preview?.found ? changes(item, preview.found) : []
-  const provider = preview && (PROVIDER_LABELS[preview.hit.provider] ?? preview.hit.provider)
+  const provider = preview && providerLabel(preview.hit.provider)
   const footer = preview ? (
     <>
       <Button type="button" variant="secondary" disabled={busy} onClick={back}>
@@ -293,7 +293,7 @@ function PreviewStep({
         <div className="min-w-0 space-y-1">
           <h3 className="t-caption break-words">{hit.title}</h3>
           <p className="t-value text-muted-foreground">
-            {[found?.year ?? hit.year, PROVIDER_LABELS[hit.provider] ?? hit.provider].filter(Boolean).join(' · ')}
+            {[found?.year ?? hit.year, providerLabel(hit.provider)].filter(Boolean).join(' · ')}
           </p>
           {platform && <p className="t-body text-muted-foreground">{platform}</p>}
         </div>
@@ -304,7 +304,7 @@ function PreviewStep({
         </p>
       ) : preview.missing ? (
         <p role="alert" className="t-body text-muted-foreground">
-          {PROVIDER_LABELS[hit.provider] ?? hit.provider} no longer lists this. Go back and pick another.
+          {providerLabel(hit.provider)} no longer lists this. Go back and pick another.
         </p>
       ) : !found ? (
         <RowsSkeleton className="py-2" />

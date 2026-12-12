@@ -6,6 +6,7 @@ import type { Id } from '../convex/_generated/dataModel'
 import { CATEGORIES, isCategory, type Category } from '../convex/shared/categories'
 import { isStatus, STATUSES, type Status } from '../convex/shared/status'
 import { added, milestoneOf, planMove, type Standing, type Milestone } from '../convex/shared/finishes'
+import { providersOf } from '../convex/shared/providers'
 import { sourceKey, type Source } from '../convex/shared/sources'
 import { sameTitle } from '../convex/shared/titles'
 import { zoneOr } from '../convex/shared/timeZone'
@@ -17,14 +18,6 @@ export type Client = {
   query<F extends FunctionReference<'query'>>(fn: F, args: FunctionArgs<F>): Promise<FunctionReturnType<F>>
   mutation<F extends FunctionReference<'mutation'>>(fn: F, args: FunctionArgs<F>): Promise<FunctionReturnType<F>>
   action<F extends FunctionReference<'action'>>(fn: F, args: FunctionArgs<F>): Promise<FunctionReturnType<F>>
-}
-
-const PROVIDERS: Record<Category, string[]> = {
-  movies: ['cinemeta'],
-  series: ['tvmaze'],
-  anime: ['kitsu'],
-  books: ['openlibrary'],
-  games: ['wikidata', 'steam'],
 }
 
 /** One item to add or bring up to date. `itemId` names an item directly (`saga set`); otherwise it is matched by
@@ -72,8 +65,9 @@ export function parseSource(text: string, category: Category): Source {
   const at = text.indexOf(':')
   const [provider, id] = at < 0 ? [text, ''] : [text.slice(0, at).toLowerCase(), text.slice(at + 1).trim()]
   if (!id) throw new Error(`A source is provider:id, like steam:1145360. Find one with \`saga lookup ${category} …\``)
-  if (!PROVIDERS[category].includes(provider))
-    throw new Error(`${category} come from ${PROVIDERS[category].join(' or ')}, not “${provider}”`)
+  const providers: string[] = providersOf(category)
+  if (!providers.includes(provider))
+    throw new Error(`${category} come from ${providers.join(' or ')}, not “${provider}”`)
   return { provider, id }
 }
 

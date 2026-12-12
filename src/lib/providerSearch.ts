@@ -4,9 +4,10 @@ import { useAction } from 'convex/react'
 import { ConvexError } from 'convex/values'
 import { api } from '@convex/_generated/api'
 import type { Id } from '@convex/_generated/dataModel'
+import { providerLabel, searchedAt } from '@convex/shared/providers'
 import { sourceKey } from '@convex/shared/sources'
 import type { ResultItem } from '@/components/saga/ResultRow'
-import { PROVIDER_LABELS, type Category } from './categories'
+import type { Category } from './categories'
 import type { Status } from './status'
 
 /** A provider search result, kept whole so adding or linking sends exactly what was picked. */
@@ -25,18 +26,9 @@ export type ProviderHit = {
 
 export const hitKey = (hit: Pick<ProviderHit, 'category' | 'provider' | 'id'>) => sourceKey(hit.category, hit)
 
-/** Where each category's provider search looks, as the UI says it. */
-export const SOURCE_NAMES: Record<Category, string> = {
-  movies: 'IMDb',
-  series: 'TVmaze',
-  anime: 'Kitsu',
-  books: 'Open Library',
-  games: 'Wikidata or Steam',
-}
-
 /** What a failed provider call says: rate limits read as busy, anything else as plain "couldn't search". */
 export function searchFailure(category: Category, error: string | undefined) {
-  const source = SOURCE_NAMES[category]
+  const source = searchedAt(category)
   return /429|rate.?limit|busy|too many/i.test(error ?? '')
     ? `${source} is busy. Try again in a few seconds.`
     : `Couldn’t search ${source}. Try again.`
@@ -110,7 +102,7 @@ export function providerRow(
     year: hit.year,
     coverUrl: hit.coverUrl,
     // The author tells real books from study guides and summaries with the same title.
-    subtitle: [hit.author, PROVIDER_LABELS[hit.provider] ?? hit.provider].filter(Boolean).join(' · '),
+    subtitle: [hit.author, providerLabel(hit.provider)].filter(Boolean).join(' · '),
     ...match,
   }
 }

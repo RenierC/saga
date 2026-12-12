@@ -151,12 +151,3 @@ export function shelfOfPath(pathname: string): Shelf | undefined {
   const segment = pathname.split('/')[1]
   return isShelf(segment) ? segment : undefined
 }
-
-export const PROVIDER_LABELS: Record<string, string> = {
-  cinemeta: 'IMDb',
-  tvmaze: 'TVmaze',
-  kitsu: 'Kitsu',
-  steam: 'Steam',
-  wikidata: 'Wikidata',
-  openlibrary: 'Open Library',
-}

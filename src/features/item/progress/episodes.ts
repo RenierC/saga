@@ -3,6 +3,7 @@ import { useAction, useMutation, useQuery } from 'convex/react'
 import type { FunctionArgs } from 'convex/server'
 import { api } from '@convex/_generated/api'
 import { categoryFacts, isEpisodic } from '@convex/shared/categories'
+import { hasGuide } from '@convex/shared/providers'
 import type { ItemDoc } from '@/features/item/facts'
 import { tick } from '@/lib/haptics'
 import { saveFailed } from '@/lib/toasts'
@@ -27,9 +28,9 @@ export const nextUnmarked = (ranges: Range[]) => {
 function useGuide(item: ItemDoc) {
   const loadGuide = useAction(api.providers.index.guide)
   const [guide, setGuide] = useState<Guide | null>(null)
-  const hasGuide = categoryFacts(item.category).seasons && item.source?.provider === 'tvmaze'
+  const guided = hasGuide(item.source)
   useEffect(() => {
-    if (!hasGuide) return
+    if (!guided) return
     let current = true
     void loadGuide({ itemId: item._id })
       .then((value) => current && setGuide(value))
@@ -39,7 +40,7 @@ function useGuide(item: ItemDoc) {
     return () => {
       current = false
     }
-  }, [hasGuide, item._id, loadGuide])
+  }, [guided, item._id, loadGuide])
   return guide
 }
 
