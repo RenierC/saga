@@ -1,5 +1,5 @@
 {
-  "name": "saga-public",
+  "name": "saga",
   "version": "0.1.0",
   "bin": {
     "saga": "cli/saga.ts"
