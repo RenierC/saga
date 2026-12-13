@@ -33,7 +33,7 @@ function values(css: string) {
     .replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, ' '))
     .replace(/(["'])(?:\\.|(?!\1)[^\\\n])*\1|url\([^)]*\)/g, (s) => ' '.repeat(s.length))
   const found: { line: number; value: string }[] = []
-  for (const match of text.matchAll(/(?:^|[;{])\s*(--[\w-]+|[a-z-]+)\s*:([^;{}]*)(?=[;}])/gm)) {
+  for (const match of text.matchAll(/(?:^|[;{}])\s*(--[\w-]+|[a-z-]+)\s*:([^;{}]*)(?=[;}])/gim)) {
     const at = match.index + match[0].indexOf(match[2]!)
     found.push({ line: text.slice(0, at).split('\n').length, value: match[2]! })
   }
