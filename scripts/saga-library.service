@@ -1,5 +1,7 @@
 # The owner's library as a user service: `bun run library:serve` in its own worktree of `main`.
-# Install once: systemctl --user enable --now ~/.local/share/saga-convex/app/scripts/saga-library.service
+# Install once: systemctl --user enable --now "$(bun scripts/library-home.ts)/app/scripts/saga-library.service"
+# systemd has no specifier for the XDG data directory, so WorkingDirectory spells out the default location;
+# edit it if you set SAGA_LIBRARY_HOME or a non-default XDG_DATA_HOME.
 [Unit]
 Description=Saga library (http://127.0.0.1:34390)
 After=network.target

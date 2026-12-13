@@ -8,7 +8,7 @@ import { resolve } from 'node:path'
 // .saga-data/. Delete both folders and .env.local for a fresh library.
 //
 // Other stacks set SAGA_DATA_ROOT, SAGA_WEB_PORT, SAGA_CLOUD_PORT and SAGA_SITE_PORT: the throwaway e2e
-// run, and `bun run library` (the owner's real library, in ~/.local/share/saga-convex/library). Their
+// run, and `bun run library` (the real library, in library/ under scripts/library-home.ts). Their
 // .convex/ and .env.local then live under SAGA_DATA_ROOT, so they never touch the scratch library the
 // default `bun dev` is serving. Only the Convex CLI's download cache is shared.
 //

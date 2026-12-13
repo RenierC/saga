@@ -5,10 +5,10 @@
 // (`bun run library:export`) before anything is applied to it.
 import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
-import { homedir } from 'node:os'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { ConvexHttpClient } from 'convex/browser'
+import { libraryHome } from '../scripts/library-home'
 import { api } from '../convex/_generated/api'
 import type { Id } from '../convex/_generated/dataModel'
 import { CATEGORIES, isCategory, type Category } from '../convex/shared/categories'
@@ -366,7 +366,7 @@ if (import.meta.main) {
     readFile: (path) => readFileSync(path, 'utf8'),
     urls: {
       scratch: convexUrl(root, 'http://127.0.0.1:3220'),
-      library: convexUrl(resolve(homedir(), '.local/share/saga-convex/library/project'), 'http://127.0.0.1:3240'),
+      library: convexUrl(resolve(libraryHome, 'library/project'), 'http://127.0.0.1:3240'),
     },
   }
   process.exit(await run(process.argv.slice(2), world))
