@@ -1,8 +1,8 @@
 # Saga architecture
 
-The module map, the seams and the patterns to copy. Words in **bold** are defined in [GLOSSARY.md](GLOSSARY.md); the decisions behind the shape are in [docs/adr/](docs/adr/).
+This is the module map, the seams between modules and the files to copy when you add something. The words (item, details, finish, viewing and so on) mean what [GLOSSARY.md](GLOSSARY.md) says they mean. The decisions behind the shape are written up in [docs/adr/](docs/adr/).
 
-Saga is a single-user tracker ([ADR 0006](docs/adr/0006-single-user-per-deployment.md)): a React client over a local Convex backend ([ADR 0001](docs/adr/0001-convex-for-data-and-server-logic.md)). Five **categories** share one `items` table ([ADR 0002](docs/adr/0002-one-items-table-across-categories.md)); a category differs only in its **details** fields, its **provider** and its kind of **progress**. Everything else is one code path.
+Saga tracks one person's media, so there are no users or accounts ([ADR 0006](docs/adr/0006-single-user-per-deployment.md)). It is a React client over a local Convex backend ([ADR 0001](docs/adr/0001-convex-for-data-and-server-logic.md)). All five categories share one `items` table ([ADR 0002](docs/adr/0002-one-items-table-across-categories.md)). A category differs in three things only, its details fields, its provider and its kind of progress, and everything else is written once. An earlier design gave each category its own tables, and every feature ended up built several times over.
 
 | Category | Provider                                 | Progress                       |
 | -------- | ---------------------------------------- | ------------------------------ |
@@ -14,20 +14,19 @@ Saga is a single-user tracker ([ADR 0006](docs/adr/0006-single-user-per-deployme
 
 ## How Convex is used
 
-- **Queries** only read. The UI subscribes with `useQuery`, and Convex pushes a new result when anything it read changes.
-- **Mutations** are one transaction each. Every user change is exactly one mutation.
-- **Actions** are the only place `fetch` runs (providers). An action fetches, then calls one internal mutation to write.
-- **Public functions are thin:** they validate their args (anything public is callable without the UI) and call plain helpers in `convex/model/`, which run inside the caller's transaction. Those helpers are the deep modules.
-- Only `internal.*` functions are scheduled or run from other functions. `Date.now()` stays out of queries: the client passes periods.
-- `ctx.db.get/patch/replace/delete` always name the table. Reads are indexed and bounded (`withIndex`, `take`, pagination).
+Queries only read. The UI subscribes with `useQuery`, and Convex pushes a new result whenever something the query read changes. Mutations are one transaction each, and every user change is exactly one mutation. Actions are the only place `fetch` runs, which in practice means providers: an action fetches, then calls one internal mutation to write.
+
+Public functions stay thin. They validate their arguments, because anything public can be called without the UI, and then call plain helpers in `convex/model/` that run inside the caller's transaction. Those helpers are where the logic lives.
+
+A few smaller rules hold everywhere. Only `internal.*` functions are scheduled or called from other functions. Queries never call `Date.now()`; the client passes the period it wants. `ctx.db.get/patch/replace/delete` always name the table, and reads go through an index with a bound (`withIndex`, `take`, pagination).
 
 ## Tables (`convex/schema.ts`)
 
-- `items`: one row per **item**: its details (a union with one variant per category), its personal layer (status, rating, revisit, note, progress, **count**), its source (`sourceKey` is `category:provider:id`, unique per library) and its cover (a URL, an upload in Convex storage, or none).
-- `viewings`: one row per **viewing** of a series or anime, with its episode marks as ranges per season.
-- `events`: the History log. Append-only, except that undo removes the event it reverses and a note's writing session keeps replacing its one event. Past dates carry a precision (day, month or year) ([ADR 0004](docs/adr/0004-past-dates-with-precision.md)).
-- `days`: the Activity rollup, one row per local day (or month or year, for less precise dates), so a year of heatmaps reads at most 366 rows ([ADR 0003](docs/adr/0003-history-is-an-event-log-activity-reads-a-day-rollup.md)).
-- `settings`: one row; its time zone decides which day an event belongs to.
+- `items` has one row per item. It holds the details (a union with one variant per category), your personal layer (status, rating, revisit, note, progress and count), the source and the cover. `sourceKey` is `category:provider:id` and is unique in a library. A cover is a URL, an upload in Convex storage, or nothing.
+- `viewings` has one row per time through a series or anime, with its episode marks stored as ranges per season.
+- `events` is the History log. It is append-only with two exceptions. Undo removes the event it reverses, and a note keeps replacing its one event while you're still writing. Past dates carry a precision of day, month or year ([ADR 0004](docs/adr/0004-past-dates-with-precision.md)).
+- `days` is the Activity rollup, one row per local day (or month or year, for dates known only that far). A year of heatmaps reads at most 366 rows ([ADR 0003](docs/adr/0003-history-is-an-event-log-activity-reads-a-day-rollup.md)).
+- `settings` is a single row. Its time zone decides which day an event belongs to.
 
 ## Backend (`convex/`)
 
@@ -58,21 +57,31 @@ convex/
     index.ts       the actions: search, lookup, fill from source, episode guide
 ```
 
-Rules:
+The ★ files are the deep modules. Three rules keep them that way:
 
 - Only `model/` touches `ctx.db` for items, viewings and events.
-- Providers import `types.ts`, `util.ts` and `shared/`: never each other, never `ctx.db`. Only `index.ts` combines them.
-- No crons. The scheduler runs only two things: filling details from the provider after an item is added, and removing a deleted item's History in pages.
+- A provider imports `types.ts`, `util.ts` and `shared/`, and never another provider or `ctx.db`. Only `index.ts` puts them together.
+- There are no crons. The scheduler runs two things, filling details from the provider after an item is added and deleting a removed item's History in pages.
 
 ## The seams
 
-**Item lifecycle** (`model/items.ts`, `model/finishes.ts`). Creating, updating and removing an **item** goes through `model/items.ts`. A status change, a **start**, a **finish** or a **count** correction goes through `model/finishes.ts`, which applies the pure plan in `shared/finishes.ts` (first progress starts a queued item, a finish marks it Completed and numbers it by date). The CLI's dry run folds the same plan, so a preview and the real write can't disagree.
+### Item lifecycle
 
-**Providers** (`providers/`, `shared/providers.ts`, [ADR 0005](docs/adr/0005-providers-behind-one-seam.md)). Each catalogue implements `Provider` as pure fetch-and-parse code, tested on recorded fixtures in `providers/__fixtures__/`. `shared/providers.ts` is the one table of providers: names, labels, which categories each serves and which have an episode guide; the web app and the CLI read it too. The source you pick is the one kept, filling only replaces empty details (`shared/details.ts`, the same diff the "Find on a provider" drawer and the CLI preview show), and provider text never lands in your personal layer. Manual entry works with no provider at all.
+Creating, updating and removing an item goes through `model/items.ts`. Anything that moves an item along (a status change, a start, a finish, a corrected count) goes through `model/finishes.ts`. That module applies a plan worked out by the pure rules in `shared/finishes.ts`. The first progress on a queued item starts it, a finish marks it Completed, and finishes are numbered by date. The CLI's dry run folds the same plan, so what it previews is what an apply writes.
 
-**Activity and events** (`model/events.ts`, `model/days.ts`). `record(ctx, item, change)` is the only way into `events`, and it updates the `days` rollup in the same mutation. History reads `events` for one item; Activity reads `days` for a bounded period. On the web, `lib/events.ts` holds the wording: one exhaustive switch over the schema's `change` union.
+### Providers
 
-**Finishes**. A **finish** is an event, not a counter: the count is derived and numbered by date, and can be corrected without inventing a finish. Past dates ("finished in 2019") record at local noon with the precision you knew.
+Each catalogue implements `Provider` in `providers/` as fetch-and-parse code with no database access, tested against recorded JSON in `providers/__fixtures__/` ([ADR 0005](docs/adr/0005-providers-behind-one-seam.md)). `shared/providers.ts` is the one table of providers, with their names, labels, the categories each one serves and which have an episode guide. The web app and the CLI read the same table.
+
+Four promises sit on this seam. The source you pick is the one that's kept, and Saga never swaps in the first search hit. Filling from a provider only replaces empty details, using the diff in `shared/details.ts` that the "Find on a provider" drawer and the CLI preview also show. Provider text never lands in your personal layer. Manual entry works with no provider at all, so a provider going down costs you details, never the ability to track something.
+
+### Activity and events
+
+`record(ctx, item, change)` in `model/events.ts` is the only way into `events`, and it updates the `days` rollup in the same mutation. History reads `events` for one item. Activity reads `days` for a bounded period. On the web side, `lib/events.ts` turns events into words with one exhaustive switch over the schema's `change` union, so a new kind of event doesn't compile until it has a sentence.
+
+### Finishes
+
+A finish is an event, not a counter. The count is derived from finishes and numbered by date, and you can still correct it without inventing a finish that didn't happen. A past date like "finished in 2019" is recorded at local noon with the precision you actually know.
 
 ## Frontend (`src/`)
 
@@ -92,40 +101,40 @@ lib/            categories.ts (presentation per category), events.ts, status.ts,
 styles/         index.css (the token contract and derived tokens), themes/*.css
 ```
 
-Rules:
+- A feature imports `components/`, `lib/`, `@convex/_generated` and `@convex/shared`, and never another feature. `app/` is what composes features. ESLint enforces these boundaries.
+- Data goes through `useQuery`, `useMutation` and `usePaginatedQuery` with generated refs. The one `fetch` is the cover upload POST to a Convex storage URL.
+- A difference between categories goes in the category table (`convex/shared/categories.ts`, or `lib/categories.ts` for presentation). It doesn't go in a copied component or a `category ===` branch.
+- The URL is the state. The selected item is `/:category/:id` and filters live in the query string.
+- The item page owns tracking, rating, progress and notes. "Edit details" covers details and nothing else.
 
-- A feature imports `components/`, `lib/`, `@convex/_generated` and `@convex/shared`, never another feature. `app/` composes features. ESLint enforces these boundaries.
-- Data goes through `useQuery`, `useMutation` and `usePaginatedQuery` with generated refs. No `fetch` except the cover upload POST to a Convex storage URL.
-- A category difference goes in the category table (`convex/shared/categories.ts`, or `lib/categories.ts` for presentation), not a copied component or a `category ===` branch.
-- The URL is the state: the selection is `/:category/:id`, filters are the query string.
-- The item page owns tracking, rating, progress and notes; "Edit details" covers details only.
-
-`/styleguide` is a live specimen of the tokens, type roles and the real components on scratch data. Check visual changes there and on the real pages, at desktop and phone widths.
+`/styleguide` shows the tokens, the type roles and the real components on scratch data. Check a visual change there and on the real pages, at desktop and phone widths.
 
 ## Theme tokens
 
-Colors come only from the theme contract ([ADR 0007](docs/adr/0007-theme-tokens-are-the-only-colors.md)). Every theme sets exactly these, in `src/styles/themes/<id>.css` under `[data-theme="<id>"]`:
+Colors come only from the theme contract ([ADR 0007](docs/adr/0007-theme-tokens-are-the-only-colors.md)). Every theme sets exactly these tokens in `src/styles/themes/<id>.css`, under `[data-theme="<id>"]`:
 
-- surfaces `--background --surface --surface-raised --sidebar`; text `--foreground --muted-foreground`
-- lines `--border --input --ring`; accents `--primary --primary-foreground --destructive --destructive-foreground`
-- `--status-<queued|active|paused|completed|dropped>` and their `-foreground`; data `--rating --chart-1..5`; `--radius`; `color-scheme`
+- surfaces `--background --surface --surface-raised --sidebar`, text `--foreground --muted-foreground`
+- lines `--border --input --ring`, accents `--primary --primary-foreground --destructive --destructive-foreground`
+- `--status-<queued|active|paused|completed|dropped>` and each one's `-foreground`, data `--rating --chart-1..5`, plus `--radius` and `color-scheme`
 
-A theme file has two blocks: the official upstream palette under its own names (`--kanagawa-sumiInk3`, `--ctp-mauve`, `--tn-blue`) with a link to its source, then the mapping onto the contract. A new theme is one such file plus one line in `src/lib/themes.ts`. Derived tokens (shadcn's names, hover and selected states, shadows) are defined once in `src/styles/index.css`.
+A theme file has two blocks. The first copies the official upstream palette under its own names (`--kanagawa-sumiInk3`, `--ctp-mauve`, `--tn-blue`) and links to where it came from. The second maps those names onto the contract. Adding a theme means one such file and one line in `src/lib/themes.ts`. Derived tokens, such as shadcn's names, hover and selected states and shadows, are defined once in `src/styles/index.css`.
 
-Tailwind v4's `@theme` exposes the tokens as utilities (`bg-surface`, `text-muted-foreground`, `bg-status-completed`, `fill-rating`); components use those rather than `var(--x)`. Mix colors in `oklab`. `src/styles/themes.contrast.test.ts` checks every theme: status and muted text reach 4.5:1 on the background and surface, and muted text stays distinct from the foreground. `bun run lint` rejects raw colors outside `src/styles/`.
+Tailwind v4's `@theme` turns the tokens into utilities (`bg-surface`, `text-muted-foreground`, `bg-status-completed`, `fill-rating`), and components use those instead of writing `var(--x)`. Colors are mixed in `oklab`. `src/styles/themes.contrast.test.ts` reads every theme file and fails if status or muted text drops below 4.5:1 on the background or surface, or if muted text gets too close to the foreground. `bun run lint` rejects raw colors anywhere outside `src/styles/`.
 
-Type carries the personality: IBM Plex Serif for titles and your own words, Sans for controls and labels, Mono for every value. The role classes (`t-display`, `t-title`, `t-note`, `t-body`, `t-label`, `t-value`, …) live in `src/styles/index.css`.
+The type roles (`t-display`, `t-title`, `t-note`, `t-body`, `t-label`, `t-value` and the rest) live in `src/styles/index.css`. IBM Plex Serif is for titles and your own words, Sans for controls and labels, and Mono for every value.
 
 ## Tests
 
-Logic lives in the backend, so tests do too. They describe behaviour, never internals.
+The logic lives in the backend, so most of the tests do too. They describe behaviour and never reach into internals.
 
-1. **Backend behaviour tests** with `convex-test`, calling public functions only: one file per deep module.
-2. **Provider parser tests** on recorded JSON fixtures, with no network.
-3. **A few component tests** where the UI holds logic (the episode tracker, the palette, notes).
-4. **One Playwright smoke** (`bun run test:e2e`) against a throwaway `bun dev` stack; it calls live providers.
+- Backend behaviour tests use `convex-test` and call public functions only, with one file per deep module. They are the bulk.
+- Provider parser tests run on recorded JSON fixtures, with no network.
+- There are a few component tests, only where the UI holds logic (the episode tracker, the palette, notes).
+- One Playwright smoke (`bun run test:e2e`) runs against a throwaway `bun dev` stack and calls the live providers.
 
-## Golden examples (copy these first)
+## Golden examples
+
+Copy these first.
 
 | Pattern          | File                                           | Why                                                                             |
 | ---------------- | ---------------------------------------------- | ------------------------------------------------------------------------------- |
