@@ -1,0 +1,6 @@
+# Pure-formatting commits for `git blame` to skip. GitHub reads this file; locally run
+#   git config blame.ignoreRevsFile .git-blame-ignore-revs
+# Rewriting history changes these hashes: update the list after any rebase or squash.
+
+# Prettier formatting pass (prettier --write over the tree)
+70e5238e2624d13020631b57aef941f38199a410
