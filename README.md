@@ -13,14 +13,27 @@ bun dev
 
 Open <http://127.0.0.1:34391>. `bun dev` runs one local Convex backend (`127.0.0.1:3220`) and the web app in place, both with hot reload; Ctrl-C stops both. It refuses to start if a Convex deployment or deploy key is set in your environment, or if a port is taken. Backend state lives in `.convex/` and the Convex CLI cache in `.saga-data/` (or `SAGA_DATA_ROOT`); both are gitignored. Delete `.convex/`, `.env.local` and `.saga-data/` for a fresh library. `SAGA_WEB_PORT` changes the web port.
 
-No account or credentials are needed. The default metadata providers are keyless and availability varies; manual entry always works. Provider search text goes to the chosen provider, and remote artwork contacts its image host. Local data is not encrypted by Saga.
+No account or credentials are needed. The providers (Cinemeta, TVmaze, Kitsu, Open Library, Wikidata and Steam) need no keys, and their availability varies; manual entry always works. Provider search text goes to the chosen provider, and remote artwork contacts its image host. Local data is not encrypted by Saga.
 
-## Build and checks
+## Development
 
-`bun run build` builds the web client against the local loopback Convex target; it is a client build, not a packaged server or distribution. `bun run check` runs lint, dead-code check (knip), typecheck, tests and the format check; `bun run test:e2e` runs a browser smoke test against `bun dev`.
+```sh
+bun install --frozen-lockfile   # also applies the patch in patches/
+bun dev                         # backend + web app with hot reload, http://127.0.0.1:34391
+bun run check                   # lint, dead code (knip), typecheck, tests, format check: the pre-commit hook
+bun run test:e2e                # Playwright smoke against a throwaway bun dev stack (calls live providers)
+```
+
+`bun run build` builds the web client against the local loopback Convex target; it is a client build, not a packaged server or distribution. [ARCHITECTURE.md](ARCHITECTURE.md) maps the modules and the patterns to copy; [GLOSSARY.md](GLOSSARY.md) defines the words.
+
+**The Convex loopback patch.** The pinned Convex CLI starts its local backend listening on every interface. `patches/convex@1.50.0.patch` adds `--interface 127.0.0.1` so it only listens on loopback, and `bun dev` checks the installed CLI for it: without the patch it refuses to start. After upgrading `convex`, regenerate the patch for the new version (`bun patch convex`, add the two lines to `runLocalBackend` in `node_modules/convex/dist/cli.bundle.cjs`, then `bun patch --commit node_modules/convex`).
+
+**`/styleguide`** (<http://127.0.0.1:34391/styleguide>) is a live specimen of the theme tokens, type roles and the real components on scratch data. Check visual changes there, in every theme, at desktop and phone widths.
+
+**The agent CLI:** `bun run saga help` searches, adds and updates items from the terminal or a JSONL batch; it targets the scratch library, and every write is a dry run unless `--apply`.
 
 ## Limitations and license
 
-Provider coverage/terms, third-party metadata and artwork permissions, privacy and license review, accessibility/responsive polish, packaging, and publication clearance remain incomplete. Local Convex is beta development infrastructure, not hosted authorization. Passing local checks is not publication approval.
+Provider coverage/terms, permissions for third-party details and artwork, privacy and license review, accessibility/responsive polish, packaging, and publication clearance remain incomplete. Local Convex is beta development infrastructure, not hosted authorization. Passing local checks is not publication approval.
 
-The [MIT License](LICENSE) applies to Saga's original code. Dependencies retain their own licenses. Provider metadata and remote artwork are separate; their terms, attribution, and reuse permissions require independent review.
+The [MIT License](LICENSE) applies to Saga's original code. Dependencies retain their own licenses. Details from providers and remote artwork are separate; their terms, attribution, and reuse permissions require independent review.
