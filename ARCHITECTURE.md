@@ -51,7 +51,7 @@ convex/
     shelf.ts palette.ts activity.ts   reads for the shelf, the palette and Activity
   items.ts library.ts progress.ts activity.ts settings.ts genreBackfill.ts   public functions
   providers/
-    types.ts       ★ Provider: search(query) → hits, lookup(id) → metadata
+    types.ts       ★ Provider: search(query) → hits, lookup(id) → details
     cinemeta.ts tvmaze.ts kitsu.ts openLibrary.ts wikidata.ts steam.ts   one provider each: fetch and parse
     games.ts animeGuide.ts   mixes behind the same seam (games: Wikidata with Steam; anime episode names)
     util.ts        fetch and text guards shared by the parsers
@@ -77,7 +77,7 @@ Rules:
 ## Frontend (`src/`)
 
 ```
-app/          main.tsx (providers, error boundary), routes.tsx, Shell, Sidebar, TopBar, styleguide/
+app/          main.tsx (providers, error boundary), routes.tsx, Shell, Sidebar, styleguide/
 features/
   library/      the shelf: ShelfPage, ShelfGrid, ShelfCard, useShelf, scroll and focus restore
   item/         ★ ItemDetail → ItemPageDesktop / ItemPagePhone, state controls (values.tsx), Notes, History, drawers
@@ -127,13 +127,13 @@ Logic lives in the backend, so tests do too. They describe behaviour, never inte
 
 ## Golden examples (copy these first)
 
-| Pattern          | File                                           | Why                                                                    |
-| ---------------- | ---------------------------------------------- | ---------------------------------------------------------------------- |
-| Provider         | `convex/providers/tvmaze.ts`                   | search, lookup and episode guide, with a fixture-tested parser         |
-| Mutation         | `convex/items.ts` → `update`                   | validated args, one `model/items` call that records one event          |
-| Deep module      | `convex/model/events.ts`                       | the one writer of `events` and the `days` rollup                       |
-| Feature folder   | `src/features/item/`                           | one detail frame, desktop and phone pages driven by the category table |
-| Shared component | `src/components/saga/Drawer.tsx`               | one component for the desktop drawer and the phone sheet, tokens only  |
-| State control    | `src/features/item/values.tsx` → `RatingValue` | one control family, keyboard as a radio group                          |
-| Theme            | `src/styles/themes/kanagawa.css`               | upstream palette, then the token mapping                               |
-| Test             | `convex/progress.test.ts`                      | behaviour: "undo the last episode mark restores the count"             |
+| Pattern          | File                                           | Why                                                                             |
+| ---------------- | ---------------------------------------------- | ------------------------------------------------------------------------------- |
+| Provider         | `convex/providers/tvmaze.ts`                   | search, lookup and episode guide, with a fixture-tested parser                  |
+| Mutation         | `convex/items.ts` → `update`                   | validated args, one `model/items` call that records one event                   |
+| Deep module      | `convex/model/events.ts`                       | the one writer of `events` and the `days` rollup                                |
+| Feature folder   | `src/features/item/`                           | one detail frame, desktop and phone pages driven by the category table          |
+| Shared component | `src/components/saga/Drawer.tsx`               | one component for the desktop drawer and the phone sheet, tokens only           |
+| State control    | `src/features/item/values.tsx` → `RatingValue` | one control family, keyboard as a radio group                                   |
+| Theme            | `src/styles/themes/kanagawa.css`               | upstream palette, then the token mapping                                        |
+| Test             | `convex/progress.test.ts`                      | behaviour: "undo reverses the latest change, and the automatic start it caused" |
