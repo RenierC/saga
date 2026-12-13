@@ -30,6 +30,8 @@ bun run test:e2e                # Playwright smoke against a throwaway bun dev s
 
 **`/styleguide`** (<http://127.0.0.1:34391/styleguide>) is a live specimen of the theme tokens, type roles and the real components on scratch data. Check visual changes there, in every theme, at desktop and phone widths.
 
+**Where the always-on library lives.** The `library:*` scripts, `scratch:seed` and the CLI's `--library` keep a long-lived library (its own worktree of `main`, its data and its backups) in `$XDG_DATA_HOME/saga-convex` (by default `~/.local/share/saga-convex`). Set `SAGA_LIBRARY_HOME` to an absolute path to put it elsewhere; `scripts/saga-library.service` then needs the same path in `WorkingDirectory`.
+
 **The agent CLI:** `bun run saga help` searches, adds and updates items from the terminal or a JSONL batch; it targets the scratch library, and every write is a dry run unless `--apply`.
 
 ## Limitations and license
