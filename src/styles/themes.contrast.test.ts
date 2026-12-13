@@ -6,7 +6,7 @@ import { THEMES } from '@/lib/themes'
 
 // Every theme keeps its words readable: status, destructive and muted text reach WCAG AA (4.5:1) on the canvas and on cards,
 // labels on status fills do too, and muted text still recedes from the foreground. Reads the theme files as written, so a new theme or a new
-// mapping can't regress it (F2–F4 in docs/ux-audit.md).
+// mapping can't regress it (ARCHITECTURE.md → Theme tokens).
 
 type Rgba = [r: number, g: number, b: number, alpha: number]
 type Lab = [L: number, a: number, b: number]

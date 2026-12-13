@@ -49,7 +49,7 @@
   --shadow: oklch(0 0 0);
 }
 
-/* ── Design tokens (docs/architecture.md → Design tokens and direction) ──
+/* ── Design tokens (ARCHITECTURE.md → Theme tokens) ──
    Fonts: IBM Plex. Serif for titles and your words, sans for controls and labels, mono for every value.
    Spacing: Tailwind's 4 px steps (1, 2, 3, 4, 6, 8, 12, 16 = 4…64 px). Radius derives from --radius.
    Motion: exit 100 ms (ease-in), fast 150, base 200, slow 250 (ease-out). Nothing slower. */
