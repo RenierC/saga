@@ -1,0 +1,14 @@
+services:
+  saga:
+    build: .
+    image: saga
+    init: true
+    restart: unless-stopped
+    ports:
+      # Loopback only. Put a reverse proxy or `tailscale serve` in front to reach it from other devices.
+      - '127.0.0.1:${SAGA_PORT:-34390}:34390'
+    volumes:
+      - saga-data:/data
+
+volumes:
+  saga-data:

@@ -2,6 +2,27 @@
 
 Saga is a local media library for anime, movies, series, books, and games. This source tree is a work in progress, not a supported packaged release.
 
+## Run your own
+
+The easiest way is Docker Compose. From a clone of this repository:
+
+```sh
+docker compose up -d
+```
+
+Open <http://127.0.0.1:34390>. The first start downloads the Convex backend and takes about a minute; every start needs network access, because the Convex CLI checks for the latest backend version. Your library lives in the `saga-data` volume, so `docker compose down` and `up` keep it. Set `SAGA_PORT` to use another port.
+
+The port is published on `127.0.0.1` only. If you want to reach Saga from other devices, that's your call: `tailscale serve` in front of it works as is. A reverse proxy on another hostname also needs that hostname in `allowedHosts` in `vite.config.ts`.
+
+To back up, write an export into the volume and copy it out:
+
+```sh
+docker compose exec saga bun run library:export
+docker compose cp saga:/data/exports ./saga-exports
+```
+
+Without Docker, you need Bun 1.4.5 on Linux. Run `bun install --frozen-lockfile`, then `bun run library:serve`. It keeps the library in `~/.local/share/saga-convex` (see [Where the always-on library lives](#where-the-always-on-library-lives)), and `bun run library:export` backs it up there. To keep it running, `scripts/saga-library.service` is a systemd user unit for it; point its `WorkingDirectory` at your clone.
+
 ## Run locally
 
 Linux x86_64 with Bun 1.4.3, Node.js and npm on `PATH` is the exercised setup. The first start downloads the anonymous local Convex backend, so it needs network access.

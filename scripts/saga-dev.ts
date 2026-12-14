@@ -13,11 +13,14 @@ import { resolve } from 'node:path'
 // default `bun dev` is serving. Only the Convex CLI's download cache is shared.
 //
 // SAGA_WEB=preview builds the client and serves the bundle instead of the Vite dev server: that is how
-// the always-on library runs (`bun run library:serve`, the saga-library user service).
+// the always-on library runs (`bun run library:serve`, the saga-library user service and the Docker image).
 const root = process.cwd()
 const cloudPort = Number(process.env.SAGA_CLOUD_PORT ?? 3220)
 const sitePort = Number(process.env.SAGA_SITE_PORT ?? 3221)
 const webPort = process.env.SAGA_WEB_PORT ?? '34391'
+// Only the Docker image sets SAGA_WEB_HOST (to 0.0.0.0), so a published container port can reach the web app.
+// The Convex backend stays on loopback either way: the web app proxies /api to it.
+const webHost = process.env.SAGA_WEB_HOST ?? '127.0.0.1'
 const preview = process.env.SAGA_WEB === 'preview'
 const endpoint = `http://127.0.0.1:${cloudPort}`
 
@@ -140,7 +143,7 @@ convex.once('exit', (code) => stop(code ?? 1))
 
 const web = start(
   'bun',
-  viteArgs([preview ? 'preview' : 'serve', '--host', '127.0.0.1', '--port', webPort, '--strictPort']),
+  viteArgs([preview ? 'preview' : 'serve', '--host', webHost, '--port', webPort, '--strictPort']),
   {
     cwd: root,
     env: viteEnv,
