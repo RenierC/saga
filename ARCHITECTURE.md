@@ -32,29 +32,35 @@ A few smaller rules hold everywhere. Only `internal.*` functions are scheduled o
 
 ```
 convex/
-  schema.ts
-  shared/        plain TS with no ctx, imported by the backend, the web app and the CLI:
-                   status.ts (the only list of statuses), categories.ts (the category table), providers.ts (the
-                   provider table), finishes.ts (the pure start/finish/count rules), details.ts (the pure details
-                   merge), sources.ts, genres.ts, titles.ts, year.ts, timeZone.ts, validators.ts
-  model/         helpers that run inside a caller's transaction; not callable from the client
-    items.ts       ★ item lifecycle: create (dedupes on sourceKey), personal fields, edit details, remove (cascades)
-    details.ts     ★ details from a provider: link and fill apply the diff from shared/details.ts
-    finishes.ts    ★ start, finish and count: applies the plan from shared/finishes.ts
-    events.ts      ★ record(ctx, item, change): the only writer of `events`; it refreshes `days` too
-    days.ts          the Activity rollup: recounts one title's day from its events
-    covers.ts      ★ setCover: URL, upload or none; deletes a replaced upload in the same mutation
-    progress.ts      page, playtime and episode commands; the only writer of `viewings`
-    episodes.ts      range math for episode marks
-    dates.ts         past dates: 'YYYY-MM-DD' | 'YYYY-MM' | 'YYYY' to a time and a precision
-    shelf.ts palette.ts activity.ts   reads for the shelf, the palette and Activity
-  items.ts library.ts progress.ts activity.ts settings.ts genreBackfill.ts   public functions
-  providers/
-    types.ts       ★ Provider: search(query) → hits, lookup(id) → details
-    cinemeta.ts tvmaze.ts kitsu.ts openLibrary.ts wikidata.ts steam.ts   one provider each: fetch and parse
-    games.ts animeGuide.ts   mixes behind the same seam (games: Wikidata with Steam; anime episode names)
-    util.ts        fetch and text guards shared by the parsers
-    index.ts       the actions: search, lookup, fill from source, episode guide
+├── schema.ts
+├── shared/                  plain TS, no ctx: shared by the backend, the web app and the CLI
+│   ├── status.ts            the only list of statuses
+│   ├── categories.ts        the category table
+│   ├── providers.ts         the provider table
+│   ├── finishes.ts          pure start / finish / count rules
+│   ├── details.ts           pure details merge
+│   └── sources.ts, genres.ts, titles.ts, year.ts, timeZone.ts, validators.ts
+├── model/                   runs inside the caller's transaction; not callable from the client
+│   ├── items.ts           ★ item lifecycle: create (dedupes on sourceKey), personal fields, edit, remove
+│   ├── details.ts         ★ details from a provider: link and fill apply the shared/details.ts diff
+│   ├── finishes.ts        ★ start, finish, count: applies the shared/finishes.ts plan
+│   ├── events.ts          ★ record(ctx, item, change): the only writer of `events`, refreshes `days`
+│   ├── covers.ts          ★ setCover: URL, upload or none; deletes a replaced upload
+│   ├── days.ts              the Activity rollup: recounts one title's day from its events
+│   ├── progress.ts          page, playtime and episode commands; the only writer of `viewings`
+│   ├── episodes.ts          range math for episode marks
+│   ├── dates.ts             past dates: 'YYYY-MM-DD' | 'YYYY-MM' | 'YYYY' → time + precision
+│   └── shelf.ts, palette.ts, activity.ts      reads for the shelf, the palette and Activity
+├── items.ts, library.ts, progress.ts,
+│   activity.ts, settings.ts, genreBackfill.ts     the public functions
+└── providers/
+    ├── types.ts           ★ Provider: search(query) → hits, lookup(id) → details
+    ├── cinemeta.ts, tvmaze.ts, kitsu.ts,
+    │   openLibrary.ts, wikidata.ts, steam.ts      one provider each: fetch and parse
+    ├── games.ts             Wikidata with Steam, behind the same seam
+    ├── animeGuide.ts        anime episode names: TVmaze, Kitsu filling gaps
+    ├── util.ts              fetch and text guards shared by the parsers
+    └── index.ts             the actions: search, lookup, fill from source, episode guide
 ```
 
 The ★ files are the deep modules. Three rules keep them that way:
@@ -86,19 +92,20 @@ A finish is an event, not a counter. The count is derived from finishes and numb
 ## Frontend (`src/`)
 
 ```
-app/          main.tsx (providers, error boundary), routes.tsx, Shell, Sidebar, styleguide/
-features/
-  library/      the shelf: ShelfPage, ShelfGrid, ShelfCard, useShelf, scroll and focus restore
-  item/         ★ ItemDetail → ItemPageDesktop / ItemPagePhone, state controls (values.tsx), Notes, History, drawers
-    progress/   ★ EpisodeTracker (series and anime)
-  palette/      the search and add palette, manual entry, usePaletteData
-  activity/     ActivityPage, heatmaps, genres, period picker
-  settings/     SettingsPage
-components/
-  ui/           shadcn primitives (vendored)
-  saga/         shared Saga components: Drawer (side drawer on desktop, bottom sheet on phones), Picker, Chip, …
-lib/            categories.ts (presentation per category), events.ts, status.ts, themes.ts, providerSearch.ts, …
-styles/         index.css (the token contract and derived tokens), themes/*.css
+src/
+├── app/                     main.tsx (providers, error boundary), routes.tsx, Shell, Sidebar, styleguide/
+├── features/
+│   ├── library/             the shelf: ShelfPage, ShelfGrid, ShelfCard, useShelf
+│   ├── item/              ★ ItemDetail → ItemPageDesktop / ItemPagePhone, Notes, History, drawers
+│   │   └── progress/      ★ EpisodeTracker (series and anime)
+│   ├── palette/             search and add, manual entry, usePaletteData
+│   ├── activity/            ActivityPage, heatmaps, genres, period picker
+│   └── settings/            SettingsPage
+├── components/
+│   ├── ui/                  shadcn primitives (vendored)
+│   └── saga/                shared Saga components: Drawer (bottom sheet on phones), Picker, Chip, …
+├── lib/                     categories.ts (presentation per category), events.ts, status.ts, themes.ts, …
+└── styles/                  index.css (token contract, derived tokens), themes/*.css
 ```
 
 - A feature imports `components/`, `lib/`, `@convex/_generated` and `@convex/shared`, and never another feature. `app/` is what composes features. ESLint enforces these boundaries.

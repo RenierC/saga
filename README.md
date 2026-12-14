@@ -16,9 +16,7 @@ I also wanted what those sites don't have: personal notes next to my own rating,
 
 It started self-indulgent: what if I had a tracker that did everything I wanted? I took the good pieces of the others and turned them around so it's about me, not the media. If you'd like your own library like that, Saga might suit you too.
 
-All-in-one trackers already exist. [Ryot](https://github.com/IgnisDa/ryot) and [Yamtrack](https://github.com/FuzzyGrim/Yamtrack) are self-hosted and cover more media types than Saga does, and apps like Sequel and Sofa do it on a phone. Saga's take is narrower: a private, personal-first journal for one person, driven from the keyboard.
-
-<!-- OWNER: one or two sentences in your words on how Saga differs from Ryot or Yamtrack in use, if you want more than "private, personal-first, keyboard". -->
+Saga's direction is narrow on purpose: a private, personal-first journal for one person, driven from the keyboard.
 
 ## A short tour
 
@@ -111,11 +109,7 @@ The dry run came first because I was importing my own library while I built Saga
 
 ## Design and type
 
-<!-- DRAFT: design stance, for the owner to review or rewrite. -->
-
 Saga is plain where you work and personal where you reflect. The palette, forms, pickers and dialogs behave the way you expect, with keyboard access and no surprises. The character goes into the places you read: the item page, your notes, Activity and the shelf. Calm means few loud things, not low contrast: every control looks like a control before you hover it, and a chosen state is obvious. There's no gamification, no streaks and no nagging.
-
-<!-- END DRAFT -->
 
 The themes are ones I've used for years in Neovim and VS Code. Kanagawa matched Saga's mood best, so it's the default. Each theme copies its official palette and maps it onto one small set of color tokens, and no color is allowed anywhere else in the code, so adding a theme means one CSS file and one line in `src/lib/themes.ts`.
 
@@ -129,7 +123,7 @@ Convex came out on top when I weighed what I wanted: realtime data, a simpler ba
 
 [ARCHITECTURE.md](ARCHITECTURE.md) maps the modules and names the files to copy when you add something, and [GLOSSARY.md](GLOSSARY.md) defines the words.
 
-<!-- OWNER: one line on why Bun, if you want it here. readme-notes.md doesn't say. -->
+I picked Bun because it's fast and runs TypeScript directly, scripts and CLI included. I also have a soft spot for tools written in Rust, which Bun has been since 1.4.
 
 ## What I'd do differently
 
