@@ -102,7 +102,12 @@ test.describe('on a phone', () => {
 
     await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Activity' }).tap()
     await expect(page).toHaveURL(/\/activity/)
-    await expect(page.getByText('Frieren').first()).toBeVisible()
-    await expect(page.getByText('E1', { exact: true }).first()).toBeVisible()
+    // The title's row sums up the period in one phrase ("Started, watched E1"), so match inside it.
+    await expect(
+      page
+        .getByRole('button', { name: /Frieren/ })
+        .getByText(/watched E1$/i)
+        .first(),
+    ).toBeVisible()
   })
 })

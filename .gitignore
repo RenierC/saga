@@ -5,8 +5,8 @@ test-results/
 /coverage/
 /docs/*
 !/docs/adr/
-AGENTS.md
-CLAUDE.md
+!/docs/design-brief.md
+AGENTS.local.md
 /.claude/
 .env
 .env.*

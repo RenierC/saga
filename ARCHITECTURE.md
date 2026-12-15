@@ -114,6 +114,8 @@ src/
 - The URL is the state. The selected item is `/:category/:id` and filters live in the query string.
 - The item page owns tracking, rating, progress and notes. "Edit details" covers details and nothing else.
 
+A cover upload never passes through a function. The client scales the image down on a canvas (`features/item/resizeCover.ts`), asks `items.generateCoverUploadUrl` for a storage URL, POSTs the file there and calls `items.setCover` with the storage id. There is no server-side re-encoding.
+
 `/styleguide` shows the tokens, the type roles and the real components on scratch data. Check a visual change there and on the real pages, at desktop and phone widths.
 
 ## Theme tokens
@@ -128,7 +130,27 @@ A theme file has two blocks. The first copies the official upstream palette unde
 
 Tailwind v4's `@theme` turns the tokens into utilities (`bg-surface`, `text-muted-foreground`, `bg-status-completed`, `fill-rating`), and components use those instead of writing `var(--x)`. Colors are mixed in `oklab`. `src/styles/themes.contrast.test.ts` reads every theme file and fails if status or muted text drops below 4.5:1 on the background or surface, or if muted text gets too close to the foreground. `bun run lint` rejects raw colors anywhere outside `src/styles/`.
 
-The type roles (`t-display`, `t-title`, `t-note`, `t-body`, `t-label`, `t-value` and the rest) live in `src/styles/index.css`. IBM Plex Serif is for titles and your own words, Sans for controls and labels, and Mono for every value.
+The type roles live in `src/styles/index.css`, and components use them instead of ad-hoc sizes. IBM Plex Serif is for titles and your own words, Sans for controls and labels, and Mono for every value. Text of one kind never switches face.
+
+| Role        | Face      | Size / line (px)     | Use                                                 |
+| ----------- | --------- | -------------------- | --------------------------------------------------- |
+| `t-display` | serif 500 | 32/37 (26 on phones) | the item title                                      |
+| `t-title`   | serif 500 | 22/27                | page and shelf titles                               |
+| `t-section` | serif 500 | 18/23                | section headings (History, Genres)                  |
+| `t-note`    | serif 400 | 15/25                | your note                                           |
+| `t-caption` | serif 400 | 14/18                | titles in lists and Activity rows                   |
+| `t-body`    | sans 400  | 14/20                | controls, sentences, menus                          |
+| `t-label`   | sans 500  | 12/16, muted         | labels and eyebrows                                 |
+| `t-micro`   | sans 500  | 11/14                | tags, key hints, chart axes; the smallest text size |
+| `t-value`   | mono 400  | 13/18, tabular       | dates, counts, ratings, progress, playtime          |
+
+The rest of the scale is small and also lives in `index.css`:
+
+- Spacing uses Tailwind's 4 px steps, with no parallel names. The smallest target on a phone is 44 px (`h-touch`, `size-touch`, `min-h-touch`).
+- Each theme sets `--radius` (6 px in Kanagawa) and the other radii derive from it; covers get 2 px (`rounded-cover`). Nested shapes are concentric: the outer radius is the inner radius plus the inset.
+- Motion has four durations: `exit` 100 ms for closing, `fast` 150 ms (the default) for hover, press and opening, `base` 200 ms for slides inside a control, `slow` 250 ms for page-level changes. Opening is a little slower than closing, and under reduced motion movement becomes a fade or nothing.
+- Borders separate things. Shadows are only for what floats (the palette, popovers, sheets) and a hovered card.
+- The one texture is paper grain (the `grain` utility) on the canvas, never behind notes, controls or overlays.
 
 ## Tests
 
@@ -138,6 +160,15 @@ The logic lives in the backend, so most of the tests do too. They describe behav
 - Provider parser tests run on recorded JSON fixtures, with no network.
 - There are a few component tests, only where the UI holds logic (the episode tracker, the palette, notes).
 - One Playwright smoke (`bun run test:e2e`) runs against a throwaway `bun dev` stack and calls the live providers.
+
+## Guardrails
+
+Rules a tool can check live in the tool. `bun run check` runs before every commit and in CI:
+
+- ESLint with `typescript-eslint` (including `no-floating-promises`), `@convex-dev/eslint-plugin` (no `filter` or `collect` in queries, argument validators, explicit table names) and import boundaries: features never import each other, providers never import each other, and the web app never imports `convex/model`.
+- The raw-color check and the contrast test from Theme tokens above.
+- knip for unused files, exports and dependencies; strict TypeScript, one config per side; Prettier.
+- The unit and component tests. The Playwright smoke runs on demand, since it calls live providers.
 
 ## Golden examples
 
