@@ -5,6 +5,7 @@ import type { FunctionArgs } from 'convex/server'
 import { api } from '@convex/_generated/api'
 import type { Id } from '@convex/_generated/dataModel'
 import { Drawer } from '@/components/saga/Drawer'
+import { useDemo } from '@/components/saga/DemoBanner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { resizeCover } from './resizeCover'
@@ -24,6 +25,7 @@ export function CoverDrawer({
   hasProviderCover: boolean
   onClose: () => void
 }) {
+  const demo = useDemo()
   const setCover = useMutation(api.items.setCover)
   const uploadUrl = useMutation(api.items.generateCoverUploadUrl)
   const [url, setUrl] = useState('')
@@ -73,25 +75,27 @@ export function CoverDrawer({
       }
     >
       {coverUrl && <img src={coverUrl} alt="Current cover" className="mx-auto max-h-48 max-w-full object-contain" />}
-      <div className="flex flex-col gap-1.5">
-        <Button type="button" variant="secondary" disabled={busy} onClick={() => fileInput.current?.click()}>
-          <ImageUp aria-hidden="true" /> {busy ? 'Saving' : 'Upload an image'}
-        </Button>
-        <small className="t-label">PNG, JPEG or WebP. It’s resized here before it uploads.</small>
-        <input
-          ref={fileInput}
-          type="file"
-          accept="image/png,image/jpeg,image/webp"
-          tabIndex={-1}
-          aria-hidden="true"
-          className="hidden"
-          onChange={(event) => {
-            const picked = event.target.files?.[0]
-            event.target.value = ''
-            if (picked) void save(() => upload(picked))
-          }}
-        />
-      </div>
+      {!demo && (
+        <div className="flex flex-col gap-1.5">
+          <Button type="button" variant="secondary" disabled={busy} onClick={() => fileInput.current?.click()}>
+            <ImageUp aria-hidden="true" /> {busy ? 'Saving' : 'Upload an image'}
+          </Button>
+          <small className="t-label">PNG, JPEG or WebP. It’s resized here before it uploads.</small>
+          <input
+            ref={fileInput}
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            tabIndex={-1}
+            aria-hidden="true"
+            className="hidden"
+            onChange={(event) => {
+              const picked = event.target.files?.[0]
+              event.target.value = ''
+              if (picked) void save(() => upload(picked))
+            }}
+          />
+        </div>
+      )}
       <form
         className="flex flex-col gap-1.5"
         onSubmit={(event) => {
@@ -100,7 +104,7 @@ export function CoverDrawer({
         }}
       >
         <label htmlFor="cover-url" className="t-label">
-          Or paste an HTTPS image link
+          {demo ? 'Paste an HTTPS image link' : 'Or paste an HTTPS image link'}
         </label>
         <div className="flex gap-2">
           <Input

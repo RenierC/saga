@@ -4,6 +4,7 @@ import type { Id } from '../_generated/dataModel'
 import type { cover } from '../schema'
 import type { Item } from './items'
 import * as valid from '../shared/validators'
+import { refuseInDemo } from './demo'
 
 export type Cover = Infer<typeof cover>
 export type CoverChoice =
@@ -33,6 +34,7 @@ async function resolve(ctx: MutationCtx, item: Item, choice: CoverChoice): Promi
     case 'none':
       return null
     case 'upload': {
+      refuseInDemo('Uploading a cover')
       const file = await ctx.db.system.get('_storage', choice.storageId)
       if (!file || !file.contentType?.startsWith('image/') || file.size > MAX_UPLOAD_BYTES)
         valid.fail('Upload an image of 2 MB or less')

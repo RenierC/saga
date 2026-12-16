@@ -12,6 +12,7 @@ import { PaletteSpecimen } from './Palette'
 import { SAMPLES, useSampleItem, type SampleKey } from './parts'
 import { CardSpecimen, Foundations, MotionSection } from './Sections'
 import { Sidebar } from '../Sidebar'
+import { DemoBanner } from '@/components/saga/DemoBanner'
 import './styleguide.css'
 
 const SECTIONS = [
@@ -166,14 +167,22 @@ function ShellSectionPage() {
     </div>
   )
   return (
-    <div className="flex flex-wrap items-start gap-10">
+    <div className="space-y-6">
       <div className="space-y-2">
-        <p className="t-label">Open</p>
-        {sidebar(false)}
+        <p className="t-label">Demo banner (only on the demo deployment)</p>
+        <div className="overflow-hidden rounded-md border border-border bg-background">
+          <DemoBanner />
+        </div>
       </div>
-      <div className="space-y-2">
-        <p className="t-label">Rail</p>
-        {sidebar(true)}
+      <div className="flex flex-wrap items-start gap-10">
+        <div className="space-y-2">
+          <p className="t-label">Open</p>
+          {sidebar(false)}
+        </div>
+        <div className="space-y-2">
+          <p className="t-label">Rail</p>
+          {sidebar(true)}
+        </div>
       </div>
     </div>
   )

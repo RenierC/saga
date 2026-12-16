@@ -16,6 +16,9 @@ const shared = {
 }
 
 export default defineConfig({
+  // No .env files: the Convex CLI writes VITE_CONVEX_URL (the loopback backend) into .env.local, and the client must
+  // keep using its own origin locally. Only a hosted build sets VITE_CONVEX_URL, in its environment (src/app/main.tsx).
+  envDir: false,
   plugins: [react(), tailwindcss()],
   resolve: {
     alias: {

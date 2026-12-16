@@ -15,6 +15,7 @@ import { useMediaQuery } from '@/lib/useMediaQuery'
 import { useTyping } from '@/lib/useTyping'
 import { cn } from '@/lib/utils'
 import { ScratchLabel } from '@/components/saga/ScratchLabel'
+import { DemoBanner, useDemo } from '@/components/saga/DemoBanner'
 import { Sidebar } from './Sidebar'
 
 const NARROW_DESKTOP = '(min-width: 768px) and (max-width: 1100px)'
@@ -42,6 +43,7 @@ function useCaptureTimeZone() {
 /** The desktop sidebar or the phone bottom bar, the routed page, the palette and toasts. */
 export function Shell() {
   useCaptureTimeZone()
+  const demo = useDemo()
   // One count query per category: a fixed list, so the hook order never changes.
   // eslint-disable-next-line react-hooks/rules-of-hooks
   const counts = Object.fromEntries(NAV_ORDER.map((key) => [key, useCategoryCount(key)])) as Record<
@@ -100,6 +102,7 @@ export function Shell() {
           onToggle={toggleSidebar}
         />
         <div className="grain flex min-w-0 flex-1 flex-col overflow-hidden" onScrollCapture={bar.onScrollCapture}>
+          {demo && <DemoBanner />}
           {pageTitle && (
             <header className="flex items-center justify-between gap-2 border-b border-border px-4 pt-4 pb-3 md:hidden">
               <h1 className="t-title">{pageTitle}</h1>

@@ -10,6 +10,7 @@ import * as itemDetails from './model/details'
 import * as shelf from './model/shelf'
 import * as palette from './model/palette'
 import * as covers from './model/covers'
+import * as demo from './model/demo'
 
 /** What a provider lookup can fill (`providers/types.ts` → ProviderDetails). */
 const providerDetails = {
@@ -117,7 +118,10 @@ export const link = mutation({
 
 export const generateCoverUploadUrl = mutation({
   args: {},
-  handler: async (ctx) => covers.sameOrigin(await ctx.storage.generateUploadUrl()),
+  handler: async (ctx) => {
+    demo.refuseInDemo('Uploading a cover')
+    return covers.sameOrigin(await ctx.storage.generateUploadUrl())
+  },
 })
 
 export const remove = mutation({

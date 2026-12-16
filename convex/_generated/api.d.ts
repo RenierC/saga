@@ -9,6 +9,9 @@
  */
 
 import type * as activity from "../activity.js";
+import type * as crons from "../crons.js";
+import type * as demo from "../demo.js";
+import type * as demoSeed from "../demoSeed.js";
 import type * as genreBackfill from "../genreBackfill.js";
 import type * as items from "../items.js";
 import type * as library from "../library.js";
@@ -16,6 +19,7 @@ import type * as model_activity from "../model/activity.js";
 import type * as model_covers from "../model/covers.js";
 import type * as model_dates from "../model/dates.js";
 import type * as model_days from "../model/days.js";
+import type * as model_demo from "../model/demo.js";
 import type * as model_details from "../model/details.js";
 import type * as model_episodes from "../model/episodes.js";
 import type * as model_events from "../model/events.js";
@@ -58,6 +62,9 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   activity: typeof activity;
+  crons: typeof crons;
+  demo: typeof demo;
+  demoSeed: typeof demoSeed;
   genreBackfill: typeof genreBackfill;
   items: typeof items;
   library: typeof library;
@@ -65,6 +72,7 @@ declare const fullApi: ApiFromModules<{
   "model/covers": typeof model_covers;
   "model/dates": typeof model_dates;
   "model/days": typeof model_days;
+  "model/demo": typeof model_demo;
   "model/details": typeof model_details;
   "model/episodes": typeof model_episodes;
   "model/events": typeof model_events;

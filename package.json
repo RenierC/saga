@@ -49,6 +49,8 @@
     "library:update": "bash scripts/library-update.sh",
     "library:restart": "systemctl --user restart saga-library",
     "library:logs": "journalctl --user -u saga-library -f",
+    "demo:reset": "HOME=$PWD/.saga-data/home CONVEX_AGENT_MODE=anonymous bun node_modules/.bin/convex run demo:reset",
+    "demo:seed": "bun --no-env-file scripts/demo-seed.ts",
     "scratch:seed": "Z=$(ls -t \"$(bun --no-env-file scripts/library-home.ts)\"/exports/*.zip | head -1) && echo \"Seeding scratch from $Z\" && HOME=$PWD/.saga-data/home CONVEX_AGENT_MODE=anonymous bun node_modules/.bin/convex import --replace-all -y \"$Z\"",
     "library:export": "D=\"$(bun --no-env-file scripts/library-home.ts)\" R=$PWD && mkdir -p \"$D/exports\" && cd \"$D/library/project\" && HOME=$R/.saga-data/home CONVEX_AGENT_MODE=anonymous bun $R/node_modules/.bin/convex export --path \"$D/exports/$(date +%Y%m%d-%H%M%S).zip\"",
     "build": "vite build",

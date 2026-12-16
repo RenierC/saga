@@ -19,12 +19,14 @@ import { PaletteProvider } from '@/lib/palette'
 import { ThemeProvider } from '@/lib/theme'
 import { AppRoutes } from './routes'
 
-// Convex is reached through the page's own origin: the web server proxies /api to the local backend
-// on loopback (vite.config.ts), so the same client works on this machine and over `tailscale serve`.
+// Locally, Convex is reached through the page's own origin: the web server proxies /api to the backend on loopback
+// (vite.config.ts), so the same client works on this machine and over `tailscale serve`. A hosted build (the demo)
+// sets VITE_CONVEX_URL to its cloud deployment at build time.
+const convexUrl = import.meta.env.VITE_CONVEX_URL || window.location.origin
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ThemeProvider>
-      <ConvexProvider client={new ConvexReactClient(window.location.origin)}>
+      <ConvexProvider client={new ConvexReactClient(convexUrl)}>
         <BrowserRouter>
           <CategoryPreferencesProvider>
             <PaletteProvider>
