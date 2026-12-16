@@ -128,12 +128,21 @@ async function wipe(ctx: MutationCtx) {
   return budget > 0
 }
 
+/** The reset's second lock, besides SAGA_DEMO=1: it only wipes a library it seeded itself, or an empty one. A real
+ * library never has `demo` in its settings, so setting SAGA_DEMO on it by mistake can't wipe it. */
+async function seededByTheDemo(ctx: MutationCtx) {
+  if ((await ctx.db.query('settings').first())?.demo) return true
+  return (await ctx.db.query('items').first()) === null
+}
+
 /** Replaces the library with the seed, dates moved to end at `now`. Keeps the library's time zone (UTC if it has
  * none), and rebuilds the `days` rollup in it. Returns false when the wipe needs another pass (call it again). */
 export async function reset(ctx: MutationCtx, seed: Seed, now = Date.now()) {
+  if (!(await seededByTheDemo(ctx)))
+    throw new Error('Refusing to reset: SAGA_DEMO is 1, but the demo did not seed this library. Unset SAGA_DEMO here.')
   const zone = await days.libraryZone(ctx)
   if (!(await wipe(ctx))) return false
-  await ctx.db.insert('settings', { timeZone: zone })
+  await ctx.db.insert('settings', { timeZone: zone, demo: true })
 
   const by = shiftFor(seed, zone, now)
   const move = (at: number) => Math.min(shiftDays(at, by, zone), now)

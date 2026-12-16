@@ -16,10 +16,12 @@ afterEach(() => {
   vi.unstubAllEnvs()
 })
 
+/** A demo deployment as it runs: it starts empty, the first reset seeds it, then visitors use it. */
 async function demoLibrary() {
   vi.stubEnv('SAGA_DEMO', '1')
   const t = backend()
   await t.mutation(api.settings.captureTimeZone, { timeZone: ZONE })
+  await t.mutation(internal.demo.reset, {})
   return t
 }
 
@@ -124,6 +126,15 @@ test('without demo mode nothing changes: no banner, uploads work and the reset l
   await t.mutation(api.items.create, { category: 'games', title: 'Hades' })
   await expect(t.mutation(api.items.generateCoverUploadUrl, {})).resolves.toEqual(expect.any(String))
   await t.mutation(internal.demo.reset, {})
+  expect(await titles(t)).toEqual(['Hades'])
+})
+
+test('demo mode switched on for a real library by mistake refuses to wipe it', async () => {
+  const t = backend()
+  await t.mutation(api.settings.captureTimeZone, { timeZone: ZONE })
+  await t.mutation(api.items.create, { category: 'games', title: 'Hades' })
+  vi.stubEnv('SAGA_DEMO', '1')
+  await expect(t.mutation(internal.demo.reset, {})).rejects.toThrow(/Refusing to reset/)
   expect(await titles(t)).toEqual(['Hades'])
 })
 

@@ -142,8 +142,9 @@ export default defineSchema({
     .index('by_category_at', ['category', 'at']),
 
   // Library-wide settings, one row. `timeZone` (an IANA name, captured from the browser) decides which day an
-  // event belongs to in `days`.
-  settings: defineTable({ timeZone: v.string() }),
+  // event belongs to in `days`. `demo` is set only by the demo's reset (model/demo.ts): the second lock it needs, with
+  // SAGA_DEMO=1, before it wipes a library that isn't empty.
+  settings: defineTable({ timeZone: v.string(), demo: v.optional(v.literal(true)) }),
 
   // The Activity rollup: one row per local day, with what each title did that day. Written by `model/days.ts`
   // in the mutation that records or removes an event, so the heatmaps read at most 366 rows a year.
