@@ -3,7 +3,7 @@ import { cleanup, render, screen } from '@testing-library/react'
 import { useEffect } from 'react'
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router-dom'
 import { CategoryPreferencesProvider } from '@/lib/categoryPreferences'
-import { CategoryRoute, FirstVisibleCategory } from './routes'
+import { AllShelf, CategoryRoute } from './routes'
 
 vi.mock('@/features/library/ShelfPage', () => ({ ShelfPage: () => <Outlet /> }))
 vi.mock('@/features/item/ItemDetail', () => ({ ItemDetail: () => null }))
@@ -54,11 +54,7 @@ describe('category routes', () => {
     },
   )
 
-  it.each(['/', '/unknown/stale-item'])('uses the first visible category for %s', (path) => {
-    localStorage.setItem(
-      'saga-category-preferences',
-      JSON.stringify({ categoryOrder: ['games', 'books'], visibleCategories: ['games', 'books'] }),
-    )
+  it.each(['/', '/unknown/stale-item'])('opens the All shelf for %s', (path) => {
     render(
       <MemoryRouter initialEntries={[path]}>
         <CategoryPreferencesProvider>
@@ -66,12 +62,12 @@ describe('category routes', () => {
             <Route path="/:category" element={<CategoryRoute />}>
               <Route path=":id" element={<StaleDetail />} />
             </Route>
-            <Route path="/games" element={<p>First visible games</p>} />
-            <Route path="*" element={<FirstVisibleCategory />} />
+            <Route path="/all" element={<p>The All shelf</p>} />
+            <Route path="*" element={<AllShelf />} />
           </Routes>
         </CategoryPreferencesProvider>
       </MemoryRouter>,
     )
-    expect(screen.getByText('First visible games')).toBeInTheDocument()
+    expect(screen.getByText('The All shelf')).toBeInTheDocument()
   })
 })

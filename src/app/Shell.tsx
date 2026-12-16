@@ -8,7 +8,6 @@ import { Toaster } from '@/components/ui/sonner'
 import { Palette } from '@/features/palette/Palette'
 import { ShelfContinuityProvider } from '@/features/library/shelfContinuity'
 import { NAV_ORDER, categoryOfPath, shelfOfPath, type Category } from '@/lib/categories'
-import { useCategoryPreferences } from '@/lib/categoryPreferences'
 import { usePalette } from '@/lib/palette'
 import { useShortcut } from '@/lib/shortcuts'
 import { useMediaQuery } from '@/lib/useMediaQuery'
@@ -56,7 +55,6 @@ export function Shell() {
   const [narrowOverride, setNarrowOverride] = useState<boolean | null>(null)
   useEffect(() => setNarrowOverride(null), [narrowDesktop])
   const { openPalette, closePalette, isOpen, mode } = usePalette()
-  const { visibleCategories } = useCategoryPreferences()
   const bar = useHideOnScroll()
   // The keyboard needs the room, and Save sits right above it.
   const typing = useTyping()
@@ -126,7 +124,7 @@ export function Shell() {
         hidden={!isOpen && (bar.hidden || typing)}
         overPalette={isOpen}
         current={paletteMode ?? current}
-        shelfHref={`/${shelf ?? visibleCategories[0]}`}
+        shelfHref={`/${shelf ?? 'all'}`}
         onSearch={barSearch}
         onAdd={barAdd}
       />

@@ -21,21 +21,21 @@ export function AppRoutes() {
           <Route path=":id" element={<ItemDetail />} />
         </Route>
       </Route>
-      <Route path="*" element={<FirstVisibleCategory />} />
+      <Route path="*" element={<AllShelf />} />
     </Routes>
   )
 }
 
-export function FirstVisibleCategory() {
-  const { visibleCategories } = useCategoryPreferences()
-  return <Navigate to={`/${visibleCategories[0]}`} replace />
+/** Home, and where an unknown path lands: the All shelf. */
+export function AllShelf() {
+  return <Navigate to="/all" replace />
 }
 
 /** A known, visible category shows its shelf (and item); a hidden one explains itself before any item content mounts. */
 export function CategoryRoute() {
   const { category } = useParams()
   const { isVisible } = useCategoryPreferences()
-  if (!isShelf(category)) return <FirstVisibleCategory />
+  if (!isShelf(category)) return <AllShelf />
   if (category !== 'all' && !isVisible(category))
     return (
       <div className="flex h-full min-h-0 items-center justify-center p-6 text-center">
