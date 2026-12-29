@@ -49,7 +49,7 @@ export function GenreSection({ genres, label }: { genres: Genres | undefined; la
                     <span className="t-value text-muted-foreground">{genre.titleCount}</span>
                     <span className="t-value w-12 text-right">{rating(genre.meanRating)}</span>
                   </span>
-                  <span className="block h-1.5 overflow-hidden rounded-full bg-foreground/10">
+                  <span className="block h-1.5 overflow-hidden rounded-full bg-track">
                     <span
                       className="block h-full rounded-full bg-status-active/70"
                       style={{ width: `${(genre.titleCount / max) * 100}%` }}

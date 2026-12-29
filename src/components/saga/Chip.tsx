@@ -26,7 +26,7 @@ export const chipClass = (selected: boolean) =>
   cn(
     outlinedControl,
     'inline-flex shrink-0 whitespace-nowrap',
-    selected ? controlSelected : cn('border-border bg-surface text-foreground/80 hover:text-foreground', controlHover),
+    selected ? controlSelected : cn('border-input bg-surface text-foreground/80 hover:text-foreground', controlHover),
   )
 
 /** A toggle choice in the outlined style. Selected is filled with the strong border; the rest sit on the surface.

@@ -11,7 +11,7 @@ const buttonVariants = cva(
         primary: "bg-primary text-primary-foreground hover:bg-primary/85 active:bg-primary/75",
         // Outlined: surface fill with a border that brightens on hover.
         secondary:
-          "border border-border bg-surface text-foreground hover:border-selected-border hover:bg-hover active:bg-selected",
+          "border border-input bg-surface text-foreground hover:border-selected-border hover:bg-hover active:bg-selected",
         // Text only.
         quiet: "text-muted-foreground hover:bg-hover hover:text-foreground active:bg-selected",
         destructive:

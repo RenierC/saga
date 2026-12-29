@@ -134,7 +134,7 @@ export function ItemMenu({ actions }: { actions: ItemActions }) {
           type="button"
           aria-label="More actions"
           className={cn(
-            'grid size-8 shrink-0 place-items-center rounded-md border border-border bg-surface text-foreground transition-colors duration-fast ease-out max-md:size-touch',
+            'grid size-8 shrink-0 place-items-center rounded-md border border-input bg-surface text-foreground transition-colors duration-fast ease-out max-md:size-touch',
             controlHover,
             controlOpen,
           )}

@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { THEMES } from '@/lib/themes'
 
 // Every theme keeps its words readable: status, destructive and muted text reach WCAG AA (4.5:1) on the canvas and on cards,
-// labels on status fills do too, and muted text still recedes from the foreground. Reads the theme files as written, so a new theme or a new
+// labels on status fills do too, controls have a visible edge, and muted text still recedes from the foreground. Reads the theme files as written, so a new theme or a new
 // mapping can't regress it (ARCHITECTURE.md → Theme tokens).
 
 type Rgba = [r: number, g: number, b: number, alpha: number]
@@ -111,6 +111,10 @@ describe.each(THEMES.map((theme) => theme.id))('theme %s', (id) => {
 
   it('the destructive fill keeps its label readable', () => {
     expect(contrast(color('destructive-foreground'), color('destructive'))).toBeGreaterThanOrEqual(4.5)
+  })
+
+  it('a control shows its edge at rest', () => {
+    expect(contrast(color('input'), color('background'))).toBeGreaterThanOrEqual(1.25)
   })
 
   it('muted text recedes from the foreground', () => {

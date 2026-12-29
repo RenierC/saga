@@ -45,7 +45,7 @@ export function PeriodPicker({
           ),
     )
   return (
-    <div className="flex items-center rounded-md border border-border bg-surface">
+    <div className="flex items-center rounded-md border border-input bg-surface">
       <button
         type="button"
         className={step}
@@ -67,7 +67,7 @@ export function PeriodPicker({
         <PopoverTrigger asChild>
           <button
             type="button"
-            className="t-body flex h-8 items-center gap-1.5 border-x border-border px-3 hover:bg-hover max-md:h-touch"
+            className="t-body flex h-8 items-center gap-1.5 border-x border-input px-3 hover:bg-hover max-md:h-touch"
             aria-label={`Choose ${mode}: ${periodLabel(mode, dateKey)}`}
           >
             <CalendarDays size={14} aria-hidden="true" className="text-muted-foreground" />

@@ -144,7 +144,7 @@ function TitleRow({ title, words }: { title: Title; words: Category | 'all' }) {
 }
 
 export const quietButton = cn(
-  't-body inline-flex h-7 items-center gap-1.5 rounded-md border border-border px-2.5 text-muted-foreground transition-colors duration-fast ease-out hover:text-foreground max-md:h-touch',
+  't-body inline-flex h-7 items-center gap-1.5 rounded-md border border-input px-2.5 text-muted-foreground transition-colors duration-fast ease-out hover:text-foreground max-md:h-touch',
   controlHover,
 )
 

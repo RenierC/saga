@@ -154,7 +154,7 @@ export function EpisodeTracker({ episodes, phone = false }: { episodes: Episodes
       </p>
     ) : shownTotal > 60 ? (
       <div
-        className={'h-1 flex-1 overflow-hidden rounded-full bg-foreground/10'}
+        className={'h-1 flex-1 overflow-hidden rounded-full bg-track'}
         role="progressbar"
         aria-label="Episodes watched"
         aria-valuemin={0}
@@ -177,7 +177,7 @@ export function EpisodeTracker({ episodes, phone = false }: { episodes: Episodes
             key={episode}
             className={cn(
               'h-full flex-1 rounded-[2px]',
-              isMarked(shownMarks, episode) ? 'bg-status-active' : 'bg-foreground/15',
+              isMarked(shownMarks, episode) ? 'bg-status-active' : 'bg-track',
             )}
           />
         ))}
@@ -206,7 +206,7 @@ export function EpisodeTracker({ episodes, phone = false }: { episodes: Episodes
                     ? 'bg-status-active'
                     : hover !== null && episode <= hover
                       ? 'bg-status-active/45'
-                      : 'bg-foreground/15',
+                      : 'bg-track',
                   isNext(episode) && !marked && 'ring-1 ring-status-active ring-offset-1 ring-offset-surface',
                 )}
               />
@@ -268,7 +268,7 @@ export function EpisodeTracker({ episodes, phone = false }: { episodes: Episodes
                 </button>
                 <button
                   type="button"
-                  className="t-label rounded-md border border-border px-2 py-1 hover:bg-hover hover:text-foreground"
+                  className="t-label rounded-md border border-input px-2 py-1 hover:bg-hover hover:text-foreground"
                   onClick={() => {
                     setAsking(null)
                     void run({ type: 'only', episode, ...where(shown) })

@@ -14,7 +14,7 @@
    Every theme file sets exactly these (see themes/kanagawa.css):
      surfaces    --background --surface --surface-raised --sidebar
      text        --foreground --muted-foreground
-     lines       --border --input --ring
+     lines       --border (dividers, cards) --input (the edge of every control) --ring
      accents     --primary --primary-foreground --destructive --destructive-foreground
      status      --status-<queued|active|paused|completed|dropped> and their -foreground
      data        --rating --chart-1..5
@@ -40,8 +40,10 @@
   --sidebar-border: var(--border);
   --sidebar-ring: var(--ring);
 
-  /* Interaction states */
-  --hover: color-mix(in oklab, var(--foreground) 6%, transparent);
+  /* Interaction states, and the unfilled part of a scale (episode pips, rating steps, genre bars).
+     A light theme raises --tint: the same share of ink shows less on a light canvas (catppuccin-latte). */
+  --hover: color-mix(in oklab, var(--foreground) calc(6% * var(--tint, 1)), transparent);
+  --track: color-mix(in oklab, var(--foreground) calc(15% * var(--tint, 1)), transparent);
   --selected: var(--surface-raised);
   --selected-border: color-mix(in oklab, var(--foreground) 55%, var(--background));
 
@@ -84,6 +86,7 @@
   --color-destructive-foreground: var(--destructive-foreground);
   --color-rating: var(--rating);
   --color-hover: var(--hover);
+  --color-track: var(--track);
   --color-selected: var(--selected);
   --color-selected-border: var(--selected-border);
   --color-status-queued: var(--status-queued);

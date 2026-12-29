@@ -132,10 +132,10 @@ A cover upload never passes through a function. The client scales the image down
 Colors come only from the theme contract ([ADR 0007](docs/adr/0007-theme-tokens-are-the-only-colors.md)). Every theme sets exactly these tokens in `src/styles/themes/<id>.css`, under `[data-theme="<id>"]`:
 
 - surfaces `--background --surface --surface-raised --sidebar`, text `--foreground --muted-foreground`
-- lines `--border --input --ring`, accents `--primary --primary-foreground --destructive --destructive-foreground`
+- lines `--border` (dividers and cards), `--input` (the edge of every control) and `--ring`, accents `--primary --primary-foreground --destructive --destructive-foreground`
 - `--status-<queued|active|paused|completed|dropped>` and each one's `-foreground`, data `--rating --chart-1..5`, plus `--radius` and `color-scheme`
 
-A theme file has two blocks. The first copies the official upstream palette under its own names (`--kanagawa-sumiInk3`, `--ctp-mauve`, `--tn-blue`) and links to where it came from. The second maps those names onto the contract. Adding a theme means one such file and one line in `src/lib/themes.ts`. Derived tokens, such as shadcn's names, hover and selected states and shadows, are defined once in `src/styles/index.css`.
+A theme file has two blocks. The first copies the official upstream palette under its own names (`--kanagawa-sumiInk3`, `--ctp-mauve`, `--tn-blue`) and links to where it came from. The second maps those names onto the contract. Adding a theme means one such file and one line in `src/lib/themes.ts`. Derived tokens, such as shadcn's names, hover and selected states and shadows, are defined once in `src/styles/index.css`. A light theme can raise `--tint`, which strengthens the hover and track fills together.
 
 Tailwind v4's `@theme` turns the tokens into utilities (`bg-surface`, `text-muted-foreground`, `bg-status-completed`, `fill-rating`), and components use those instead of writing `var(--x)`. Colors are mixed in `oklab`. `src/styles/themes.contrast.test.ts` reads every theme file and fails if status or muted text drops below 4.5:1 on the background or surface, or if muted text gets too close to the foreground. `bun run lint` rejects raw colors anywhere outside `src/styles/`.
 

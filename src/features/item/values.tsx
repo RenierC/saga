@@ -91,7 +91,7 @@ export function RatingValue({ item }: { item: ItemDoc }) {
             <span
               className={cn(
                 'h-3.5 w-2 rounded-[2px] transition-colors duration-fast ease-out',
-                value <= shown ? 'bg-rating' : 'bg-foreground/15 group-hover/step:bg-foreground/30',
+                value <= shown ? 'bg-rating' : 'bg-track group-hover/step:bg-foreground/30',
               )}
             />
           </button>
@@ -342,7 +342,7 @@ export function RatingScale({ item }: { item: ItemDoc }) {
             <span
               className={cn(
                 'h-7 w-full rounded-[3px] transition-colors duration-exit',
-                value <= shown ? 'bg-rating' : 'bg-foreground/15',
+                value <= shown ? 'bg-rating' : 'bg-track',
               )}
             />
           </button>

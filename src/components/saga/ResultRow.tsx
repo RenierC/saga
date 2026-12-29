@@ -139,7 +139,7 @@ export function ResultRow({
         {adds && (
           <span
             aria-hidden="true"
-            className="grid size-9 shrink-0 place-items-center rounded-md border border-border bg-surface text-foreground md:hidden"
+            className="grid size-9 shrink-0 place-items-center rounded-md border border-input bg-surface text-foreground md:hidden"
           >
             <Plus size={18} />
           </span>

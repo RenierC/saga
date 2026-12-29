@@ -72,7 +72,7 @@ export function SettingsPage() {
                     'flex min-w-0 flex-col gap-2 rounded-lg border p-2 text-left transition-colors duration-fast max-md:min-h-touch',
                     theme === option.id
                       ? 'border-selected-border bg-selected'
-                      : cn('border-border bg-surface', controlHover),
+                      : cn('border-input bg-surface', controlHover),
                   )}
                   onClick={() => setTheme(option.id)}
                   onKeyDown={(event) => {

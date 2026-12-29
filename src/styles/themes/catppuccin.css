@@ -84,7 +84,7 @@
 /* Latte on a light canvas: surface0 as the card surface left text under 4.5:1, so cards step down to mantle,
    and the pastel accents darken (toward black, which keeps their hue) until status words read at 4.5:1;
    the labels on those fills move to base so they still read.
-   Grain reads weaker on a light canvas. */
+   Grain and tints read weaker on a light canvas. */
 [data-theme='catppuccin-latte'] {
   --surface: var(--ctp-mantle);
   --surface-raised: var(--ctp-surface0);
@@ -100,4 +100,5 @@
   --destructive: color-mix(in oklab, var(--ctp-red) 90%, black);
   --rating: var(--status-queued);
   --grain: 0.07;
+  --tint: 1.75;
 }

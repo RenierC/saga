@@ -126,7 +126,7 @@ export function Sidebar({ collapsed, counts, pathname, onToggle, onSearch, onAdd
               {!collapsed && (
                 <>
                   <span className="mr-auto">Search</span>
-                  <kbd className="t-micro rounded-sm border border-border px-1">/</kbd>
+                  <kbd className="t-micro rounded-sm border border-input px-1">/</kbd>
                 </>
               )}
             </Button>

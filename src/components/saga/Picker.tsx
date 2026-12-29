@@ -45,7 +45,7 @@ export type PickerSearch<T extends string> = {
 
 /** The outlined control that opens a picker or a sheet, in full foreground; add `controlSelected` for a non-default
  * choice. */
-export const pickerControl = cn(outlinedControl, 'flex border-border bg-surface text-foreground', controlHover)
+export const pickerControl = cn(outlinedControl, 'flex border-input bg-surface text-foreground', controlHover)
 
 /** The usual control for a `Picker`'s `trigger`: outlined, an optional icon, what it shows (`value` unless
  * `children` say more) and a chevron. Named "Label: value" like every picker control; `active` marks a
@@ -159,7 +159,7 @@ export function Picker<T extends string>({
       aria-label={search.label}
       placeholder={search.label}
       value={query}
-      className="t-body h-touch w-full rounded-md border border-border bg-background px-2 md:h-7"
+      className="t-body h-touch w-full rounded-md border border-input bg-background px-2 md:h-7"
       onChange={(event) => setQuery(event.target.value)}
       onKeyDown={(event) => {
         // The menu's type-ahead stays out of the field; Escape still closes.

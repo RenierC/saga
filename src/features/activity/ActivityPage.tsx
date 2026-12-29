@@ -94,7 +94,7 @@ export function ActivityPage() {
             </div>
             <PeriodPicker mode={mode} dateKey={dateKey} onChange={(key) => change(() => setDateKey(key))} />
           </div>
-          <ChipRow role="group" aria-label="Category" className="-mx-4 px-4 @3xl:-mx-8 @3xl:px-8">
+          <ChipRow role="group" aria-label="Category" className="-mx-4 px-4">
             {(['all', ...visibleCategories] as const).map((key) => {
               const Icon = key === 'all' ? LibraryBig : categoryOf(key).icon
               return (

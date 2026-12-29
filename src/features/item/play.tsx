@@ -15,7 +15,7 @@ import type { Size } from './values'
 
 /** A value in a quiet chip that opens its picker or sheet. */
 const chip = cn(
-  'group inline-flex cursor-pointer items-center gap-1 rounded-md border border-border text-left transition-colors duration-fast ease-out',
+  'group inline-flex cursor-pointer items-center gap-1 rounded-md border border-input text-left transition-colors duration-fast ease-out',
   controlHover,
 )
 const chevron = <ChevronDown size={12} aria-hidden="true" className={openChevron} />
@@ -255,7 +255,7 @@ function PlaytimeField({ item }: { item: ItemDoc }) {
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-0.5 rounded-md border border-border bg-background px-1.5 transition-colors duration-fast ease-out focus-within:border-selected-border',
+        'inline-flex items-center gap-0.5 rounded-md border border-input bg-background px-1.5 transition-colors duration-fast ease-out focus-within:border-selected-border',
         fieldWell,
         'px-2.5',
       )}
