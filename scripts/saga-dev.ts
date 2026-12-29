@@ -93,7 +93,10 @@ const viteEnv = {
   // Only the default scratch library says so in the UI; `bun run library` and e2e never do.
   VITE_SAGA_SCRATCH: process.env.SAGA_DATA_ROOT ? '' : '1',
 }
+// --no-env-file: Bun would load the .env.local the Convex CLI writes here, and its VITE_CONVEX_URL makes the client act
+// as the hosted build (vite.config.ts → envDir only stops Vite's own loading).
 const viteArgs = (args: string[]) => [
+  '--no-env-file',
   resolve(root, 'node_modules/vite/bin/vite.js'),
   ...args,
   '--config',
