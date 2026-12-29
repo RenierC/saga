@@ -5,9 +5,10 @@ import type { Doc } from '../_generated/dataModel'
 import type { Item } from './items'
 import { record, remove } from './events'
 import { move, undoStart } from './finishes'
-import * as ranges from './episodes'
+import { isUndoable, latest, recentEvents } from './episodes'
 import * as valid from '../shared/validators'
 import { categoryFacts, isEpisodic } from '../shared/categories'
+import { applyMark, diff, mark, rangesOf, unmark, withRanges, type MarkCommand } from '../shared/episodes'
 
 /** Where the reader is in a book. */
 export async function setPage(ctx: MutationCtx, item: Item, pageNumber: number) {
@@ -46,35 +47,27 @@ export async function logPlay(
     await record(ctx, item, { type: 'progress', ...(playtimeMinutes === null ? {} : { playtimeMinutes }) }, now)
 }
 
-export type EpisodeCommand =
-  | { type: 'next' }
-  | { type: 'only' | 'through' | 'unmark'; episode: number; season?: number }
-  | { type: 'newViewing' }
-  | { type: 'undo' }
+export type EpisodeCommand = MarkCommand | { type: 'newViewing' } | { type: 'undo' }
 
 /** One change to the episodes watched. Marking starts the first viewing; `undo` reverses the latest change. */
 export async function episodes(ctx: MutationCtx, item: Item, command: EpisodeCommand) {
   if (!isEpisodic(item.category)) throw new Error('Only series and anime track episodes')
   if (command.type === 'undo') return undo(ctx, item)
   const now = Date.now()
-  let viewing = await ranges.latest(ctx, item._id)
+  let viewing = await latest(ctx, item._id)
   if (command.type === 'newViewing') return newViewing(ctx, item, viewing, now)
   if (!viewing) viewing = await startViewing(ctx, item, 1, now)
 
-  const season = command.type === 'next' || command.season === undefined ? viewing.season : valid.season(command.season)
+  if (command.type !== 'next') {
+    valid.episode(command.episode)
+    if (command.season !== undefined) valid.season(command.season)
+  }
+  const { season, before, after, marks } = applyMark(viewing, command)
   if (!categoryFacts(item.category).seasons && season !== 1) throw new Error('Anime has one season')
-  const before = ranges.rangesOf(viewing.marks, season)
-  const number = command.type === 'next' ? ranges.nextUnmarked(before) : valid.episode(command.episode)
-  const after =
-    command.type === 'unmark'
-      ? ranges.unmark(before, number, number)
-      : command.type === 'through'
-        ? ranges.mark(before, 1, number)
-        : ranges.mark(before, number, number)
-  const { added, removed } = ranges.diff(before, after)
+  const { added, removed } = diff(before, after)
   if (!added.length && !removed.length) return
   if (added.length) await move(ctx, item, { kind: 'start' }, now)
-  await ctx.db.patch('viewings', viewing._id, { marks: ranges.withRanges(viewing.marks, season, after), season })
+  await ctx.db.patch('viewings', viewing._id, { marks, season })
   await ctx.db.patch('items', item._id, { updatedAt: now })
   await record(ctx, item, { type: 'episodes', viewing: viewing.number, season, added, removed }, now)
 }
@@ -102,8 +95,8 @@ async function newViewing(ctx: MutationCtx, item: Item, current: Doc<'viewings'>
 
 /** Reverses the latest episode change or new viewing, and the automatic start it caused. */
 async function undo(ctx: MutationCtx, item: Item) {
-  const recent = await ranges.recentEvents(ctx, item._id)
-  const target = recent.find(ranges.isUndoable)
+  const recent = await recentEvents(ctx, item._id)
+  const target = recent.find(isUndoable)
   if (!target || (target.change.type !== 'episodes' && target.change.type !== 'viewing_started')) return
   const number = target.change.viewing
   const viewing = await ctx.db
@@ -122,13 +115,10 @@ async function undo(ctx: MutationCtx, item: Item) {
     if (viewing) {
       const { season, added, removed } = target.change
       const restored = removed.reduce(
-        (current, { from, to }) => ranges.mark(current, from, to),
-        added.reduce(
-          (current, { from, to }) => ranges.unmark(current, from, to),
-          ranges.rangesOf(viewing.marks, season),
-        ),
+        (current, { from, to }) => mark(current, from, to),
+        added.reduce((current, { from, to }) => unmark(current, from, to), rangesOf(viewing.marks, season)),
       )
-      await ctx.db.patch('viewings', viewing._id, { marks: ranges.withRanges(viewing.marks, season, restored) })
+      await ctx.db.patch('viewings', viewing._id, { marks: withRanges(viewing.marks, season, restored) })
     }
     await undoStart(ctx, item, target.at)
   }

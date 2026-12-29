@@ -1,27 +1,36 @@
 import { useEffect, useState } from 'react'
 import { useAction, useMutation, useQuery } from 'convex/react'
+import type { OptimisticLocalStore } from 'convex/browser'
 import type { FunctionArgs } from 'convex/server'
 import { api } from '@convex/_generated/api'
 import { categoryFacts, isEpisodic } from '@convex/shared/categories'
+import { applyMark, nextUnmarked, rangesOf, type Range } from '@convex/shared/episodes'
 import { hasGuide } from '@convex/shared/providers'
 import type { ItemDoc } from '@/features/item/facts'
 import { tick } from '@/lib/haptics'
 import { saveFailed } from '@/lib/toasts'
 import { errorText } from '@/lib/utils'
 
-export type Command = FunctionArgs<typeof api.progress.episodeCommand>['command']
+type EpisodeCommandArgs = FunctionArgs<typeof api.progress.episodeCommand>
+export type Command = EpisodeCommandArgs['command']
 type Guide = {
   seasons: { season: number; episodeOrder: number | null }[]
   episodes: { season: number; number: number; name: string }[]
 }
-type Range = { from: number; to: number }
 
 export const isMarked = (ranges: Range[], episode: number) => ranges.some((r) => r.from <= episode && episode <= r.to)
 export const countOf = (ranges: Range[]) => ranges.reduce((sum, r) => sum + r.to - r.from + 1, 0)
-export const nextUnmarked = (ranges: Range[]) => {
-  let episode = 1
-  while (isMarked(ranges, episode)) episode++
-  return episode
+
+/** Shows a mark before the server answers, by the server's own rule, so a quick second click works from the first one
+ * (at a season's end it moves on, never past the last episode). Convex takes it back if the save fails. Undo and a
+ * new viewing depend on stored history, so they wait for the server. */
+function showMark(store: OptimisticLocalStore, { id, command }: EpisodeCommandArgs) {
+  if (command.type === 'undo' || command.type === 'newViewing') return
+  const viewing = store.getQuery(api.progress.viewing, { id })
+  if (viewing === undefined) return
+  const current = viewing ?? { number: 1, season: 1, marks: [], startedAt: Date.now() }
+  const { season, marks } = applyMark(current, command)
+  store.setQuery(api.progress.viewing, { id }, { ...current, season, marks, canUndo: true })
 }
 
 /** Episode names when the source has a guide (`shared/providers.ts`): series from TVmaze get seasons and names, anime
@@ -54,12 +63,11 @@ function useGuide(item: ItemDoc) {
 export function useEpisodes(item: ItemDoc) {
   const episodic = isEpisodic(item.category)
   const viewing = useQuery(api.progress.viewing, episodic ? { id: item._id } : 'skip')
-  const send = useMutation(api.progress.episodeCommand)
+  const send = useMutation(api.progress.episodeCommand).withOptimisticUpdate(showMark)
   const guide = useGuide(item)
   // A season picked in the tracker's tabs; it lapses as soon as Next episode moves (new season, new viewing), so the
   // pips and the list always follow what you're watching.
   const [browse, setBrowse] = useState<{ anchor: string; season: number } | null>(null)
-  const [busy, setBusy] = useState(false)
   if (!episodic || viewing === undefined) return null
 
   const oneSeason = !categoryFacts(item.category).seasons
@@ -67,18 +75,15 @@ export function useEpisodes(item: ItemDoc) {
   const totalEpisodes = (details.category === 'anime' ? details.totalEpisodes : undefined) ?? null
   const totalSeasons = (details.category === 'series' ? details.totalSeasons : undefined) ?? 0
   const run = async (command: Command): Promise<void> => {
-    setBusy(true)
     try {
       await send({ id: item._id, command })
     } catch (cause) {
       saveFailed(errorText(cause, 'Couldn’t save that.'), () => void run(command))
-    } finally {
-      setBusy(false)
     }
   }
 
   const season = oneSeason ? 1 : (viewing?.season ?? 1)
-  const marks = (s: number) => viewing?.marks.find((entry) => entry.season === s)?.ranges ?? []
+  const marks = (s: number) => rangesOf(viewing?.marks ?? [], s)
   const totalOf = (s: number) =>
     oneSeason
       ? totalEpisodes
@@ -122,7 +127,6 @@ export function useEpisodes(item: ItemDoc) {
     item,
     viewing,
     oneSeason,
-    busy,
     run,
     season,
     seasons,

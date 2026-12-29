@@ -1,53 +1,8 @@
-// Episode range math, and the reads of a viewing (one time through a series or anime).
+// The reads of a viewing (one time through a series or anime). The range math is in shared/episodes.ts.
 import type { QueryCtx } from '../_generated/server'
 import type { Doc, Id } from '../_generated/dataModel'
 import { categoryFacts, isEpisodic } from '../shared/categories'
-
-export type Range = { from: number; to: number }
-export type Marks = Doc<'viewings'>['marks']
-
-export const MAX_EPISODE = 10_000
-export const MAX_SEASON = 1_000
-
-function toSet(ranges: Range[]) {
-  const set = new Set<number>()
-  for (const { from, to } of ranges) for (let episode = from; episode <= to; episode++) set.add(episode)
-  return set
-}
-
-function fromSet(set: Set<number>): Range[] {
-  const ranges: Range[] = []
-  for (const episode of [...set].sort((a, b) => a - b)) {
-    const last = ranges[ranges.length - 1]
-    if (last && episode === last.to + 1) last.to = episode
-    else ranges.push({ from: episode, to: episode })
-  }
-  return ranges
-}
-
-/** `ranges` with episodes `from..to` marked. */
-export function mark(ranges: Range[], from: number, to: number) {
-  const set = toSet(ranges)
-  for (let episode = from; episode <= to; episode++) set.add(episode)
-  return fromSet(set)
-}
-
-/** `ranges` with episodes `from..to` unmarked. */
-export function unmark(ranges: Range[], from: number, to: number) {
-  const set = toSet(ranges)
-  for (let episode = from; episode <= to; episode++) set.delete(episode)
-  return fromSet(set)
-}
-
-/** What changed from `before` to `after`. */
-export function diff(before: Range[], after: Range[]) {
-  const was = toSet(before)
-  const now = toSet(after)
-  return {
-    added: fromSet(new Set([...now].filter((episode) => !was.has(episode)))),
-    removed: fromSet(new Set([...was].filter((episode) => !now.has(episode)))),
-  }
-}
+import { frontier, rangesOf } from '../shared/episodes'
 
 /** The item's latest events, newest first: what Undo looks through. */
 export function recentEvents(ctx: QueryCtx, itemId: Id<'items'>) {
@@ -61,28 +16,6 @@ export function recentEvents(ctx: QueryCtx, itemId: Id<'items'>) {
 /** Whether Undo can reverse this event. */
 export const isUndoable = (event: Doc<'events'>) =>
   event.change.type === 'episodes' || event.change.type === 'viewing_started'
-
-/** The first episode not yet marked. */
-export function nextUnmarked(ranges: Range[]) {
-  const set = toSet(ranges)
-  let episode = 1
-  while (set.has(episode)) episode++
-  return episode
-}
-
-/** The last episode of the unbroken run that starts at episode 1. */
-export function frontier(ranges: Range[]) {
-  return ranges[0]?.from === 1 ? ranges[0].to : 0
-}
-
-export function rangesOf(marks: Marks, season: number): Range[] {
-  return marks.find((entry) => entry.season === season)?.ranges ?? []
-}
-
-export function withRanges(marks: Marks, season: number, ranges: Range[]): Marks {
-  const others = marks.filter((entry) => entry.season !== season)
-  return (ranges.length ? [...others, { season, ranges }] : others).sort((a, b) => a.season - b.season)
-}
 
 /** The newest viewing of an item. */
 export async function latest(ctx: QueryCtx, itemId: Id<'items'>) {

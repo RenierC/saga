@@ -44,6 +44,7 @@ import type * as providers_wikidata from "../providers/wikidata.js";
 import type * as settings from "../settings.js";
 import type * as shared_categories from "../shared/categories.js";
 import type * as shared_details from "../shared/details.js";
+import type * as shared_episodes from "../shared/episodes.js";
 import type * as shared_finishes from "../shared/finishes.js";
 import type * as shared_genres from "../shared/genres.js";
 import type * as shared_providers from "../shared/providers.js";
@@ -97,6 +98,7 @@ declare const fullApi: ApiFromModules<{
   settings: typeof settings;
   "shared/categories": typeof shared_categories;
   "shared/details": typeof shared_details;
+  "shared/episodes": typeof shared_episodes;
   "shared/finishes": typeof shared_finishes;
   "shared/genres": typeof shared_genres;
   "shared/providers": typeof shared_providers;

@@ -39,6 +39,7 @@ convex/
 │   ├── providers.ts         the provider table
 │   ├── finishes.ts          pure start / finish / count rules
 │   ├── details.ts           pure details merge
+│   ├── episodes.ts          pure episode marks: ranges, and what each mark command does to them
 │   └── sources.ts, genres.ts, titles.ts, year.ts, timeZone.ts, validators.ts
 ├── model/                   runs inside the caller's transaction; not callable from the client
 │   ├── items.ts           ★ item lifecycle: create (dedupes on sourceKey), personal fields, edit, remove
@@ -48,7 +49,7 @@ convex/
 │   ├── covers.ts          ★ setCover: URL, upload or none; deletes a replaced upload
 │   ├── days.ts              the Activity rollup: recounts one title's day from its events
 │   ├── progress.ts          page, playtime and episode commands; the only writer of `viewings`
-│   ├── episodes.ts          range math for episode marks
+│   ├── episodes.ts          reads of a viewing: the newest one, its undoable events, the shelf's position
 │   ├── dates.ts             past dates: 'YYYY-MM-DD' | 'YYYY-MM' | 'YYYY' → time + precision
 │   ├── shelf.ts, palette.ts, activity.ts      reads for the shelf, the palette and Activity
 │   └── demo.ts              demo mode: the flag, the upload refusal, the nightly reset
@@ -78,6 +79,8 @@ The ★ files are the deep modules. Three rules keep them that way:
 ### Item lifecycle
 
 Creating, updating and removing an item goes through `model/items.ts`. Anything that moves an item along (a status change, a start, a finish, a corrected count) goes through `model/finishes.ts`. That module applies a plan worked out by the pure rules in `shared/finishes.ts`. The first progress on a queued item starts it, a finish marks it Completed, and finishes are numbered by date. The CLI's dry run folds the same plan, so what it previews is what an apply writes.
+
+Episode marks work the same way. `shared/episodes.ts` says what a mark command does, `model/progress.ts` applies it, and the tracker applies it first as a Convex optimistic update, so quick clicks each count and a click on a season's last episode is followed by the next season's first.
 
 ### Providers
 

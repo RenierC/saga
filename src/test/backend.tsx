@@ -3,9 +3,10 @@
 // they are the network. Use it with
 //   vi.mock('convex/react', async () => (await import('@/test/backend')).convexReact)
 // and `const t = startBackend(fakeAction(api.providers.index.search, async () => hits))` in each test.
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import type { OptimisticLocalStore, OptimisticUpdate } from 'convex/browser'
 import { getFunctionName, type FunctionArgs, type FunctionReference, type FunctionReturnType } from 'convex/server'
-import { ConvexError } from 'convex/values'
+import { ConvexError, type Value } from 'convex/values'
 import { vi } from 'vitest'
 import { backend } from '@convex/test.setup'
 
@@ -52,6 +53,9 @@ export function startBackend(...actions: FakeAction[]) {
     return ((...args: unknown[]) => run(...args).finally(changed)) as Write
   }
   const handle: Backend = { ...t, mutation: notifying(t.mutation), run: notifying(t.run) }
+  optimistic.clear()
+  answers.clear()
+  inFlight = 0
   active = { t: handle, actions: new Map(actions), failing: new Set() }
   return handle
 }
@@ -77,23 +81,41 @@ export function failNextCall(ref: FunctionReference<'mutation'>) {
   activeBackend().failing.add(getFunctionName(ref))
 }
 
+/** What optimistic updates show while their writes are in flight, over the stored answers, by query key. */
+const optimistic = new Map<string, unknown>()
+const answers = new Map<string, unknown>()
+let inFlight = 0
+const queryKey = (ref: Ref, args: Args) => `${getFunctionName(ref)}:${JSON.stringify(args)}`
+const optimisticStore = {
+  getQuery: (ref: Ref, args: Args = {}) => {
+    const key = queryKey(ref, args)
+    return optimistic.has(key) ? optimistic.get(key) : answers.get(key)
+  },
+  setQuery: (ref: Ref, args: Args, value: unknown) => void optimistic.set(queryKey(ref, args), value),
+} as unknown as OptimisticLocalStore
+
 type LiveResult = { key: string; value?: unknown; error?: unknown }
 /** Runs a query on the backend, and again after every write, as a Convex subscription would. */
 function useLiveResult(ref: Ref, args: Args | 'skip', run: (t: Backend, args: Args) => Promise<unknown>) {
   const seen = useSyncExternalStore(subscribe, () => writes)
-  const key = args === 'skip' ? null : `${getFunctionName(ref)}:${JSON.stringify(args)}`
+  const key = args === 'skip' ? null : queryKey(ref, args)
   const [answer, setAnswer] = useState<LiveResult>()
   useEffect(() => {
     if (key === null || args === 'skip') return
     let mounted = true
     run(activeBackend().t, args).then(
-      (value) => mounted && setAnswer({ key, value }),
+      (value) => {
+        if (!mounted) return
+        answers.set(key, value)
+        setAnswer({ key, value })
+      },
       (error: unknown) => mounted && setAnswer({ key, error }),
     )
     return () => {
       mounted = false
     }
   }, [key, seen]) // eslint-disable-line react-hooks/exhaustive-deps
+  if (key !== null && optimistic.has(key)) return optimistic.get(key)
   if (answer?.key !== key) return undefined
   if (answer.error) throw answer.error
   return answer.value
@@ -134,14 +156,30 @@ export const convexReact = {
   useMutation(ref: FunctionReference<'mutation'>) {
     const name = getFunctionName(ref)
     // Stable per function, as Convex's own hooks are.
-    return useCallback(
-      (args: Args = {}) =>
-        call('M', ref, async () => {
-          if (activeBackend().failing.delete(name)) throw new Error('Connection lost')
-          return activeBackend().t.mutation(ref, args)
-        }),
-      [name], // eslint-disable-line react-hooks/exhaustive-deps
-    )
+    return useMemo(() => {
+      const mutate =
+        (update?: OptimisticUpdate<Record<string, Value>>) =>
+        async (args: Args = {}) => {
+          inFlight++
+          if (update) {
+            update(optimisticStore, args as Record<string, Value>)
+            changed()
+          }
+          try {
+            return await call('M', ref, async () => {
+              if (activeBackend().failing.delete(name)) throw new Error('Connection lost')
+              return activeBackend().t.mutation(ref, args)
+            })
+          } finally {
+            // The server's answer replaces what was shown early.
+            if (--inFlight === 0 && optimistic.size) {
+              optimistic.clear()
+              changed()
+            }
+          }
+        }
+      return Object.assign(mutate(), { withOptimisticUpdate: mutate })
+    }, [name]) // eslint-disable-line react-hooks/exhaustive-deps
   },
   useAction(ref: FunctionReference<'action'>) {
     const name = getFunctionName(ref)

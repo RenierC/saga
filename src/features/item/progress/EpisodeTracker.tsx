@@ -1,21 +1,21 @@
 import { useState } from 'react'
 import { Check, ChevronDown, Plus, RotateCcw, Undo2, X } from 'lucide-react'
 import { Button, buttonVariants } from '@/components/ui/button'
+import { nextUnmarked } from '@convex/shared/episodes'
 import { plural, shortDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
-import { countOf, isMarked, nextUnmarked, type Episodes } from './episodes'
+import { countOf, isMarked, type Episodes } from './episodes'
 
 /** Pips past this many episodes are too narrow to tap on a phone, so they only show progress there. */
 const TAPPABLE_PIPS = 24
 
 /** +1 on the phone's strip beside Status: the same next episode the tracker names. Gone when all caught up. */
 export function NextEpisodeButton({ episodes }: { episodes: Episodes }) {
-  const { upNext, busy, markNext, label } = episodes
+  const { upNext, markNext, label } = episodes
   if (!upNext) return null
   return (
     <button
       type="button"
-      disabled={busy}
       onClick={markNext}
       aria-label={`Mark ${label(upNext.season, upNext.episode)} watched`}
       className={cn(buttonVariants({ variant: 'primary' }), 'h-touch shrink-0 gap-1.5 px-4')}
@@ -40,8 +40,7 @@ export function NextEpisodeButton({ episodes }: { episodes: Episodes }) {
  *   "Next season" starts the following one, since there are no bounds to move on by itself.
  * - Compact: one header line (it names the hovered pip instead), thin pips, one footer line. */
 export function EpisodeTracker({ episodes, phone = false }: { episodes: Episodes; phone?: boolean }) {
-  const { item, viewing, oneSeason, busy, run, season, seasons, seasonDone, announced, upNext, browse, setBrowse } =
-    episodes
+  const { item, viewing, oneSeason, run, season, seasons, seasonDone, announced, upNext, browse, setBrowse } = episodes
   const { marks, totalOf, nameOf, where, label, markNext } = episodes
   const [open, setOpen] = useState(false)
   const [hover, setHover] = useState<number | null>(null)
@@ -63,7 +62,6 @@ export function EpisodeTracker({ episodes, phone = false }: { episodes: Episodes
       {viewing?.canUndo && (
         <button
           type="button"
-          disabled={busy}
           onClick={() => void run({ type: 'undo' })}
           aria-label="Undo"
           title="Undo"
@@ -74,7 +72,6 @@ export function EpisodeTracker({ episodes, phone = false }: { episodes: Episodes
       )}
       {upNext && !phone && (
         <Button
-          disabled={busy}
           onClick={markNext}
           aria-label={`Mark ${label(upNext.season, upNext.episode)} watched`}
           className="t-value relative h-7 min-w-10 px-2 max-md:h-9 max-md:min-w-12 max-md:px-3 max-md:after:absolute max-md:after:-inset-1 max-md:after:content-['']"
@@ -190,7 +187,6 @@ export function EpisodeTracker({ episodes, phone = false }: { episodes: Episodes
             <button
               key={episode}
               type="button"
-              disabled={busy}
               aria-label={`Mark through ${label(shown, episode)}`}
               aria-pressed={marked}
               onPointerEnter={() => setHover(episode)}
@@ -202,11 +198,7 @@ export function EpisodeTracker({ episodes, phone = false }: { episodes: Episodes
               <span
                 className={cn(
                   'h-2.5 w-full rounded-[2px] transition-colors duration-fast ease-out max-md:h-4',
-                  marked
-                    ? 'bg-status-active'
-                    : hover !== null && episode <= hover
-                      ? 'bg-status-active/45'
-                      : 'bg-track',
+                  marked ? 'bg-status-active' : hover !== null && episode <= hover ? 'bg-status-active/45' : 'bg-track',
                   isNext(episode) && !marked && 'ring-1 ring-status-active ring-offset-1 ring-offset-surface',
                 )}
               />
@@ -231,7 +223,6 @@ export function EpisodeTracker({ episodes, phone = false }: { episodes: Episodes
           <li key={episode} className="relative">
             <button
               type="button"
-              disabled={busy}
               aria-pressed={marked}
               onClick={() => rowClick(episode)}
               className={cn(
@@ -304,7 +295,6 @@ export function EpisodeTracker({ episodes, phone = false }: { episodes: Episodes
         <Button
           variant="secondary"
           size="sm"
-          disabled={busy}
           onClick={() => void run({ type: 'only', episode: 1, season: season + 1 })}
         >
           Next season

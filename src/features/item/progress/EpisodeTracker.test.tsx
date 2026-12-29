@@ -1,9 +1,10 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { useQuery } from 'convex/react'
+import { toast } from 'sonner'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api } from '@convex/_generated/api'
 import type { Id } from '@convex/_generated/dataModel'
-import { fakeAction, startBackend } from '@/test/backend'
+import { failNextCall, fakeAction, startBackend } from '@/test/backend'
 import { useEpisodes, type Command } from './episodes'
 import { EpisodeTracker as Tracker, NextEpisodeButton } from './EpisodeTracker'
 
@@ -104,6 +105,31 @@ describe('EpisodeTracker', () => {
     await click(screen.getByRole('button', { name: 'Mark E4 watched' }))
     expect(await stored()).toMatchObject({ marks: { 1: ['1–4'] } })
     expect(await screen.findByText('E5')).toBeInTheDocument()
+  })
+
+  it('counts every quick click, before the first one is saved', async () => {
+    const { stored } = await tracking({ anime: 12 }, [through(3)])
+    // No wait in between: each click finds the episode after the last one.
+    fireEvent.click(screen.getByRole('button', { name: 'Mark E4 watched' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Mark E5 watched' }))
+    await waitFor(async () => expect(await stored()).toMatchObject({ marks: { 1: ['1–5'] } }))
+    expect(await screen.findByText('E6')).toBeInTheDocument()
+  })
+
+  it('moves on to the next season when a quick second click follows the finale', async () => {
+    const { stored } = await tracking({ series: 'tvmaze' }, [through(2, 1)])
+    fireEvent.click(screen.getByRole('button', { name: 'Mark S1 E3 watched' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Mark S2 E1 watched' }))
+    await waitFor(async () => expect(await stored()).toMatchObject({ marks: { 1: ['1–3'], 2: ['1'] } }))
+  })
+
+  it('takes a mark back when it could not be saved', async () => {
+    const { stored } = await tracking({ anime: 12 }, [through(3)])
+    failNextCall(api.progress.episodeCommand)
+    await click(screen.getByRole('button', { name: 'Mark E4 watched' }))
+    expect(await screen.findByRole('button', { name: 'Mark E4 watched' })).toBeInTheDocument()
+    expect(toast.error).toHaveBeenCalled()
+    expect(await stored()).toMatchObject({ marks: { 1: ['1–3'] } })
   })
 
   it('goes quiet when an anime is caught up', async () => {
