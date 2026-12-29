@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Editor } from '@tiptap/core'
 import { Markdown } from '@tiptap/markdown'
 import StarterKit from '@tiptap/starter-kit'
-import { Notes, noteMarkdown } from './Notes'
+import { NotesEditor, noteMarkdown } from './NotesEditor'
 
 const save = vi.fn<(text: string) => Promise<void>>()
 const note = () => screen.getByRole('textbox', { name: 'Personal note' })
@@ -46,9 +46,9 @@ describe('noteMarkdown', () => {
   })
 })
 
-describe('Notes', () => {
+describe('NotesEditor', () => {
   it('saves half a second after typing stops', async () => {
-    render(<Notes value="" save={save} />)
+    render(<NotesEditor value="" save={save} />)
     await type('Loved the ending')
     await wait(300)
     expect(save).not.toHaveBeenCalled()
@@ -58,7 +58,7 @@ describe('Notes', () => {
 
   it('keeps the draft after a failed save and saves it on Retry', async () => {
     save.mockRejectedValueOnce(new Error('offline'))
-    render(<Notes value="" save={save} />)
+    render(<NotesEditor value="" save={save} />)
     await type('Draft')
     await wait()
     expect(screen.getByRole('alert')).toHaveTextContent('Couldn’t save the note')
@@ -74,7 +74,7 @@ describe('Notes', () => {
   })
 
   it('saves unsaved text when the page is left', async () => {
-    const { unmount } = render(<Notes value="" save={save} />)
+    const { unmount } = render(<NotesEditor value="" save={save} />)
     await type('Halfway through')
     unmount()
     await wait(0)
@@ -82,11 +82,11 @@ describe('Notes', () => {
   })
 
   it('shows a note changed elsewhere unless there is unsaved text', async () => {
-    const { rerender } = render(<Notes value="first" save={save} />)
-    rerender(<Notes value="from another tab" save={save} />)
+    const { rerender } = render(<NotesEditor value="first" save={save} />)
+    rerender(<NotesEditor value="from another tab" save={save} />)
     expect(note()).toHaveTextContent('from another tab')
     await type('mine')
-    rerender(<Notes value="newer elsewhere" save={save} />)
+    rerender(<NotesEditor value="newer elsewhere" save={save} />)
     expect(note()).toHaveTextContent('mine')
   })
 })

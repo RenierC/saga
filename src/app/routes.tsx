@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react'
 import { Link, Navigate, Route, Routes, useParams } from 'react-router-dom'
 import { ActivityPage } from '@/features/activity/ActivityPage'
 import { ItemDetail } from '@/features/item/ItemDetail'
@@ -6,7 +7,9 @@ import { SettingsPage } from '@/features/settings/SettingsPage'
 import { getCategoryLabel, isShelf } from '@/lib/categories'
 import { useCategoryPreferences } from '@/lib/categoryPreferences'
 import { Shell } from './Shell'
-import { StyleguidePage } from './styleguide/StyleguidePage'
+
+// A page for working on the UI, so it stays out of everyone's first download.
+const StyleguidePage = lazy(async () => ({ default: (await import('./styleguide/StyleguidePage')).StyleguidePage }))
 
 /** The URL is the state: `/:shelf` (a category or `/all`) is a shelf, `/:shelf/:id` its item, filters live in the
  * query string. */
@@ -16,7 +19,14 @@ export function AppRoutes() {
       <Route element={<Shell />}>
         <Route path="/activity" element={<ActivityPage />} />
         <Route path="/settings/*" element={<SettingsPage />} />
-        <Route path="/styleguide" element={<StyleguidePage />} />
+        <Route
+          path="/styleguide"
+          element={
+            <Suspense>
+              <StyleguidePage />
+            </Suspense>
+          }
+        />
         <Route path="/:category" element={<CategoryRoute />}>
           <Route path=":id" element={<ItemDetail />} />
         </Route>

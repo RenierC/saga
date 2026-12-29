@@ -123,6 +123,7 @@ src/
 - Data goes through `useQuery`, `useMutation` and `usePaginatedQuery` with generated refs. The one `fetch` is the cover upload POST to a Convex storage URL.
 - The client reaches Convex through its own origin (Vite proxies `/api`), unless the build sets `VITE_CONVEX_URL` (the hosted demo, `vercel.json`). Vite reads no `.env` files, so the URL the Convex CLI writes to `.env.local` never leaks into a local build.
 - A difference between categories goes in the category table (`convex/shared/categories.ts`, or `lib/categories.ts` for presentation). It doesn't go in a copied component or a `category ===` branch.
+- The notes editor (Tiptap) and `/styleguide` are separate files, so the first page doesn't wait for them (`features/item/Notes.tsx`, `app/routes.tsx`).
 - The URL is the state. The selected item is `/:category/:id` and filters live in the query string.
 - The item page owns tracking, rating, progress and notes. "Edit details" covers details and nothing else.
 
